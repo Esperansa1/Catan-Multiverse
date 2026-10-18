@@ -6,6 +6,8 @@ services:
     environment:
       PORT: 2567
       EMPTY_ROOM_LIFETIME_MS: 900000
+      NODE_OPTIONS: --max-old-space-size=${SERVER_HEAP_LIMIT_MB:-160}
+    mem_limit: ${SERVER_MEMORY_LIMIT:-256m}
     ports:
       - "2567:2567"
     restart: unless-stopped
@@ -15,6 +17,7 @@ services:
       dockerfile: Dockerfile.client
     ports:
       - "8080:80"
+    mem_limit: ${CLIENT_MEMORY_LIMIT:-64m}
     depends_on:
       - server
     restart: unless-stopped

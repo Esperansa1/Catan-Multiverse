@@ -9,7 +9,7 @@ npm ci
 npm run dev
 ```
 
-Open `http://localhost:5173`. The client connects to the Colyseus server on port 2567. Create a room, share its link with two or three other players, and have everyone ready up. For a production-style build, run `docker compose up --build` and open `http://localhost:8080`. Both ports 8080 and 2567 must be reachable by players. Set `VITE_SERVER_URL` before building the client when the WebSocket endpoint is on another hostname or port.
+Open `http://localhost:5173`. The client connects to the Colyseus server on port 2567. Create a room, share its link with two or three other players, and have everyone ready up. For a production-style build, run `docker compose up --build` and open `http://localhost:8080`. Both ports 8080 and 2567 must be reachable by players. Set `VITE_SERVER_URL` before building the client when the WebSocket endpoint is on another hostname or port. Compose limits the static client to 64 MiB and the in-memory server to 256 MiB (including a 160 MiB Node heap). For unusually many concurrent rooms, tune `CLIENT_MEMORY_LIMIT`, `SERVER_MEMORY_LIMIT`, and `SERVER_HEAP_LIMIT_MB` together.
 
 Choose **Sandbox** on the main menu to open a ready-to-play table by yourself. Two demo seats complete setup automatically, and your hand starts with resources and development cards for trying builds, upgrades, and trades. Open the table menu to refill resources, prepare another roll, move the robber, reset the table, or switch maps. Demo players accept affordable offers automatically. Sandbox rooms are temporary and do not affect multiplayer rooms.
 
