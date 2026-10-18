@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Action, BaseRuleModule, GameState, MAPS, RESOURCES, applyAction, createBoard, createGame, emptyHand, legalRoadEdges, legalSettlementVertices, playerView, registerMapDefinition, registerRuleModule, sumHand } from '../src/index.js';
+import { Action, BaseRuleModule, GameState, MAPS, RESOURCES, applyAction, createBoard, createGame, emptyHand, legalRoadEdges, legalSettlementVertices, playerView, registerMapDefinition, registerRuleModule, roadLength, sumHand } from '../src/index.js';
 
 const people = [
   { id: 'a', name: 'Ada', color: '#f00' },
@@ -70,6 +70,10 @@ describe('base board and game', () => {
     expect(view.players[1]!.developmentCount).toBe(1);
     expect(view.players[1]!.victoryPoints).toBe(state.players[1]!.victoryPoints - 1);
     expect(view.deck).toBeUndefined();
+    for (const player of state.players) {
+      expect(view.roadLengths[player.id]).toBe(roadLength(state, player));
+      expect(playerView(state, 'b').roadLengths[player.id]).toBe(view.roadLengths[player.id]);
+    }
   });
 
   it('rolls production, handles the robber, and returns to action', () => {

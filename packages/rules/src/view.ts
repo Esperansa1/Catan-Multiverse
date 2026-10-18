@@ -1,5 +1,5 @@
 import { GameState } from './model.js';
-import { legalCityVertices, legalRoadEdges, legalSettlementVertices } from './engine.js';
+import { legalCityVertices, legalRoadEdges, legalSettlementVertices, roadLength } from './engine.js';
 import { configuredModules } from './extensions.js';
 
 export function playerView(s: GameState, viewerId: string) {
@@ -7,6 +7,7 @@ export function playerView(s: GameState, viewerId: string) {
     ...s,
     deck: undefined,
     developmentRemaining: s.deck.length,
+    roadLengths: Object.fromEntries(s.players.map(p => [p.id, roadLength(s, p)])),
     moduleState: Object.fromEntries(configuredModules(s.expansions, s.scenarioId).map(module => [module.id, module.projectState(s, viewerId)])),
     players: s.players.map(p => p.id === viewerId ? { ...p } : {
       ...p, hand: undefined, development: undefined, newDevelopment: undefined,

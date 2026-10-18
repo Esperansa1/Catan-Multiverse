@@ -4,6 +4,8 @@
   "type": "module",
   "workspaces": ["packages/*", "apps/*"],
   "scripts": {
+    "check:assets": "node scripts/check-client-assets.mjs",
+    "prebuild": "npm run check:assets",
     "predev": "npm run build -w @hex/rules",
     "dev": "concurrently -k \"npm run dev -w @hex/server\" \"npm run dev -w @hex/client\"",
     "build": "npm run build -w @hex/rules && npm run build -w @hex/server && npm run build -w @hex/client",

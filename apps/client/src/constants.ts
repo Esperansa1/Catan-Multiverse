@@ -9,58 +9,61 @@ export const COPY = {
 } as const;
 export const SERVER_URL = import.meta.env.VITE_SERVER_URL || `${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.hostname}:2567`;
 export const RESOURCE_LABELS = { brick: 'Brick', lumber: 'Lumber', wool: 'Wool', grain: 'Grain', ore: 'Ore' } as const;
-const COLONIST_ASSET_ROOT = '/colonist';
+const ASSET_ROOT = import.meta.env.BASE_URL.replace(/\/$/, '');
 export const RESOURCE_ASSETS = {
-  brick: `${COLONIST_ASSET_ROOT}/card_brick.svg`,
-  lumber: `${COLONIST_ASSET_ROOT}/card_lumber.svg`,
-  wool: `${COLONIST_ASSET_ROOT}/card_wool.svg`,
-  grain: `${COLONIST_ASSET_ROOT}/card_grain.svg`,
-  ore: `${COLONIST_ASSET_ROOT}/card_ore.svg`
+  brick: `${ASSET_ROOT}/card_brick.svg`,
+  lumber: `${ASSET_ROOT}/card_lumber.svg`,
+  wool: `${ASSET_ROOT}/card_wool.svg`,
+  grain: `${ASSET_ROOT}/card_grain.svg`,
+  ore: `${ASSET_ROOT}/card_ore.svg`
 } as const;
 export const BUILD_ASSETS = {
-  road: `${COLONIST_ASSET_ROOT}/road_gold.svg`,
-  settlement: `${COLONIST_ASSET_ROOT}/settlement_gold.svg`,
-  city: `${COLONIST_ASSET_ROOT}/city_gold.svg`
+  road: `${ASSET_ROOT}/road_gold.svg`,
+  settlement: `${ASSET_ROOT}/settlement_gold.svg`,
+  city: `${ASSET_ROOT}/city_gold.svg`
 } as const;
 export const PLAYER_PIECE_ASSETS = [
-  { road: `${COLONIST_ASSET_ROOT}/road_red.svg`, settlement: `${COLONIST_ASSET_ROOT}/settlement_red.svg`, city: `${COLONIST_ASSET_ROOT}/city_red.svg` },
-  { road: `${COLONIST_ASSET_ROOT}/road_green.svg`, settlement: `${COLONIST_ASSET_ROOT}/settlement_green.svg`, city: `${COLONIST_ASSET_ROOT}/city_gold.svg` },
-  { road: `${COLONIST_ASSET_ROOT}/road_orange.svg`, settlement: `${COLONIST_ASSET_ROOT}/settlement_orange.svg`, city: `${COLONIST_ASSET_ROOT}/city_orange.svg` },
-  { road: `${COLONIST_ASSET_ROOT}/road_blue.svg`, settlement: `${COLONIST_ASSET_ROOT}/settlement_blue.svg`, city: `${COLONIST_ASSET_ROOT}/city_gold.svg` }
+  { road: `${ASSET_ROOT}/road_red.svg`, settlement: `${ASSET_ROOT}/settlement_red.svg`, city: `${ASSET_ROOT}/city_red.svg` },
+  { road: `${ASSET_ROOT}/road_green.svg`, settlement: `${ASSET_ROOT}/settlement_green.svg`, city: `${ASSET_ROOT}/city_gold.svg` },
+  { road: `${ASSET_ROOT}/road_orange.svg`, settlement: `${ASSET_ROOT}/settlement_orange.svg`, city: `${ASSET_ROOT}/city_orange.svg` },
+  { road: `${ASSET_ROOT}/road_blue.svg`, settlement: `${ASSET_ROOT}/settlement_blue.svg`, city: `${ASSET_ROOT}/city_gold.svg` }
 ] as const;
 export const PORT_ASSETS = {
-  any: `${COLONIST_ASSET_ROOT}/port.svg`,
-  brick: `${COLONIST_ASSET_ROOT}/port_brick.svg`, lumber: `${COLONIST_ASSET_ROOT}/port_lumber.svg`,
-  wool: `${COLONIST_ASSET_ROOT}/port_wool.svg`, grain: `${COLONIST_ASSET_ROOT}/port_grain.svg`,
-  ore: `${COLONIST_ASSET_ROOT}/port_ore.svg`
+  any: `${ASSET_ROOT}/port.svg`,
+  brick: `${ASSET_ROOT}/port_brick.svg`, lumber: `${ASSET_ROOT}/port_lumber.svg`,
+  wool: `${ASSET_ROOT}/port_wool.svg`, grain: `${ASSET_ROOT}/port_grain.svg`,
+  ore: `${ASSET_ROOT}/port_ore.svg`
 } as const;
 export const DEVELOPMENT_ASSETS: Record<Development, string> = {
-  knight: `${COLONIST_ASSET_ROOT}/card_knight.svg`,
-  roadBuilding: `${COLONIST_ASSET_ROOT}/card_roadbuilding.svg`,
-  yearPlenty: `${COLONIST_ASSET_ROOT}/card_yearofplenty.svg`,
-  monopoly: `${COLONIST_ASSET_ROOT}/card_monopoly.svg`,
-  victoryPoint: `${COLONIST_ASSET_ROOT}/card_vp.svg`
+  knight: `${ASSET_ROOT}/card_knight.svg`,
+  roadBuilding: `${ASSET_ROOT}/card_roadbuilding.svg`,
+  yearPlenty: `${ASSET_ROOT}/card_yearofplenty.svg`,
+  monopoly: `${ASSET_ROOT}/card_monopoly.svg`,
+  victoryPoint: `${ASSET_ROOT}/card_vp.svg`
 };
 export const GAME_ART = {
-  robber: `${COLONIST_ASSET_ROOT}/icon_robber.svg`,
-  developmentBack: `${COLONIST_ASSET_ROOT}/card_devcardback.svg`,
-  resourceBack: `${COLONIST_ASSET_ROOT}/card_rescardback.svg`,
-  bank: `${COLONIST_ASSET_ROOT}/bank.svg`,
-  trade: `${COLONIST_ASSET_ROOT}/icon_trade.svg`,
-  endTurn: `${COLONIST_ASSET_ROOT}/icon_pass_turn.svg`,
-  settings: `${COLONIST_ASSET_ROOT}/icon_settings.svg`,
-  wildcard: `${COLONIST_ASSET_ROOT}/icon_question_mark.svg`
+  robber: `${ASSET_ROOT}/icon_robber.svg`,
+  developmentBack: `${ASSET_ROOT}/card_devcardback.svg`,
+  resourceBack: `${ASSET_ROOT}/card_rescardback.svg`,
+  bank: `${ASSET_ROOT}/bank.svg`,
+  trade: `${ASSET_ROOT}/icon_trade.svg`,
+  endTurn: `${ASSET_ROOT}/icon_pass_turn.svg`,
+  settings: `${ASSET_ROOT}/icon_settings.svg`,
+  wildcard: `${ASSET_ROOT}/icon_question_mark.svg`,
+  largestArmy: `${ASSET_ROOT}/icon_largest_army.svg`,
+  longestRoad: `${ASSET_ROOT}/icon_longest_road.svg`
 } as const;
 export const DICE_ASSETS = Object.fromEntries(
-  [1, 2, 3, 4, 5, 6].map(value => [value, `${COLONIST_ASSET_ROOT}/dice_${value}.svg`])
+  [1, 2, 3, 4, 5, 6].map(value => [value, `${ASSET_ROOT}/dice_${value}.svg`])
 ) as Record<number, string>;
-export const TERRAIN_ATLAS = {
-  image: '/landing_page_map.png', sourceSize: 800, tileWidth: 142,
-  centers: {
-    brick: [329, 267], lumber: [256, 391], wool: [470, 267],
-    grain: [470, 511], ore: [329, 511], desert: [399, 391]
-  } as Partial<Record<Terrain, readonly [number, number]>>
-} as const;
+export const TERRAIN_ASSETS: Partial<Record<Terrain, string>> = {
+  brick: '/tile_brick.svg',
+  lumber: '/tile_lumber.svg',
+  wool: '/generated_tile_wool.svg',
+  grain: '/generated_tile_grain.svg',
+  ore: '/generated_tile_ore.svg',
+  desert: '/tile_desert.svg'
+};
 export const costLabel = (cost: Hand) => RESOURCES.filter(r => cost[r]).map(r => `${cost[r] > 1 ? `${cost[r]} ` : ''}${RESOURCE_LABELS[r].toLowerCase()}`).join(' · ');
 export const BUILD_COST_LABELS = { road: costLabel(COST.road), settlement: costLabel(COST.settlement), city: costLabel(COST.city) };
 export const TERRAIN = {

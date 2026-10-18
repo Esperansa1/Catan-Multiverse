@@ -1,7 +1,8 @@
 /* A compact, board-first game table using original illustrated terrain. */
 .game-screen {
   position: relative;
-  grid-template-columns: minmax(0, 1fr) clamp(290px, 28vw, 370px);
+  --sidebar-width: clamp(290px, 28vw, 370px);
+  grid-template-columns: minmax(0, 1fr) var(--sidebar-width);
   grid-template-rows: 45px minmax(0, 1fr) 96px;
   background: #08669c;
   color: #242b2a;
@@ -19,6 +20,9 @@
 .hud-dice { border-radius: 5px; padding: 4px 8px; }
 .board-stage {
   background: #09679e;
+  border-right: 3px solid #d5ad62;
+  border-bottom: 3px solid #d5ad62;
+  box-shadow: inset -7px 0 12px #003e6570;
   cursor: grab;
   touch-action: none;
 }
@@ -31,6 +35,9 @@
   transform-origin: center;
   pointer-events: none;
 }
+.board-camera-dragging {
+  will-change: transform;
+}
 .board-camera .board {
   position: absolute;
   left: 50%; top: 50%;
@@ -39,7 +46,7 @@
   transform: translate(-50%, -50%);
   animation: none;
   pointer-events: auto;
-  filter: drop-shadow(0 4px 4px #063d68a0);
+  filter: none;
 }
 .board-selected { filter: drop-shadow(0 0 .13px #fff); }
 .board-zoom, .stage-menu-button, .dice-display { position: absolute; z-index: 4; }
@@ -51,14 +58,14 @@
 }
 .stage-menu-button { top: 10px; left: 10px; }
 .dice-display { right: 12px; bottom: 34px; display: flex; gap: 5px; }
-.dice-display img { width: 34px; height: 34px; filter: drop-shadow(0 3px 4px #003d6699); }
+.dice-display img { width: 54px; height: 54px; filter: drop-shadow(0 4px 5px #003d6699); }
 .board-footer { left: 8px; right: 8px; bottom: 5px; font-size: 9px; }
 .game-sidebar {
   border-left: 2px solid #00476b;
   background: #e8e9e6;
 }
 .event-scroll {
-  min-height: 130px; flex: 1;
+  min-height: 100px; flex: 0 0 26%;
   padding: 12px 15px; border: 4px solid #076aa6;
   border-radius: 5px; background: #f7f4ed;
 }
@@ -79,8 +86,8 @@
   color: white; text-align: center; font-size: 11px;
 }
 .rail-header { padding: 6px 10px; background: #c5c5c2; }
-.player-list { background: #b9b9b7; }
-.player-line { min-height: 65px; padding: 5px 8px; border-bottom: 4px solid #0874b3; }
+.player-list { flex: 1; background: #b9b9b7; }
+.player-line { min-height: clamp(76px, 9vh, 100px); padding: 7px 8px; border-bottom: 4px solid #0874b3; }
 .player-line.current { background: #deded9; box-shadow: inset 4px 0 #e0af28; }
 .player-avatar { border-color: var(--player-color); background: white; }
 .player-stat { position: relative; display: block; width: 30px; min-width: 30px; height: 39px; }
@@ -91,6 +98,12 @@
   background: #1766ae; color: white; font: 800 11px 'Trebuchet MS', sans-serif;
   text-align: center;
 }
+.player-achievement { display: flex; flex: none; flex-direction: column; align-items: center;
+  justify-content: center; width: 27px; gap: 1px; opacity: .55; color: #2d4858;
+  font: 800 11px 'Trebuchet MS', sans-serif; }
+.player-achievement img { width: 24px; height: 24px; object-fit: contain; }
+.player-achievement.awarded { opacity: 1; color: #9a5b03; }
+.player-achievement.awarded img { filter: drop-shadow(0 0 3px #ffd75c); }
 .hand-panel { padding: 8px; border-top: 2px solid #0874b3; background: #e9e9e5; }
 .resource-grid { margin-top: 5px; gap: 3px; align-items: end; }
 .resource { width: min(100%, 52px); height: auto; aspect-ratio: 292 / 406; justify-self: center;
@@ -119,7 +132,6 @@
 .placement-menu {
   position: fixed; z-index: 11; transform: translate(-50%, -100%);
   width: max-content; max-width: min(320px, 90vw); color: #27313a;
-  filter: drop-shadow(0 5px 8px #002c52aa);
 }
 .placement-cost { display: flex; justify-content: center; gap: 3px; margin-bottom: 4px; }
 .placement-cost > div { position: relative; width: 42px; height: 58px; }
@@ -129,16 +141,11 @@
   border-radius: 3px; background: #1768a9; color: white; font-size: 11px;
 }
 .placement-cost .missing { filter: grayscale(1); opacity: .47; }
-.placement-choice {
-  display: flex; align-items: center; justify-content: center; padding: 3px;
-  border: 2px solid white; border-radius: 6px;
-  background: linear-gradient(#dff5f9, #a7dbea);
-  box-shadow: inset 0 0 0 2px #2f92c4;
-}
 .placement-confirm {
-  display: grid; place-items: center; flex: none; width: 49px; height: 49px;
+  display: grid; place-items: center; width: 49px; height: 49px; margin: 0 auto;
   border: 2px solid white; border-radius: 5px;
   background: linear-gradient(#64c4df, #2389bd);
+  box-shadow: 0 5px 8px #002c52aa;
 }
 .placement-confirm img { width: 39px; height: 39px; }
 .placement-confirm img { object-fit: contain; }
@@ -185,7 +192,7 @@
   to { opacity: 0; transform: translate(calc(var(--flight-x) - 50%), calc(var(--flight-y) - 50%)) scale(.8) rotate(6deg); }
 }
 @media (max-width: 800px) {
-  .game-screen { grid-template-columns: minmax(0,1fr) 230px; }
+  .game-screen { --sidebar-width: 230px; grid-template-columns: minmax(0,1fr) var(--sidebar-width); }
   .modal-backdrop { width: min(520px, calc(100vw - 230px)); }
   .bank-icon { display: none; }
 }
@@ -250,7 +257,8 @@
   50% { transform: translateY(-15%) scale(1.08); opacity: .75; }
 }
 @keyframes piece-appear { from { opacity: .4; filter: drop-shadow(0 0 .2px #fffbd7); } to { opacity: 1; filter: drop-shadow(0 .035px .04px #122e3d); } }
-.trade-panel { position: absolute; z-index: 8; left: 12px; bottom: 108px; width: min(350px, calc(100vw - 24px));
+.trade-panel { position: absolute; z-index: 8; left: 8px; bottom: 102px;
+  width: min(540px, calc(100% - var(--sidebar-width) - 16px));
   max-height: min(520px, calc(100svh - 125px)); overflow-y: auto; border: 2px solid #57c8db;
   border-radius: 5px; background: #e8e8e5; box-shadow: 0 9px 24px #003d66b8; color: #234057; }
 .dice-display { animation: dice-land .48s ease-out both; }
@@ -262,19 +270,22 @@
 .trade-panel-head { display: flex; justify-content: space-between; align-items: center; padding: 4px 7px;
   background: #117cac; color: white; font: 900 11px 'Trebuchet MS', sans-serif; }
 .trade-panel-head button { border: 0; background: transparent; color: white; font-size: 21px; }
-.trade-card-row { display: flex; align-items: start; gap: 2px; padding: 5px; border-bottom: 2px solid #52aed0; }
-.trade-direction { align-self: center; flex: none; width: 22px; text-align: center; color: #3e9865; font-size: 23px; }
-.trade-card-row:first-of-type .trade-direction { color: #be3f43; }
-.trade-card-control { position: relative; flex: 1; min-width: 0; }
-.trade-card-control > button:first-child, .trade-wildcard { position: relative; width: 100%; height: 64px;
-  padding: 0; border: 2px solid #39acd0; border-radius: 4px; background: #edf5f2; }
+.trade-card-row { display: grid; grid-template-columns: 26px repeat(6, minmax(0, 1fr));
+  align-items: start; gap: 3px; padding: 5px 7px; border-bottom: 1px solid #b4b8b5; }
+.trade-direction { align-self: center; width: 26px; text-align: center; color: #3e9865; font-size: 23px; }
+.trade-card-row[aria-label="You give"] .trade-direction { color: #be3f43; }
+.trade-card-control { position: relative; min-width: 0; }
+.trade-card-control > button:first-child, .trade-wildcard { position: relative; width: 100%; height: 66px;
+  padding: 0; border: 0; border-radius: 0; background: transparent; }
 .trade-card-control img, .trade-wildcard img { width: 100%; height: 100%; object-fit: contain; }
 .trade-card-control > button:first-child:disabled { filter: grayscale(1); opacity: .36; }
 .trade-card-control strong { position: absolute; right: 0; top: 0; padding: 0 3px; background: #1765a8; color: white; }
 .trade-decrement { position: absolute; right: 0; bottom: 0; z-index: 2; border: 0; border-radius: 3px;
   background: #934647; color: white; font-size: 13px; }
-.trade-wildcard { flex: 1; min-width: 0; }
-.trade-wildcard.active { border-color: #f5cb54; background: #f5e6b6; }
+.trade-wildcard { min-width: 0; }
+.trade-wildcard.active { filter: drop-shadow(0 0 4px #d99120); }
+.trade-row-end { display: grid; place-items: center; height: 66px; }
+.trade-row-end img { max-width: 38px; max-height: 46px; object-fit: contain; opacity: .7; }
 .trade-targets { display: flex; gap: 4px; padding: 6px; overflow-x: auto; }
 .trade-targets button { padding: 5px 7px; border: 1px solid #6ba3b8; border-radius: 4px; background: #edf4f1; }
 .trade-targets button.selected { background: #51a7c4; color: white; }
@@ -282,7 +293,25 @@
 .trade-panel-actions button { flex: 1; min-width: 0; border-radius: 4px; font-size: 11px; }
 .trade-clear { border: 1px solid #bbc7c9; background: #eee; }
 .trade-panel-actions .trade-submit { margin: 0; padding: 7px; background: #247eae; }
+.trade-panel-actions .bank-submit { background: #ca9236; }
 .trade-panel-actions .trade-submit:disabled { filter: grayscale(1); opacity: .45; }
+.development-picker { z-index: 9; }
+.development-picker-body { padding: 10px; }
+.development-picker-resources, .development-picker-selection {
+  display: flex; flex-wrap: wrap; justify-content: center; gap: 5px;
+}
+.development-picker-resources button { position: relative; width: 50px; height: 70px; padding: 0;
+  border: 0; background: transparent; cursor: pointer; }
+.development-picker-resources img { width: 100%; height: 100%; object-fit: contain; }
+.development-picker-resources button.chosen { transform: translateY(-4px); }
+.development-picker-resources button:disabled { filter: grayscale(1); opacity: .4; cursor: default; }
+.development-picker-resources button span { position: absolute; right: 1px; bottom: 1px;
+  padding: 1px 3px; background: #1766ae; color: white; font-size: 9px; }
+.development-picker-selection { margin-top: 8px; min-height: 56px; }
+.development-picker-selection button, .development-picker-selection > span { width: 40px; height: 56px;
+  padding: 0; border: 1px solid #5b99b7; border-radius: 3px; background: #207eae; color: white;
+  display: grid; place-items: center; font-size: 24px; }
+.development-picker-selection img { width: 100%; height: 100%; object-fit: contain; }
 .bank-rates { display: flex; align-items: center; gap: 5px; padding: 6px; border-top: 1px solid #8db7c6; }
 .bank-rates > strong { flex: none; width: 60px; font-size: 10px; }
 .bank-rates > div { flex: 1; min-width: 0; display: grid; justify-items: center; font-size: 10px; font-weight: 800; }
@@ -294,6 +323,9 @@
 }
 .trade-notification-heading { display: flex; align-items: center; justify-content: space-between; font-size: 13px; }
 .trade-notification-heading button { border: 0; background: transparent; color: #7c3434; font-size: 21px; line-height: 1; }
+.trade-notification-players { display: flex; align-items: center; justify-content: center; flex: 1; gap: 8px; }
+.trade-notification .trade-collapse { padding: 0 5px; color: #192326; font-size: 27px; cursor: pointer; }
+.trade-notification.collapsed { padding-block: 5px; }
 .trade-summary { display: flex; gap: 5px; align-items: center; margin: 7px 0; font-size: 11px; }
 .trade-summary span { flex: 1; }
 .trade-summary b { color: #687982; }
@@ -311,6 +343,7 @@
 .trade-response-actions { display: flex; gap: 5px; }
 .trade-response-actions button, .trade-response-actions select { flex: 1; min-width: 0; padding: 6px; border: 1px solid #70a2b2; border-radius: 4px; background: #f0f5f2; }
 .trade-response-actions button.chosen { background: #69bb82; color: #113d29; }
+.trade-response-actions .trade-cancel { background: #c96669; color: white; }
 .trade-response-actions button:disabled { opacity: .45; }
 .trade-offers { max-height: 130px; overflow-y: auto; padding: 4px 8px; }
 .trade-offers .offer { padding: 4px 0; }
@@ -318,12 +351,12 @@
 .trade-offers .offer button, .trade-offers .offer select { font-size: 10px; padding: 3px; }
 @media (max-width: 800px) { .dock-actions { max-width: 55%; } .command-button { min-width: 53px; } }
 @media (max-width: 620px) {
-  .game-screen { display: flex; height: auto; }
+  .game-screen { --sidebar-width: 0px; display: flex; height: auto; }
   .game-sidebar { order: 3; }
   .game-dock { order: 2; min-height: 94px; }
   .dock-actions { max-width: 48%; }
   .hand-panel { order: initial; }
-  .trade-panel { position: fixed; bottom: 102px; }
+  .trade-panel { position: fixed; bottom: 102px; width: calc(100vw - 16px); }
   .development-options { display: none; }
 }
 .game-dock .hand-panel { order: 0; }

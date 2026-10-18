@@ -1,5 +1,5 @@
 import { Board as BoardModel, Player } from '@hex/rules';
-import { GAME_ART, PLAYER_PIECE_ASSETS, PORT_ASSETS, TERRAIN, TERRAIN_ATLAS } from './constants';
+import { GAME_ART, PLAYER_PIECE_ASSETS, PORT_ASSETS, TERRAIN, TERRAIN_ASSETS } from './constants';
 
 type VisiblePlayer = Omit<Player, 'hand' | 'development' | 'newDevelopment'> & {
   hand?: Player['hand']; resourceCount?: number; developmentCount?: number;
@@ -21,8 +21,8 @@ const SEA_RING_RADIUS = 3;
 const LAND_RADIUS = 2;
 const HEX_WIDTH = Math.sqrt(3);
 const HEX_HEIGHT = 2;
-const TILE_ART_INSET = .96;
-const PIECE_SIZE = { settlement: .56, city: .64, robber: .52, roadLength: .86, roadWidth: .22, port: .34 } as const;
+const TILE_BORDER = { outer: '#7b5928', gold: '#f3cc78', outerWidth: .07, goldWidth: .035 } as const;
+const PIECE_SIZE = { settlement: .56, city: .64, robber: .52, roadLength: .96, roadWidth: .28, port: .34 } as const;
 const point = (x: number, y: number) => `${x},${y}`;
 const hexPoints = (x: number, y: number) =>
   Array.from({ length: 6 }, (_, index) => {
@@ -43,6 +43,10 @@ const SEA_RING = (() => {
 const NUMBER_DOTS: Record<number, number> = {
   2: 1, 3: 2, 4: 3, 5: 4, 6: 5, 8: 5, 9: 4, 10: 3, 11: 2, 12: 1
 };
+const NUMBER_TOKEN = {
+  width: .62, height: .68, top: .02, numberY: .4,
+  numberSize: .42, dotsY: .57, dotRadius: .027, dotSpacing: .105
+} as const;
 
 export function Board({ board, players, legal, mode, selected, viewerId, onVertex, onEdge, onHex, onOwnedSettlement }: Props) {
   const buildingAt = (id: string) => players.find(player => player.settlements.includes(id) || player.cities.includes(id));
@@ -59,39 +63,41 @@ export function Board({ board, players, legal, mode, selected, viewerId, onVerte
       <pattern id="sea-lines" width=".42" height=".42" patternUnits="userSpaceOnUse">
         <path d="M .02 .2 Q .12 .12 .21 .2 T .4 .2" fill="none" stroke="#b7e4ee" strokeWidth=".013" opacity=".31"/>
       </pattern>
-      <filter id="tile-shadow" x="-30%" y="-30%" width="160%" height="160%">
-        <feDropShadow dx="0" dy=".045" stdDeviation=".04" floodColor="#073b5e" floodOpacity=".52"/>
-      </filter>
     </defs>
     {SEA_RING.map(cell => <g key={cell.id}>
       <polygon points={hexPoints(cell.x, cell.y)} fill="#0875ad" stroke="#3c9cba" strokeWidth=".035"/>
       <polygon points={hexPoints(cell.x, cell.y)} fill="url(#sea-lines)"/>
     </g>)}
-    {Object.values(board.hexes).map((hex, index) => {
-      const vertices = hex.vertices.map(id => board.vertices[id]!);
-      const points = vertices.map(vertex => point(vertex.x, vertex.y)).join(' ');
-      const artPoints = vertices.map(vertex => point(
-        hex.x + (vertex.x - hex.x) * TILE_ART_INSET,
-        hex.y + (vertex.y - hex.y) * TILE_ART_INSET
-      )).join(' ');
+    {Object.values(board.hexes).map(hex => {
+      const asset = TERRAIN_ASSETS[hex.terrain];
+      return asset
+        ? <image key={hex.id} href={asset} x={hex.x - HEX_WIDTH / 2} y={hex.y - HEX_HEIGHT / 2}
+            width={HEX_WIDTH} height={HEX_HEIGHT} preserveAspectRatio="none" pointerEvents="none"/>
+        : <polygon key={hex.id} points={hexPoints(hex.x, hex.y)} fill={TERRAIN[hex.terrain].color}/>;
+    })}
+    {Object.values(board.hexes).map(hex => <g key={`border:${hex.id}`} pointerEvents="none">
+      <polygon points={hexPoints(hex.x, hex.y)} fill="none" stroke={TILE_BORDER.outer}
+        strokeWidth={TILE_BORDER.outerWidth} strokeLinejoin="round"/>
+      <polygon points={hexPoints(hex.x, hex.y)} fill="none" stroke={TILE_BORDER.gold}
+        strokeWidth={TILE_BORDER.goldWidth} strokeLinejoin="round"/>
+    </g>)}
+    {Object.values(board.hexes).map(hex => {
       const clickable = mode === 'robber' && board.robber !== hex.id;
-      const atlasCenter = TERRAIN_ATLAS.centers[hex.terrain as keyof typeof TERRAIN_ATLAS.centers];
-      const atlasScale = HEX_WIDTH / TERRAIN_ATLAS.tileWidth;
       const hot = hex.number === 6 || hex.number === 8;
+      const dotCount = NUMBER_DOTS[hex.number ?? 0] ?? 0;
       return <g key={hex.id} data-hex-id={hex.id}>
-        <defs><clipPath id={`tile-clip-${index}`}><polygon points={artPoints}/></clipPath></defs>
-        <polygon points={points} fill={TERRAIN[hex.terrain].color} filter="url(#tile-shadow)"/>
-        {atlasCenter && <image href={TERRAIN_ATLAS.image} pointerEvents="none"
-          x={hex.x - atlasCenter[0] * atlasScale} y={hex.y - atlasCenter[1] * atlasScale}
-          width={TERRAIN_ATLAS.sourceSize * atlasScale} height={TERRAIN_ATLAS.sourceSize * atlasScale}
-          clipPath={`url(#tile-clip-${index})`}/>}
-        {hex.number && <g className="number-token" pointerEvents="none">
-          <rect x={hex.x - .34} y={hex.y} width=".68" height=".76" rx=".055"
+        {hex.number && <g className="number-token" pointerEvents="none"
+          shapeRendering="geometricPrecision" textRendering="optimizeLegibility">
+          <rect x={hex.x - NUMBER_TOKEN.width / 2} y={hex.y + NUMBER_TOKEN.top}
+            width={NUMBER_TOKEN.width} height={NUMBER_TOKEN.height} rx=".055"
             fill="#fffdf2" stroke="#6f6246" strokeWidth=".018"/>
-          <text x={hex.x} y={hex.y + .4} textAnchor="middle" fontSize=".28" fontWeight="900"
+          <text x={hex.x} y={hex.y + NUMBER_TOKEN.numberY} textAnchor="middle"
+            fontSize={NUMBER_TOKEN.numberSize} fontWeight="900"
             fill={hot ? '#c8192c' : '#173c26'}>{hex.number}</text>
-          <text x={hex.x} y={hex.y + .56} textAnchor="middle" fontSize=".075"
-            fill={hot ? '#c8192c' : '#173c26'}>{'•'.repeat(NUMBER_DOTS[hex.number] ?? 0)}</text>
+          {Array.from({ length: dotCount }, (_, index) => <circle key={index}
+            cx={hex.x + (index - (dotCount - 1) / 2) * NUMBER_TOKEN.dotSpacing}
+            cy={hex.y + NUMBER_TOKEN.dotsY} r={NUMBER_TOKEN.dotRadius}
+            fill={hot ? '#c8192c' : '#173c26'}/>)}
         </g>}
         {board.robber === hex.id && <image className="board-robber" pointerEvents="none" href={GAME_ART.robber}
           x={hex.x + .13} y={hex.y - .6} width={PIECE_SIZE.robber} height={PIECE_SIZE.robber}/>}
@@ -108,12 +114,13 @@ export function Board({ board, players, legal, mode, selected, viewerId, onVerte
       const midpoint = { x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 };
       const angle = Math.atan2(end.y - start.y, end.x - start.x) * 180 / Math.PI - 90;
       return <g key={edge.id} data-edge-id={edge.id} data-owner-id={owner?.id}>
-        {owner && <image className="board-piece" pointerEvents="none"
-            href={pieceArt(owner).road}
-            x={midpoint.x - PIECE_SIZE.roadWidth / 2}
-            y={midpoint.y - PIECE_SIZE.roadLength / 2}
+        {owner && <g className="board-road" data-road-piece={edge.id} pointerEvents="none"
+          transform={`translate(${midpoint.x} ${midpoint.y}) rotate(${angle})`}>
+          <image href={pieceArt(owner).road}
+            x={-PIECE_SIZE.roadWidth / 2} y={-PIECE_SIZE.roadLength / 2}
             width={PIECE_SIZE.roadWidth} height={PIECE_SIZE.roadLength}
-            transform={`rotate(${angle} ${midpoint.x} ${midpoint.y})`}/>}
+            preserveAspectRatio="none"/>
+        </g>}
         {isLegal && <circle className={`placement-marker ${isSelected ? 'placement-marker-selected' : ''}`}
           data-legal-placement="road" cx={midpoint.x} cy={midpoint.y} r=".23"
           onClick={() => onEdge(edge.id)}/>}
