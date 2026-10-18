@@ -1,16 +1,18 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Client, Room } from '@colyseus/sdk';
 import {
-  Action, createBoard, GAME_RULES, GameState, Hand, MAPS, RESOURCES, Resource,
+  Action, COST, createBoard, GAME_RULES, GameState, Hand, MAPS, RESOURCES, Resource,
   emptyHand, sumHand
 } from '@hex/rules';
 import { Board } from './Board';
 import { BUILD_ASSETS, BUILD_COST_LABELS, COPY, RESOURCE_ASSETS, RESOURCE_LABELS, SERVER_URL } from './constants';
 import './style.css';
+import './reference-game.css';
 
 interface Seat { id: string; name: string; color: string; connected: boolean; ready: boolean }
 type VisibleGame = Omit<GameState, 'players' | 'deck'> & {
+  developmentRemaining: number;
   players: (GameState['players'][number] & { resourceCount?: number; developmentCount?: number })[];
   legal: { settlements: string[]; roads: string[]; cities: string[] };
 };
@@ -27,6 +29,18 @@ const MENU_BOARD = createBoard(MENU_PREVIEW.mapId, MENU_PREVIEW.seed);
 const client = new Client(SERVER_URL);
 const queryRoom = () => new URLSearchParams(location.search).get('room');
 const inviteUrl = (id: string) => `${location.origin}?room=${id}`;
+const CAMERA = { minZoom: .65, maxZoom: 2.5, zoomStep: 1.18, dragThreshold: 5 } as const;
+const FLIGHT = { durationMs: 1050, staggerMs: 110, maxCardsPerEvent: 8 } as const;
+interface ResourceMotion {
+  toPlayer: string; resource?: Resource; count: number; sourceHex?: string; sourcePlayer?: string;
+}
+interface FlyingCard {
+  id: number; resource?: Resource; x: number; y: number; dx: number; dy: number; delay: number;
+}
+interface PendingPlacement {
+  kind: 'settlement' | 'road' | 'city' | 'robber'; id: string; x: number; y: number;
+}
+const center = (rect: DOMRect) => ({ x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 });
 
 function HandEditor({ value, onChange }: { value: Hand; onChange: (value: Hand) => void }) {
   return <div className="hand-editor">{RESOURCES.map(resource => <label key={resource}>
@@ -73,6 +87,13 @@ function App() {
   const [chosenSeed, setChosenSeed] = useState('');
   const [tradeOpen, setTradeOpen] = useState(false);
   const [tableInfoOpen, setTableInfoOpen] = useState(false);
+  const [pending, setPending] = useState<PendingPlacement | null>(null);
+  const [camera, setCamera] = useState({ x: 0, y: 0, zoom: 1 });
+  const [flights, setFlights] = useState<FlyingCard[]>([]);
+  const viewerIdRef = useRef('');
+  const nextFlightId = useRef(0);
+  const drag = useRef<{ x: number; y: number; panX: number; panY: number; moved: boolean } | null>(null);
+  const suppressBoardClick = useRef(false);
   const game = snapshot?.game;
   const self = game?.players.find(player => player.id === snapshot?.viewerId);
   const isTurn = game?.players[game.turn]?.id === snapshot?.viewerId;
@@ -108,8 +129,37 @@ function App() {
       joined.onMessage('identity', (data: { token: string; roomId: string }) =>
         localStorage.setItem(STORAGE.token(data.roomId), data.token));
       joined.onMessage('snapshot', (data: Snapshot) => {
+        viewerIdRef.current = data.viewerId;
         setSnapshot(data);
         setChosenSeed(String(data.seed));
+      });
+      joined.onMessage('resourceMotion', (motions: ResourceMotion[]) => {
+        requestAnimationFrame(() => {
+          const created: FlyingCard[] = [];
+          for (const motion of motions) {
+            const source = motion.sourceHex
+              ? document.querySelector(`[data-hex-id="${motion.sourceHex}"]`)
+              : motion.sourcePlayer
+                ? document.querySelector(`[data-player-hand="${motion.sourcePlayer}"]`)
+                : document.querySelector('[data-bank]');
+            const destination = motion.toPlayer === viewerIdRef.current && motion.resource
+              ? document.querySelector(`[data-self-resource="${motion.resource}"]`)
+              : document.querySelector(`[data-player-hand="${motion.toPlayer}"]`);
+            if (!source || !destination) continue;
+            const from = center(source.getBoundingClientRect());
+            const to = center(destination.getBoundingClientRect());
+            for (let index = 0; index < Math.min(motion.count, FLIGHT.maxCardsPerEvent); index++) {
+              created.push({ id: nextFlightId.current++, resource: motion.resource,
+                x: from.x, y: from.y, dx: to.x - from.x, dy: to.y - from.y,
+                delay: index * FLIGHT.staggerMs });
+            }
+          }
+          if (!created.length) return;
+          setFlights(current => [...current, ...created]);
+          const ids = new Set(created.map(card => card.id));
+          window.setTimeout(() => setFlights(current => current.filter(card => !ids.has(card.id))),
+            FLIGHT.durationMs + FLIGHT.staggerMs * FLIGHT.maxCardsPerEvent);
+        });
       });
       joined.onMessage('error', (data: { message: string }) => setError(data.message));
       joined.onLeave(() => {
@@ -129,17 +179,65 @@ function App() {
     else setMode(null);
   }, [game?.phase, game?.setupStep]);
 
-  const boardClick = (kind: BuildMode, id: string) => {
+  useEffect(() => setPending(null), [game?.phase, game?.setupStep, game?.turn]);
+
+  const selectPlacement = (kind: PendingPlacement['kind'], id: string) => {
+    if (suppressBoardClick.current) return;
+    const attribute = kind === 'road' ? 'data-edge-id' : kind === 'robber' ? 'data-hex-id' : 'data-vertex-id';
+    const element = document.querySelector(`[${attribute}="${id}"]`);
+    const rect = element?.getBoundingClientRect();
+    if (!rect) return;
+    const spot = center(rect);
+    setPending({ kind, id, x: spot.x, y: spot.y });
+  };
+  const confirmPlacement = () => {
+    if (!pending || !game) return;
+    const { kind, id } = pending;
     if (kind === 'settlement') act({ type: 'placeSettlement', vertex: id });
     if (kind === 'road') act({ type: 'placeRoad', edge: id });
     if (kind === 'city') act({ type: 'upgradeCity', vertex: id });
-    if (kind === 'robber' && game) {
+    if (kind === 'robber') {
       const candidates = opponents.filter(player =>
         (player.resourceCount ?? 0) > 0 && game.board.hexes[id]!.vertices.some(vertex =>
           player.settlements.includes(vertex) || player.cities.includes(vertex)));
       const chosen = candidates.find(player => player.id === victim) ?? candidates[0];
       act({ type: 'moveRobber', hex: id, victim: chosen?.id });
     }
+    setPending(null);
+  };
+  const changeZoom = (factor: number) => setCamera(current => ({
+    ...current, zoom: Math.max(CAMERA.minZoom, Math.min(CAMERA.maxZoom, current.zoom * factor))
+  }));
+  const pointerDown = (event: ReactPointerEvent<HTMLElement>) => {
+    if (event.button !== 0) return;
+    drag.current = { x: event.clientX, y: event.clientY,
+      panX: camera.x, panY: camera.y, moved: false };
+  };
+  const pointerMove = (event: ReactPointerEvent<HTMLElement>) => {
+    if (!drag.current) return;
+    const distance = Math.hypot(event.clientX - drag.current.x, event.clientY - drag.current.y);
+    if (distance > CAMERA.dragThreshold && !drag.current.moved) {
+      drag.current.moved = true;
+      event.currentTarget.setPointerCapture(event.pointerId);
+    }
+    if (drag.current.moved) {
+      setPending(null);
+      setCamera(current => ({ ...current,
+        x: drag.current!.panX + event.clientX - drag.current!.x,
+        y: drag.current!.panY + event.clientY - drag.current!.y }));
+    }
+  };
+  const pointerUp = (event: ReactPointerEvent<HTMLElement>) => {
+    if (drag.current?.moved) {
+      suppressBoardClick.current = true;
+      requestAnimationFrame(() => { suppressBoardClick.current = false; });
+    }
+    drag.current = null;
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
+  };
+  const startTradeFromCard = (resource: Resource) => {
+    setGive(current => ({ ...current, [resource]: Math.max(1, current[resource]) }));
+    setTradeOpen(true);
   };
 
   if (!room || !snapshot) return <main className="menu-screen">
@@ -242,6 +340,16 @@ function App() {
     </main>;
   }
 
+  const placementCost = pending && pending.kind !== 'robber' && !game.phase.startsWith('setup')
+    ? COST[pending.kind] : null;
+  const missingResources = placementCost
+    ? RESOURCES.filter(resource => (self?.hand?.[resource] ?? 0) < placementCost[resource]) : [];
+  const pendingAllowed = pending?.kind === 'robber'
+    ? game.phase === 'robber' && isTurn
+    : pending?.kind === 'settlement' ? game.legal.settlements.includes(pending.id)
+      : pending?.kind === 'road' ? game.legal.roads.includes(pending.id)
+        : pending?.kind === 'city' ? game.legal.cities.includes(pending.id) : false;
+
   return <main className="game-screen">
     <header className="hud-top">
       <button className="hud-menu" aria-label="Table menu" onClick={() => setTableInfoOpen(value => !value)}>☰</button>
@@ -253,19 +361,48 @@ function App() {
         : `${game.players[game.turn]?.name}'s turn`}</strong></div>
       <div className="hud-dice">{game.dice ? <><span>⚄</span> {game.dice[0]} + {game.dice[1]} = {game.dice[0] + game.dice[1]}</> : COPY[game.phase]}</div>
     </header>
-    <section className="board-stage">
-      <div className="stage-watermark">✦</div>
+    <section className="board-stage" onPointerDown={pointerDown} onPointerMove={pointerMove}
+      onPointerUp={pointerUp} onPointerCancel={pointerUp}
+      onWheel={event => { event.preventDefault(); changeZoom(event.deltaY < 0 ? CAMERA.zoomStep : 1 / CAMERA.zoomStep); }}>
+      <button className="stage-menu-button" aria-label="Table menu"
+        onPointerDown={event => event.stopPropagation()}
+        onClick={() => setTableInfoOpen(value => !value)}>⚙</button>
       {paused && <div className="pause-banner">Game paused while a player is disconnected. {isHost && 'Choose their seat to allow a replacement.'}</div>}
-      <Board board={game.board} players={game.players} legal={game.legal} mode={mode}
-        onVertex={id => boardClick(mode, id)} onEdge={id => boardClick('road', id)}
-        onHex={id => boardClick('robber', id)}/>
+      <div className="board-camera" style={{ '--pan-x': `${camera.x}px`,
+        '--pan-y': `${camera.y}px`, '--zoom': camera.zoom } as CSSProperties}>
+        <Board board={game.board} players={game.players} legal={game.legal} mode={mode}
+          selected={pending} viewerId={snapshot.viewerId}
+          onVertex={id => selectPlacement(mode === 'city' ? 'city' : 'settlement', id)}
+          onEdge={id => selectPlacement('road', id)}
+          onHex={id => selectPlacement('robber', id)}
+          onOwnedSettlement={id => selectPlacement('city', id)}/>
+      </div>
+      <div className="board-zoom" onPointerDown={event => event.stopPropagation()}>
+        <button aria-label="Zoom in" onClick={() => changeZoom(CAMERA.zoomStep)}>+</button>
+        <button aria-label="Zoom out" onClick={() => changeZoom(1 / CAMERA.zoomStep)}>−</button>
+        <button aria-label="Reset board view" onClick={() => setCamera({ x: 0, y: 0, zoom: 1 })}>⌖</button>
+      </div>
+      {game.dice && <div className="dice-display" aria-label="Dice result">
+        <span>{game.dice[0]}</span><span>{game.dice[1]}</span>
+      </div>}
       <div className="board-footer"><span>{game.lastEvent}</span><span>FIRST TO {game.targetScore} POINTS</span></div>
     </section>
     <aside className="game-sidebar">
+      <div className="event-scroll"><strong>Game log</strong><p>{game.lastEvent}</p>
+        <small>Room {snapshot.roomId}</small></div>
+      <div className="bank-panel" data-bank>
+        <span className="bank-icon">♜</span>
+        {RESOURCES.map(resource => <div className="bank-card" key={resource}>
+          <img src={RESOURCE_ASSETS[resource]} alt={RESOURCE_LABELS[resource]}/>
+          <strong>{game.bank[resource]}</strong>
+        </div>)}
+        <div className="bank-card"><img src="/card_development.svg" alt="Development cards"/>
+          <strong>{game.developmentRemaining}</strong></div>
+      </div>
       <div className="rail-header"><span className="section-kicker">THE TABLE</span><strong>{game.players.length} PLAYERS</strong></div>
       <div className="player-list">{game.players.map(player => <div
         className={`player-line ${player.id === game.players[game.turn]?.id ? 'current' : ''}`}
-        key={player.id}>
+        key={player.id} data-player-hand={player.id}>
         <span className="player-avatar" style={{ '--player-color': player.color } as React.CSSProperties}>{player.name[0]?.toUpperCase()}</span>
         <span className="player-name"><strong>{player.name}{player.id === snapshot.viewerId && ' (you)'}</strong><small>{!player.connected ? 'Offline' : player.id === game.players[game.turn]?.id ? 'Taking a turn' : 'At the table'}</small></span>
         <span className="player-stat"><strong>{player.victoryPoints}</strong><small>VP</small></span>
@@ -275,11 +412,13 @@ function App() {
           {snapshot.replacementSeat === player.id ? 'Seat open' : 'Replace'}
         </button>}
       </div>)}</div>
-      <div className="event-scroll"><span className="section-kicker">LATEST EVENT</span><p>{game.lastEvent}</p></div>
       <div className="hand-panel"><div className="hand-heading"><span>YOUR HAND</span><strong>{self?.hand ? sumHand(self.hand) : 0} CARDS</strong></div>
-        <div className="resource-grid">{RESOURCES.map(resource => <div className="resource" key={resource}
-          title={RESOURCE_LABELS[resource]}><img src={RESOURCE_ASSETS[resource]} alt={RESOURCE_LABELS[resource]}/>
-          <strong>{self?.hand?.[resource] ?? 0}</strong></div>)}</div>
+        <div className="resource-grid">{RESOURCES.map(resource => <button className="resource" key={resource}
+          data-self-resource={resource} disabled={!self?.hand?.[resource]}
+          title={`Offer ${RESOURCE_LABELS[resource]} in a trade`}
+          onClick={() => startTradeFromCard(resource)}>
+          <img src={RESOURCE_ASSETS[resource]} alt={RESOURCE_LABELS[resource]}/>
+          <strong>{self?.hand?.[resource] ?? 0}</strong></button>)}</div>
         <div className="development-count">Development cards <strong>{self?.development.length ?? 0}</strong></div>
       </div>
     </aside>
@@ -326,6 +465,32 @@ function App() {
         </>}
       </div>
     </section>
+    {pending && <div className="placement-menu" role="dialog" aria-label={`Place ${pending.kind}`}
+      style={{ left: Math.max(155, Math.min(window.innerWidth - 155, pending.x)),
+        top: Math.max(165, Math.min(window.innerHeight - 95, pending.y - 12)) }}>
+      {placementCost && <div className="placement-cost">
+        {RESOURCES.filter(resource => placementCost[resource] > 0).map(resource => <div key={resource}
+          className={(self?.hand?.[resource] ?? 0) < placementCost[resource] ? 'missing' : ''}>
+          <img src={RESOURCE_ASSETS[resource]} alt={RESOURCE_LABELS[resource]}/>
+          <strong>{placementCost[resource]}</strong>
+        </div>)}
+      </div>}
+      <div className="placement-choice">
+        <button className="placement-confirm" disabled={!pendingAllowed}
+          aria-label={`Confirm ${pending.kind}`} onClick={confirmPlacement}>
+          {pending.kind === 'robber' ? <span>♟</span>
+            : <img src={BUILD_ASSETS[pending.kind]} alt=""/>}
+        </button>
+        <div><strong>{pending.kind === 'city' ? 'Upgrade to city'
+          : pending.kind === 'robber' ? 'Move robber' : `Place ${pending.kind}`}</strong>
+          <small>{missingResources.length
+            ? `Need ${missingResources.map(resource => RESOURCE_LABELS[resource]).join(', ')}`
+            : pendingAllowed ? 'Click the piece to confirm'
+              : 'Not available this turn'}</small></div>
+        <button className="placement-cancel" aria-label="Cancel selection"
+          onClick={() => setPending(null)}>×</button>
+      </div>
+    </div>}
     {tableInfoOpen && <div className="table-menu" role="dialog" aria-label="Table menu">
       <button className="close-dialog" aria-label="Close table menu" onClick={() => setTableInfoOpen(false)}>×</button>
       <span className="section-kicker">TABLE MENU</span><h2>{snapshot.maps.find(map => map.id === game.mapId)?.name}</h2>
@@ -377,6 +542,11 @@ function App() {
       <ResourceSelect value={devResource} onChange={setDevResource}/>
       <ResourceSelect value={devResourceTwo} onChange={setDevResourceTwo}/>
     </div>}
+    {flights.map(card => <div className="resource-flight" key={card.id}
+      style={{ left: card.x, top: card.y, '--flight-x': `${card.dx}px`,
+        '--flight-y': `${card.dy}px`, animationDelay: `${card.delay}ms` } as CSSProperties}>
+      <img src={card.resource ? RESOURCE_ASSETS[card.resource] : '/card_rescardback.svg'} alt=""/>
+    </div>)}
   </main>;
 }
 

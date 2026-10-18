@@ -5,6 +5,7 @@ import { createGame, applyAction, legalRoadEdges, legalSettlementVertices } from
 const endpoint = process.env.SERVER_URL ?? 'ws://127.0.0.1:2567';
 const api = new Client(endpoint);
 const rooms = [];
+const resourceMotions = [];
 function waitFor(room, predicate) {
   return new Promise((resolve, reject) => {
     const timeout = setTimeout(() => reject(new Error('Timed out waiting for room snapshot')), 5000);
@@ -15,6 +16,7 @@ function waitFor(room, predicate) {
 }
 async function hello(room) {
   room.onMessage('identity', () => {});
+  room.onMessage('resourceMotion', motions => resourceMotions.push(...motions));
   room.onMessage('error', data => console.error('Room error:', data.message));
   const next = waitFor(room, data => Boolean(data.viewerId));
   room.send('command', { type: 'hello' });
@@ -60,6 +62,7 @@ try {
     byId.get(actorId).send('command', { type: 'action', action });
     await next;
   }
+  assert.ok(resourceMotions.some(motion => motion.sourceHex), 'setup resource cards should travel from producing hexes');
   const disconnected = waitFor(first, data => data.game?.players.some(p => p.id === c.viewerId && !p.connected));
   await third.leave();
   rooms.splice(rooms.indexOf(third), 1);

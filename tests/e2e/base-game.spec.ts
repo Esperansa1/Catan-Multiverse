@@ -36,18 +36,42 @@ test('three players join a private room and complete initial placement', async (
       const page = pages[playerIndex]!;
       await expect(page.locator('.hud-turn strong')).toHaveText(`${names[playerIndex]}'s turn`);
       await expect(page.locator('.action-panel h3')).toHaveText('Place a settlement');
-      await expect(page.locator('svg.board g.clickable').first()).toBeVisible();
-      await page.locator('svg.board g.clickable').first().click();
+      await expect(page.locator('[data-legal-placement="settlement"]').first()).toBeVisible();
+      await page.locator('[data-legal-placement="settlement"]').first().click();
+      await expect(page.getByRole('dialog', { name: 'Place settlement' })).toBeVisible();
+      await expect(page.locator('.action-panel h3')).toHaveText('Place a settlement');
+      await page.getByRole('button', { name: 'Confirm settlement' }).click();
       await expect(page.locator('.action-panel h3')).toHaveText('Place a road');
-      await page.locator('svg.board g.clickable').first().click();
+      await page.locator('[data-legal-placement="road"]').first().click();
+      await expect(page.getByRole('dialog', { name: 'Place road' })).toBeVisible();
+      await page.getByRole('button', { name: 'Confirm road' }).click();
     }
     await expect(pages[0]!.getByRole('button', { name: /Roll dice/ })).toBeEnabled();
+    const ownColor = await pages[0]!.locator('.player-line').first().locator('.player-avatar')
+      .evaluate(element => getComputedStyle(element).getPropertyValue('--player-color').trim());
+    await pages[0]!.locator(`svg.board g[data-vertex-id]:has(path[fill="${ownColor}"])`).first().click();
+    await expect(pages[0]!.getByRole('dialog', { name: 'Place city' })).toContainText('Upgrade to city');
+    await expect(pages[0]!.locator('.placement-cost .missing')).not.toHaveCount(0);
+    await pages[0]!.getByRole('button', { name: 'Cancel selection' }).click();
     await pages[0]!.screenshot({ path: 'test-results/game-table.png', fullPage: true });
     await pages[0]!.getByRole('button', { name: /Roll dice/ }).click();
     await expect(pages[0]!.locator('.hud-dice')).toContainText(/\d \+ \d = \d+/);
     if (await pages[0]!.locator('.action-panel h3').textContent() === 'Move the robber') {
-      await pages[0]!.locator('svg.board g.clickable').first().click();
+      await pages[0]!.locator('[data-legal-placement="robber"]').first().click();
+      await pages[0]!.getByRole('button', { name: 'Confirm robber' }).click();
     }
+    const board = pages[0]!.locator('svg.board');
+    const boardStage = pages[0]!.locator('.board-stage');
+    const beforePan = await pages[0]!.locator('.board-camera').evaluate(element => getComputedStyle(element).transform);
+    const stageBounds = await boardStage.boundingBox();
+    await pages[0]!.mouse.move(stageBounds!.x + 60, stageBounds!.y + 100);
+    await pages[0]!.mouse.down();
+    await pages[0]!.mouse.move(stageBounds!.x + 100, stageBounds!.y + 115);
+    await pages[0]!.mouse.up();
+    await expect.poll(() => pages[0]!.locator('.board-camera').evaluate(element => getComputedStyle(element).transform)).not.toBe(beforePan);
+    const beforeZoom = await board.boundingBox();
+    await pages[0]!.getByRole('button', { name: 'Zoom in' }).click();
+    await expect.poll(async () => (await board.boundingBox())!.width).toBeGreaterThan(beforeZoom!.width);
     await expect(pages[0]!.getByRole('button', { name: 'Trade' })).toBeVisible();
     await pages[0]!.getByRole('button', { name: 'Trade' }).click();
     await expect(pages[0]!.getByRole('dialog', { name: 'Trade' })).toBeVisible();

@@ -6,6 +6,7 @@ export function playerView(s: GameState, viewerId: string) {
   return {
     ...s,
     deck: undefined,
+    developmentRemaining: s.deck.length,
     moduleState: Object.fromEntries(configuredModules(s.expansions, s.scenarioId).map(module => [module.id, module.projectState(s, viewerId)])),
     players: s.players.map(p => p.id === viewerId ? { ...p } : {
       ...p, hand: undefined, development: undefined, newDevelopment: undefined,

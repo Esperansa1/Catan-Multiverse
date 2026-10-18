@@ -13,6 +13,8 @@ Open `http://localhost:5173`. The client connects to the Colyseus server on port
 
 Games live only in memory. A server restart ends all rooms. When a player disconnects, the game pauses. They can reconnect using the private token in their browser storage, or the host can open that seat for an invited replacement. An empty room is removed after the configured timeout.
 
+On the game table, drag the board to pan, use the mouse wheel or the zoom buttons to change scale, and use the target button to reset the view. Select a highlighted corner, edge, or hex, then confirm the piece in the popover. Select one of your settlements to see the city upgrade and its resource cost. Select a resource card in your hand to start a trade offer with that card already entered. Terrain tiles in `assets/` are original generated illustrations.
+
 ## Project layout
 
 - `packages/rules`: board geometry, state machine, base rules, visibility projection, and expansion module contract.

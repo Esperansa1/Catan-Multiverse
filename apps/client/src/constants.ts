@@ -1,4 +1,4 @@
-import { COST, Hand, RESOURCES } from '@hex/rules';
+import { COST, Hand, RESOURCES, Terrain } from '@hex/rules';
 
 export const COPY = {
   title: 'Hex Harbor', subtitle: 'An island of possibilities',
@@ -11,6 +11,11 @@ export const SERVER_URL = import.meta.env.VITE_SERVER_URL || `${location.protoco
 export const RESOURCE_LABELS = { brick: 'Brick', lumber: 'Lumber', wool: 'Wool', grain: 'Grain', ore: 'Ore' } as const;
 export const RESOURCE_ASSETS = { brick: '/card_brick.svg', lumber: '/card_lumber.svg', wool: '/card_sheep.svg', grain: '/card_grain.svg', ore: '/card_ore.svg' } as const;
 export const BUILD_ASSETS = { road: '/road_gold.svg', settlement: '/settlement_gold.svg', city: '/city_gold.svg' } as const;
+export const TERRAIN_ASSETS: Record<Terrain, string | null> = {
+  brick: '/terrain_brick.png', lumber: '/terrain_lumber.png', wool: '/terrain_wool.png',
+  grain: '/terrain_grain.png', ore: '/terrain_ore.png', desert: '/terrain_desert.png',
+  sea: null, gold: null
+};
 export const costLabel = (cost: Hand) => RESOURCES.filter(r => cost[r]).map(r => `${cost[r] > 1 ? `${cost[r]} ` : ''}${RESOURCE_LABELS[r].toLowerCase()}`).join(' · ');
 export const BUILD_COST_LABELS = { road: costLabel(COST.road), settlement: costLabel(COST.settlement), city: costLabel(COST.city) };
 export const TERRAIN = {

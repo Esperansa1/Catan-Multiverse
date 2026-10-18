@@ -5,6 +5,64 @@ import { COLORS, SERVER } from './config.js';
 
 interface Seat { id: string; token: string; name: string; color: string; connected: boolean; ready: boolean }
 type Incoming = { type: string; [key: string]: unknown };
+interface ResourceMotion {
+  toPlayer: string;
+  resource?: Resource;
+  count: number;
+  sourceHex?: string;
+  sourcePlayer?: string;
+}
+
+function resourceMotions(before: GameState, after: GameState, action: Action, actorId: string): ResourceMotion[] {
+  const remaining = new Map(after.players.map(player => {
+    const previous = before.players.find(candidate => candidate.id === player.id)!;
+    return [player.id, Object.fromEntries(RESOURCES.map(resource =>
+      [resource, Math.max(0, player.hand[resource] - previous.hand[resource])])) as Record<Resource, number>] as const;
+  }));
+  const motions: ResourceMotion[] = [];
+  const add = (toPlayer: string, resource: Resource, requested: number, sourceHex?: string) => {
+    const budget = remaining.get(toPlayer);
+    if (!budget) return;
+    const count = Math.min(requested, budget[resource]);
+    if (count <= 0) return;
+    budget[resource] -= count;
+    motions.push({ toPlayer, resource, count, sourceHex });
+  };
+  if (action.type === 'roll' || action.type === 'placeSettlement') {
+    const hexes = action.type === 'roll'
+      ? Object.values(after.board.hexes).filter(hex =>
+        hex.number === action.dice[0] + action.dice[1] && hex.id !== after.board.robber)
+      : after.board.vertices[action.vertex]?.hexes.map(id => after.board.hexes[id]!) ?? [];
+    for (const hex of hexes) {
+      if (!RESOURCES.includes(hex.terrain as Resource)) continue;
+      const resource = hex.terrain as Resource;
+      for (const vertex of action.type === 'placeSettlement' ? [action.vertex] : hex.vertices) {
+        const player = after.players.find(candidate =>
+          candidate.settlements.includes(vertex) || candidate.cities.includes(vertex));
+        if (!player) continue;
+        add(player.id, resource, player.cities.includes(vertex) ? 2 : 1, hex.id);
+      }
+    }
+  }
+  if (action.type === 'moveRobber' && action.victim) {
+    const resource = RESOURCES.find(candidate => remaining.get(actorId)?.[candidate]);
+    if (resource) {
+      remaining.get(actorId)![resource]--;
+      motions.push({ toPlayer: actorId, sourcePlayer: action.victim, count: 1 });
+    }
+  }
+  const acceptedOffer = action.type === 'acceptTrade'
+    ? before.offers.find(offer => offer.id === action.offerId) : undefined;
+  for (const [playerId, budget] of remaining) for (const resource of RESOURCES) {
+    if (budget[resource] > 0) motions.push({ toPlayer: playerId,
+      resource: acceptedOffer ? undefined : resource,
+      count: budget[resource],
+      sourcePlayer: acceptedOffer
+        ? playerId === acceptedOffer.from ? acceptedOffer.to : acceptedOffer.from
+        : undefined });
+  }
+  return motions;
+}
 
 export class GameRoom extends Room {
   maxClients = SERVER.maxPlayers + SERVER.reconnectAllowance;
@@ -115,8 +173,13 @@ export class GameRoom extends Room {
             action.stolen = cards[randomInt(cards.length)]!;
           } else action.stolen = undefined;
         }
-        const next = applyAction(this.game, id, action);
+        const previous = this.game;
+        const next = applyAction(previous, id, action);
+        const motions = resourceMotions(previous, next, action, id);
         this.game = next;
+        this.publish();
+        if (motions.length) for (const peer of this.clients) peer.send('resourceMotion', motions);
+        return;
       } else throw new Error('Command unavailable');
       this.publish();
     } catch (error) {
