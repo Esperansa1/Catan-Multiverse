@@ -13,7 +13,9 @@ Open `http://localhost:5173`. The client connects to the Colyseus server on port
 
 Games live only in memory. A server restart ends all rooms. When a player disconnects, the game pauses. They can reconnect using the private token in their browser storage, or the host can open that seat for an invited replacement. An empty room is removed after the configured timeout.
 
-On the game table, drag the board to pan, use the mouse wheel or the zoom buttons to change scale, and use the target button to reset the view. Select a highlighted corner, edge, or hex, then confirm the piece in the popover. Select one of your settlements to see the city upgrade and its resource cost. Select a resource card in your hand to start a trade offer with that card already entered. Terrain tiles in `assets/` are original generated illustrations.
+On the game table, drag the board to pan, use the mouse wheel or the zoom buttons to change scale, and use the target button to reset the view. Select a highlighted corner, edge, or hex, then confirm the piece with the icon above it; press Escape to dismiss. Select one of your settlements to see the city upgrade and its resource cost. Select a resource card in your hand to start a trade offer with that card already entered. Terrain tiles in `assets/` are original generated illustrations.
+
+The supplied HAR is kept in `references/colonist.io.har` and is ignored by Git. Run `node scripts/extract-har-assets.mjs` to reproduce the 102 assets in `assets/colonist/`. The client uses the extracted cards, piece icons, robber, dice, and player counters. These third-party assets keep this project private until publication rights are resolved.
 
 ## Project layout
 

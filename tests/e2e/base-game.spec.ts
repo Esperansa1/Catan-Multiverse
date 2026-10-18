@@ -39,6 +39,7 @@ test('three players join a private room and complete initial placement', async (
       await expect(page.locator('[data-legal-placement="settlement"]').first()).toBeVisible();
       await page.locator('[data-legal-placement="settlement"]').first().click();
       await expect(page.getByRole('dialog', { name: 'Place settlement' })).toBeVisible();
+      await expect(page.locator('.placement-choice')).toHaveText('');
       await expect(page.locator('.action-panel h3')).toHaveText('Place a settlement');
       await page.getByRole('button', { name: 'Confirm settlement' }).click();
       await expect(page.locator('.action-panel h3')).toHaveText('Place a road');
@@ -47,12 +48,20 @@ test('three players join a private room and complete initial placement', async (
       await page.getByRole('button', { name: 'Confirm road' }).click();
     }
     await expect(pages[0]!.getByRole('button', { name: /Roll dice/ })).toBeEnabled();
-    const ownColor = await pages[0]!.locator('.player-line').first().locator('.player-avatar')
-      .evaluate(element => getComputedStyle(element).getPropertyValue('--player-color').trim());
-    await pages[0]!.locator(`svg.board g[data-vertex-id]:has(path[fill="${ownColor}"])`).first().click();
-    await expect(pages[0]!.getByRole('dialog', { name: 'Place city' })).toContainText('Upgrade to city');
+    await expect(pages[0]!.locator('svg.board image[href$="settlement_gold.svg"]')).not.toHaveCount(0);
+    const handCard = pages[0]!.locator('.resource-grid .resource img').first();
+    const cardRatio = await handCard.evaluate(element => {
+      const { width, height } = element.getBoundingClientRect();
+      return width / height;
+    });
+    expect(cardRatio).toBeCloseTo(292 / 406, 1);
+    const ownId = await pages[0]!.locator('.player-line').first().getAttribute('data-player-hand');
+    await pages[0]!.locator(`svg.board g[data-vertex-id][data-owner-id="${ownId}"]`).first().click();
+    await expect(pages[0]!.getByRole('dialog', { name: 'Place city' })).toBeVisible();
+    await expect(pages[0]!.locator('.placement-choice')).toHaveText('');
     await expect(pages[0]!.locator('.placement-cost .missing')).not.toHaveCount(0);
-    await pages[0]!.getByRole('button', { name: 'Cancel selection' }).click();
+    await pages[0]!.keyboard.press('Escape');
+    await expect(pages[0]!.getByRole('dialog', { name: 'Place city' })).toHaveCount(0);
     await pages[0]!.screenshot({ path: 'test-results/game-table.png', fullPage: true });
     await pages[0]!.getByRole('button', { name: /Roll dice/ }).click();
     await expect(pages[0]!.locator('.hud-dice')).toContainText(/\d \+ \d = \d+/);

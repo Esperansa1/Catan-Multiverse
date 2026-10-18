@@ -9,8 +9,30 @@ export const COPY = {
 } as const;
 export const SERVER_URL = import.meta.env.VITE_SERVER_URL || `${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.hostname}:2567`;
 export const RESOURCE_LABELS = { brick: 'Brick', lumber: 'Lumber', wool: 'Wool', grain: 'Grain', ore: 'Ore' } as const;
-export const RESOURCE_ASSETS = { brick: '/card_brick.svg', lumber: '/card_lumber.svg', wool: '/card_sheep.svg', grain: '/card_grain.svg', ore: '/card_ore.svg' } as const;
-export const BUILD_ASSETS = { road: '/road_gold.svg', settlement: '/settlement_gold.svg', city: '/city_gold.svg' } as const;
+const COLONIST_ASSET_ROOT = '/colonist';
+export const RESOURCE_ASSETS = {
+  brick: `${COLONIST_ASSET_ROOT}/card_brick.svg`,
+  lumber: `${COLONIST_ASSET_ROOT}/card_lumber.svg`,
+  wool: `${COLONIST_ASSET_ROOT}/card_wool.svg`,
+  grain: `${COLONIST_ASSET_ROOT}/card_grain.svg`,
+  ore: `${COLONIST_ASSET_ROOT}/card_ore.svg`
+} as const;
+export const BUILD_ASSETS = {
+  road: `${COLONIST_ASSET_ROOT}/road_gold.svg`,
+  settlement: `${COLONIST_ASSET_ROOT}/settlement_gold.svg`,
+  city: `${COLONIST_ASSET_ROOT}/city_gold.svg`
+} as const;
+export const GAME_ART = {
+  robber: `${COLONIST_ASSET_ROOT}/icon_robber.svg`,
+  developmentBack: `${COLONIST_ASSET_ROOT}/card_devcardback.svg`,
+  resourceBack: `${COLONIST_ASSET_ROOT}/card_rescardback.svg`,
+  bank: `${COLONIST_ASSET_ROOT}/bank.svg`,
+  trade: `${COLONIST_ASSET_ROOT}/icon_trade.svg`,
+  endTurn: `${COLONIST_ASSET_ROOT}/icon_pass_turn.svg`
+} as const;
+export const DICE_ASSETS = Object.fromEntries(
+  [1, 2, 3, 4, 5, 6].map(value => [value, `${COLONIST_ASSET_ROOT}/dice_${value}.svg`])
+) as Record<number, string>;
 export const TERRAIN_ASSETS: Record<Terrain, string | null> = {
   brick: '/terrain_brick.png', lumber: '/terrain_lumber.png', wool: '/terrain_wool.png',
   grain: '/terrain_grain.png', ore: '/terrain_ore.png', desert: '/terrain_desert.png',

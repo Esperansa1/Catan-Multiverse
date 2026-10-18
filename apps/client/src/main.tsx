@@ -6,7 +6,7 @@ import {
   emptyHand, sumHand
 } from '@hex/rules';
 import { Board } from './Board';
-import { BUILD_ASSETS, BUILD_COST_LABELS, COPY, RESOURCE_ASSETS, RESOURCE_LABELS, SERVER_URL } from './constants';
+import { BUILD_ASSETS, BUILD_COST_LABELS, COPY, DICE_ASSETS, GAME_ART, RESOURCE_ASSETS, RESOURCE_LABELS, SERVER_URL } from './constants';
 import './style.css';
 import './reference-game.css';
 
@@ -181,6 +181,15 @@ function App() {
 
   useEffect(() => setPending(null), [game?.phase, game?.setupStep, game?.turn]);
 
+  useEffect(() => {
+    if (!pending) return;
+    const dismiss = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setPending(null);
+    };
+    window.addEventListener('keydown', dismiss);
+    return () => window.removeEventListener('keydown', dismiss);
+  }, [pending]);
+
   const selectPlacement = (kind: PendingPlacement['kind'], id: string) => {
     if (suppressBoardClick.current) return;
     const attribute = kind === 'road' ? 'data-edge-id' : kind === 'robber' ? 'data-hex-id' : 'data-vertex-id';
@@ -344,6 +353,8 @@ function App() {
     ? COST[pending.kind] : null;
   const missingResources = placementCost
     ? RESOURCES.filter(resource => (self?.hand?.[resource] ?? 0) < placementCost[resource]) : [];
+  const placementMenuHalfWidth = placementCost
+    ? Math.max(35, RESOURCES.filter(resource => placementCost[resource] > 0).length * 23) : 35;
   const pendingAllowed = pending?.kind === 'robber'
     ? game.phase === 'robber' && isTurn
     : pending?.kind === 'settlement' ? game.legal.settlements.includes(pending.id)
@@ -383,7 +394,8 @@ function App() {
         <button aria-label="Reset board view" onClick={() => setCamera({ x: 0, y: 0, zoom: 1 })}>⌖</button>
       </div>
       {game.dice && <div className="dice-display" aria-label="Dice result">
-        <span>{game.dice[0]}</span><span>{game.dice[1]}</span>
+        <img src={DICE_ASSETS[game.dice[0]]} alt={`Die ${game.dice[0]}`}/>
+        <img src={DICE_ASSETS[game.dice[1]]} alt={`Die ${game.dice[1]}`}/>
       </div>}
       <div className="board-footer"><span>{game.lastEvent}</span><span>FIRST TO {game.targetScore} POINTS</span></div>
     </section>
@@ -391,12 +403,12 @@ function App() {
       <div className="event-scroll"><strong>Game log</strong><p>{game.lastEvent}</p>
         <small>Room {snapshot.roomId}</small></div>
       <div className="bank-panel" data-bank>
-        <span className="bank-icon">♜</span>
+        <img className="bank-icon" src={GAME_ART.bank} alt="Bank"/>
         {RESOURCES.map(resource => <div className="bank-card" key={resource}>
           <img src={RESOURCE_ASSETS[resource]} alt={RESOURCE_LABELS[resource]}/>
           <strong>{game.bank[resource]}</strong>
         </div>)}
-        <div className="bank-card"><img src="/card_development.svg" alt="Development cards"/>
+        <div className="bank-card"><img src={GAME_ART.developmentBack} alt="Development cards"/>
           <strong>{game.developmentRemaining}</strong></div>
       </div>
       <div className="rail-header"><span className="section-kicker">THE TABLE</span><strong>{game.players.length} PLAYERS</strong></div>
@@ -405,8 +417,11 @@ function App() {
         key={player.id} data-player-hand={player.id}>
         <span className="player-avatar" style={{ '--player-color': player.color } as React.CSSProperties}>{player.name[0]?.toUpperCase()}</span>
         <span className="player-name"><strong>{player.name}{player.id === snapshot.viewerId && ' (you)'}</strong><small>{!player.connected ? 'Offline' : player.id === game.players[game.turn]?.id ? 'Taking a turn' : 'At the table'}</small></span>
-        <span className="player-stat"><strong>{player.victoryPoints}</strong><small>VP</small></span>
-        <span className="player-stat"><strong>{player.id === snapshot.viewerId ? sumHand(player.hand!) : player.resourceCount}</strong><small>Cards</small></span>
+        <span className="player-stat" aria-label={`${player.victoryPoints} victory points`}>
+          <img src={GAME_ART.developmentBack} alt=""/><strong>{player.victoryPoints}</strong></span>
+        <span className="player-stat" aria-label={`${player.id === snapshot.viewerId ? sumHand(player.hand!) : player.resourceCount} resource cards`}>
+          <img src={GAME_ART.resourceBack} alt=""/>
+          <strong>{player.id === snapshot.viewerId ? sumHand(player.hand!) : player.resourceCount}</strong></span>
         {!player.connected && isHost && <button className="small-button" onClick={() =>
           send({ type: 'replaceSeat', playerId: player.id })}>
           {snapshot.replacementSeat === player.id ? 'Seat open' : 'Replace'}
@@ -450,7 +465,7 @@ function App() {
         </>}
         {game.phase === 'action' && isTurn && <>
           <button className={`command-button ${tradeOpen ? 'selected' : ''}`}
-            onClick={() => setTradeOpen(value => !value)}><span className="command-glyph">⇄</span><strong>Trade</strong></button>
+            onClick={() => setTradeOpen(value => !value)}><img src={GAME_ART.trade} alt=""/><strong>Trade</strong></button>
           {(['road', 'settlement', 'city'] as const).map(build => <button key={build}
             className={`command-button ${mode === build ? 'selected' : ''}`}
             disabled={!game.legal[build === 'road' ? 'roads' : build === 'city' ? 'cities' : 'settlements'].length}
@@ -459,15 +474,15 @@ function App() {
             <small>{BUILD_COST_LABELS[build]}</small>
           </button>)}
           <button className="command-button" onClick={() => act({ type: 'buyDevelopment' })}>
-            <img src="/card_development.svg" alt=""/><strong>Development</strong></button>
+            <img src={GAME_ART.developmentBack} alt=""/><strong>Development</strong></button>
           <button className="command-button command-primary" onClick={() => act({ type: 'endTurn' })}>
-            <span className="command-glyph">»</span><strong>End turn</strong></button>
+            <img src={GAME_ART.endTurn} alt=""/><strong>End turn</strong></button>
         </>}
       </div>
     </section>
     {pending && <div className="placement-menu" role="dialog" aria-label={`Place ${pending.kind}`}
-      style={{ left: Math.max(155, Math.min(window.innerWidth - 155, pending.x)),
-        top: Math.max(165, Math.min(window.innerHeight - 95, pending.y - 12)) }}>
+      style={{ left: Math.max(placementMenuHalfWidth, Math.min(window.innerWidth - placementMenuHalfWidth, pending.x)),
+        top: Math.max(placementCost ? 145 : 75, Math.min(window.innerHeight - 65, pending.y - 12)) }}>
       {placementCost && <div className="placement-cost">
         {RESOURCES.filter(resource => placementCost[resource] > 0).map(resource => <div key={resource}
           className={(self?.hand?.[resource] ?? 0) < placementCost[resource] ? 'missing' : ''}>
@@ -478,18 +493,10 @@ function App() {
       <div className="placement-choice">
         <button className="placement-confirm" disabled={!pendingAllowed}
           aria-label={`Confirm ${pending.kind}`} onClick={confirmPlacement}>
-          {pending.kind === 'robber' ? <span>♟</span>
-            : <img src={BUILD_ASSETS[pending.kind]} alt=""/>}
+          <img src={pending.kind === 'robber' ? GAME_ART.robber : BUILD_ASSETS[pending.kind]} alt=""/>
         </button>
-        <div><strong>{pending.kind === 'city' ? 'Upgrade to city'
-          : pending.kind === 'robber' ? 'Move robber' : `Place ${pending.kind}`}</strong>
-          <small>{missingResources.length
-            ? `Need ${missingResources.map(resource => RESOURCE_LABELS[resource]).join(', ')}`
-            : pendingAllowed ? 'Click the piece to confirm'
-              : 'Not available this turn'}</small></div>
-        <button className="placement-cancel" aria-label="Cancel selection"
-          onClick={() => setPending(null)}>×</button>
       </div>
+      {missingResources.length > 0 && <span className="sr-only">Need {missingResources.map(resource => RESOURCE_LABELS[resource]).join(', ')}</span>}
     </div>}
     {tableInfoOpen && <div className="table-menu" role="dialog" aria-label="Table menu">
       <button className="close-dialog" aria-label="Close table menu" onClick={() => setTableInfoOpen(false)}>×</button>
@@ -545,7 +552,7 @@ function App() {
     {flights.map(card => <div className="resource-flight" key={card.id}
       style={{ left: card.x, top: card.y, '--flight-x': `${card.dx}px`,
         '--flight-y': `${card.dy}px`, animationDelay: `${card.delay}ms` } as CSSProperties}>
-      <img src={card.resource ? RESOURCE_ASSETS[card.resource] : '/card_rescardback.svg'} alt=""/>
+      <img src={card.resource ? RESOURCE_ASSETS[card.resource] : GAME_ART.resourceBack} alt=""/>
     </div>)}
   </main>;
 }
