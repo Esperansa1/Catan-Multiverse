@@ -6,15 +6,22 @@ test('three players join a private room and complete initial placement', async (
   const names = ['Ada', 'Bea', 'Cam'];
   try {
     await pages[0]!.goto('/');
+    await expect(pages[0]!.getByRole('heading', { name: /HEX HARBOR/ })).toBeVisible();
+    await pages[0]!.screenshot({ path: 'test-results/main-menu.png', fullPage: true });
+    await pages[0]!.setViewportSize({ width: 390, height: 844 });
+    await pages[0]!.screenshot({ path: 'test-results/mobile-menu.png', fullPage: true });
+    await pages[0]!.setViewportSize({ width: 1280, height: 720 });
+    await pages[0]!.getByRole('button', { name: /Host a game/ }).click();
     await pages[0]!.getByLabel('Your name').fill(names[0]!);
     await pages[0]!.getByRole('button', { name: /Create a private table/ }).click();
-    await expect(pages[0]!.getByText('Gather your crew.')).toBeVisible();
+    await expect(pages[0]!.getByRole('heading', { name: /Gather around/ })).toBeVisible();
+    await pages[0]!.screenshot({ path: 'test-results/lobby.png', fullPage: true });
     const url = pages[0]!.url();
     for (let i = 1; i < pages.length; i++) {
       await pages[i]!.goto(url);
       await pages[i]!.getByLabel('Your name').fill(names[i]!);
       await pages[i]!.getByRole('button', { name: /Join a table/ }).click();
-      await expect(pages[i]!.getByText('Gather your crew.')).toBeVisible();
+      await expect(pages[i]!.getByRole('heading', { name: /Gather around/ })).toBeVisible();
     }
     await expect(pages[0]!.locator('.seat:not(.empty-seat)')).toHaveCount(3);
     for (const page of pages) await page.getByRole('button', { name: 'Ready to sail' }).click();
@@ -22,7 +29,7 @@ test('three players join a private room and complete initial placement', async (
     for (const page of pages) await expect(page.locator('svg.board')).toBeVisible();
     for (const playerIndex of [0, 1, 2, 2, 1, 0]) {
       const page = pages[playerIndex]!;
-      await expect(page.locator('.table-top h2')).toHaveText(`${names[playerIndex]}'s turn`);
+      await expect(page.locator('.hud-turn strong')).toHaveText(`${names[playerIndex]}'s turn`);
       await expect(page.locator('.action-panel h3')).toHaveText('Place a settlement');
       await expect(page.locator('svg.board g.clickable').first()).toBeVisible();
       await page.locator('svg.board g.clickable').first().click();
@@ -32,7 +39,7 @@ test('three players join a private room and complete initial placement', async (
     await expect(pages[0]!.getByRole('button', { name: /Roll dice/ })).toBeEnabled();
     await pages[0]!.screenshot({ path: 'test-results/game-table.png', fullPage: true });
     await pages[0]!.getByRole('button', { name: /Roll dice/ }).click();
-    await expect(pages[0]!.locator('.turn-badge')).toContainText(/\d \+ \d = \d+/);
+    await expect(pages[0]!.locator('.hud-dice')).toContainText(/\d \+ \d = \d+/);
     if (await pages[0]!.locator('.action-panel h3').textContent() === 'Move the robber') {
       await pages[0]!.locator('svg.board g.clickable').first().click();
     }
@@ -40,8 +47,9 @@ test('three players join a private room and complete initial placement', async (
     await pages[0]!.getByRole('button', { name: 'Trade' }).click();
     await expect(pages[0]!.getByRole('dialog', { name: 'Trade' })).toBeVisible();
     await pages[0]!.screenshot({ path: 'test-results/trade-table.png', fullPage: true });
-    await pages[0]!.getByRole('button', { name: 'Close trade' }).click();
     await pages[0]!.setViewportSize({ width: 390, height: 844 });
+    await pages[0]!.screenshot({ path: 'test-results/mobile-trade.png', fullPage: true });
+    await pages[0]!.getByRole('button', { name: 'Close trade' }).click();
     await pages[0]!.screenshot({ path: 'test-results/mobile-table.png', fullPage: true });
   } finally {
     await Promise.all(contexts.map(context => context.close()));

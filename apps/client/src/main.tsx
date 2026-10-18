@@ -1,34 +1,65 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Client, Room } from '@colyseus/sdk';
-import { Action, GAME_RULES, GameState, Hand, MAPS, RESOURCES, Resource, emptyHand, sumHand } from '@hex/rules';
+import {
+  Action, createBoard, GAME_RULES, GameState, Hand, MAPS, RESOURCES, Resource,
+  emptyHand, sumHand
+} from '@hex/rules';
 import { Board } from './Board';
-import { BUILD_COST_LABELS, COPY, RESOURCE_LABELS, SERVER_URL } from './constants';
+import { BUILD_ASSETS, BUILD_COST_LABELS, COPY, RESOURCE_ASSETS, RESOURCE_LABELS, SERVER_URL } from './constants';
 import './style.css';
-import './game.css';
 
 interface Seat { id: string; name: string; color: string; connected: boolean; ready: boolean }
 type VisibleGame = Omit<GameState, 'players' | 'deck'> & {
   players: (GameState['players'][number] & { resourceCount?: number; developmentCount?: number })[];
   legal: { settlements: string[]; roads: string[]; cities: string[] };
 };
-interface Snapshot { roomId: string; viewerId: string; hostId: string; seats: Seat[]; mapId: string; seed: number; maps: typeof MAPS; replacementSeat?: string; game?: VisibleGame }
+interface Snapshot {
+  roomId: string; viewerId: string; hostId: string; seats: Seat[];
+  mapId: string; seed: number; maps: typeof MAPS; replacementSeat?: string; game?: VisibleGame;
+}
+type BuildMode = 'settlement' | 'road' | 'city' | 'robber' | null;
+type MenuPanel = 'home' | 'host' | 'join' | 'rules';
+const STORAGE = { name: 'hex-harbor:name', token: (id: string) => `hex-harbor:${id}` };
+const MENU_PREVIEW = { mapId: 'beginner', seed: 1 } as const;
+const MENU_BOARD = createBoard(MENU_PREVIEW.mapId, MENU_PREVIEW.seed);
 const client = new Client(SERVER_URL);
-const tokenKey = (id: string) => `hex-harbor:${id}`;
 const queryRoom = () => new URLSearchParams(location.search).get('room');
+const inviteUrl = (id: string) => `${location.origin}?room=${id}`;
+
 function HandEditor({ value, onChange }: { value: Hand; onChange: (value: Hand) => void }) {
-  return <div className="hand-editor">{RESOURCES.map(r => <label key={r}>{RESOURCE_LABELS[r]}<input type="number" min="0" max={GAME_RULES.startingBankPerResource} value={value[r]} onChange={e => onChange({ ...value, [r]: Math.max(0, Number(e.target.value) || 0) })}/></label>)}</div>;
+  return <div className="hand-editor">{RESOURCES.map(resource => <label key={resource}>
+    <img src={RESOURCE_ASSETS[resource]} alt=""/><span>{RESOURCE_LABELS[resource]}</span>
+    <input aria-label={RESOURCE_LABELS[resource]} type="number" min="0" max={GAME_RULES.startingBankPerResource}
+      value={value[resource]} onChange={event => onChange({
+        ...value, [resource]: Math.max(0, Number(event.target.value) || 0)
+      })}/>
+  </label>)}</div>;
 }
+
 function ResourceSelect({ value, onChange }: { value: Resource; onChange: (value: Resource) => void }) {
-  return <select value={value} onChange={e => onChange(e.target.value as Resource)}>{RESOURCES.map(r => <option key={r} value={r}>{RESOURCE_LABELS[r]}</option>)}</select>;
+  return <select value={value} onChange={event => onChange(event.target.value as Resource)}>
+    {RESOURCES.map(resource => <option key={resource} value={resource}>{RESOURCE_LABELS[resource]}</option>)}
+  </select>;
 }
+
+function PreviewIsland({ className = '' }: { className?: string }) {
+  return <div className={`preview-island ${className}`} aria-hidden="true">
+    <div className="preview-ring"/>
+    <Board board={MENU_BOARD} players={[]} legal={{ settlements: [], roads: [], cities: [] }}
+      mode={null} onVertex={() => {}} onEdge={() => {}} onHex={() => {}}/>
+    <span className="preview-compass">✦<small>N</small></span>
+  </div>;
+}
+
 function App() {
   const [room, setRoom] = useState<Room>();
   const [snapshot, setSnapshot] = useState<Snapshot>();
-  const [name, setName] = useState(localStorage.getItem('hex-harbor:name') || '');
+  const [name, setName] = useState(localStorage.getItem(STORAGE.name) || '');
   const [roomCode, setRoomCode] = useState(queryRoom() || '');
+  const [menuPanel, setMenuPanel] = useState<MenuPanel>(queryRoom() ? 'join' : 'home');
   const [error, setError] = useState('');
-  const [mode, setMode] = useState<'settlement' | 'road' | 'city' | 'robber' | null>(null);
+  const [mode, setMode] = useState<BuildMode>(null);
   const [give, setGive] = useState<Hand>(emptyHand());
   const [receive, setReceive] = useState<Hand>(emptyHand());
   const [discard, setDiscard] = useState<Hand>(emptyHand());
@@ -42,36 +73,55 @@ function App() {
   const [tradeOpen, setTradeOpen] = useState(false);
   const [tableInfoOpen, setTableInfoOpen] = useState(false);
   const game = snapshot?.game;
-  const self = game?.players.find(p => p.id === snapshot?.viewerId);
+  const self = game?.players.find(player => player.id === snapshot?.viewerId);
   const isTurn = game?.players[game.turn]?.id === snapshot?.viewerId;
   const isHost = snapshot?.hostId === snapshot?.viewerId;
-  const paused = game?.players.some(p => !p.connected) ?? false;
+  const paused = game?.players.some(player => !player.connected) ?? false;
+  const opponents = game?.players.filter(player => player.id !== snapshot?.viewerId) ?? [];
+  const availableVictims = game && mode === 'robber'
+    ? opponents.filter(player => (player.resourceCount ?? 0) > 0) : [];
   const send = (command: object) => room?.send('command', command);
   const act = (action: Action | object) => send({ type: 'action', action });
   const rate = useMemo(() => {
     if (!game || !self) return GAME_RULES.defaultTradeRate;
-    const ports = [...self.settlements, ...self.cities].map(v => game.board.vertices[v]?.port);
-    return ports.includes(bankGive) ? GAME_RULES.resourcePortRate : ports.includes('any') ? GAME_RULES.genericPortRate : GAME_RULES.defaultTradeRate;
+    const ports = [...self.settlements, ...self.cities].map(vertex => game.board.vertices[vertex]?.port);
+    return ports.includes(bankGive) ? GAME_RULES.resourcePortRate
+      : ports.includes('any') ? GAME_RULES.genericPortRate : GAME_RULES.defaultTradeRate;
   }, [game, self, bankGive]);
 
   async function connect(create: boolean) {
     setError('');
     try {
       const cleanName = name.trim() || 'Player';
-      localStorage.setItem('hex-harbor:name', cleanName);
+      localStorage.setItem(STORAGE.name, cleanName);
       const id = roomCode.trim();
-      const joined = create ? await client.create('game', { name: cleanName }) : await client.joinById(id, { name: cleanName, token: localStorage.getItem(tokenKey(id)) });
+      const joined = create
+        ? await client.create('game', { name: cleanName })
+        : await client.joinById(id, { name: cleanName, token: localStorage.getItem(STORAGE.token(id)) });
       setRoom(joined);
       setRoomCode(joined.roomId);
       history.replaceState(null, '', `?room=${joined.roomId}`);
-      joined.onMessage('identity', (data: { token: string; roomId: string }) => localStorage.setItem(tokenKey(data.roomId), data.token));
-      joined.onMessage('snapshot', (data: Snapshot) => { setSnapshot(data); setChosenSeed(String(data.seed)); });
+      joined.onMessage('identity', (data: { token: string; roomId: string }) =>
+        localStorage.setItem(STORAGE.token(data.roomId), data.token));
+      joined.onMessage('snapshot', (data: Snapshot) => {
+        setSnapshot(data);
+        setChosenSeed(String(data.seed));
+      });
       joined.onMessage('error', (data: { message: string }) => setError(data.message));
-      joined.onLeave(() => { setRoom(undefined); setError('Connection lost. Rejoin using this room code.'); });
+      joined.onLeave(() => {
+        setRoom(undefined);
+        setError('Connection lost. Rejoin using this room code.');
+      });
       joined.send('command', { type: 'hello' });
-    } catch (e) { setError(e instanceof Error ? e.message : 'Could not join room'); }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not join room');
+    }
   }
-  useEffect(() => { if (queryRoom() && localStorage.getItem(tokenKey(queryRoom()!))) void connect(false); }, []);
+
+  useEffect(() => {
+    const id = queryRoom();
+    if (id && localStorage.getItem(STORAGE.token(id))) void connect(false);
+  }, []);
   useEffect(() => {
     if (game?.phase === 'setupSettlement') setMode('settlement');
     else if (game?.phase === 'setupRoad') setMode('road');
@@ -79,50 +129,242 @@ function App() {
     else setMode(null);
   }, [game?.phase, game?.setupStep]);
 
-  const boardClick = (kind: string, id: string) => {
+  const boardClick = (kind: BuildMode, id: string) => {
     if (kind === 'settlement') act({ type: 'placeSettlement', vertex: id });
     if (kind === 'road') act({ type: 'placeRoad', edge: id });
     if (kind === 'city') act({ type: 'upgradeCity', vertex: id });
     if (kind === 'robber' && game) {
-      const candidates = opponents.filter(p => (p.resourceCount ?? 0) > 0 && game.board.hexes[id]!.vertices.some(vertex => p.settlements.includes(vertex) || p.cities.includes(vertex)));
-      const chosen = candidates.find(p => p.id === victim) ?? candidates[0];
+      const candidates = opponents.filter(player =>
+        (player.resourceCount ?? 0) > 0 && game.board.hexes[id]!.vertices.some(vertex =>
+          player.settlements.includes(vertex) || player.cities.includes(vertex)));
+      const chosen = candidates.find(player => player.id === victim) ?? candidates[0];
       act({ type: 'moveRobber', hex: id, victim: chosen?.id });
     }
   };
-  const opponents = game?.players.filter(p => p.id !== snapshot?.viewerId) ?? [];
-  const availableVictims = game && mode === 'robber' ? opponents.filter(p => (p.resourceCount ?? 0) > 0) : [];
 
-  return <div className="app-shell">
-    <header className="masthead"><div className="brand-mark">✦</div><div><div className="eyebrow">THE TABLE IS SET</div><h1>{COPY.title}</h1></div><div className="masthead-right">{snapshot ? <><span className="room-label">ROOM CODE</span><button className="code" onClick={() => navigator.clipboard.writeText(`${location.origin}?room=${snapshot.roomId}`)} title="Copy invite link">{snapshot.roomId} ↗</button></> : <span>PRIVATE MULTIPLAYER</span>}</div></header>
-    {!room || !snapshot ? <main className="welcome"><div className="welcome-copy"><span className="eyebrow">GATHER · TRADE · BUILD</span><h2>Every island begins<br/>with a few good people.</h2><p>Settle a new shore with friends. Create a private table, share its link, and let the dice decide the rest.</p></div><div className="welcome-panel"><label>Your name<input value={name} onChange={e => setName(e.target.value)} maxLength={24} placeholder="How should we call you?"/></label><button className="primary" onClick={() => void connect(true)}>{COPY.create}<span>→</span></button><div className="divider">OR JOIN A FRIEND</div><label>Room code<input value={roomCode} onChange={e => setRoomCode(e.target.value)} placeholder="Paste a code or use an invite link"/></label><button className="secondary" disabled={!roomCode.trim()} onClick={() => void connect(false)}>{COPY.join}<span>→</span></button>{error && <p className="error" role="alert">{error}</p>}</div></main> : !game ? <main className="lobby"><div className="lobby-heading"><span className="eyebrow">PRIVATE TABLE · {snapshot.seats.length}/{GAME_RULES.maxPlayers} PLAYERS</span><h2>Gather your crew.</h2><p>Share the invite link, choose a map, then ready up to begin.</p></div><div className="lobby-grid"><section className="panel"><h3>Players</h3>{snapshot.seats.map(seat => <div className="seat" key={seat.id}><span className="seat-avatar" style={{ background: seat.color }}>{seat.name[0]?.toUpperCase()}</span><span>{seat.name}{seat.id === snapshot.hostId && <small> HOST</small>}</span><strong>{seat.connected ? seat.ready ? 'READY' : 'WAITING' : 'OFFLINE'}</strong>{isHost && !seat.connected && <button className="tiny-button" onClick={() => send({ type: 'removeSeat', playerId: seat.id })}>Remove</button>}</div>)}{Array.from({ length: GAME_RULES.maxPlayers - snapshot.seats.length }, (_, i) => <div className="seat empty-seat" key={i}>Open seat <span>Invite a friend</span></div>)}<button className="secondary full" onClick={() => navigator.clipboard.writeText(`${location.origin}?room=${snapshot.roomId}`)}>Copy invite link ↗</button></section><section className="panel"><h3>Island setup</h3><p className="muted">The host chooses the board before everyone readies up.</p><label>Map<select disabled={!isHost} value={snapshot.mapId} onChange={e => send({ type: 'configure', mapId: e.target.value, seed: snapshot.seed })}>{snapshot.maps.map(map => <option key={map.id} value={map.id}>{map.name}</option>)}</select></label><p className="map-note">{snapshot.maps.find(m => m.id === snapshot.mapId)?.description}</p><label>Map seed<input disabled={!isHost || snapshot.mapId !== 'random'} type="number" min="1" value={chosenSeed} onChange={e => setChosenSeed(e.target.value)} onBlur={() => send({ type: 'configure', mapId: snapshot.mapId, seed: Number(chosenSeed) })}/></label><button className="primary full" onClick={() => isHost && snapshot.seats.every(s => s.ready) ? send({ type: 'start' }) : send({ type: 'ready', value: !snapshot.seats.find(s => s.id === snapshot.viewerId)?.ready })}>{isHost && snapshot.seats.length >= GAME_RULES.minPlayers && snapshot.seats.every(s => s.ready) ? 'Start game →' : snapshot.seats.find(s => s.id === snapshot.viewerId)?.ready ? 'Cancel ready' : COPY.ready}</button><p className="fine-print">Three or four players are needed to begin.</p></section></div>{error && <p className="error" role="alert">{error}</p>}</main> : <main className="game-layout">
-  <section className="table-area">
-    <div className="game-tools" aria-label="Table controls">
-      <button title="Room and map" onClick={() => setTableInfoOpen(value => !value)}>☰</button>
-      <button title="Game rules" onClick={() => setTableInfoOpen(value => !value)}>?</button>
-    </div>
-    {tableInfoOpen && <div className="table-info"><strong>{snapshot.maps.find(m => m.id === game.mapId)?.name}</strong><span>First to {game.targetScore} points</span><button onClick={() => navigator.clipboard.writeText(`${location.origin}?room=${snapshot.roomId}`)}>Copy invite link ↗</button><button onClick={() => setTableInfoOpen(false)}>Close</button></div>}
-    <div className="table-top"><div><span className="eyebrow">{snapshot.maps.find(m => m.id === game.mapId)?.name.toUpperCase()}</span><h2>{game.phase === 'finished' ? `${game.players.find(p => p.id === game.winner)?.name} wins the island` : `${game.players[game.turn]?.name}'s turn`}</h2></div><div className="turn-badge">{game.dice ? `${game.dice[0]} + ${game.dice[1]} = ${game.dice[0]+game.dice[1]}` : COPY[game.phase]}</div></div>
-    {paused && <div className="pause-banner">Game paused while a player is disconnected. {isHost && 'Select their seat to allow a replacement.'}</div>}
-    <Board board={game.board} players={game.players} legal={game.legal} mode={mode} onVertex={id => boardClick(mode || '', id)} onEdge={id => boardClick('road', id)} onHex={id => boardClick('robber', id)}/>
-    <div className="board-message">{game.lastEvent}</div>
-  </section>
-  <aside className="sidebar">
-    <section className="table-feed"><div className="feed-heading">Table <span>● LIVE</span></div><div className="feed-message">{game.lastEvent}</div><div className="feed-help">Private room · {snapshot.roomId}</div></section>
-    <section className="player-list" aria-label="Players">{game.players.map(p => <div className={`player-line ${p.id === game.players[game.turn]?.id ? 'current' : ''} ${p.id === snapshot.viewerId ? 'self' : ''}`} key={p.id}><span className="player-avatar" style={{ borderColor: p.color, color: p.color }}>♟</span><div className="player-name"><strong>{p.name}{p.id === snapshot.viewerId && ' (you)'}</strong><small>{!p.connected ? 'Offline' : p.id === game.players[game.turn]?.id ? 'Playing now' : 'At the table'}</small></div><span className="player-stat"><strong>{p.victoryPoints}</strong><small>VP</small></span><span className="player-stat"><strong>{p.id === snapshot.viewerId ? sumHand(p.hand!) : p.resourceCount}</strong><small>Cards</small></span>{!p.connected && isHost && <button className="tiny-button" onClick={() => send({ type: 'replaceSeat', playerId: p.id })}>{snapshot.replacementSeat === p.id ? 'Seat open' : 'Replace'}</button>}</div>)}</section>
-    <section className="hand-panel"><div className="hand-title">Your hand <span>{self?.hand ? sumHand(self.hand) : 0} cards</span></div><div className="resource-grid">{RESOURCES.map(r => <div className={`resource ${r}`} key={r} title={RESOURCE_LABELS[r]}><strong>{self?.hand?.[r] ?? 0}</strong><span>{RESOURCE_LABELS[r]}</span></div>)}</div><div className="development-row"><span>Development</span><strong>{self?.development.length ?? 0}</strong></div></section>
-  </aside>
-  <section className="game-dock">
-    <div className="action-panel"><span className="dock-phase">YOUR MOVE</span><h3>{COPY[game.phase]}</h3>{game.phase.startsWith('setup') && <p>Choose a highlighted {game.phase === 'setupRoad' ? 'edge' : 'corner'} on the board.</p>}{game.phase === 'robber' && isTurn && <div className="robber-controls"><span>Choose a player, then a hex</span><select value={victim} onChange={e => setVictim(e.target.value)}><option value="">No player</option>{availableVictims.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></div>}{game.phase === 'discard' && game.discards[snapshot.viewerId] && <div className="discard-controls"><span>Return {game.discards[snapshot.viewerId]} cards</span><HandEditor value={discard} onChange={setDiscard}/><button disabled={sumHand(discard) !== game.discards[snapshot.viewerId]} onClick={() => { act({ type: 'discard', cards: discard }); setDiscard(emptyHand()); }}>Discard cards</button></div>}{error && <p className="error" role="alert">{error}</p>}</div>
-    <div className="dock-actions">{game.offers.some(offer => offer.to === snapshot.viewerId) && <button className="dock-button offer-alert" onClick={() => setTradeOpen(true)}><span className="dock-icon">✉</span><span>Offer received</span></button>}
-      {game.phase === 'roll' && isTurn && <><button className="dock-button primary-dock" disabled={paused} onClick={() => act({ type: 'roll' })}>⚄ <span>Roll dice</span></button>{game.freeRoads > 0 && <button className={`dock-button ${mode === 'road' ? 'selected' : ''}`} onClick={() => setMode(mode === 'road' ? null : 'road')}>Road <small>{game.freeRoads} free</small></button>}</>}
-      {game.phase === 'action' && isTurn && <><button className={`dock-button ${tradeOpen ? 'selected' : ''}`} onClick={() => setTradeOpen(value => !value)}><span className="dock-icon">⇄</span><span>Trade</span></button><button className={`dock-button ${mode === 'road' ? 'selected' : ''}`} onClick={() => setMode(mode === 'road' ? null : 'road')} disabled={!game.legal.roads.length}><img src="/road_gold.svg" alt=""/><span>Road</span><small>{BUILD_COST_LABELS.road}</small></button><button className={`dock-button ${mode === 'settlement' ? 'selected' : ''}`} onClick={() => setMode(mode === 'settlement' ? null : 'settlement')} disabled={!game.legal.settlements.length}><img src="/settlement_gold.svg" alt=""/><span>Settlement</span><small>{BUILD_COST_LABELS.settlement}</small></button><button className={`dock-button ${mode === 'city' ? 'selected' : ''}`} onClick={() => setMode(mode === 'city' ? null : 'city')} disabled={!game.legal.cities.length}><img src="/city_gold.svg" alt=""/><span>City</span><small>{BUILD_COST_LABELS.city}</small></button><button className="dock-button" onClick={() => act({ type: 'buyDevelopment' })}><img src="/card_development.svg" alt=""/><span>Development</span></button><button className="dock-button primary-dock" onClick={() => act({ type: 'endTurn' })}><span className="dock-icon">»</span><span>End turn</span></button></>}
-      {game.phase === 'finished' && <div className="finished-message">Game complete</div>}
-    </div>
-  </section>
-  {game.phase === 'action' && tradeOpen && <div className="trade-overlay" role="dialog" aria-label="Trade"><div className="trade-window"><div className="trade-header"><h3>Trade</h3><button onClick={() => setTradeOpen(false)} aria-label="Close trade">×</button></div><div className="trade-content"><section><h4>Trade with the bank</h4><div className="trade-row"><ResourceSelect value={bankGive} onChange={setBankGive}/><span>{rate} for 1</span><ResourceSelect value={bankReceive} onChange={setBankReceive}/></div><button className="trade-submit" disabled={!isTurn} onClick={() => act({ type: 'bankTrade', give: bankGive, receive: bankReceive, rate })}>Trade with bank</button></section><section><h4>Offer to a player</h4><select value={target} onChange={e => setTarget(e.target.value)}><option value="">Choose a player</option>{opponents.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select><label>You give</label><HandEditor value={give} onChange={setGive}/><label>You receive</label><HandEditor value={receive} onChange={setReceive}/><button className="trade-submit" disabled={!target || !isTurn} onClick={() => act({ type: 'offerTrade', to: target, give, receive })}>Send offer</button></section></div>{game.offers.length > 0 && <div className="trade-offers"><h4>Open offers</h4>{game.offers.map(offer => <div className="offer" key={offer.id}><strong>{game.players.find(p => p.id === offer.from)?.name} offers</strong><p>{RESOURCES.filter(r => offer.give[r]).map(r => `${offer.give[r]} ${r}`).join(', ')} for {RESOURCES.filter(r => offer.receive[r]).map(r => `${offer.receive[r]} ${r}`).join(', ')}</p>{offer.to === snapshot.viewerId && <button onClick={() => act({ type: 'acceptTrade', offerId: offer.id })}>Accept</button>}<button onClick={() => act({ type: 'cancelTrade', offerId: offer.id })}>Dismiss</button></div>)}</div>}</div></div>}
-  {!!self?.development.length && <div className="development-tray"><span>Play a development card</span>{self.development.map((card, i) => <button key={`${card}-${i}`} disabled={!isTurn || !['roll','action'].includes(game.phase) || card === 'victoryPoint' || self.development.filter(d => d === card).length <= self.newDevelopment.filter(d => d === card).length || game.playedDevelopmentThisTurn} onClick={() => act({ type: 'playDevelopment', card, resource: devResource, resources: [devResource, devResourceTwo] })}>{card.replace(/([A-Z])/g, ' $1')}</button>)}<ResourceSelect value={devResource} onChange={setDevResource}/><ResourceSelect value={devResourceTwo} onChange={setDevResourceTwo}/></div>}
-</main>}
-    <footer className="site-footer"><span>HEX HARBOR · PRIVATE PROTOTYPE</span><span>Inspired by the tabletop game designed by Klaus Teuber</span></footer>
-  </div>;
+  if (!room || !snapshot) return <main className="menu-screen">
+    <div className="menu-sky"/><div className="menu-horizon"/>
+    <header className="menu-topline"><span className="edition">THE PRIVATE TABLETOP PROTOTYPE</span><span>3–4 PLAYERS · LIVE MULTIPLAYER</span></header>
+    <PreviewIsland className="menu-art"/>
+    <section className="menu-content">
+      <div className="game-emblem">✦</div>
+      <div className="menu-kicker">AN ISLAND AWAITS</div>
+      <h1>HEX <em>HARBOR</em></h1>
+      <p className="menu-description">Gather your crew. Claim the coast. Build your way to victory.</p>
+      {menuPanel === 'home' ? <nav className="main-menu" aria-label="Main menu">
+        <button className="menu-choice featured" onClick={() => setMenuPanel('host')}>
+          <span className="choice-icon">⚑</span><span><strong>Host a game</strong><small>Create a private table</small></span><b>›</b>
+        </button>
+        <button className="menu-choice" onClick={() => setMenuPanel('join')}>
+          <span className="choice-icon">⌘</span><span><strong>Join a game</strong><small>Enter an invite code</small></span><b>›</b>
+        </button>
+        <button className="menu-choice" onClick={() => setMenuPanel('rules')}>
+          <span className="choice-icon">◇</span><span><strong>How to play</strong><small>Learn the basics</small></span><b>›</b>
+        </button>
+      </nav> : <section className="menu-subpanel">
+        <button className="back-button" onClick={() => { setMenuPanel('home'); setError(''); }}>← Main menu</button>
+        {menuPanel === 'rules' ? <>
+          <h2>Make the island yours.</h2>
+          <p>Place two settlements and roads, then take turns rolling, trading, and building. The first player to {GAME_RULES.targetScore} victory points wins.</p>
+          <a className="rule-link" href="https://www.catan.com/sites/default/files/2021-06/catan_base_rules_2020_200707.pdf" target="_blank" rel="noreferrer">Read the full rules ↗</a>
+        </> : <>
+          <h2>{menuPanel === 'host' ? 'Host a game' : 'Join a game'}</h2>
+          <label>Your name<input value={name} onChange={event => setName(event.target.value)}
+            maxLength={24} placeholder="Captain's name" autoFocus/></label>
+          {menuPanel === 'join' && <label>Room code<input value={roomCode}
+            onChange={event => setRoomCode(event.target.value)}
+            placeholder="Paste an invite code"/></label>}
+          <button className="menu-confirm" disabled={menuPanel === 'join' && !roomCode.trim()}
+            onClick={() => void connect(menuPanel === 'host')}>
+            {menuPanel === 'host' ? COPY.create : COPY.join}<span>→</span>
+          </button>
+        </>}
+        {error && <p className="error" role="alert">{error}</p>}
+      </section>}
+    </section>
+    <div className="menu-footer"><span>HEX HARBOR · PRIVATE PROTOTYPE</span><span>INSPIRED BY THE TABLETOP GAME DESIGNED BY KLAUS TEUBER</span></div>
+  </main>;
+
+  if (!game) {
+    const currentSeat = snapshot.seats.find(seat => seat.id === snapshot.viewerId);
+    const everyoneReady = snapshot.seats.every(seat => seat.ready);
+    const canStart = isHost && snapshot.seats.length >= GAME_RULES.minPlayers && everyoneReady;
+    return <main className="lobby-screen">
+      <header className="lobby-top"><div className="lobby-brand"><span>✦</span> HEX HARBOR</div><div className="lobby-room">PRIVATE ROOM <button onClick={() => navigator.clipboard.writeText(inviteUrl(snapshot.roomId))}>{snapshot.roomId} ↗</button></div></header>
+      <div className="lobby-main">
+        <section className="lobby-intro">
+          <span className="section-kicker">BEFORE THE FIRST ROLL</span>
+          <h1>Gather around<br/>the table.</h1>
+          <p>Invite your crew, choose an island, and ready up. The host begins when everyone is set.</p>
+          <PreviewIsland className="lobby-art"/>
+        </section>
+        <section className="lobby-controls">
+          <div className="lobby-heading"><span className="section-kicker">01 / CREW</span><h2>Players <small>{snapshot.seats.length}/{GAME_RULES.maxPlayers}</small></h2></div>
+          <div className="seat-list">{snapshot.seats.map(seat => <div className="seat" key={seat.id}>
+            <span className="seat-avatar" style={{ background: seat.color }}>{seat.name[0]?.toUpperCase()}</span>
+            <span className="seat-name">{seat.name}<small>{seat.id === snapshot.hostId ? 'HOST' : 'PLAYER'}</small></span>
+            <strong className={seat.ready ? 'ready' : ''}>{!seat.connected ? 'OFFLINE' : seat.ready ? 'READY' : 'WAITING'}</strong>
+            {isHost && !seat.connected && <button className="small-button" onClick={() => send({ type: 'removeSeat', playerId: seat.id })}>Remove</button>}
+          </div>)}
+          {Array.from({ length: GAME_RULES.maxPlayers - snapshot.seats.length }, (_, index) =>
+            <div className="seat empty-seat" key={index}><span className="empty-avatar">+</span><span className="seat-name">Open seat<small>WAITING FOR PLAYER</small></span></div>)}</div>
+          <button className="invite-button" onClick={() => navigator.clipboard.writeText(inviteUrl(snapshot.roomId))}>Copy invite link <span>↗</span></button>
+          <div className="lobby-heading map-heading"><span className="section-kicker">02 / ISLAND</span><h2>Choose your map</h2></div>
+          <div className="map-picker">{snapshot.maps.map(map => <button key={map.id} disabled={!isHost}
+            className={snapshot.mapId === map.id ? 'active' : ''}
+            onClick={() => send({ type: 'configure', mapId: map.id, seed: snapshot.seed })}>
+            <span className="map-medallion">⬡</span><span><strong>{map.name}</strong><small>{map.description}</small></span>
+          </button>)}</div>
+          {snapshot.mapId === 'random' && <label className="seed-label">Map seed<input disabled={!isHost}
+            type="number" min="1" value={chosenSeed} onChange={event => setChosenSeed(event.target.value)}
+            onBlur={() => send({ type: 'configure', mapId: snapshot.mapId, seed: Number(chosenSeed) })}/></label>}
+          <button className="lobby-start" onClick={() => canStart ? send({ type: 'start' })
+            : send({ type: 'ready', value: !currentSeat?.ready })}>
+            {canStart ? 'Start game' : currentSeat?.ready ? 'Cancel ready' : COPY.ready}<span>→</span>
+          </button>
+          <p className="lobby-hint">{GAME_RULES.minPlayers}–{GAME_RULES.maxPlayers} players needed to begin.</p>
+          {error && <p className="error" role="alert">{error}</p>}
+        </section>
+      </div>
+    </main>;
+  }
+
+  return <main className="game-screen">
+    <header className="hud-top">
+      <button className="hud-menu" aria-label="Table menu" onClick={() => setTableInfoOpen(value => !value)}>☰</button>
+      <div className="hud-brand">✦ <span>HEX HARBOR</span></div>
+      <div className="hud-divider"/>
+      <div className="hud-location"><small>PLAYING ON</small><strong>{snapshot.maps.find(map => map.id === game.mapId)?.name}</strong></div>
+      <div className="hud-turn"><small>THE CURRENT TURN</small><strong>{game.phase === 'finished'
+        ? `${game.players.find(player => player.id === game.winner)?.name} wins`
+        : `${game.players[game.turn]?.name}'s turn`}</strong></div>
+      <div className="hud-dice">{game.dice ? <><span>⚄</span> {game.dice[0]} + {game.dice[1]} = {game.dice[0] + game.dice[1]}</> : COPY[game.phase]}</div>
+    </header>
+    <section className="board-stage">
+      <div className="stage-watermark">✦</div>
+      {paused && <div className="pause-banner">Game paused while a player is disconnected. {isHost && 'Choose their seat to allow a replacement.'}</div>}
+      <Board board={game.board} players={game.players} legal={game.legal} mode={mode}
+        onVertex={id => boardClick(mode, id)} onEdge={id => boardClick('road', id)}
+        onHex={id => boardClick('robber', id)}/>
+      <div className="board-footer"><span>{game.lastEvent}</span><span>FIRST TO {game.targetScore} POINTS</span></div>
+    </section>
+    <aside className="game-sidebar">
+      <div className="rail-header"><span className="section-kicker">THE TABLE</span><strong>{game.players.length} PLAYERS</strong></div>
+      <div className="player-list">{game.players.map(player => <div
+        className={`player-line ${player.id === game.players[game.turn]?.id ? 'current' : ''}`}
+        key={player.id}>
+        <span className="player-avatar" style={{ '--player-color': player.color } as React.CSSProperties}>{player.name[0]?.toUpperCase()}</span>
+        <span className="player-name"><strong>{player.name}{player.id === snapshot.viewerId && ' (you)'}</strong><small>{!player.connected ? 'Offline' : player.id === game.players[game.turn]?.id ? 'Taking a turn' : 'At the table'}</small></span>
+        <span className="player-stat"><strong>{player.victoryPoints}</strong><small>VP</small></span>
+        <span className="player-stat"><strong>{player.id === snapshot.viewerId ? sumHand(player.hand!) : player.resourceCount}</strong><small>Cards</small></span>
+        {!player.connected && isHost && <button className="small-button" onClick={() =>
+          send({ type: 'replaceSeat', playerId: player.id })}>
+          {snapshot.replacementSeat === player.id ? 'Seat open' : 'Replace'}
+        </button>}
+      </div>)}</div>
+      <div className="event-scroll"><span className="section-kicker">LATEST EVENT</span><p>{game.lastEvent}</p></div>
+      <div className="hand-panel"><div className="hand-heading"><span>YOUR HAND</span><strong>{self?.hand ? sumHand(self.hand) : 0} CARDS</strong></div>
+        <div className="resource-grid">{RESOURCES.map(resource => <div className="resource" key={resource}
+          title={RESOURCE_LABELS[resource]}><img src={RESOURCE_ASSETS[resource]} alt={RESOURCE_LABELS[resource]}/>
+          <strong>{self?.hand?.[resource] ?? 0}</strong></div>)}</div>
+        <div className="development-count">Development cards <strong>{self?.development.length ?? 0}</strong></div>
+      </div>
+    </aside>
+    <section className="game-dock">
+      <div className="action-panel"><span className="section-kicker">YOUR MOVE</span><h3>{COPY[game.phase]}</h3>
+        {game.phase.startsWith('setup') && <p>Choose a highlighted {game.phase === 'setupRoad' ? 'edge' : 'corner'} on the island.</p>}
+        {game.phase === 'robber' && isTurn && <div className="robber-controls"><label>Rob a player
+          <select value={victim} onChange={event => setVictim(event.target.value)}>
+            <option value="">No player</option>{availableVictims.map(player =>
+              <option key={player.id} value={player.id}>{player.name}</option>)}</select>
+        </label><p>Then choose another hex.</p></div>}
+        {game.phase === 'discard' && game.discards[snapshot.viewerId] && <div className="discard-controls">
+          <p>Return {game.discards[snapshot.viewerId]} cards.</p>
+          <HandEditor value={discard} onChange={setDiscard}/>
+          <button disabled={sumHand(discard) !== game.discards[snapshot.viewerId]}
+            onClick={() => { act({ type: 'discard', cards: discard }); setDiscard(emptyHand()); }}>Discard cards</button>
+        </div>}
+        {error && <p className="error" role="alert">{error}</p>}
+      </div>
+      <div className="dock-actions">
+        {game.offers.some(offer => offer.to === snapshot.viewerId) && <button className="command-button offer-alert"
+          onClick={() => setTradeOpen(true)}><span className="command-glyph">✉</span><strong>Offer received</strong></button>}
+        {game.phase === 'roll' && isTurn && <>
+          <button className="command-button command-primary" disabled={paused} onClick={() => act({ type: 'roll' })}>
+            <span className="command-glyph">⚄</span><strong>Roll dice</strong></button>
+          {game.freeRoads > 0 && <button className={`command-button ${mode === 'road' ? 'selected' : ''}`}
+            onClick={() => setMode(mode === 'road' ? null : 'road')}>
+            <img src={BUILD_ASSETS.road} alt=""/><strong>Free road</strong><small>{game.freeRoads} left</small></button>}
+        </>}
+        {game.phase === 'action' && isTurn && <>
+          <button className={`command-button ${tradeOpen ? 'selected' : ''}`}
+            onClick={() => setTradeOpen(value => !value)}><span className="command-glyph">⇄</span><strong>Trade</strong></button>
+          {(['road', 'settlement', 'city'] as const).map(build => <button key={build}
+            className={`command-button ${mode === build ? 'selected' : ''}`}
+            disabled={!game.legal[build === 'road' ? 'roads' : build === 'city' ? 'cities' : 'settlements'].length}
+            onClick={() => setMode(mode === build ? null : build)}>
+            <img src={BUILD_ASSETS[build]} alt=""/><strong>{build[0]!.toUpperCase() + build.slice(1)}</strong>
+            <small>{BUILD_COST_LABELS[build]}</small>
+          </button>)}
+          <button className="command-button" onClick={() => act({ type: 'buyDevelopment' })}>
+            <img src="/card_development.svg" alt=""/><strong>Development</strong></button>
+          <button className="command-button command-primary" onClick={() => act({ type: 'endTurn' })}>
+            <span className="command-glyph">»</span><strong>End turn</strong></button>
+        </>}
+      </div>
+    </section>
+    {tableInfoOpen && <div className="table-menu" role="dialog" aria-label="Table menu">
+      <button className="close-dialog" aria-label="Close table menu" onClick={() => setTableInfoOpen(false)}>×</button>
+      <span className="section-kicker">TABLE MENU</span><h2>{snapshot.maps.find(map => map.id === game.mapId)?.name}</h2>
+      <p>Room {snapshot.roomId} · First to {game.targetScore} points</p>
+      <button className="menu-action" onClick={() => navigator.clipboard.writeText(inviteUrl(snapshot.roomId))}>Copy invite link ↗</button>
+      <a href="https://www.catan.com/sites/default/files/2021-06/catan_base_rules_2020_200707.pdf"
+        target="_blank" rel="noreferrer">Read the rules ↗</a>
+    </div>}
+    {game.phase === 'action' && tradeOpen && <div className="modal-backdrop" onMouseDown={event => {
+      if (event.target === event.currentTarget) setTradeOpen(false);
+    }}><div className="trade-window" role="dialog" aria-label="Trade">
+      <div className="modal-heading"><div><span className="section-kicker">MARKET & EXCHANGE</span><h2>Trade</h2></div>
+        <button className="close-dialog" aria-label="Close trade" onClick={() => setTradeOpen(false)}>×</button></div>
+      <div className="trade-content">
+        <section><h3>Trade with the bank</h3><p>Exchange resources at your current port rate.</p>
+          <div className="trade-row"><ResourceSelect value={bankGive} onChange={setBankGive}/>
+            <span>{rate} : 1</span><ResourceSelect value={bankReceive} onChange={setBankReceive}/></div>
+          <button className="trade-submit" disabled={!isTurn} onClick={() =>
+            act({ type: 'bankTrade', give: bankGive, receive: bankReceive, rate })}>Trade with bank</button>
+        </section>
+        <section><h3>Offer to a player</h3><p>Choose what each side will exchange.</p>
+          <select value={target} onChange={event => setTarget(event.target.value)}>
+            <option value="">Choose a player</option>{opponents.map(player =>
+              <option key={player.id} value={player.id}>{player.name}</option>)}</select>
+          <h4>You give</h4><HandEditor value={give} onChange={setGive}/>
+          <h4>You receive</h4><HandEditor value={receive} onChange={setReceive}/>
+          <button className="trade-submit" disabled={!target || !isTurn} onClick={() =>
+            act({ type: 'offerTrade', to: target, give, receive })}>Send offer</button>
+        </section>
+      </div>
+      {game.offers.length > 0 && <div className="trade-offers"><h3>Open offers</h3>
+        {game.offers.map(offer => <div className="offer" key={offer.id}>
+          <strong>{game.players.find(player => player.id === offer.from)?.name} offers</strong>
+          <p>{RESOURCES.filter(resource => offer.give[resource]).map(resource =>
+            `${offer.give[resource]} ${resource}`).join(', ')} for {RESOURCES.filter(resource =>
+            offer.receive[resource]).map(resource => `${offer.receive[resource]} ${resource}`).join(', ')}</p>
+          {offer.to === snapshot.viewerId && <button onClick={() =>
+            act({ type: 'acceptTrade', offerId: offer.id })}>Accept</button>}
+          <button onClick={() => act({ type: 'cancelTrade', offerId: offer.id })}>Dismiss</button>
+        </div>)}</div>}
+    </div></div>}
+    {!!self?.development.length && <div className="development-tray"><span>DEVELOPMENT CARDS</span>
+      {self.development.map((card, index) => <button key={`${card}-${index}`}
+        disabled={!isTurn || !['roll', 'action'].includes(game.phase) || card === 'victoryPoint' ||
+          self.development.filter(item => item === card).length <=
+          self.newDevelopment.filter(item => item === card).length || game.playedDevelopmentThisTurn}
+        onClick={() => act({ type: 'playDevelopment', card, resource: devResource,
+          resources: [devResource, devResourceTwo] })}>{card.replace(/([A-Z])/g, ' $1')}</button>)}
+      <ResourceSelect value={devResource} onChange={setDevResource}/>
+      <ResourceSelect value={devResourceTwo} onChange={setDevResourceTwo}/>
+    </div>}
+  </main>;
 }
+
 createRoot(document.getElementById('root')!).render(<App/>);
