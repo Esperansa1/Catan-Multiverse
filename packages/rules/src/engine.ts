@@ -156,7 +156,7 @@ export function applyAction(s: GameState, actorId: string, action: Action): Game
     case 'roll': {
       if (!onTurn || s.phase !== 'roll') fail('Not your roll');
       const [a, b] = action.dice;
-      if (![a, b].every(n => Number.isInteger(n) && n >= 1 && n <= 6)) fail('Invalid dice');
+      if (![a, b].every(n => Number.isInteger(n) && n >= 1 && n <= GAME_RULES.diceSides)) fail('Invalid dice');
       s.dice = [a, b]; s.offers = [];
       if (a + b === GAME_RULES.robberRoll) {
         s.discards = Object.fromEntries(s.players.filter(x => sumHand(x.hand) > GAME_RULES.discardThreshold).map(x => [x.id, Math.floor(sumHand(x.hand) / 2)]));

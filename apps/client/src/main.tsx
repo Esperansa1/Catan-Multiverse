@@ -17,12 +17,12 @@ type VisibleGame = Omit<GameState, 'players' | 'deck'> & {
   legal: { settlements: string[]; roads: string[]; cities: string[] };
 };
 interface Snapshot {
-  roomId: string; viewerId: string; hostId: string; seats: Seat[];
+  roomId: string; viewerId: string; hostId: string; seats: Seat[]; sandbox: boolean;
   mapId: string; seed: number; maps: typeof MAPS; replacementSeat?: string; game?: VisibleGame;
 }
 type BuildMode = 'settlement' | 'road' | 'city' | 'robber' | null;
 type MenuPanel = 'home' | 'host' | 'join' | 'rules';
-type ConnectionMode = 'create' | 'join' | 'reconnect';
+type ConnectionMode = 'create' | 'join' | 'reconnect' | 'sandbox';
 const STORAGE = { name: 'hex-harbor:name', token: (id: string) => `hex-harbor:${id}` };
 const MENU_PREVIEW = { mapId: 'beginner', seed: 1 } as const;
 const MENU_BOARD = createBoard(MENU_PREVIEW.mapId, MENU_PREVIEW.seed);
@@ -104,6 +104,17 @@ function App() {
     ? opponents.filter(player => (player.resourceCount ?? 0) > 0) : [];
   const send = (command: object) => room?.send('command', command);
   const act = (action: Action | object) => send({ type: 'action', action });
+  const leaveSandbox = () => {
+    void room?.leave();
+    setRoom(undefined);
+    setSnapshot(undefined);
+    setMenuPanel('home');
+    setTableInfoOpen(false);
+    setTradeOpen(false);
+    setPending(null);
+    setMode(null);
+    history.replaceState(null, '', location.pathname);
+  };
   const rate = useMemo(() => {
     if (!game || !self) return GAME_RULES.defaultTradeRate;
     const ports = [...self.settlements, ...self.cities].map(vertex => game.board.vertices[vertex]?.port);
@@ -117,8 +128,8 @@ function App() {
       const cleanName = name.trim() || 'Player';
       localStorage.setItem(STORAGE.name, cleanName);
       const id = roomCode.trim();
-      const joined = connectionMode === 'create'
-        ? await client.create('game', { name: cleanName })
+      const joined = connectionMode === 'create' || connectionMode === 'sandbox'
+        ? await client.create('game', { name: cleanName, sandbox: connectionMode === 'sandbox' })
         : await client.joinById(id, {
           name: cleanName,
           ...(connectionMode === 'reconnect' ? { token: localStorage.getItem(STORAGE.token(id)) } : {})
@@ -265,6 +276,9 @@ function App() {
         <button className="menu-choice" onClick={() => setMenuPanel('join')}>
           <span className="choice-icon">⌘</span><span><strong>Join a game</strong><small>Enter an invite code</small></span><b>›</b>
         </button>
+        <button className="menu-choice" onClick={() => void connect('sandbox')}>
+          <span className="choice-icon">◈</span><span><strong>Sandbox</strong><small>Explore the table on your own</small></span><b>›</b>
+        </button>
         <button className="menu-choice" onClick={() => setMenuPanel('rules')}>
           <span className="choice-icon">◇</span><span><strong>How to play</strong><small>Learn the basics</small></span><b>›</b>
         </button>
@@ -366,7 +380,7 @@ function App() {
       <button className="hud-menu" aria-label="Table menu" onClick={() => setTableInfoOpen(value => !value)}>☰</button>
       <div className="hud-brand">✦ <span>HEX HARBOR</span></div>
       <div className="hud-divider"/>
-      <div className="hud-location"><small>PLAYING ON</small><strong>{snapshot.maps.find(map => map.id === game.mapId)?.name}</strong></div>
+      <div className="hud-location"><small>{snapshot.sandbox ? 'SANDBOX MAP' : 'PLAYING ON'}</small><strong>{snapshot.maps.find(map => map.id === game.mapId)?.name}</strong></div>
       <div className="hud-turn"><small>THE CURRENT TURN</small><strong>{game.phase === 'finished'
         ? `${game.players.find(player => player.id === game.winner)?.name} wins`
         : `${game.players[game.turn]?.name}'s turn`}</strong></div>
@@ -397,7 +411,7 @@ function App() {
         <img src={DICE_ASSETS[game.dice[0]]} alt={`Die ${game.dice[0]}`}/>
         <img src={DICE_ASSETS[game.dice[1]]} alt={`Die ${game.dice[1]}`}/>
       </div>}
-      <div className="board-footer"><span>{game.lastEvent}</span><span>FIRST TO {game.targetScore} POINTS</span></div>
+      <div className="board-footer"><span>{game.lastEvent}</span><span>{snapshot.sandbox ? 'SANDBOX · RESETS WHEN YOU LEAVE' : `FIRST TO ${game.targetScore} POINTS`}</span></div>
     </section>
     <aside className="game-sidebar">
       <div className="event-scroll"><strong>Game log</strong><p>{game.lastEvent}</p>
@@ -416,7 +430,7 @@ function App() {
         className={`player-line ${player.id === game.players[game.turn]?.id ? 'current' : ''}`}
         key={player.id} data-player-hand={player.id}>
         <span className="player-avatar" style={{ '--player-color': player.color } as React.CSSProperties}>{player.name[0]?.toUpperCase()}</span>
-        <span className="player-name"><strong>{player.name}{player.id === snapshot.viewerId && ' (you)'}</strong><small>{!player.connected ? 'Offline' : player.id === game.players[game.turn]?.id ? 'Taking a turn' : 'At the table'}</small></span>
+        <span className="player-name"><strong>{player.name}{player.id === snapshot.viewerId && ' (you)'}</strong><small>{snapshot.sandbox && player.id !== snapshot.viewerId ? 'Demo player' : !player.connected ? 'Offline' : player.id === game.players[game.turn]?.id ? 'Taking a turn' : 'At the table'}</small></span>
         <span className="player-stat" aria-label={`${player.victoryPoints} victory points`}>
           <img src={GAME_ART.developmentBack} alt=""/><strong>{player.victoryPoints}</strong></span>
         <span className="player-stat" aria-label={`${player.id === snapshot.viewerId ? sumHand(player.hand!) : player.resourceCount} resource cards`}>
@@ -476,7 +490,7 @@ function App() {
           <button className="command-button" onClick={() => act({ type: 'buyDevelopment' })}>
             <img src={GAME_ART.developmentBack} alt=""/><strong>Development</strong></button>
           <button className="command-button command-primary" onClick={() => act({ type: 'endTurn' })}>
-            <img src={GAME_ART.endTurn} alt=""/><strong>End turn</strong></button>
+            <img src={GAME_ART.endTurn} alt=""/><strong>{snapshot.sandbox ? 'Next turn' : 'End turn'}</strong></button>
         </>}
       </div>
     </section>
@@ -501,8 +515,20 @@ function App() {
     {tableInfoOpen && <div className="table-menu" role="dialog" aria-label="Table menu">
       <button className="close-dialog" aria-label="Close table menu" onClick={() => setTableInfoOpen(false)}>×</button>
       <span className="section-kicker">TABLE MENU</span><h2>{snapshot.maps.find(map => map.id === game.mapId)?.name}</h2>
-      <p>Room {snapshot.roomId} · First to {game.targetScore} points</p>
-      <button className="menu-action" onClick={() => navigator.clipboard.writeText(inviteUrl(snapshot.roomId))}>Copy invite link ↗</button>
+      <p>{snapshot.sandbox ? 'Explore builds, cards, trades, and maps at your own pace.' : `Room ${snapshot.roomId} · First to ${game.targetScore} points`}</p>
+      {snapshot.sandbox ? <div className="sandbox-tools">
+        <button onClick={() => send({ type: 'sandbox', command: 'refill' })}>Refill resources</button>
+        <button onClick={() => { setPending(null); setMode(null); send({ type: 'sandbox', command: 'roll' }); }}>Next roll</button>
+        <button onClick={() => { setPending(null); setMode('robber'); send({ type: 'sandbox', command: 'robber' }); setTableInfoOpen(false); }}>Move robber</button>
+        <button onClick={() => { setPending(null); setMode(null); send({ type: 'sandbox', command: 'reset' }); }}>Reset table</button>
+        <label>Map<select value={snapshot.mapId} onChange={event => {
+          setPending(null); setMode(null);
+          send({ type: 'sandbox', command: 'map', mapId: event.target.value, newSeed: event.target.value === 'random' });
+        }}>{snapshot.maps.filter(map => map.supportedPlayers.includes(GAME_RULES.minPlayers) && !map.expansions.length)
+          .map(map => <option key={map.id} value={map.id}>{map.name}</option>)}</select></label>
+        {snapshot.mapId === 'random' && <button onClick={() => send({ type: 'sandbox', command: 'reset', newSeed: true })}>Shuffle map</button>}
+        <button className="sandbox-leave" onClick={leaveSandbox}>Leave sandbox</button>
+      </div> : <button className="menu-action" onClick={() => navigator.clipboard.writeText(inviteUrl(snapshot.roomId))}>Copy invite link ↗</button>}
       <a href="https://www.catan.com/sites/default/files/2021-06/catan_base_rules_2020_200707.pdf"
         target="_blank" rel="noreferrer">Read the rules ↗</a>
     </div>}

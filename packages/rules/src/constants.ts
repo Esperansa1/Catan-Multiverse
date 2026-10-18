@@ -1,7 +1,7 @@
 import type { Development, Hand, Resource, Terrain } from './model.js';
 
 export const GAME_RULES = {
-  minPlayers: 3, maxPlayers: 4, targetScore: 10,
+  minPlayers: 3, maxPlayers: 4, targetScore: 10, diceSides: 6,
   startingBankPerResource: 19, maxSettlements: 5, maxCities: 4, maxRoads: 15,
   discardThreshold: 7, robberRoll: 7, longestRoadMinimum: 5, largestArmyMinimum: 3,
   defaultTradeRate: 4, genericPortRate: 3, resourcePortRate: 2,

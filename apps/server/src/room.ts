@@ -1,7 +1,8 @@
 import { randomInt, randomUUID } from 'node:crypto';
 import { Client, Room } from '@colyseus/core';
-import { Action, GameState, MAPS, RESOURCES, Resource, applyAction, createGame, playerView, sumHand } from '@hex/rules';
+import { Action, GAME_RULES, GameState, MAPS, RESOURCES, Resource, applyAction, createGame, playerView, sumHand } from '@hex/rules';
 import { COLORS, SERVER } from './config.js';
+import { createSandboxGame, prepareSandboxRobber, prepareSandboxRoll, refillSandbox } from './sandbox.js';
 
 interface Seat { id: string; token: string; name: string; color: string; connected: boolean; ready: boolean }
 type Incoming = { type: string; [key: string]: unknown };
@@ -13,7 +14,8 @@ interface ResourceMotion {
   sourcePlayer?: string;
 }
 
-function resourceMotions(before: GameState, after: GameState, action: Action, actorId: string): ResourceMotion[] {
+function resourceMotions(before: GameState, after: GameState, action: Action, actorId: string,
+  autoAcceptedTradePartner?: string): ResourceMotion[] {
   const remaining = new Map(after.players.map(player => {
     const previous = before.players.find(candidate => candidate.id === player.id)!;
     return [player.id, Object.fromEntries(RESOURCES.map(resource =>
@@ -52,7 +54,8 @@ function resourceMotions(before: GameState, after: GameState, action: Action, ac
     }
   }
   const acceptedOffer = action.type === 'acceptTrade'
-    ? before.offers.find(offer => offer.id === action.offerId) : undefined;
+    ? before.offers.find(offer => offer.id === action.offerId)
+    : autoAcceptedTradePartner ? { from: actorId, to: autoAcceptedTradePartner } : undefined;
   for (const [playerId, budget] of remaining) for (const resource of RESOURCES) {
     if (budget[resource] > 0) motions.push({ toPlayer: playerId,
       resource: acceptedOffer ? undefined : resource,
@@ -74,8 +77,10 @@ export class GameRoom extends Room {
   private seed = randomInt(1, SERVER.maxMapSeed);
   private replacementSeat?: string;
   private emptyTimer?: ReturnType<typeof setTimeout>;
+  private sandbox = false;
 
-  onCreate() {
+  onCreate(options: { sandbox?: boolean }) {
+    this.sandbox = options?.sandbox === true;
     this.autoDispose = false;
     this.onMessage('command', (client, message: Incoming) => this.handle(client, message));
   }
@@ -108,6 +113,7 @@ export class GameRoom extends Room {
         color: COLORS[this.seats.length]!, connected: true, ready: false };
       this.seats.push(seat);
       if (!this.hostId) this.hostId = seat.id;
+      if (this.sandbox) this.game = createSandboxGame(seat, this.mapId, this.seed);
     }
     this.sessions.set(client.sessionId, seat.id);
     client.send('identity', { playerId: seat.id, token: seat.token, roomId: this.roomId });
@@ -156,6 +162,18 @@ export class GameRoom extends Room {
       } else if (message.type === 'start' && !this.game && id === this.hostId) {
         if (this.seats.length < SERVER.minPlayers || this.seats.some(s => !s.connected || !s.ready)) throw new Error('All 3–4 players must be ready');
         this.game = createGame(this.seats.map(({ id, name, color }) => ({ id, name, color })), this.mapId, this.seed, [], 'base', randomInt(1, SERVER.maxMapSeed));
+      } else if (message.type === 'sandbox' && this.sandbox && this.game && id === this.hostId) {
+        if (message.command === 'refill') this.game = refillSandbox(this.game, id);
+        else if (message.command === 'roll') this.game = prepareSandboxRoll(this.game, id);
+        else if (message.command === 'robber') this.game = prepareSandboxRobber(this.game, id);
+        else if (message.command === 'reset' || message.command === 'map') {
+          if (message.command === 'map') {
+            if (typeof message.mapId !== 'string' || !MAPS.some(map => map.id === message.mapId && map.supportedPlayers.includes(GAME_RULES.minPlayers) && !map.expansions.length)) throw new Error('Sandbox map unavailable');
+            this.mapId = message.mapId;
+          }
+          if (message.newSeed === true) this.seed = randomInt(1, SERVER.maxMapSeed);
+          this.game = createSandboxGame(this.seats[0]!, this.mapId, this.seed);
+        } else throw new Error('Unknown sandbox command');
       } else if (message.type === 'replaceSeat' && this.game && id === this.hostId) {
         const seat = this.seats.find(s => s.id === message.playerId && !s.connected);
         if (!seat) throw new Error('Select a disconnected seat');
@@ -164,7 +182,11 @@ export class GameRoom extends Room {
         if (this.game.players.some(p => !p.connected)) throw new Error('Game paused until players reconnect or are replaced');
         const action = structuredClone(message.action) as Action;
         if (!action || typeof action.type !== 'string') throw new Error('Invalid action');
-        if (action.type === 'roll') action.dice = [randomInt(1, 7), randomInt(1, 7)];
+        if (action.type === 'roll') {
+          do {
+            action.dice = [randomInt(1, GAME_RULES.diceSides + 1), randomInt(1, GAME_RULES.diceSides + 1)];
+          } while (this.sandbox && action.dice[0] + action.dice[1] === GAME_RULES.robberRoll);
+        }
         if (action.type === 'buyDevelopment') action.card = this.game.deck[0]!;
         if (action.type === 'moveRobber') {
           const target = this.game.players.find(p => p.id === action.victim);
@@ -174,8 +196,20 @@ export class GameRoom extends Room {
           } else action.stolen = undefined;
         }
         const previous = this.game;
-        const next = applyAction(previous, id, action);
-        const motions = resourceMotions(previous, next, action, id);
+        let next = applyAction(previous, id, action);
+        let autoAcceptedTradePartner: string | undefined;
+        if (this.sandbox && action.type === 'endTurn') next = prepareSandboxRoll(next, id);
+        if (this.sandbox && action.type === 'offerTrade') {
+          const offer = next.offers.at(-1);
+          if (offer && offer.to !== id && offer.to !== this.hostId) {
+            try {
+              next = applyAction(next, offer.to, { type: 'acceptTrade', offerId: offer.id });
+              autoAcceptedTradePartner = offer.to;
+            }
+            catch { /* The demo player keeps an offer they cannot afford. */ }
+          }
+        }
+        const motions = resourceMotions(previous, next, action, id, autoAcceptedTradePartner);
         this.game = next;
         this.publish();
         if (motions.length) for (const peer of this.clients) peer.send('resourceMotion', motions);
@@ -192,7 +226,7 @@ export class GameRoom extends Room {
       const viewerId = this.sessions.get(client.sessionId);
       if (!viewerId) continue;
       client.send('snapshot', {
-        roomId: this.roomId, viewerId, hostId: this.hostId,
+        roomId: this.roomId, viewerId, hostId: this.hostId, sandbox: this.sandbox,
         seats: this.seats.map(({ id, name, color, connected, ready }) => ({ id, name, color, connected, ready })),
         mapId: this.mapId, seed: this.seed, maps: MAPS, replacementSeat: this.replacementSeat,
         game: this.game ? playerView(this.game, viewerId) : undefined

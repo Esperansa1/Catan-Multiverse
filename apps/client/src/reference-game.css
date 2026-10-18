@@ -163,6 +163,15 @@
 .trade-content h4 { margin: 8px 0 4px; }
 .trade-submit { margin-top: 8px; background: #1375ac; }
 .trade-offers { padding: 8px 12px; }
+.sandbox-tools { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; margin-top: 14px; }
+.sandbox-tools button, .sandbox-tools select {
+  min-height: 36px; border: 1px solid #5893a7; border-radius: 4px;
+  background: #e7f1ed; color: #174a60; font: 700 12px 'Trebuchet MS', sans-serif;
+}
+.sandbox-tools button:hover { background: #cbe9ee; }
+.sandbox-tools label { grid-column: 1 / -1; display: grid; gap: 4px; font: 700 11px 'Trebuchet MS', sans-serif; }
+.sandbox-tools select { width: 100%; padding: 5px; }
+.sandbox-tools .sandbox-leave { grid-column: 1 / -1; background: #315870; color: white; }
 .resource-flight {
   position: fixed; z-index: 15; width: 44px; height: 60px;
   pointer-events: none; transform-origin: center;
