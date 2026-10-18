@@ -198,9 +198,9 @@ export function applyAction(s: GameState, actorId: string, action: Action): Game
     case 'offerTrade': {
       if (s.phase !== 'action' || (actorId !== current.id && action.to !== current.id) || action.to === actorId) fail('Trade unavailable');
       validHand(action.give); validHand(action.receive);
-      if (!sumHand(action.give) || !sumHand(action.receive) || !hasCards(p.hand, action.give)) fail('Invalid trade offer');
+      if (!sumHand(action.give) || (action.receiveAny ? sumHand(action.receive) !== 0 : !sumHand(action.receive)) || !hasCards(p.hand, action.give)) fail('Invalid trade offer');
       player(s, action.to);
-      s.offers.push({ id: s.nextOfferId++, from: actorId, to: action.to, give: { ...action.give }, receive: { ...action.receive } });
+      s.offers.push({ id: s.nextOfferId++, from: actorId, to: action.to, give: { ...action.give }, receive: { ...action.receive }, receiveAny: action.receiveAny === true });
       s.lastEvent = `${p.name} offered a trade.`; break;
     }
     case 'acceptTrade': {
@@ -208,8 +208,12 @@ export function applyAction(s: GameState, actorId: string, action: Action): Game
       const offer = s.offers.find(o => o.id === action.offerId);
       if (!offer || offer.to !== actorId) throw new Error('Offer unavailable');
       const from = player(s, offer.from);
-      if (!hasCards(from.hand, offer.give) || !hasCards(p.hand, offer.receive)) fail('Trade cards changed');
-      transfer(from.hand, p.hand, offer.give); transfer(p.hand, from.hand, offer.receive);
+      const payment = offer.receiveAny
+        ? RESOURCES.includes(action.resource as Resource) && action.resource && p.hand[action.resource] > 0
+          ? { ...emptyHand(), [action.resource]: 1 } : fail('Choose a resource to exchange')
+        : offer.receive;
+      if (!hasCards(from.hand, offer.give) || !hasCards(p.hand, payment)) fail('Trade cards changed');
+      transfer(from.hand, p.hand, offer.give); transfer(p.hand, from.hand, payment);
       s.offers = []; s.lastEvent = `${p.name} accepted a trade.`; break;
     }
     case 'cancelTrade': {

@@ -35,20 +35,29 @@ test('three players join a private room and complete initial placement', async (
     for (const playerIndex of [0, 1, 2, 2, 1, 0]) {
       const page = pages[playerIndex]!;
       await expect(page.locator('.hud-turn strong')).toHaveText(`${names[playerIndex]}'s turn`);
-      await expect(page.locator('.action-panel h3')).toHaveText('Place a settlement');
       await expect(page.locator('[data-legal-placement="settlement"]').first()).toBeVisible();
+      if (playerIndex === 0 && page === pages[0]) {
+        const option = page.locator('[data-legal-placement="settlement"]').first();
+        await option.click({ button: 'right' });
+        await expect(page.locator('.placement-menu')).toHaveCount(0);
+        const bounds = await option.boundingBox();
+        await page.mouse.move(bounds!.x + bounds!.width / 2, bounds!.y + bounds!.height / 2);
+        await page.mouse.down();
+        await page.mouse.move(bounds!.x + bounds!.width / 2 + 40, bounds!.y + bounds!.height / 2 + 20);
+        await page.mouse.up();
+        await expect(page.locator('.placement-menu')).toHaveCount(0);
+      }
       await page.locator('[data-legal-placement="settlement"]').first().click();
       await expect(page.getByRole('dialog', { name: 'Place settlement' })).toBeVisible();
       await expect(page.locator('.placement-choice')).toHaveText('');
-      await expect(page.locator('.action-panel h3')).toHaveText('Place a settlement');
       await page.getByRole('button', { name: 'Confirm settlement' }).click();
-      await expect(page.locator('.action-panel h3')).toHaveText('Place a road');
+      await expect(page.locator('[data-legal-placement="road"]').first()).toBeVisible();
       await page.locator('[data-legal-placement="road"]').first().click();
       await expect(page.getByRole('dialog', { name: 'Place road' })).toBeVisible();
       await page.getByRole('button', { name: 'Confirm road' }).click();
     }
     await expect(pages[0]!.getByRole('button', { name: /Roll dice/ })).toBeEnabled();
-    await expect(pages[0]!.locator('svg.board image[href$="settlement_gold.svg"]')).not.toHaveCount(0);
+    await expect(pages[0]!.locator('svg.board image[href$="settlement_red.svg"]')).not.toHaveCount(0);
     const handCard = pages[0]!.locator('.resource-grid .resource img').first();
     const cardRatio = await handCard.evaluate(element => {
       const { width, height } = element.getBoundingClientRect();
@@ -65,8 +74,8 @@ test('three players join a private room and complete initial placement', async (
     await pages[0]!.screenshot({ path: 'test-results/game-table.png', fullPage: true });
     await pages[0]!.getByRole('button', { name: /Roll dice/ }).click();
     await expect(pages[0]!.locator('.hud-dice')).toContainText(/\d \+ \d = \d+/);
-    if (await pages[0]!.locator('.action-panel h3').textContent() === 'Move the robber') {
-      await pages[0]!.locator('[data-legal-placement="robber"]').first().click();
+    if (await pages[0]!.locator('[data-legal-placement="robber"]').count()) {
+      await pages[0]!.locator('[data-legal-placement="robber"] .hex-hit-target').first().click();
       await pages[0]!.getByRole('button', { name: 'Confirm robber' }).click();
     }
     const board = pages[0]!.locator('svg.board');

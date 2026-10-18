@@ -158,6 +158,25 @@ describe('base board and game', () => {
     }
   });
 
+  it('lets a trade recipient choose the resource for a wildcard request', () => {
+    let state = finishSetup();
+    state = run(state, 'a', { type: 'roll', dice: [1, 1] });
+    for (const resource of ['brick', 'ore'] as const) state.bank[resource]--;
+    state.players[0]!.hand.brick++;
+    state.players[1]!.hand.ore++;
+    const offerId = state.nextOfferId;
+    state = run(state, 'a', { type: 'offerTrade', to: 'b', give: { ...emptyHand(), brick: 1 },
+      receive: emptyHand(), receiveAny: true });
+    expect(() => run(state, 'b', { type: 'acceptTrade', offerId })).toThrow('Choose a resource');
+    const beforeBrick = state.players[1]!.hand.brick;
+    const beforeOre = state.players[0]!.hand.ore;
+    state = run(state, 'b', { type: 'acceptTrade', offerId, resource: 'ore' });
+    expect(state.players[1]!.hand.brick).toBe(beforeBrick + 1);
+    expect(state.players[0]!.hand.ore).toBe(beforeOre + 1);
+    for (const resource of RESOURCES) expect(state.bank[resource] +
+      state.players.reduce((sum, player) => sum + player.hand[resource], 0)).toBe(19);
+  });
+
   it('allows an older card of the same type after buying a new one', () => {
     let state = finishSetup();
     state = run(state, 'a', { type: 'roll', dice: [1, 1] });

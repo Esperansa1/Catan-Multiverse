@@ -6,7 +6,8 @@ import {
   emptyHand, sumHand
 } from '@hex/rules';
 import { Board } from './Board';
-import { BUILD_ASSETS, BUILD_COST_LABELS, COPY, DICE_ASSETS, GAME_ART, RESOURCE_ASSETS, RESOURCE_LABELS, SERVER_URL } from './constants';
+import { BUILD_ASSETS, BUILD_COST_LABELS, COPY, DEVELOPMENT_ASSETS, DICE_ASSETS, GAME_ART, RESOURCE_ASSETS, RESOURCE_LABELS, SERVER_URL } from './constants';
+import { playSound, setSoundEnabled, soundEnabled, type SoundCue } from './sound';
 import './style.css';
 import './reference-game.css';
 
@@ -79,18 +80,20 @@ function App() {
   const [receive, setReceive] = useState<Hand>(emptyHand());
   const [discard, setDiscard] = useState<Hand>(emptyHand());
   const [target, setTarget] = useState('');
-  const [bankGive, setBankGive] = useState<Resource>('brick');
-  const [bankReceive, setBankReceive] = useState<Resource>('grain');
   const [victim, setVictim] = useState('');
   const [devResource, setDevResource] = useState<Resource>('brick');
   const [devResourceTwo, setDevResourceTwo] = useState<Resource>('grain');
   const [chosenSeed, setChosenSeed] = useState('');
   const [tradeOpen, setTradeOpen] = useState(false);
+  const [receiveAny, setReceiveAny] = useState(false);
+  const [wildcardPayment, setWildcardPayment] = useState<Resource>('brick');
+  const [audioOn, setAudioOn] = useState(soundEnabled());
   const [tableInfoOpen, setTableInfoOpen] = useState(false);
   const [pending, setPending] = useState<PendingPlacement | null>(null);
   const [camera, setCamera] = useState({ x: 0, y: 0, zoom: 1 });
   const [flights, setFlights] = useState<FlyingCard[]>([]);
   const viewerIdRef = useRef('');
+  const turnOwnerRef = useRef<string | undefined>(undefined);
   const nextFlightId = useRef(0);
   const drag = useRef<{ x: number; y: number; panX: number; panY: number; moved: boolean } | null>(null);
   const suppressBoardClick = useRef(false);
@@ -115,12 +118,30 @@ function App() {
     setMode(null);
     history.replaceState(null, '', location.pathname);
   };
-  const rate = useMemo(() => {
-    if (!game || !self) return GAME_RULES.defaultTradeRate;
+  const bankTrade = useMemo(() => {
+    if (!game || !self || receiveAny) return null;
+    const offered = RESOURCES.filter(resource => give[resource]);
+    const requested = RESOURCES.filter(resource => receive[resource]);
+    if (offered.length !== 1 || requested.length !== 1) return null;
+    const from = offered[0]!, to = requested[0]!;
     const ports = [...self.settlements, ...self.cities].map(vertex => game.board.vertices[vertex]?.port);
-    return ports.includes(bankGive) ? GAME_RULES.resourcePortRate
+    const rate = ports.includes(from) ? GAME_RULES.resourcePortRate
       : ports.includes('any') ? GAME_RULES.genericPortRate : GAME_RULES.defaultTradeRate;
-  }, [game, self, bankGive]);
+    return from !== to && give[from] === rate && receive[to] === 1 && game.bank[to] > 0
+      ? { give: from, receive: to, rate } : null;
+  }, [game, self, give, receive, receiveAny]);
+  const canOffer = isTurn && sumHand(give) > 0 && RESOURCES.every(resource => give[resource] <= (self?.hand?.[resource] ?? 0))
+    && (receiveAny || sumHand(receive) > 0);
+  const submitTrade = () => {
+    if (!canOffer) return;
+    if (bankTrade) act({ type: 'bankTrade', ...bankTrade });
+    else if (target) act({ type: 'offerTrade', to: target, give, receive, receiveAny });
+    else return;
+    setTradeOpen(false);
+    setGive(emptyHand());
+    setReceive(emptyHand());
+    setReceiveAny(false);
+  };
 
   async function connect(connectionMode: ConnectionMode) {
     setError('');
@@ -141,6 +162,9 @@ function App() {
         localStorage.setItem(STORAGE.token(data.roomId), data.token));
       joined.onMessage('snapshot', (data: Snapshot) => {
         viewerIdRef.current = data.viewerId;
+        const turnOwner = data.game?.players[data.game.turn]?.id;
+        if (turnOwner === data.viewerId && turnOwnerRef.current !== data.viewerId) playSound('turn');
+        turnOwnerRef.current = turnOwner;
         setSnapshot(data);
         setChosenSeed(String(data.seed));
       });
@@ -173,6 +197,14 @@ function App() {
         });
       });
       joined.onMessage('error', (data: { message: string }) => setError(data.message));
+      joined.onMessage('gameCue', (data: { action: Action['type']; actorId: string; victimId?: string }) => {
+        const cues: Partial<Record<Action['type'], SoundCue>> = {
+          roll: 'dice', placeRoad: 'build', placeSettlement: 'build', upgradeCity: 'build',
+          offerTrade: 'trade', acceptTrade: 'trade', bankTrade: 'trade',
+          moveRobber: 'robber', buyDevelopment: 'card', playDevelopment: 'card'
+        };
+        playSound(data.victimId === viewerIdRef.current ? 'robbed' : cues[data.action] ?? 'tap');
+      });
       joined.onLeave(() => {
         setRoom(undefined);
         setError('Connection lost. Rejoin using this room code.');
@@ -191,6 +223,14 @@ function App() {
   }, [game?.phase, game?.setupStep]);
 
   useEffect(() => setPending(null), [game?.phase, game?.setupStep, game?.turn]);
+
+  useEffect(() => {
+    const soundOnClick = (event: MouseEvent) => {
+      if ((event.target as HTMLElement).closest('button')) playSound('tap');
+    };
+    document.addEventListener('click', soundOnClick);
+    return () => document.removeEventListener('click', soundOnClick);
+  }, []);
 
   useEffect(() => {
     if (!pending) return;
@@ -256,7 +296,9 @@ function App() {
     if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
   };
   const startTradeFromCard = (resource: Resource) => {
-    setGive(current => ({ ...current, [resource]: Math.max(1, current[resource]) }));
+    setGive({ ...emptyHand(), [resource]: 1 });
+    setReceive(emptyHand());
+    setReceiveAny(false);
     setTradeOpen(true);
   };
 
@@ -375,9 +417,12 @@ function App() {
       : pending?.kind === 'road' ? game.legal.roads.includes(pending.id)
         : pending?.kind === 'city' ? game.legal.cities.includes(pending.id) : false;
 
-  return <main className="game-screen">
+  return <main className="game-screen" onContextMenu={event => event.preventDefault()}
+    onDragStart={event => event.preventDefault()}>
     <header className="hud-top">
-      <button className="hud-menu" aria-label="Table menu" onClick={() => setTableInfoOpen(value => !value)}>☰</button>
+      <button className="hud-menu" aria-label="Table menu" onClick={() => setTableInfoOpen(value => !value)}>
+        <img src={GAME_ART.settings} alt=""/>
+      </button>
       <div className="hud-brand">✦ <span>HEX HARBOR</span></div>
       <div className="hud-divider"/>
       <div className="hud-location"><small>{snapshot.sandbox ? 'SANDBOX MAP' : 'PLAYING ON'}</small><strong>{snapshot.maps.find(map => map.id === game.mapId)?.name}</strong></div>
@@ -389,10 +434,19 @@ function App() {
     <section className="board-stage" onPointerDown={pointerDown} onPointerMove={pointerMove}
       onPointerUp={pointerUp} onPointerCancel={pointerUp}
       onWheel={event => { event.preventDefault(); changeZoom(event.deltaY < 0 ? CAMERA.zoomStep : 1 / CAMERA.zoomStep); }}>
-      <button className="stage-menu-button" aria-label="Table menu"
-        onPointerDown={event => event.stopPropagation()}
-        onClick={() => setTableInfoOpen(value => !value)}>⚙</button>
       {paused && <div className="pause-banner">Game paused while a player is disconnected. {isHost && 'Choose their seat to allow a replacement.'}</div>}
+      {game.phase === 'robber' && isTurn && <div className="phase-popover"><label>Rob a player
+        <select value={victim} onChange={event => setVictim(event.target.value)}>
+          <option value="">Auto-select adjacent player</option>{availableVictims.map(player =>
+            <option key={player.id} value={player.id}>{player.name}</option>)}</select>
+      </label></div>}
+      {game.phase === 'discard' && game.discards[snapshot.viewerId] && <div className="phase-popover discard-controls">
+        <p>Return {game.discards[snapshot.viewerId]} cards.</p>
+        <HandEditor value={discard} onChange={setDiscard}/>
+        <button disabled={sumHand(discard) !== game.discards[snapshot.viewerId]}
+          onClick={() => { act({ type: 'discard', cards: discard }); setDiscard(emptyHand()); }}>Discard cards</button>
+      </div>}
+      {error && <div className="game-error" role="alert">{error}</div>}
       <div className="board-camera" style={{ '--pan-x': `${camera.x}px`,
         '--pan-y': `${camera.y}px`, '--zoom': camera.zoom } as CSSProperties}>
         <Board board={game.board} players={game.players} legal={game.legal} mode={mode}
@@ -407,7 +461,7 @@ function App() {
         <button aria-label="Zoom out" onClick={() => changeZoom(1 / CAMERA.zoomStep)}>−</button>
         <button aria-label="Reset board view" onClick={() => setCamera({ x: 0, y: 0, zoom: 1 })}>⌖</button>
       </div>
-      {game.dice && <div className="dice-display" aria-label="Dice result">
+      {game.dice && <div className="dice-display" key={`${game.dice.join('-')}-${game.lastEvent}`} aria-label="Dice result">
         <img src={DICE_ASSETS[game.dice[0]]} alt={`Die ${game.dice[0]}`}/>
         <img src={DICE_ASSETS[game.dice[1]]} alt={`Die ${game.dice[1]}`}/>
       </div>}
@@ -441,32 +495,8 @@ function App() {
           {snapshot.replacementSeat === player.id ? 'Seat open' : 'Replace'}
         </button>}
       </div>)}</div>
-      <div className="hand-panel"><div className="hand-heading"><span>YOUR HAND</span><strong>{self?.hand ? sumHand(self.hand) : 0} CARDS</strong></div>
-        <div className="resource-grid">{RESOURCES.map(resource => <button className="resource" key={resource}
-          data-self-resource={resource} disabled={!self?.hand?.[resource]}
-          title={`Offer ${RESOURCE_LABELS[resource]} in a trade`}
-          onClick={() => startTradeFromCard(resource)}>
-          <img src={RESOURCE_ASSETS[resource]} alt={RESOURCE_LABELS[resource]}/>
-          <strong>{self?.hand?.[resource] ?? 0}</strong></button>)}</div>
-        <div className="development-count">Development cards <strong>{self?.development.length ?? 0}</strong></div>
-      </div>
     </aside>
     <section className="game-dock">
-      <div className="action-panel"><span className="section-kicker">YOUR MOVE</span><h3>{COPY[game.phase]}</h3>
-        {game.phase.startsWith('setup') && <p>Choose a highlighted {game.phase === 'setupRoad' ? 'edge' : 'corner'} on the island.</p>}
-        {game.phase === 'robber' && isTurn && <div className="robber-controls"><label>Rob a player
-          <select value={victim} onChange={event => setVictim(event.target.value)}>
-            <option value="">No player</option>{availableVictims.map(player =>
-              <option key={player.id} value={player.id}>{player.name}</option>)}</select>
-        </label><p>Then choose another hex.</p></div>}
-        {game.phase === 'discard' && game.discards[snapshot.viewerId] && <div className="discard-controls">
-          <p>Return {game.discards[snapshot.viewerId]} cards.</p>
-          <HandEditor value={discard} onChange={setDiscard}/>
-          <button disabled={sumHand(discard) !== game.discards[snapshot.viewerId]}
-            onClick={() => { act({ type: 'discard', cards: discard }); setDiscard(emptyHand()); }}>Discard cards</button>
-        </div>}
-        {error && <p className="error" role="alert">{error}</p>}
-      </div>
       <div className="dock-actions">
         {game.offers.some(offer => offer.to === snapshot.viewerId) && <button className="command-button offer-alert"
           onClick={() => setTradeOpen(true)}><span className="command-glyph">✉</span><strong>Offer received</strong></button>}
@@ -477,21 +507,42 @@ function App() {
             onClick={() => setMode(mode === 'road' ? null : 'road')}>
             <img src={BUILD_ASSETS.road} alt=""/><strong>Free road</strong><small>{game.freeRoads} left</small></button>}
         </>}
-        {game.phase === 'action' && isTurn && <>
+        <>
           <button className={`command-button ${tradeOpen ? 'selected' : ''}`}
+            disabled={game.phase !== 'action' || !isTurn}
             onClick={() => setTradeOpen(value => !value)}><img src={GAME_ART.trade} alt=""/><strong>Trade</strong></button>
           {(['road', 'settlement', 'city'] as const).map(build => <button key={build}
             className={`command-button ${mode === build ? 'selected' : ''}`}
-            disabled={!game.legal[build === 'road' ? 'roads' : build === 'city' ? 'cities' : 'settlements'].length}
+            disabled={game.phase !== 'action' || !isTurn || !game.legal[build === 'road' ? 'roads' : build === 'city' ? 'cities' : 'settlements'].length}
             onClick={() => setMode(mode === build ? null : build)}>
             <img src={BUILD_ASSETS[build]} alt=""/><strong>{build[0]!.toUpperCase() + build.slice(1)}</strong>
             <small>{BUILD_COST_LABELS[build]}</small>
           </button>)}
-          <button className="command-button" onClick={() => act({ type: 'buyDevelopment' })}>
+          <button className="command-button" disabled={game.phase !== 'action' || !isTurn || !game.developmentRemaining ||
+            !RESOURCES.every(resource => (self?.hand?.[resource] ?? 0) >= COST.development[resource])}
+            onClick={() => act({ type: 'buyDevelopment' })}>
             <img src={GAME_ART.developmentBack} alt=""/><strong>Development</strong></button>
-          <button className="command-button command-primary" onClick={() => act({ type: 'endTurn' })}>
+          <button className="command-button command-primary" disabled={game.phase !== 'action' || !isTurn}
+            onClick={() => act({ type: 'endTurn' })}>
             <img src={GAME_ART.endTurn} alt=""/><strong>{snapshot.sandbox ? 'Next turn' : 'End turn'}</strong></button>
-        </>}
+        </>
+      </div>
+      <div className="hand-panel" aria-label="Your hand">
+        <div className="resource-grid">{RESOURCES.map(resource => <button className="resource" key={resource}
+          data-self-resource={resource} disabled={!self?.hand?.[resource]}
+          title={`Offer ${RESOURCE_LABELS[resource]} in a trade`}
+          onClick={() => startTradeFromCard(resource)}>
+          <img src={RESOURCE_ASSETS[resource]} alt={RESOURCE_LABELS[resource]}/>
+          <strong>{self?.hand?.[resource] ?? 0}</strong></button>)}</div>
+        <div className="development-cards">{self?.development.map((card, index) => <button
+          key={`${card}-${index}`} title={card.replace(/([A-Z])/g, ' $1')}
+          disabled={!isTurn || !['roll', 'action'].includes(game.phase) || card === 'victoryPoint' ||
+            self.development.filter(item => item === card).length <=
+            self.newDevelopment.filter(item => item === card).length || game.playedDevelopmentThisTurn}
+          onClick={() => act({ type: 'playDevelopment', card, resource: devResource,
+            resources: [devResource, devResourceTwo] })}>
+          <img src={DEVELOPMENT_ASSETS[card]} alt={card.replace(/([A-Z])/g, ' $1')}/>
+        </button>)}</div>
       </div>
     </section>
     {pending && <div className="placement-menu" role="dialog" aria-label={`Place ${pending.kind}`}
@@ -516,6 +567,9 @@ function App() {
       <button className="close-dialog" aria-label="Close table menu" onClick={() => setTableInfoOpen(false)}>×</button>
       <span className="section-kicker">TABLE MENU</span><h2>{snapshot.maps.find(map => map.id === game.mapId)?.name}</h2>
       <p>{snapshot.sandbox ? 'Explore builds, cards, trades, and maps at your own pace.' : `Room ${snapshot.roomId} · First to ${game.targetScore} points`}</p>
+      <button className="menu-action sound-toggle" onClick={() => {
+        setAudioOn(value => { setSoundEnabled(!value); return !value; });
+      }}>Sound: {audioOn ? 'On' : 'Off'}</button>
       {snapshot.sandbox ? <div className="sandbox-tools">
         <button onClick={() => send({ type: 'sandbox', command: 'refill' })}>Refill resources</button>
         <button onClick={() => { setPending(null); setMode(null); send({ type: 'sandbox', command: 'roll' }); }}>Next roll</button>
@@ -532,49 +586,60 @@ function App() {
       <a href="https://www.catan.com/sites/default/files/2021-06/catan_base_rules_2020_200707.pdf"
         target="_blank" rel="noreferrer">Read the rules ↗</a>
     </div>}
-    {game.phase === 'action' && tradeOpen && <div className="modal-backdrop" onMouseDown={event => {
-      if (event.target === event.currentTarget) setTradeOpen(false);
-    }}><div className="trade-window" role="dialog" aria-label="Trade">
-      <div className="modal-heading"><div><span className="section-kicker">MARKET & EXCHANGE</span><h2>Trade</h2></div>
-        <button className="close-dialog" aria-label="Close trade" onClick={() => setTradeOpen(false)}>×</button></div>
-      <div className="trade-content">
-        <section><h3>Trade with the bank</h3><p>Exchange resources at your current port rate.</p>
-          <div className="trade-row"><ResourceSelect value={bankGive} onChange={setBankGive}/>
-            <span>{rate} : 1</span><ResourceSelect value={bankReceive} onChange={setBankReceive}/></div>
-          <button className="trade-submit" disabled={!isTurn} onClick={() =>
-            act({ type: 'bankTrade', give: bankGive, receive: bankReceive, rate })}>Trade with bank</button>
-        </section>
-        <section><h3>Offer to a player</h3><p>Choose what each side will exchange.</p>
-          <select value={target} onChange={event => setTarget(event.target.value)}>
-            <option value="">Choose a player</option>{opponents.map(player =>
-              <option key={player.id} value={player.id}>{player.name}</option>)}</select>
-          <h4>You give</h4><HandEditor value={give} onChange={setGive}/>
-          <h4>You receive</h4><HandEditor value={receive} onChange={setReceive}/>
-          <button className="trade-submit" disabled={!target || !isTurn} onClick={() =>
-            act({ type: 'offerTrade', to: target, give, receive })}>Send offer</button>
-        </section>
+    {game.phase === 'action' && tradeOpen && <div className="trade-panel" role="dialog" aria-label="Trade">
+      <div className="trade-panel-head"><strong>TRADE</strong><button aria-label="Close trade" onClick={() => setTradeOpen(false)}>×</button></div>
+      <div className="trade-card-row" aria-label="You give">
+        <span className="trade-direction">↓</span>
+        {RESOURCES.map(resource => <div className="trade-card-control" key={resource}>
+          <button aria-label={`Give ${RESOURCE_LABELS[resource]}`} disabled={!self?.hand?.[resource] || give[resource] >= (self?.hand?.[resource] ?? 0)}
+            onClick={() => setGive(current => ({ ...current, [resource]: current[resource] + 1 }))}>
+            <img src={RESOURCE_ASSETS[resource]} alt=""/>{give[resource] > 0 && <strong>{give[resource]}</strong>}
+          </button>
+          {give[resource] > 0 && <button className="trade-decrement" aria-label={`Remove ${RESOURCE_LABELS[resource]} from offer`}
+            onClick={() => setGive(current => ({ ...current, [resource]: Math.max(0, current[resource] - 1) }))}>−</button>}
+        </div>)}
       </div>
-      {game.offers.length > 0 && <div className="trade-offers"><h3>Open offers</h3>
-        {game.offers.map(offer => <div className="offer" key={offer.id}>
-          <strong>{game.players.find(player => player.id === offer.from)?.name} offers</strong>
-          <p>{RESOURCES.filter(resource => offer.give[resource]).map(resource =>
-            `${offer.give[resource]} ${resource}`).join(', ')} for {RESOURCES.filter(resource =>
-            offer.receive[resource]).map(resource => `${offer.receive[resource]} ${resource}`).join(', ')}</p>
-          {offer.to === snapshot.viewerId && <button onClick={() =>
-            act({ type: 'acceptTrade', offerId: offer.id })}>Accept</button>}
-          <button onClick={() => act({ type: 'cancelTrade', offerId: offer.id })}>Dismiss</button>
-        </div>)}</div>}
-    </div></div>}
-    {!!self?.development.length && <div className="development-tray"><span>DEVELOPMENT CARDS</span>
-      {self.development.map((card, index) => <button key={`${card}-${index}`}
-        disabled={!isTurn || !['roll', 'action'].includes(game.phase) || card === 'victoryPoint' ||
-          self.development.filter(item => item === card).length <=
-          self.newDevelopment.filter(item => item === card).length || game.playedDevelopmentThisTurn}
-        onClick={() => act({ type: 'playDevelopment', card, resource: devResource,
-          resources: [devResource, devResourceTwo] })}>{card.replace(/([A-Z])/g, ' $1')}</button>)}
-      <ResourceSelect value={devResource} onChange={setDevResource}/>
-      <ResourceSelect value={devResourceTwo} onChange={setDevResourceTwo}/>
+      <div className="trade-card-row" aria-label="You receive">
+        <span className="trade-direction">↑</span>
+        {RESOURCES.map(resource => <div className="trade-card-control" key={resource}>
+          <button aria-label={`Receive ${RESOURCE_LABELS[resource]}`} disabled={receiveAny}
+            onClick={() => setReceive(current => ({ ...current, [resource]: current[resource] + 1 }))}>
+            <img src={RESOURCE_ASSETS[resource]} alt=""/>{receive[resource] > 0 && <strong>{receive[resource]}</strong>}
+          </button>
+          {receive[resource] > 0 && <button className="trade-decrement" aria-label={`Remove ${RESOURCE_LABELS[resource]} from request`}
+            onClick={() => setReceive(current => ({ ...current, [resource]: Math.max(0, current[resource] - 1) }))}>−</button>}
+        </div>)}
+        <button className={`trade-wildcard ${receiveAny ? 'active' : ''}`} aria-label="Request any resource"
+          onClick={() => { setReceiveAny(value => !value); setReceive(emptyHand()); }}>
+          <img src={GAME_ART.wildcard} alt=""/>
+        </button>
+      </div>
+      {!bankTrade && <div className="trade-targets" aria-label="Trade partner">{opponents.map(player =>
+        <button key={player.id} className={target === player.id ? 'selected' : ''}
+          onClick={() => setTarget(player.id)}>{player.name}</button>)}</div>}
+      <div className="trade-panel-actions">
+        <button className="trade-clear" onClick={() => { setGive(emptyHand()); setReceive(emptyHand()); setReceiveAny(false); }}>Clear</button>
+        <button className="trade-submit" disabled={!canOffer || (!bankTrade && !target)} onClick={submitTrade}>
+          {bankTrade ? 'Trade with bank' : 'Send offer'}</button>
+      </div>
+      {game.offers.length > 0 && <div className="trade-offers">{game.offers.map(offer => <div className="offer" key={offer.id}>
+        <strong>{game.players.find(player => player.id === offer.from)?.name} offers</strong>
+        <p>{RESOURCES.filter(resource => offer.give[resource]).map(resource =>
+          `${offer.give[resource]} ${resource}`).join(', ')} for {offer.receiveAny ? 'any resource' : RESOURCES.filter(resource =>
+          offer.receive[resource]).map(resource => `${offer.receive[resource]} ${resource}`).join(', ')}</p>
+        {offer.to === snapshot.viewerId && <>
+          {offer.receiveAny && <select aria-label="Pay with resource" value={wildcardPayment} onChange={event => setWildcardPayment(event.target.value as Resource)}>
+            {RESOURCES.map(resource => <option key={resource} value={resource} disabled={!self?.hand?.[resource]}>{RESOURCE_LABELS[resource]}</option>)}
+          </select>}
+          <button disabled={offer.receiveAny && !self?.hand?.[wildcardPayment]} onClick={() =>
+            act({ type: 'acceptTrade', offerId: offer.id, resource: offer.receiveAny ? wildcardPayment : undefined })}>Accept</button>
+          <button onClick={() => { setGive(offer.receiveAny ? emptyHand() : offer.receive); setReceive(offer.give); setReceiveAny(false); setTarget(offer.from); }}>Counter</button>
+        </>}
+        <button onClick={() => act({ type: 'cancelTrade', offerId: offer.id })}>Dismiss</button>
+      </div>)}</div>}
     </div>}
+    {!!self?.development.length && <div className="development-options"><ResourceSelect value={devResource} onChange={setDevResource}/>
+      <ResourceSelect value={devResourceTwo} onChange={setDevResourceTwo}/></div>}
     {flights.map(card => <div className="resource-flight" key={card.id}
       style={{ left: card.x, top: card.y, '--flight-x': `${card.dx}px`,
         '--flight-y': `${card.dy}px`, animationDelay: `${card.delay}ms` } as CSSProperties}>

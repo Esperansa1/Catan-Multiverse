@@ -203,7 +203,10 @@ export class GameRoom extends Room {
           const offer = next.offers.at(-1);
           if (offer && offer.to !== id && offer.to !== this.hostId) {
             try {
-              next = applyAction(next, offer.to, { type: 'acceptTrade', offerId: offer.id });
+              const resource = offer.receiveAny
+                ? RESOURCES.find(candidate => next.players.find(player => player.id === offer.to)?.hand[candidate])
+                : undefined;
+              next = applyAction(next, offer.to, { type: 'acceptTrade', offerId: offer.id, resource });
               autoAcceptedTradePartner = offer.to;
             }
             catch { /* The demo player keeps an offer they cannot afford. */ }
@@ -212,6 +215,9 @@ export class GameRoom extends Room {
         const motions = resourceMotions(previous, next, action, id, autoAcceptedTradePartner);
         this.game = next;
         this.publish();
+        for (const peer of this.clients) peer.send('gameCue', {
+          action: action.type, actorId: id, victimId: action.type === 'moveRobber' ? action.victim : undefined
+        });
         if (motions.length) for (const peer of this.clients) peer.send('resourceMotion', motions);
         return;
       } else throw new Error('Command unavailable');

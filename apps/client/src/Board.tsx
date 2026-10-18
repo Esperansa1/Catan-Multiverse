@@ -1,5 +1,5 @@
 import { Board as BoardModel, Player, Terrain } from '@hex/rules';
-import { BUILD_ASSETS, GAME_ART, TERRAIN, TERRAIN_ASSETS } from './constants';
+import { BUILD_ASSETS, GAME_ART, PLAYER_PIECE_ASSETS, PORT_ASSETS, TERRAIN, TERRAIN_ATLAS } from './constants';
 
 type VisiblePlayer = Omit<Player, 'hand' | 'development' | 'newDevelopment'> & {
   hand?: Player['hand']; resourceCount?: number; developmentCount?: number;
@@ -21,7 +21,7 @@ const SEA_RING_RADIUS = 3;
 const LAND_RADIUS = 2;
 const HEX_WIDTH = Math.sqrt(3);
 const HEX_HEIGHT = 2;
-const PIECE_SIZE = { settlement: .4, city: .48, robber: .48, roadLength: .76, roadWidth: .16 } as const;
+const PIECE_SIZE = { settlement: .56, city: .64, robber: .52, roadLength: .86, roadWidth: .22, port: .34 } as const;
 const point = (x: number, y: number) => `${x},${y}`;
 const hexPoints = (x: number, y: number) =>
   Array.from({ length: 6 }, (_, index) => {
@@ -46,6 +46,7 @@ const NUMBER_DOTS: Record<number, number> = {
 export function Board({ board, players, legal, mode, selected, viewerId, onVertex, onEdge, onHex, onOwnedSettlement }: Props) {
   const buildingAt = (id: string) => players.find(player => player.settlements.includes(id) || player.cities.includes(id));
   const roadAt = (id: string) => players.find(player => player.roads.includes(id));
+  const pieceArt = (owner: VisiblePlayer) => PLAYER_PIECE_ASSETS[players.indexOf(owner)] ?? PLAYER_PIECE_ASSETS[0]!;
   const corners = Object.values(board.vertices);
   const minX = Math.min(...corners.map(vertex => vertex.x)) - 2.2;
   const maxX = Math.max(...corners.map(vertex => vertex.x)) + 2.2;
@@ -69,7 +70,8 @@ export function Board({ board, players, legal, mode, selected, viewerId, onVerte
       const vertices = hex.vertices.map(id => board.vertices[id]!);
       const points = vertices.map(vertex => point(vertex.x, vertex.y)).join(' ');
       const clickable = mode === 'robber' && board.robber !== hex.id;
-      const image = TERRAIN_ASSETS[hex.terrain as Terrain];
+      const atlasCenter = TERRAIN_ATLAS.centers[hex.terrain as keyof typeof TERRAIN_ATLAS.centers];
+      const atlasScale = HEX_WIDTH / TERRAIN_ATLAS.tileWidth;
       const hot = hex.number === 6 || hex.number === 8;
       return <g key={hex.id} data-hex-id={hex.id}
         data-legal-placement={clickable ? 'robber' : undefined}
@@ -79,20 +81,23 @@ export function Board({ board, players, legal, mode, selected, viewerId, onVerte
         <polygon points={points} fill="#f8edd0" stroke="#b7ebec" strokeWidth=".24" strokeLinejoin="round"/>
         <polygon points={points} fill={TERRAIN[hex.terrain].color} stroke="#e2aa43"
           strokeWidth=".085" strokeLinejoin="round" filter="url(#tile-shadow)"/>
-        {image && <image href={image} x={hex.x - HEX_WIDTH / 2} y={hex.y - HEX_HEIGHT / 2}
-          width={HEX_WIDTH} height={HEX_HEIGHT} preserveAspectRatio="none"
+        {atlasCenter && <image href={TERRAIN_ATLAS.image} pointerEvents="none"
+          x={hex.x - atlasCenter[0] * atlasScale} y={hex.y - atlasCenter[1] * atlasScale}
+          width={TERRAIN_ATLAS.sourceSize * atlasScale} height={TERRAIN_ATLAS.sourceSize * atlasScale}
           clipPath={`url(#tile-clip-${index})`}/>}
         <polygon points={points} fill="none" stroke="#f6c667" strokeWidth=".06" strokeLinejoin="round"/>
-        {hex.number && <g className="number-token">
-          <rect x={hex.x - .22} y={hex.y - .12} width=".44" height=".46" rx=".055"
+        {hex.number && <g className="number-token" pointerEvents="none">
+          <rect x={hex.x - .29} y={hex.y + .07} width=".58" height=".76" rx=".055"
             fill="#fffdf2" stroke="#6f6246" strokeWidth=".018"/>
-          <text x={hex.x} y={hex.y + .16} textAnchor="middle" fontSize=".28" fontWeight="900"
+          <text x={hex.x} y={hex.y + .49} textAnchor="middle" fontSize=".28" fontWeight="900"
             fill={hot ? '#c8192c' : '#173c26'}>{hex.number}</text>
-          <text x={hex.x} y={hex.y + .28} textAnchor="middle" fontSize=".075"
+          <text x={hex.x} y={hex.y + .63} textAnchor="middle" fontSize=".075"
             fill={hot ? '#c8192c' : '#173c26'}>{'•'.repeat(NUMBER_DOTS[hex.number] ?? 0)}</text>
         </g>}
-        {board.robber === hex.id && <image href={GAME_ART.robber}
+        {board.robber === hex.id && <image className="board-robber" pointerEvents="none" href={GAME_ART.robber}
           x={hex.x + .13} y={hex.y - .6} width={PIECE_SIZE.robber} height={PIECE_SIZE.robber}/>}
+        {clickable && <circle className="hex-hit-target" cx={hex.x} cy={hex.y} r=".32"
+          fill="transparent" pointerEvents="all"/>}
       </g>;
     })}
     {Object.values(board.edges).map(edge => {
@@ -105,23 +110,16 @@ export function Board({ board, players, legal, mode, selected, viewerId, onVerte
       return <g key={edge.id} data-edge-id={edge.id} data-owner-id={owner?.id}
         data-legal-placement={isLegal ? 'road' : undefined}
         onClick={() => isLegal && onEdge(edge.id)}
-        className={isLegal ? 'clickable' : ''}>
-        {isLegal && <line x1={start.x} y1={start.y} x2={end.x} y2={end.y}
-          stroke={isSelected ? '#f94835' : '#e7ffff'} strokeWidth=".16"
-          strokeLinecap="round" opacity=".93"/>}
-        {owner && <>
-          <line x1={start.x} y1={start.y} x2={end.x} y2={end.y}
-            stroke={owner.color} strokeWidth=".25" strokeLinecap="round"/>
-          <image href={BUILD_ASSETS.road}
+        className={isLegal ? 'clickable placement-option' : ''}>
+        {(owner || isLegal) && <image className={`${isLegal ? 'placement-ghost' : 'board-piece'} ${isSelected ? 'placement-selected' : ''}`}
+            href={owner ? pieceArt(owner).road : BUILD_ASSETS.road}
             x={midpoint.x - PIECE_SIZE.roadWidth / 2}
             y={midpoint.y - PIECE_SIZE.roadLength / 2}
             width={PIECE_SIZE.roadWidth} height={PIECE_SIZE.roadLength}
-            transform={`rotate(${angle} ${midpoint.x} ${midpoint.y})`}/>
-        </>}
+            transform={`rotate(${angle} ${midpoint.x} ${midpoint.y})`}/>}
         {isLegal && <><line x1={start.x} y1={start.y} x2={end.x} y2={end.y}
           stroke="transparent" strokeWidth=".32"/>
-          <circle cx={(start.x + end.x) / 2} cy={(start.y + end.y) / 2}
-            r=".16" fill="#fff" fillOpacity=".01"/></>}
+          </>}
       </g>;
     })}
     {Object.values(board.vertices).map(vertex => {
@@ -139,19 +137,17 @@ export function Board({ board, players, legal, mode, selected, viewerId, onVerte
           if (isLegal) onVertex(vertex.id);
           else if (ownedSettlement) onOwnedSettlement?.(vertex.id);
         }}
-        className={isLegal || ownedSettlement ? 'clickable' : ''}>
-        {vertex.port && !owner && <circle cx={vertex.x} cy={vertex.y} r=".12"
-          fill="#d3a951" stroke="#587f43" strokeWidth=".04"/>}
-        {isLegal && <circle cx={vertex.x} cy={vertex.y} r=".19"
-          fill={isSelected ? '#ef4d3b' : '#d5f6fe'} fillOpacity=".88"
-          stroke={isSelected ? '#fff' : '#19759b'} strokeWidth=".035"/>}
-        {owner && <>
-          <circle cx={vertex.x} cy={vertex.y} r={size / 2}
-            fill={owner.color} stroke="#fff6d9" strokeWidth=".035"/>
-          <image href={isCity ? BUILD_ASSETS.city : BUILD_ASSETS.settlement}
+        className={isLegal || ownedSettlement ? 'clickable placement-option' : ''}>
+        {vertex.port && !owner && <image href={PORT_ASSETS[vertex.port]}
+          x={vertex.x - PIECE_SIZE.port / 2} y={vertex.y - PIECE_SIZE.port / 2}
+          width={PIECE_SIZE.port} height={PIECE_SIZE.port}/>}
+        {isLegal && !owner && <image className={`placement-ghost ${isSelected ? 'placement-selected' : ''}`}
+          href={BUILD_ASSETS.settlement} x={vertex.x - size / 2} y={vertex.y - size / 2}
+          width={size} height={size}/>}
+        {owner && <image className={`board-piece ${ownedSettlement && mode === 'city' ? 'upgrade-option' : ''}`}
+            href={isCity ? pieceArt(owner).city : pieceArt(owner).settlement}
             x={vertex.x - size / 2} y={vertex.y - size / 2}
-            width={size} height={size}/>
-        </>}
+            width={size} height={size}/>}
         {(isLegal || ownedSettlement) && <circle cx={vertex.x} cy={vertex.y} r=".26" fill="transparent"/>}
       </g>;
     })}
