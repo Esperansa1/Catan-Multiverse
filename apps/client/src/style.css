@@ -116,6 +116,11 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 }
 .menu-confirm:hover, .rule-link:hover { background: #2d6370; }
 .menu-confirm span { font-size: 21px; }
+.reconnect-button {
+  width: 100%; margin-top: 9px; padding: 10px; border: 1px solid #9a7e56;
+  background: transparent; color: #5c543d; font-size: 11px; font-weight: 900;
+}
+.reconnect-button:hover { background: #e7d7b3; }
 .preview-island { position: relative; pointer-events: none; }
 .menu-art {
   position: absolute; z-index: 1; width: min(68vw, 960px); height: min(85vh, 850px);
@@ -193,14 +198,25 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .map-picker small { font-size: 10px; color: #796e5b; }
 .seed-label { display: block; margin-top: 12px; font-size: 10px; font-weight: 900; letter-spacing: .1em; }
 .seed-label input { display: block; width: 100%; margin-top: 5px; border: 1px solid #aa926e; background: #fff8e9; padding: 9px; }
+.lobby-requirement {
+  display: grid; gap: 4px; margin-top: 20px; padding: 11px 12px;
+  border-left: 4px solid #b47d31; background: #f7edda;
+}
+.lobby-requirement strong { font-size: 12px; }
+.lobby-requirement span { color: #74674f; font-size: 10px; }
+.lobby-buttons { display: flex; gap: 8px; margin-top: 12px; }
+.lobby-ready {
+  flex: 1; border: 1px solid #91734b; background: #f9f0dc; color: #554322;
+  padding: 13px 11px; font-size: 12px; font-weight: 900;
+}
+.lobby-ready:hover { background: #fff8e8; }
 .lobby-start {
-  display: flex; align-items: center; justify-content: space-between; width: 100%; margin-top: 22px;
+  display: flex; align-items: center; justify-content: space-between; flex: 1;
   border: 1px solid #554322; background: #153e49; color: #f8e6bf;
-  padding: 14px 17px; font-weight: 900; letter-spacing: .04em;
+  padding: 13px 11px; font-size: 12px; font-weight: 900; letter-spacing: .04em;
 }
 .lobby-start:hover { background: #245968; }
 .lobby-start span { font-size: 23px; line-height: 1; }
-.lobby-hint { color: #80745f; font-size: 10px; text-align: center; margin: 9px 0; }
 
 /* Game HUD */
 .game-screen {

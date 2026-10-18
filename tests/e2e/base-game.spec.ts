@@ -1,8 +1,8 @@
 import { test, expect } from '@playwright/test';
 
 test('three players join a private room and complete initial placement', async ({ browser }) => {
-  const contexts = await Promise.all(Array.from({ length: 3 }, () => browser.newContext()));
-  const pages = await Promise.all(contexts.map(context => context.newPage()));
+  const contexts = await Promise.all(Array.from({ length: 2 }, () => browser.newContext()));
+  const pages = [await contexts[0]!.newPage(), await contexts[0]!.newPage(), await contexts[1]!.newPage()];
   const names = ['Ada', 'Bea', 'Cam'];
   try {
     await pages[0]!.goto('/');
@@ -22,9 +22,14 @@ test('three players join a private room and complete initial placement', async (
       await pages[i]!.getByLabel('Your name').fill(names[i]!);
       await pages[i]!.getByRole('button', { name: /Join a table/ }).click();
       await expect(pages[i]!.getByRole('heading', { name: /Gather around/ })).toBeVisible();
+      if (i === 1) {
+        for (const page of pages.slice(0, 2)) await page.getByRole('button', { name: 'Ready to sail' }).click();
+        await expect(pages[0]!.getByRole('status')).toContainText('Waiting for 1 more player');
+        await expect(pages[0]!.getByRole('button', { name: /Start game/ })).toBeDisabled();
+      }
     }
     await expect(pages[0]!.locator('.seat:not(.empty-seat)')).toHaveCount(3);
-    for (const page of pages) await page.getByRole('button', { name: 'Ready to sail' }).click();
+    await pages[2]!.getByRole('button', { name: 'Ready to sail' }).click();
     await pages[0]!.getByRole('button', { name: /Start game/ }).click();
     for (const page of pages) await expect(page.locator('svg.board')).toBeVisible();
     for (const playerIndex of [0, 1, 2, 2, 1, 0]) {
@@ -53,5 +58,27 @@ test('three players join a private room and complete initial placement', async (
     await pages[0]!.screenshot({ path: 'test-results/mobile-table.png', fullPage: true });
   } finally {
     await Promise.all(contexts.map(context => context.close()));
+  }
+});
+
+test('a saved seat reconnects explicitly from another tab', async ({ browser }) => {
+  const context = await browser.newContext();
+  try {
+    const host = await context.newPage();
+    await host.goto('/');
+    await host.getByRole('button', { name: /Host a game/ }).click();
+    await host.getByLabel('Your name').fill('Ada');
+    await host.getByRole('button', { name: /Create a private table/ }).click();
+    await expect(host.locator('.seat:not(.empty-seat)')).toHaveCount(1);
+
+    const secondTab = await context.newPage();
+    await secondTab.goto(host.url());
+    await expect(secondTab.getByRole('button', { name: 'Reconnect to my saved seat' })).toBeVisible();
+    await secondTab.getByRole('button', { name: 'Reconnect to my saved seat' }).click();
+    await expect(secondTab.locator('.seat:not(.empty-seat)')).toHaveCount(1);
+    await expect(secondTab.locator('.seat-name').first()).toContainText('Ada');
+    await expect(host.getByRole('alert')).toContainText('Connection lost');
+  } finally {
+    await context.close();
   }
 });

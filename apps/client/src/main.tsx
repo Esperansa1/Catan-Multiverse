@@ -20,6 +20,7 @@ interface Snapshot {
 }
 type BuildMode = 'settlement' | 'road' | 'city' | 'robber' | null;
 type MenuPanel = 'home' | 'host' | 'join' | 'rules';
+type ConnectionMode = 'create' | 'join' | 'reconnect';
 const STORAGE = { name: 'hex-harbor:name', token: (id: string) => `hex-harbor:${id}` };
 const MENU_PREVIEW = { mapId: 'beginner', seed: 1 } as const;
 const MENU_BOARD = createBoard(MENU_PREVIEW.mapId, MENU_PREVIEW.seed);
@@ -89,15 +90,18 @@ function App() {
       : ports.includes('any') ? GAME_RULES.genericPortRate : GAME_RULES.defaultTradeRate;
   }, [game, self, bankGive]);
 
-  async function connect(create: boolean) {
+  async function connect(connectionMode: ConnectionMode) {
     setError('');
     try {
       const cleanName = name.trim() || 'Player';
       localStorage.setItem(STORAGE.name, cleanName);
       const id = roomCode.trim();
-      const joined = create
+      const joined = connectionMode === 'create'
         ? await client.create('game', { name: cleanName })
-        : await client.joinById(id, { name: cleanName, token: localStorage.getItem(STORAGE.token(id)) });
+        : await client.joinById(id, {
+          name: cleanName,
+          ...(connectionMode === 'reconnect' ? { token: localStorage.getItem(STORAGE.token(id)) } : {})
+        });
       setRoom(joined);
       setRoomCode(joined.roomId);
       history.replaceState(null, '', `?room=${joined.roomId}`);
@@ -118,10 +122,6 @@ function App() {
     }
   }
 
-  useEffect(() => {
-    const id = queryRoom();
-    if (id && localStorage.getItem(STORAGE.token(id))) void connect(false);
-  }, []);
   useEffect(() => {
     if (game?.phase === 'setupSettlement') setMode('settlement');
     else if (game?.phase === 'setupRoad') setMode('road');
@@ -175,9 +175,13 @@ function App() {
             onChange={event => setRoomCode(event.target.value)}
             placeholder="Paste an invite code"/></label>}
           <button className="menu-confirm" disabled={menuPanel === 'join' && !roomCode.trim()}
-            onClick={() => void connect(menuPanel === 'host')}>
+            onClick={() => void connect(menuPanel === 'host' ? 'create' : 'join')}>
             {menuPanel === 'host' ? COPY.create : COPY.join}<span>→</span>
           </button>
+          {menuPanel === 'join' && roomCode.trim() && localStorage.getItem(STORAGE.token(roomCode.trim())) &&
+            <button className="reconnect-button" onClick={() => void connect('reconnect')}>
+              Reconnect to my saved seat
+            </button>}
         </>}
         {error && <p className="error" role="alert">{error}</p>}
       </section>}
@@ -188,7 +192,8 @@ function App() {
   if (!game) {
     const currentSeat = snapshot.seats.find(seat => seat.id === snapshot.viewerId);
     const everyoneReady = snapshot.seats.every(seat => seat.ready);
-    const canStart = isHost && snapshot.seats.length >= GAME_RULES.minPlayers && everyoneReady;
+    const playersNeeded = Math.max(0, GAME_RULES.minPlayers - snapshot.seats.length);
+    const canStart = isHost && playersNeeded === 0 && everyoneReady;
     return <main className="lobby-screen">
       <header className="lobby-top"><div className="lobby-brand"><span>✦</span> HEX HARBOR</div><div className="lobby-room">PRIVATE ROOM <button onClick={() => navigator.clipboard.writeText(inviteUrl(snapshot.roomId))}>{snapshot.roomId} ↗</button></div></header>
       <div className="lobby-main">
@@ -218,11 +223,19 @@ function App() {
           {snapshot.mapId === 'random' && <label className="seed-label">Map seed<input disabled={!isHost}
             type="number" min="1" value={chosenSeed} onChange={event => setChosenSeed(event.target.value)}
             onBlur={() => send({ type: 'configure', mapId: snapshot.mapId, seed: Number(chosenSeed) })}/></label>}
-          <button className="lobby-start" onClick={() => canStart ? send({ type: 'start' })
-            : send({ type: 'ready', value: !currentSeat?.ready })}>
-            {canStart ? 'Start game' : currentSeat?.ready ? 'Cancel ready' : COPY.ready}<span>→</span>
-          </button>
-          <p className="lobby-hint">{GAME_RULES.minPlayers}–{GAME_RULES.maxPlayers} players needed to begin.</p>
+          <div className="lobby-requirement" role="status">
+            <strong>{playersNeeded > 0 ? `Waiting for ${playersNeeded} more ${playersNeeded === 1 ? 'player' : 'players'}`
+              : !everyoneReady ? 'Waiting for everyone to ready up' : 'The table is ready'}</strong>
+            <span>{GAME_RULES.minPlayers}–{GAME_RULES.maxPlayers} players are needed to start a game.</span>
+          </div>
+          <div className="lobby-buttons">
+            <button className="lobby-ready" onClick={() =>
+              send({ type: 'ready', value: !currentSeat?.ready })}>
+              {currentSeat?.ready ? 'Cancel ready' : COPY.ready}
+            </button>
+            {isHost && <button className="lobby-start" disabled={!canStart}
+              onClick={() => send({ type: 'start' })}>Start game <span>→</span></button>}
+          </div>
           {error && <p className="error" role="alert">{error}</p>}
         </section>
       </div>

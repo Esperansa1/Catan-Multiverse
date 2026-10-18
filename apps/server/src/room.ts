@@ -7,7 +7,7 @@ interface Seat { id: string; token: string; name: string; color: string; connect
 type Incoming = { type: string; [key: string]: unknown };
 
 export class GameRoom extends Room {
-  maxClients = SERVER.maxPlayers;
+  maxClients = SERVER.maxPlayers + SERVER.reconnectAllowance;
   private seats: Seat[] = [];
   private sessions = new Map<string, string>();
   private hostId = '';
@@ -26,7 +26,13 @@ export class GameRoom extends Room {
     if (this.emptyTimer) clearTimeout(this.emptyTimer);
     let seat = this.seats.find(s => s.token === options.token);
     if (seat) {
-      if (seat.connected) throw new Error('This seat is already connected');
+      if (seat.connected) {
+        const previousSession = [...this.sessions].find(([, id]) => id === seat!.id)?.[0];
+        if (previousSession) {
+          this.sessions.delete(previousSession);
+          this.clients.find(connected => connected.sessionId === previousSession)?.leave();
+        }
+      }
       seat.connected = true;
       const gamePlayer = this.game?.players.find(p => p.id === seat!.id);
       if (gamePlayer) gamePlayer.connected = true;
