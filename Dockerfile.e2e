@@ -1,0 +1,14 @@
+FROM mcr.microsoft.com/playwright:v1.64.1-noble
+WORKDIR /app
+COPY package*.json tsconfig*.json ./
+COPY packages/rules/package.json packages/rules/package.json
+COPY apps/server/package.json apps/server/package.json
+COPY apps/client/package.json apps/client/package.json
+RUN npm ci
+COPY packages/rules packages/rules
+COPY apps/server apps/server
+COPY apps/client apps/client
+COPY assets assets
+COPY playwright.config.ts playwright.config.ts
+COPY tests/e2e tests/e2e
+CMD ["npm", "run", "test:e2e"]

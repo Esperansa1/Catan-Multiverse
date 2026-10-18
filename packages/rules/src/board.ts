@@ -1,0 +1,99 @@
+import { Board, Edge, Hex, Resource, Terrain, Vertex } from './model.js';
+import { BASE_TILES, BASE_NUMBERS, BASE_HARBORS, BOARD_GEOMETRY } from './constants.js';
+
+export interface MapDefinition { id: string; name: string; description: string; kind: 'fixed' | 'random'; fixedSeed?: number; supportedPlayers: number[]; expansions: string[] }
+export interface HexTile { q: number; r: number; terrain: Terrain; number: number | null }
+export interface HarborPlacement { q: number; r: number; side: number; type: Resource | 'any' }
+export interface MapBlueprint { hexes: HexTile[]; harbors?: HarborPlacement[]; distributeBaseHarbors?: boolean; robberHex?: { q: number; r: number } }
+export type MapBuilder = (seed: number) => MapBlueprint;
+export const MAPS: MapDefinition[] = [
+  { id: 'beginner', name: 'First Island', description: 'A familiar 19-hex starting board.', kind: 'fixed', fixedSeed: 28601, supportedPlayers: [3, 4], expansions: [] },
+  { id: 'amberCoast', name: 'Amber Coast', description: 'A second fixed island for a fresh opening.', kind: 'fixed', fixedSeed: 53119, supportedPlayers: [3, 4], expansions: [] },
+  { id: 'greenValley', name: 'Green Valley', description: 'A different mix of terrain and harbors.', kind: 'fixed', fixedSeed: 82439, supportedPlayers: [3, 4], expansions: [] },
+  { id: 'westernReach', name: 'Western Reach', description: 'A fourth fixed island.', kind: 'fixed', fixedSeed: 108223, supportedPlayers: [3, 4], expansions: [] },
+  { id: 'random', name: 'New Shores', description: 'A new board from a shareable seed.', kind: 'random', supportedPlayers: [3, 4], expansions: [] }
+];
+const mapBuilders = new Map<string, MapBuilder>();
+export function registerMapDefinition(definition: MapDefinition, builder: MapBuilder): void {
+  if (MAPS.some(map => map.id === definition.id)) throw new Error(`Duplicate map: ${definition.id}`);
+  MAPS.push(definition);
+  mapBuilders.set(definition.id, builder);
+}
+
+
+export function rng(seed: number): () => number {
+  let x = seed >>> 0;
+  return () => { x += 0x6D2B79F5; let t = x; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+}
+export function shuffle<T>(values: T[], random: () => number): T[] {
+  const result = [...values];
+  for (let i = result.length - 1; i > 0; i--) { const j = Math.floor(random() * (i + 1)); [result[i], result[j]] = [result[j]!, result[i]!]; }
+  return result;
+}
+
+function baseBlueprint(seed: number): MapBlueprint {
+  const random = rng(seed);
+  const layout = shuffle(BASE_TILES, random);
+  const coordinates: [number, number][] = [];
+  for (let r = -BOARD_GEOMETRY.radius; r <= BOARD_GEOMETRY.radius; r++) for (let q = -BOARD_GEOMETRY.radius; q <= BOARD_GEOMETRY.radius; q++) {
+    if (Math.abs(q + r) <= BOARD_GEOMETRY.radius) coordinates.push([q, r]);
+  }
+  const land = coordinates.filter((_, index) => layout[index] !== 'desert');
+  const adjacent = (a: [number, number], b: [number, number]) => Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1]), Math.abs((a[0] + a[1]) - (b[0] + b[1]))) === 1;
+  let tokens: number[];
+  do { tokens = shuffle([...BASE_NUMBERS], random); }
+  while (land.some((a, i) => [6, 8].includes(tokens[i]!) && land.some((b, j) => j > i && [6, 8].includes(tokens[j]!) && adjacent(a, b))));
+  let token = 0;
+  return { hexes: coordinates.map(([q, r], index) => ({ q, r, terrain: layout[index]!, number: layout[index] === 'desert' ? null : tokens[token++]! })), distributeBaseHarbors: true };
+}
+
+export function createBoard(mapId: string, seed: number): Board {
+  const definition = MAPS.find(m => m.id === mapId);
+  if (!definition) throw new Error('Unknown map');
+  const blueprint = (mapBuilders.get(mapId) ?? baseBlueprint)(definition.fixedSeed ?? seed);
+  const hexes: Record<string, Hex> = {};
+  const vertices: Record<string, Vertex> = {};
+  const edges: Record<string, Edge> = {};
+  for (const tile of blueprint.hexes) {
+    const { q, r, terrain, number } = tile;
+    const id = `h:${q},${r}`;
+    if (hexes[id]) throw new Error(`Duplicate hex coordinate: ${id}`);
+    const x = Math.sqrt(3) * (q + r / 2), y = 1.5 * r;
+    const corners: string[] = [];
+    for (let i = 0; i < 6; i++) {
+      const a = (Math.PI / 180) * (60 * i - 30);
+      const vx = Math.round((x + Math.cos(a)) * BOARD_GEOMETRY.coordinatePrecision) / BOARD_GEOMETRY.coordinatePrecision;
+      const vy = Math.round((y + Math.sin(a)) * BOARD_GEOMETRY.coordinatePrecision) / BOARD_GEOMETRY.coordinatePrecision;
+      const key = `v:${vx},${vy}`;
+      vertices[key] ??= { id: key, x: vx, y: vy, hexes: [], edges: [] };
+      vertices[key]!.hexes.push(id);
+      corners.push(key);
+    }
+    hexes[id] = { id, q, r, x, y, terrain, number, vertices: corners };
+    for (let i = 0; i < 6; i++) {
+      const a = corners[i]!, b = corners[(i + 1) % 6]!;
+      const edgeId = `e:${[a, b].sort().join('|')}`;
+      edges[edgeId] ??= { id: edgeId, a, b, hexes: [] };
+      edges[edgeId]!.hexes.push(id);
+      if (!vertices[a]!.edges.includes(edgeId)) vertices[a]!.edges.push(edgeId);
+      if (!vertices[b]!.edges.includes(edgeId)) vertices[b]!.edges.push(edgeId);
+    }
+  }
+  const coast = Object.values(edges).filter(e => e.hexes.length === 1).sort((a, b) => {
+    const ma = { x: (vertices[a.a]!.x + vertices[a.b]!.x) / 2, y: (vertices[a.a]!.y + vertices[a.b]!.y) / 2 };
+    const mb = { x: (vertices[b.a]!.x + vertices[b.b]!.x) / 2, y: (vertices[b.a]!.y + vertices[b.b]!.y) / 2 };
+    return Math.atan2(ma.y, ma.x) - Math.atan2(mb.y, mb.x);
+  });
+  if (blueprint.distributeBaseHarbors) for (let i = 0; i < BASE_HARBORS.length; i++) {
+    const e = coast[Math.floor((i + BOARD_GEOMETRY.harborOffset) * coast.length / BASE_HARBORS.length)]!;
+    vertices[e.a]!.port = BASE_HARBORS[i]; vertices[e.b]!.port = BASE_HARBORS[i];
+  }
+  for (const harbor of blueprint.harbors ?? []) {
+    const hex = hexes[`h:${harbor.q},${harbor.r}`];
+    if (!hex || !Number.isInteger(harbor.side) || harbor.side < 0 || harbor.side > 5) throw new Error('Invalid harbor');
+    vertices[hex.vertices[harbor.side]!]!.port = harbor.type;
+    vertices[hex.vertices[(harbor.side + 1) % 6]!]!.port = harbor.type;
+  }
+  const robber = blueprint.robberHex ? `h:${blueprint.robberHex.q},${blueprint.robberHex.r}` : Object.values(hexes).find(h => h.terrain === 'desert')?.id ?? '';
+  return { hexes, vertices, edges, robber };
+}

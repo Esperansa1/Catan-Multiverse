@@ -1,0 +1,12 @@
+import { GAME_RULES } from '@hex/rules';
+
+export const SERVER = {
+  port: Number(process.env.PORT ?? 2567),
+  maxPlayers: GAME_RULES.maxPlayers,
+  minPlayers: GAME_RULES.minPlayers,
+  emptyRoomLifetimeMs: Number(process.env.EMPTY_ROOM_LIFETIME_MS ?? 15 * 60 * 1000),
+  nameMaxLength: 24,
+  maxMapSeed: 0x7fffffff
+} as const;
+
+export const COLORS = ['#d36b4c', '#548f83', '#c79a4a', '#7379ad'] as const;

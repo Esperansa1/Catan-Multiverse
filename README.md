@@ -1,0 +1,26 @@
+# Hex Harbor
+
+A private, self-hosted browser prototype of a multiplayer hex-trading game. The current playable milestone is the 3–4 player base game. Expansion mechanics and scenario maps are not implemented yet; the rules package provides a module interface for later additions.
+
+## Run locally
+
+```bash
+npm ci
+npm run dev
+```
+
+Open `http://localhost:5173`. The client connects to the Colyseus server on port 2567. Create a room, share its link with two or three other players, and have everyone ready up. For a production-style build, run `docker compose up --build` and open `http://localhost:8080`. Both ports 8080 and 2567 must be reachable by players. Set `VITE_SERVER_URL` before building the client when the WebSocket endpoint is on another hostname or port.
+
+Games live only in memory. A server restart ends all rooms. When a player disconnects, the game pauses. They can reconnect using the private token in their browser storage, or the host can open that seat for an invited replacement. An empty room is removed after the configured timeout.
+
+## Project layout
+
+- `packages/rules`: board geometry, state machine, base rules, visibility projection, and expansion module contract.
+- `apps/server`: private Colyseus rooms, server-generated randomness, seat recovery, and per-player snapshots.
+- `apps/client`: React interface and SVG board. SVG resource and piece assets come from `assets/` and are copied into the client build.
+
+`npm run build` typechecks and builds every package. `npm test` runs Vitest rules tests. `npm run test:e2e` runs the three-browser lobby and setup flow with Playwright. When local browser processes are unavailable, `docker build -f Dockerfile.e2e -t hex-harbor-e2e .` followed by `docker run --rm --ipc=host hex-harbor-e2e` runs the same test in a container.
+
+## Rules and publication
+
+The rules implementation follows the [base rulebook supplied for this project](https://www.catan.com/sites/default/files/2021-06/catan_base_rules_2020_200707.pdf). Expansion work should follow the linked official rulebooks in `AGENTS.md`. This repository is a private prototype. Publishing a CATAN-based derivative work requires authorization under the publisher's [IP guidelines](https://www.catan.com/guidelines-dealing-intellectual-property-catan).

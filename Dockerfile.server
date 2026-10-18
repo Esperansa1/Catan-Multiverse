@@ -1,0 +1,21 @@
+FROM node:22-alpine AS build
+WORKDIR /app
+COPY package*.json tsconfig*.json ./
+COPY packages/rules/package.json packages/rules/package.json
+COPY apps/server/package.json apps/server/package.json
+COPY apps/client/package.json apps/client/package.json
+RUN npm ci
+COPY packages/rules packages/rules
+COPY apps/server apps/server
+RUN npm run build -w @hex/rules && npm run build -w @hex/server
+
+FROM node:22-alpine
+WORKDIR /app
+COPY --from=build /app/node_modules node_modules
+COPY --from=build /app/packages/rules/dist packages/rules/dist
+COPY --from=build /app/packages/rules/package.json packages/rules/package.json
+COPY --from=build /app/apps/server/dist apps/server/dist
+COPY --from=build /app/apps/server/package.json apps/server/package.json
+ENV PORT=2567
+EXPOSE 2567
+CMD ["node", "apps/server/dist/index.js"]
