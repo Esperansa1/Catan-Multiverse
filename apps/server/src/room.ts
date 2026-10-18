@@ -54,14 +54,14 @@ function resourceMotions(before: GameState, after: GameState, action: Action, ac
     }
   }
   const acceptedOffer = action.type === 'acceptTrade'
-    ? before.offers.find(offer => offer.id === action.offerId)
-    : autoAcceptedTradePartner ? { from: actorId, to: autoAcceptedTradePartner } : undefined;
+    ? { from: actorId, partnerId: action.partnerId }
+    : autoAcceptedTradePartner ? { from: actorId, partnerId: autoAcceptedTradePartner } : undefined;
   for (const [playerId, budget] of remaining) for (const resource of RESOURCES) {
     if (budget[resource] > 0) motions.push({ toPlayer: playerId,
       resource: acceptedOffer ? undefined : resource,
       count: budget[resource],
       sourcePlayer: acceptedOffer
-        ? playerId === acceptedOffer.from ? acceptedOffer.to : acceptedOffer.from
+        ? playerId === acceptedOffer.from ? acceptedOffer.partnerId : acceptedOffer.from
         : undefined });
   }
   return motions;
@@ -201,15 +201,19 @@ export class GameRoom extends Room {
         if (this.sandbox && action.type === 'endTurn') next = prepareSandboxRoll(next, id);
         if (this.sandbox && action.type === 'offerTrade') {
           const offer = next.offers.at(-1);
-          if (offer && offer.to !== id && offer.to !== this.hostId) {
-            try {
-              const resource = offer.receiveAny
-                ? RESOURCES.find(candidate => next.players.find(player => player.id === offer.to)?.hand[candidate])
-                : undefined;
-              next = applyAction(next, offer.to, { type: 'acceptTrade', offerId: offer.id, resource });
-              autoAcceptedTradePartner = offer.to;
+          if (offer) {
+            for (const demo of next.players.filter(player => player.id !== id)) {
+              try {
+                const resource = offer.receiveAny
+                  ? RESOURCES.find(candidate => demo.hand[candidate] > 0)
+                  : undefined;
+                next = applyAction(next, demo.id, { type: 'respondTrade', offerId: offer.id, accept: true, resource });
+                next = applyAction(next, id, { type: 'acceptTrade', offerId: offer.id, partnerId: demo.id });
+                autoAcceptedTradePartner = demo.id;
+                break;
+              }
+              catch { /* Try another demo player when this one cannot afford the offer. */ }
             }
-            catch { /* The demo player keeps an offer they cannot afford. */ }
           }
         }
         const motions = resourceMotions(previous, next, action, id, autoAcceptedTradePartner);

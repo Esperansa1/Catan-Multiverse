@@ -58,6 +58,10 @@ test('three players join a private room and complete initial placement', async (
     }
     await expect(pages[0]!.getByRole('button', { name: /Roll dice/ })).toBeEnabled();
     await expect(pages[0]!.locator('svg.board image[href$="settlement_red.svg"]')).not.toHaveCount(0);
+    const handBounds = await pages[0]!.locator('.hand-panel').boundingBox();
+    const actionBounds = await pages[0]!.locator('.dock-actions').boundingBox();
+    expect(handBounds!.x).toBeLessThan(actionBounds!.x);
+    expect(await pages[0]!.locator('.command-button').first().evaluate(button => getComputedStyle(button).borderWidth)).toBe('0px');
     const handCard = pages[0]!.locator('.resource-grid .resource img').first();
     const cardRatio = await handCard.evaluate(element => {
       const { width, height } = element.getBoundingClientRect();
@@ -75,7 +79,7 @@ test('three players join a private room and complete initial placement', async (
     await pages[0]!.getByRole('button', { name: /Roll dice/ }).click();
     await expect(pages[0]!.locator('.hud-dice')).toContainText(/\d \+ \d = \d+/);
     if (await pages[0]!.locator('[data-legal-placement="robber"]').count()) {
-      await pages[0]!.locator('[data-legal-placement="robber"] .hex-hit-target').first().click();
+      await pages[0]!.locator('[data-legal-placement="robber"]').first().click();
       await pages[0]!.getByRole('button', { name: 'Confirm robber' }).click();
     }
     const board = pages[0]!.locator('svg.board');
@@ -87,6 +91,8 @@ test('three players join a private room and complete initial placement', async (
     await pages[0]!.mouse.move(stageBounds!.x + 100, stageBounds!.y + 115);
     await pages[0]!.mouse.up();
     await expect.poll(() => pages[0]!.locator('.board-camera').evaluate(element => getComputedStyle(element).transform)).not.toBe(beforePan);
+    await board.click();
+    await expect(board).toBeVisible();
     const beforeZoom = await board.boundingBox();
     await pages[0]!.getByRole('button', { name: 'Zoom in' }).click();
     await expect.poll(async () => (await board.boundingBox())!.width).toBeGreaterThan(beforeZoom!.width);

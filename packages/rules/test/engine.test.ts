@@ -147,8 +147,13 @@ describe('base board and game', () => {
     state = run(state, 'a', { type: 'upgradeCity', vertex: city });
     expect(state.players[0]!.cities).toContain(city);
     const offer = state.nextOfferId;
-    state = run(state, 'a', { type: 'offerTrade', to: 'b', give: { ...emptyHand(), brick: 1 }, receive: { ...emptyHand(), ore: 1 } });
-    state = run(state, 'b', { type: 'acceptTrade', offerId: offer });
+    state = run(state, 'a', { type: 'offerTrade', give: { ...emptyHand(), brick: 1 }, receive: { ...emptyHand(), ore: 1 } });
+    state = run(state, 'c', { type: 'respondTrade', offerId: offer, accept: false });
+    state = run(state, 'b', { type: 'respondTrade', offerId: offer, accept: true });
+    expect(state.offers[0]?.responses).toEqual({ c: { status: 'rejected' }, b: { status: 'accepted' } });
+    expect(() => run(state, 'c', { type: 'acceptTrade', offerId: offer, partnerId: 'b' })).toThrow('Trade unavailable');
+    expect(() => run(state, 'a', { type: 'acceptTrade', offerId: offer, partnerId: 'c' })).toThrow('Offer unavailable');
+    state = run(state, 'a', { type: 'acceptTrade', offerId: offer, partnerId: 'b' });
     expect(state.offers).toHaveLength(0);
     const nextCard = state.deck[0]!;
     state = run(state, 'a', { type: 'buyDevelopment', card: nextCard });
@@ -165,16 +170,37 @@ describe('base board and game', () => {
     state.players[0]!.hand.brick++;
     state.players[1]!.hand.ore++;
     const offerId = state.nextOfferId;
-    state = run(state, 'a', { type: 'offerTrade', to: 'b', give: { ...emptyHand(), brick: 1 },
+    state = run(state, 'a', { type: 'offerTrade', give: { ...emptyHand(), brick: 1 },
       receive: emptyHand(), receiveAny: true });
-    expect(() => run(state, 'b', { type: 'acceptTrade', offerId })).toThrow('Choose a resource');
+    expect(() => run(state, 'b', { type: 'respondTrade', offerId, accept: true })).toThrow('Choose a resource');
     const beforeBrick = state.players[1]!.hand.brick;
     const beforeOre = state.players[0]!.hand.ore;
-    state = run(state, 'b', { type: 'acceptTrade', offerId, resource: 'ore' });
+    state = run(state, 'b', { type: 'respondTrade', offerId, accept: true, resource: 'ore' });
+    expect(playerView(state, 'a').offers[0]?.responses.b.resource).toBe('ore');
+    expect(playerView(state, 'c').offers[0]?.responses.b.resource).toBeUndefined();
+    state = run(state, 'a', { type: 'acceptTrade', offerId, partnerId: 'b' });
     expect(state.players[1]!.hand.brick).toBe(beforeBrick + 1);
     expect(state.players[0]!.hand.ore).toBe(beforeOre + 1);
     for (const resource of RESOURCES) expect(state.bank[resource] +
       state.players.reduce((sum, player) => sum + player.hand[resource], 0)).toBe(19);
+  });
+
+  it('keeps a table-wide offer open until its owner chooses an accepted player or cancels it', () => {
+    let state = finishSetup();
+    state = run(state, 'a', { type: 'roll', dice: [1, 1] });
+    state.bank.brick--; state.players[0]!.hand.brick++;
+    state.bank.ore--; state.players[1]!.hand.ore++;
+    const offerId = state.nextOfferId;
+    state = run(state, 'a', { type: 'offerTrade', give: { ...emptyHand(), brick: 1 }, receive: { ...emptyHand(), ore: 1 } });
+    expect(playerView(state, 'b').offers).toHaveLength(1);
+    expect(playerView(state, 'c').offers).toHaveLength(1);
+    expect(() => run(state, 'a', { type: 'acceptTrade', offerId, partnerId: 'b' })).toThrow('Offer unavailable');
+    expect(() => run(state, 'b', { type: 'cancelTrade', offerId })).toThrow('Offer unavailable');
+    state = run(state, 'b', { type: 'respondTrade', offerId, accept: true });
+    expect(state.offers).toHaveLength(1);
+    state = run(state, 'a', { type: 'cancelTrade', offerId });
+    expect(state.offers).toHaveLength(0);
+    expect(() => run(state, 'a', { type: 'acceptTrade', offerId, partnerId: 'b' })).toThrow('Offer unavailable');
   });
 
   it('allows an older card of the same type after buying a new one', () => {

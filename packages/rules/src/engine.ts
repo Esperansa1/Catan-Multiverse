@@ -196,30 +196,46 @@ export function applyAction(s: GameState, actorId: string, action: Action): Game
       s.lastEvent = `${p.name} traded with the bank.`; break;
     }
     case 'offerTrade': {
-      if (s.phase !== 'action' || (actorId !== current.id && action.to !== current.id) || action.to === actorId) fail('Trade unavailable');
+      if (s.phase !== 'action' || !onTurn) fail('Trade unavailable');
       validHand(action.give); validHand(action.receive);
       if (!sumHand(action.give) || (action.receiveAny ? sumHand(action.receive) !== 0 : !sumHand(action.receive)) || !hasCards(p.hand, action.give)) fail('Invalid trade offer');
-      player(s, action.to);
-      s.offers.push({ id: s.nextOfferId++, from: actorId, to: action.to, give: { ...action.give }, receive: { ...action.receive }, receiveAny: action.receiveAny === true });
+      s.offers = [{ id: s.nextOfferId++, from: actorId, give: { ...action.give },
+        receive: { ...action.receive }, receiveAny: action.receiveAny === true, responses: {} }];
       s.lastEvent = `${p.name} offered a trade.`; break;
     }
-    case 'acceptTrade': {
+    case 'respondTrade': {
       if (s.phase !== 'action') fail('Trade unavailable');
       const offer = s.offers.find(o => o.id === action.offerId);
-      if (!offer || offer.to !== actorId) throw new Error('Offer unavailable');
-      const from = player(s, offer.from);
+      if (!offer || offer.from === actorId) throw new Error('Offer unavailable');
+      if (action.accept) {
+        const payment = offer.receiveAny
+          ? RESOURCES.includes(action.resource as Resource) && action.resource
+            ? { ...emptyHand(), [action.resource]: 1 } : fail('Choose a resource to exchange')
+          : offer.receive;
+        if (!hasCards(p.hand, payment)) fail('Trade cards changed');
+        offer.responses[actorId] = { status: 'accepted', resource: offer.receiveAny ? action.resource : undefined };
+      } else offer.responses[actorId] = { status: 'rejected' };
+      s.lastEvent = `${p.name} ${action.accept ? 'accepted' : 'rejected'} a trade offer.`; break;
+    }
+    case 'acceptTrade': {
+      if (s.phase !== 'action' || !onTurn) fail('Trade unavailable');
+      const offer = s.offers.find(o => o.id === action.offerId);
+      if (!offer || offer.from !== actorId || offer.responses[action.partnerId]?.status !== 'accepted') throw new Error('Offer unavailable');
+      const partner = player(s, action.partnerId);
+      const chosenResource = offer.responses[action.partnerId]?.resource;
       const payment = offer.receiveAny
-        ? RESOURCES.includes(action.resource as Resource) && action.resource && p.hand[action.resource] > 0
-          ? { ...emptyHand(), [action.resource]: 1 } : fail('Choose a resource to exchange')
+        ? chosenResource && RESOURCES.includes(chosenResource)
+          ? { ...emptyHand(), [chosenResource]: 1 } : fail('Choose a resource to exchange')
         : offer.receive;
-      if (!hasCards(from.hand, offer.give) || !hasCards(p.hand, payment)) fail('Trade cards changed');
-      transfer(from.hand, p.hand, offer.give); transfer(p.hand, from.hand, payment);
-      s.offers = []; s.lastEvent = `${p.name} accepted a trade.`; break;
+      if (!hasCards(p.hand, offer.give) || !hasCards(partner.hand, payment)) fail('Trade cards changed');
+      transfer(p.hand, partner.hand, offer.give); transfer(partner.hand, p.hand, payment);
+      s.offers = []; s.lastEvent = `${p.name} traded with ${partner.name}.`; break;
     }
     case 'cancelTrade': {
       const offer = s.offers.find(o => o.id === action.offerId);
-      if (!offer || (offer.from !== actorId && offer.to !== actorId)) fail('Offer unavailable');
-      s.offers = s.offers.filter(o => o.id !== action.offerId); break;
+      if (!offer || offer.from !== actorId) fail('Offer unavailable');
+      s.offers = s.offers.filter(o => o.id !== action.offerId);
+      s.lastEvent = `${p.name} cancelled a trade offer.`; break;
     }
     case 'buyDevelopment': {
       if (!onTurn || s.phase !== 'action' || !s.deck.length || action.card !== s.deck[0]) fail('Cannot buy development card');

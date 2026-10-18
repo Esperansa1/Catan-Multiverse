@@ -32,11 +32,13 @@ const queryRoom = () => new URLSearchParams(location.search).get('room');
 const inviteUrl = (id: string) => `${location.origin}?room=${id}`;
 const CAMERA = { minZoom: .65, maxZoom: 2.5, zoomStep: 1.18, dragThreshold: 5 } as const;
 const FLIGHT = { durationMs: 1050, staggerMs: 110, maxCardsPerEvent: 8 } as const;
+const DICE_IDLE: readonly [number, number] = [1, GAME_RULES.diceSides];
 interface ResourceMotion {
   toPlayer: string; resource?: Resource; count: number; sourceHex?: string; sourcePlayer?: string;
 }
 interface FlyingCard {
-  id: number; resource?: Resource; x: number; y: number; dx: number; dy: number; delay: number;
+  id: number; resource?: Resource; x: number; y: number; dx: number; dy: number;
+  destination: string; delay: number;
 }
 interface PendingPlacement {
   kind: 'settlement' | 'road' | 'city' | 'robber'; id: string; x: number; y: number;
@@ -79,7 +81,6 @@ function App() {
   const [give, setGive] = useState<Hand>(emptyHand());
   const [receive, setReceive] = useState<Hand>(emptyHand());
   const [discard, setDiscard] = useState<Hand>(emptyHand());
-  const [target, setTarget] = useState('');
   const [victim, setVictim] = useState('');
   const [devResource, setDevResource] = useState<Resource>('brick');
   const [devResourceTwo, setDevResourceTwo] = useState<Resource>('grain');
@@ -103,6 +104,7 @@ function App() {
   const isHost = snapshot?.hostId === snapshot?.viewerId;
   const paused = game?.players.some(player => !player.connected) ?? false;
   const opponents = game?.players.filter(player => player.id !== snapshot?.viewerId) ?? [];
+  const currentOffer = game?.offers[0];
   const availableVictims = game && mode === 'robber'
     ? opponents.filter(player => (player.resourceCount ?? 0) > 0) : [];
   const send = (command: object) => room?.send('command', command);
@@ -118,25 +120,29 @@ function App() {
     setMode(null);
     history.replaceState(null, '', location.pathname);
   };
+  const bankRates = useMemo(() => {
+    const ports = game && self ? [...self.settlements, ...self.cities].map(vertex => game.board.vertices[vertex]?.port) : [];
+    return Object.fromEntries(RESOURCES.map(resource => [resource,
+      ports.includes(resource) ? GAME_RULES.resourcePortRate
+        : ports.includes('any') ? GAME_RULES.genericPortRate : GAME_RULES.defaultTradeRate
+    ])) as Record<Resource, number>;
+  }, [game, self]);
   const bankTrade = useMemo(() => {
     if (!game || !self || receiveAny) return null;
     const offered = RESOURCES.filter(resource => give[resource]);
     const requested = RESOURCES.filter(resource => receive[resource]);
     if (offered.length !== 1 || requested.length !== 1) return null;
     const from = offered[0]!, to = requested[0]!;
-    const ports = [...self.settlements, ...self.cities].map(vertex => game.board.vertices[vertex]?.port);
-    const rate = ports.includes(from) ? GAME_RULES.resourcePortRate
-      : ports.includes('any') ? GAME_RULES.genericPortRate : GAME_RULES.defaultTradeRate;
+    const rate = bankRates[from];
     return from !== to && give[from] === rate && receive[to] === 1 && game.bank[to] > 0
       ? { give: from, receive: to, rate } : null;
-  }, [game, self, give, receive, receiveAny]);
+  }, [game, self, give, receive, receiveAny, bankRates]);
   const canOffer = isTurn && sumHand(give) > 0 && RESOURCES.every(resource => give[resource] <= (self?.hand?.[resource] ?? 0))
     && (receiveAny || sumHand(receive) > 0);
   const submitTrade = () => {
     if (!canOffer) return;
     if (bankTrade) act({ type: 'bankTrade', ...bankTrade });
-    else if (target) act({ type: 'offerTrade', to: target, give, receive, receiveAny });
-    else return;
+    else act({ type: 'offerTrade', give, receive, receiveAny });
     setTradeOpen(false);
     setGive(emptyHand());
     setReceive(emptyHand());
@@ -173,20 +179,22 @@ function App() {
           const created: FlyingCard[] = [];
           for (const motion of motions) {
             const source = motion.sourceHex
-              ? document.querySelector(`[data-hex-id="${motion.sourceHex}"]`)
+              ? document.querySelector(`[data-hex-id="${motion.sourceHex}"] > polygon`)
               : motion.sourcePlayer
                 ? document.querySelector(`[data-player-hand="${motion.sourcePlayer}"]`)
-                : document.querySelector('[data-bank]');
-            const destination = motion.toPlayer === viewerIdRef.current && motion.resource
-              ? document.querySelector(`[data-self-resource="${motion.resource}"]`)
-              : document.querySelector(`[data-player-hand="${motion.toPlayer}"]`);
+                : document.querySelector(`[data-bank-resource="${motion.resource}"]`)
+                  ?? document.querySelector('[data-bank]');
+            const destinationSelector = motion.toPlayer === viewerIdRef.current && motion.resource
+              ? `[data-self-resource="${motion.resource}"]`
+              : `[data-player-hand="${motion.toPlayer}"]`;
+            const destination = document.querySelector(destinationSelector);
             if (!source || !destination) continue;
             const from = center(source.getBoundingClientRect());
             const to = center(destination.getBoundingClientRect());
             for (let index = 0; index < Math.min(motion.count, FLIGHT.maxCardsPerEvent); index++) {
               created.push({ id: nextFlightId.current++, resource: motion.resource,
                 x: from.x, y: from.y, dx: to.x - from.x, dy: to.y - from.y,
-                delay: index * FLIGHT.staggerMs });
+                destination: destinationSelector, delay: index * FLIGHT.staggerMs });
             }
           }
           if (!created.length) return;
@@ -200,7 +208,7 @@ function App() {
       joined.onMessage('gameCue', (data: { action: Action['type']; actorId: string; victimId?: string }) => {
         const cues: Partial<Record<Action['type'], SoundCue>> = {
           roll: 'dice', placeRoad: 'build', placeSettlement: 'build', upgradeCity: 'build',
-          offerTrade: 'trade', acceptTrade: 'trade', bankTrade: 'trade',
+          offerTrade: 'trade', respondTrade: 'trade', acceptTrade: 'trade', bankTrade: 'trade',
           moveRobber: 'robber', buyDevelopment: 'card', playDevelopment: 'card'
         };
         playSound(data.victimId === viewerIdRef.current ? 'robbed' : cues[data.action] ?? 'tap');
@@ -233,6 +241,36 @@ function App() {
   }, []);
 
   useEffect(() => {
+    if (!room || game?.phase !== 'roll' || !isTurn || paused) return;
+    const rollWithSpace = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement;
+      if (event.code !== 'Space' || event.repeat || target.closest('input, select, textarea, [contenteditable="true"]')) return;
+      event.preventDefault();
+      room.send('command', { type: 'action', action: { type: 'roll' } });
+    };
+    window.addEventListener('keydown', rollWithSpace);
+    return () => window.removeEventListener('keydown', rollWithSpace);
+  }, [room, game?.phase, isTurn, paused]);
+
+  useEffect(() => {
+    if (!flights.length) return;
+    let frame: number;
+    const followHand = () => {
+      for (const card of flights) {
+        const destination = document.querySelector(card.destination);
+        const sprite = document.querySelector<HTMLElement>(`[data-flight-id="${card.id}"]`);
+        if (!destination || !sprite) continue;
+        const to = center(destination.getBoundingClientRect());
+        sprite.style.setProperty('--flight-x', `${to.x - card.x}px`);
+        sprite.style.setProperty('--flight-y', `${to.y - card.y}px`);
+      }
+      frame = requestAnimationFrame(followHand);
+    };
+    frame = requestAnimationFrame(followHand);
+    return () => cancelAnimationFrame(frame);
+  }, [flights]);
+
+  useEffect(() => {
     if (!pending) return;
     const dismiss = (event: KeyboardEvent) => {
       if (event.key === 'Escape') setPending(null);
@@ -244,7 +282,8 @@ function App() {
   const selectPlacement = (kind: PendingPlacement['kind'], id: string) => {
     if (suppressBoardClick.current) return;
     const attribute = kind === 'road' ? 'data-edge-id' : kind === 'robber' ? 'data-hex-id' : 'data-vertex-id';
-    const element = document.querySelector(`[${attribute}="${id}"]`);
+    const element = document.querySelector(`[${attribute}="${id}"] [data-legal-placement]`)
+      ?? document.querySelector(`[${attribute}="${id}"] > image`);
     const rect = element?.getBoundingClientRect();
     if (!rect) return;
     const spot = center(rect);
@@ -274,17 +313,18 @@ function App() {
       panX: camera.x, panY: camera.y, moved: false };
   };
   const pointerMove = (event: ReactPointerEvent<HTMLElement>) => {
-    if (!drag.current) return;
-    const distance = Math.hypot(event.clientX - drag.current.x, event.clientY - drag.current.y);
-    if (distance > CAMERA.dragThreshold && !drag.current.moved) {
-      drag.current.moved = true;
+    const activeDrag = drag.current;
+    if (!activeDrag) return;
+    const distance = Math.hypot(event.clientX - activeDrag.x, event.clientY - activeDrag.y);
+    if (distance > CAMERA.dragThreshold && !activeDrag.moved) {
+      activeDrag.moved = true;
       event.currentTarget.setPointerCapture(event.pointerId);
     }
-    if (drag.current.moved) {
+    if (activeDrag.moved) {
+      const x = activeDrag.panX + event.clientX - activeDrag.x;
+      const y = activeDrag.panY + event.clientY - activeDrag.y;
       setPending(null);
-      setCamera(current => ({ ...current,
-        x: drag.current!.panX + event.clientX - drag.current!.x,
-        y: drag.current!.panY + event.clientY - drag.current!.y }));
+      setCamera(current => ({ ...current, x, y }));
     }
   };
   const pointerUp = (event: ReactPointerEvent<HTMLElement>) => {
@@ -461,10 +501,16 @@ function App() {
         <button aria-label="Zoom out" onClick={() => changeZoom(1 / CAMERA.zoomStep)}>−</button>
         <button aria-label="Reset board view" onClick={() => setCamera({ x: 0, y: 0, zoom: 1 })}>⌖</button>
       </div>
-      {game.dice && <div className="dice-display" key={`${game.dice.join('-')}-${game.lastEvent}`} aria-label="Dice result">
-        <img src={DICE_ASSETS[game.dice[0]]} alt={`Die ${game.dice[0]}`}/>
-        <img src={DICE_ASSETS[game.dice[1]]} alt={`Die ${game.dice[1]}`}/>
-      </div>}
+      <button className={`dice-display ${game.phase === 'roll' && isTurn && !paused ? 'dice-rollable' : ''}`}
+        key={`${game.dice?.join('-') ?? 'idle'}-${game.lastEvent}`}
+        aria-label={game.phase === 'roll' && isTurn ? 'Roll dice' : 'Dice result'}
+        title={game.phase === 'roll' && isTurn ? 'Roll dice (Space)' : undefined}
+        disabled={game.phase !== 'roll' || !isTurn || paused}
+        onPointerDown={event => event.stopPropagation()}
+        onClick={() => act({ type: 'roll' })}>
+        <img src={DICE_ASSETS[(game.dice ?? DICE_IDLE)[0]]} alt=""/>
+        <img src={DICE_ASSETS[(game.dice ?? DICE_IDLE)[1]]} alt=""/>
+      </button>
       <div className="board-footer"><span>{game.lastEvent}</span><span>{snapshot.sandbox ? 'SANDBOX · RESETS WHEN YOU LEAVE' : `FIRST TO ${game.targetScore} POINTS`}</span></div>
     </section>
     <aside className="game-sidebar">
@@ -472,7 +518,7 @@ function App() {
         <small>Room {snapshot.roomId}</small></div>
       <div className="bank-panel" data-bank>
         <img className="bank-icon" src={GAME_ART.bank} alt="Bank"/>
-        {RESOURCES.map(resource => <div className="bank-card" key={resource}>
+        {RESOURCES.map(resource => <div className="bank-card" key={resource} data-bank-resource={resource}>
           <img src={RESOURCE_ASSETS[resource]} alt={RESOURCE_LABELS[resource]}/>
           <strong>{game.bank[resource]}</strong>
         </div>)}
@@ -498,11 +544,7 @@ function App() {
     </aside>
     <section className="game-dock">
       <div className="dock-actions">
-        {game.offers.some(offer => offer.to === snapshot.viewerId) && <button className="command-button offer-alert"
-          onClick={() => setTradeOpen(true)}><span className="command-glyph">✉</span><strong>Offer received</strong></button>}
         {game.phase === 'roll' && isTurn && <>
-          <button className="command-button command-primary" disabled={paused} onClick={() => act({ type: 'roll' })}>
-            <span className="command-glyph">⚄</span><strong>Roll dice</strong></button>
           {game.freeRoads > 0 && <button className={`command-button ${mode === 'road' ? 'selected' : ''}`}
             onClick={() => setMode(mode === 'road' ? null : 'road')}>
             <img src={BUILD_ASSETS.road} alt=""/><strong>Free road</strong><small>{game.freeRoads} left</small></button>}
@@ -614,33 +656,63 @@ function App() {
           <img src={GAME_ART.wildcard} alt=""/>
         </button>
       </div>
-      {!bankTrade && <div className="trade-targets" aria-label="Trade partner">{opponents.map(player =>
-        <button key={player.id} className={target === player.id ? 'selected' : ''}
-          onClick={() => setTarget(player.id)}>{player.name}</button>)}</div>}
+      <div className="bank-rates" aria-label="Your bank trade ratios">
+        <strong>Bank rates</strong>
+        {RESOURCES.map(resource => <div key={resource} title={`${RESOURCE_LABELS[resource]} trades at ${bankRates[resource]} to 1`}>
+          <img src={RESOURCE_ASSETS[resource]} alt=""/><span>{bankRates[resource]}:1</span>
+        </div>)}
+      </div>
       <div className="trade-panel-actions">
         <button className="trade-clear" onClick={() => { setGive(emptyHand()); setReceive(emptyHand()); setReceiveAny(false); }}>Clear</button>
-        <button className="trade-submit" disabled={!canOffer || (!bankTrade && !target)} onClick={submitTrade}>
-          {bankTrade ? 'Trade with bank' : 'Send offer'}</button>
+        <button className="trade-submit" disabled={!canOffer} onClick={submitTrade}>
+          {bankTrade ? 'Trade with bank' : 'Offer to everyone'}</button>
       </div>
-      {game.offers.length > 0 && <div className="trade-offers">{game.offers.map(offer => <div className="offer" key={offer.id}>
-        <strong>{game.players.find(player => player.id === offer.from)?.name} offers</strong>
-        <p>{RESOURCES.filter(resource => offer.give[resource]).map(resource =>
-          `${offer.give[resource]} ${resource}`).join(', ')} for {offer.receiveAny ? 'any resource' : RESOURCES.filter(resource =>
-          offer.receive[resource]).map(resource => `${offer.receive[resource]} ${resource}`).join(', ')}</p>
-        {offer.to === snapshot.viewerId && <>
-          {offer.receiveAny && <select aria-label="Pay with resource" value={wildcardPayment} onChange={event => setWildcardPayment(event.target.value as Resource)}>
-            {RESOURCES.map(resource => <option key={resource} value={resource} disabled={!self?.hand?.[resource]}>{RESOURCE_LABELS[resource]}</option>)}
-          </select>}
-          <button disabled={offer.receiveAny && !self?.hand?.[wildcardPayment]} onClick={() =>
-            act({ type: 'acceptTrade', offerId: offer.id, resource: offer.receiveAny ? wildcardPayment : undefined })}>Accept</button>
-          <button onClick={() => { setGive(offer.receiveAny ? emptyHand() : offer.receive); setReceive(offer.give); setReceiveAny(false); setTarget(offer.from); }}>Counter</button>
-        </>}
-        <button onClick={() => act({ type: 'cancelTrade', offerId: offer.id })}>Dismiss</button>
-      </div>)}</div>}
     </div>}
+    {currentOffer && <aside className="trade-notification" aria-label="Trade offer" role="status">
+      <div className="trade-notification-heading">
+        <strong>{currentOffer.from === snapshot.viewerId ? 'Your offer' : `${game.players.find(player => player.id === currentOffer.from)?.name} offers`}</strong>
+        {currentOffer.from === snapshot.viewerId && <button aria-label="Cancel trade offer"
+          onClick={() => act({ type: 'cancelTrade', offerId: currentOffer.id })}>×</button>}
+      </div>
+      <div className="trade-summary">
+        <span>{RESOURCES.filter(resource => currentOffer.give[resource]).map(resource =>
+          `${currentOffer.give[resource]} ${RESOURCE_LABELS[resource]}`).join(', ')}</span>
+        <b>for</b>
+        <span>{currentOffer.receiveAny ? 'any resource' : RESOURCES.filter(resource =>
+          currentOffer.receive[resource]).map(resource => `${currentOffer.receive[resource]} ${RESOURCE_LABELS[resource]}`).join(', ')}</span>
+      </div>
+      {currentOffer.from === snapshot.viewerId ? <div className="trade-responses" aria-label="Player responses">
+        {opponents.map(player => {
+          const response = currentOffer.responses[player.id];
+          return <div className="trade-response" key={player.id}>
+            {response?.status === 'accepted' ? <button className="trade-response-accepted"
+              aria-label={`Accept trade with ${player.name}`}
+              onClick={() => act({ type: 'acceptTrade', offerId: currentOffer.id, partnerId: player.id })}>✓</button>
+              : <span className={`trade-response-avatar ${response?.status === 'rejected' ? 'rejected' : ''}`}
+                style={{ '--player-color': player.color } as CSSProperties}>
+                {response?.status === 'rejected' ? '×' : player.name[0]?.toUpperCase()}
+              </span>}
+            <small>{player.name}</small>
+          </div>;
+        })}
+      </div> : <div className="trade-response-actions">
+        {currentOffer.receiveAny && <select aria-label="Pay with resource" value={wildcardPayment}
+          onChange={event => setWildcardPayment(event.target.value as Resource)}>
+          {RESOURCES.map(resource => <option key={resource} value={resource} disabled={!self?.hand?.[resource]}>
+            {RESOURCE_LABELS[resource]}</option>)}
+        </select>}
+        <button className={currentOffer.responses[snapshot.viewerId]?.status === 'accepted' ? 'chosen' : ''}
+          disabled={currentOffer.receiveAny ? !self?.hand?.[wildcardPayment]
+            : !RESOURCES.every(resource => (self?.hand?.[resource] ?? 0) >= currentOffer.receive[resource])}
+          onClick={() => act({ type: 'respondTrade', offerId: currentOffer.id, accept: true,
+            resource: currentOffer.receiveAny ? wildcardPayment : undefined })}>Accept</button>
+        <button className={currentOffer.responses[snapshot.viewerId]?.status === 'rejected' ? 'chosen' : ''}
+          onClick={() => act({ type: 'respondTrade', offerId: currentOffer.id, accept: false })}>Reject</button>
+      </div>}
+    </aside>}
     {!!self?.development.length && <div className="development-options"><ResourceSelect value={devResource} onChange={setDevResource}/>
       <ResourceSelect value={devResourceTwo} onChange={setDevResourceTwo}/></div>}
-    {flights.map(card => <div className="resource-flight" key={card.id}
+    {flights.map(card => <div className="resource-flight" key={card.id} data-flight-id={card.id}
       style={{ left: card.x, top: card.y, '--flight-x': `${card.dx}px`,
         '--flight-y': `${card.dy}px`, animationDelay: `${card.delay}ms` } as CSSProperties}>
       <img src={card.resource ? RESOURCE_ASSETS[card.resource] : GAME_ART.resourceBack} alt=""/>

@@ -57,8 +57,8 @@ export const DICE_ASSETS = Object.fromEntries(
 export const TERRAIN_ATLAS = {
   image: '/landing_page_map.png', sourceSize: 800, tileWidth: 142,
   centers: {
-    brick: [329, 267], lumber: [537, 147], wool: [399, 147],
-    grain: [184, 270], ore: [256, 147], desert: [399, 391]
+    brick: [329, 267], lumber: [256, 391], wool: [470, 267],
+    grain: [470, 511], ore: [329, 511], desert: [399, 391]
   } as Partial<Record<Terrain, readonly [number, number]>>
 } as const;
 export const costLabel = (cost: Hand) => RESOURCES.filter(r => cost[r]).map(r => `${cost[r] > 1 ? `${cost[r]} ` : ''}${RESOURCE_LABELS[r].toLowerCase()}`).join(' · ');

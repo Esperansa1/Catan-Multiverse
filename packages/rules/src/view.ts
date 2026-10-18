@@ -13,7 +13,10 @@ export function playerView(s: GameState, viewerId: string) {
       victoryPoints: s.phase === 'finished' ? p.victoryPoints : p.victoryPoints - p.development.filter(d => d === 'victoryPoint').length,
       resourceCount: Object.values(p.hand).reduce((a, b) => a + b, 0), developmentCount: p.development.length
     }),
-    offers: s.offers.filter(o => o.from === viewerId || o.to === viewerId),
+    offers: s.offers.map(offer => ({ ...offer, responses: Object.fromEntries(
+      Object.entries(offer.responses).map(([playerId, response]) => [playerId,
+        playerId === viewerId || offer.from === viewerId ? response : { status: response.status }])
+    ) })),
     legal: {
       settlements: legalSettlementVertices(s, viewerId),
       roads: legalRoadEdges(s, viewerId),

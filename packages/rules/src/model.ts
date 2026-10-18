@@ -16,7 +16,11 @@ export interface Player {
   newDevelopment: Development[]; playedKnights: number; roads: string[]; settlements: string[]; cities: string[];
   victoryPoints: number; connected: boolean;
 }
-export interface TradeOffer { id: number; from: string; to: string; give: Hand; receive: Hand; receiveAny?: boolean }
+export interface TradeResponse { status: 'accepted' | 'rejected'; resource?: Resource }
+export interface TradeOffer {
+  id: number; from: string; give: Hand; receive: Hand; receiveAny?: boolean;
+  responses: Record<string, TradeResponse>;
+}
 export interface GameState {
   board: Board; players: Player[]; phase: Phase; turn: number; setupStep: number; setupVertex?: string;
   dice?: [number, number]; discards: Record<string, number>; robberVictims: string[];
@@ -36,8 +40,9 @@ export type Action =
   | { type: 'discard'; cards: Hand }
   | { type: 'moveRobber'; hex: string; victim?: string; stolen?: Resource }
   | { type: 'bankTrade'; give: Resource; receive: Resource; rate: number }
-  | { type: 'offerTrade'; to: string; give: Hand; receive: Hand; receiveAny?: boolean }
-  | { type: 'acceptTrade'; offerId: number; resource?: Resource }
+  | { type: 'offerTrade'; give: Hand; receive: Hand; receiveAny?: boolean }
+  | { type: 'respondTrade'; offerId: number; accept: boolean; resource?: Resource }
+  | { type: 'acceptTrade'; offerId: number; partnerId: string }
   | { type: 'cancelTrade'; offerId: number }
   | { type: 'buyDevelopment'; card: Development }
   | { type: 'playDevelopment'; card: Development; resources?: [Resource, Resource]; resource?: Resource }
