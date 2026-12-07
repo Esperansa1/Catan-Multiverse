@@ -6,7 +6,7 @@ test('three players join a private room and complete initial placement', async (
   const names = ['Ada', 'Bea', 'Cam'];
   try {
     await pages[0]!.goto('/');
-    await expect(pages[0]!.getByRole('heading', { name: /HEX HARBOR/ })).toBeVisible();
+    await expect(pages[0]!.getByRole('heading', { name: 'Hex Harbor' })).toBeVisible();
     await pages[0]!.screenshot({ path: 'test-results/main-menu.png', fullPage: true });
     await pages[0]!.setViewportSize({ width: 390, height: 844 });
     await pages[0]!.screenshot({ path: 'test-results/mobile-menu.png', fullPage: true });
@@ -49,7 +49,6 @@ test('three players join a private room and complete initial placement', async (
       }
       await page.locator('[data-legal-placement="settlement"]').first().click();
       await expect(page.getByRole('dialog', { name: 'Place settlement' })).toBeVisible();
-      await expect(page.locator('.placement-choice')).toHaveText('');
       await page.getByRole('button', { name: 'Confirm settlement' }).click();
       await expect(page.locator('[data-legal-placement="road"]').first()).toBeVisible();
       await page.locator('[data-legal-placement="road"]').first().click();
@@ -71,7 +70,6 @@ test('three players join a private room and complete initial placement', async (
     const ownId = await pages[0]!.locator('.player-line').first().getAttribute('data-player-hand');
     await pages[0]!.locator(`svg.board g[data-vertex-id][data-owner-id="${ownId}"]`).first().click();
     await expect(pages[0]!.getByRole('dialog', { name: 'Place city' })).toBeVisible();
-    await expect(pages[0]!.locator('.placement-choice')).toHaveText('');
     await expect(pages[0]!.locator('.placement-cost .missing')).not.toHaveCount(0);
     await pages[0]!.keyboard.press('Escape');
     await expect(pages[0]!.getByRole('dialog', { name: 'Place city' })).toHaveCount(0);
