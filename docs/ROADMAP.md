@@ -187,7 +187,4 @@ This keeps the project in line with `AGENTS.md` and leaves it in a position to p
 3. **Turn timers:** in scope (Phase 0, server). Chat and spectators are a bonus and out of scope for now.
 4. **Combinations:** open. Each expansion is first built to play on its own. Playing two together (for example ships and knights in one game) needs extra rules and tests per pair. Until a pair is chosen, the registry refuses all combinations and Phase 6 covers only the 5–6 player versions.
 5. **Art:** new assets come from downloads, our own generated art, or colonist.io. Only downloads with a license that allows reuse and our own art can ship if the project is ever published. Art taken from colonist.io keeps the project private, as the README already says for the current set.
-
-## Still open
-
-- **What happens when a timer runs out.** Each kind of decision needs a default, for example end the turn, discard at random, or decline a trade.
+6. **Timer expiry:** the turn ends automatically. A decision that must be made before the game can go on gets the smallest forced default: required discards are picked at random, open trade offers are declined, and a required robber or placement move picks a random legal option.
