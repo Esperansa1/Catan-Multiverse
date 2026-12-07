@@ -59,3 +59,11 @@ test('one player can open and reset a sandbox table', async ({ page }) => {
   await menu.getByRole('button', { name: 'Leave sandbox' }).click();
   await expect(page.getByRole('button', { name: /Sandbox/ })).toBeVisible();
 });
+
+test('the game log lists table events and the sea frame comes from the game state', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: /Sandbox/ }).click();
+  await expect(page.locator('svg.board')).toBeVisible();
+  await expect(page.locator('.log-entries li').first()).toBeVisible();
+  expect(await page.locator('svg.board polygon[fill="#0875ad"]').count()).toBe(18);
+});

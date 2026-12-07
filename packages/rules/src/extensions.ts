@@ -1,4 +1,6 @@
-import type { Action, Expansion, GameState } from './model.js';
+import type { Action, Expansion, GameState, Phase, Player } from './model.js';
+import type { Hand } from './cards.js';
+import type { Random } from './random.js';
 
 export interface ExpansionDescription {
   id: Expansion;
@@ -14,10 +16,43 @@ export const EXPANSIONS: readonly ExpansionDescription[] = [
   { id: 'explorersPirates', name: 'Explorers & Pirates', scenarios: ['landHo','pirateLairs','fishForCatan','spicesForCatan','explorersPirates'], playable: false }
 ];
 
-export interface RuleModule {
+export type BuildKind = 'road' | 'settlement' | 'city' | 'development';
+
+/**
+ * Rule points a module may override. Every hook is optional: for a single value the last
+ * module that answers wins (expansions come after the base game), and for sums all answers add up.
+ */
+export interface RuleHooks {
+  /** Dice rolled at the start of a turn. Base: two six-sided dice. */
+  rollDice?(state: GameState, random: Random): number[];
+  /** The number that produces resources, from a roll. */
+  rollTotal?(state: GameState, dice: number[]): number;
+  /** Extra production after the normal payout (gold fields, commodities...). */
+  afterProduction?(state: GameState, total: number): void;
+  /** Cost of a build, given the base cost. */
+  cost?(state: GameState, player: Player, item: BuildKind, base: Hand): Hand;
+  /** Points a player scores from this module. */
+  points?(state: GameState, player: Player): number;
+  targetScore?(state: GameState): number;
+  /** Player indexes in the order they place during setup. */
+  setupOrder?(state: GameState): number[];
+  /** Players the robber may rob after moving to `hex`. */
+  robberTargets?(state: GameState, hex: string, actor: string): string[];
+  /** Where the game goes when a player ends their turn (for example a special building phase). */
+  nextTurn?(state: GameState): { turn: number; phase: Phase } | undefined;
+  /** Edges a player owns beyond roads (ships); they count toward the longest route. */
+  routeEdges?(state: GameState, player: Player): string[];
+  /** True when an edge holds a piece that blocks a road. */
+  edgeOccupied?(state: GameState, edge: string): boolean;
+  /** Extra legal actions for a player. */
+  legalActions?(state: GameState, playerId: string): Action[];
+  /** Check and clean the payload of one of the module's commands. */
+  validateCommand?(command: string, payload: unknown): unknown;
+}
+
+export interface RuleModule extends RuleHooks {
   readonly id: Expansion;
   readonly scenarios: readonly string[];
-  supports(other: Expansion): boolean;
   initialize(state: GameState): void;
   beforeAction(state: GameState, actorId: string, action: Action): void;
   afterAction(state: GameState, actorId: string, action: Action): void;
@@ -28,9 +63,6 @@ export interface RuleModule {
 export abstract class BaseRuleModule implements RuleModule {
   abstract readonly id: Expansion;
   abstract readonly scenarios: readonly string[];
-  supports(other: Expansion): boolean {
-    return !((this.id === 'seafarers' && other === 'explorersPirates') || (this.id === 'explorersPirates' && other === 'seafarers'));
-  }
   initialize(_state: GameState): void {}
   beforeAction(_state: GameState, _actorId: string, _action: Action): void {}
   afterAction(_state: GameState, _actorId: string, _action: Action): void {}
@@ -38,6 +70,7 @@ export abstract class BaseRuleModule implements RuleModule {
     throw new Error('Expansion action unavailable');
   }
   projectState(_state: GameState, _viewerId: string): unknown { return undefined; }
+  validateCommand(_command: string, _payload: unknown): unknown { throw new Error('Unknown command'); }
 }
 
 const modules = new Map<Expansion, RuleModule>();
@@ -45,13 +78,17 @@ export function registerRuleModule(module: RuleModule): void {
   if (modules.has(module.id)) throw new Error(`Rule module already registered: ${module.id}`);
   modules.set(module.id, module);
 }
+/** The expansion modules of a game. A game uses at most one expansion. */
 export function configuredModules(expansions: Expansion[], scenarioId: string): RuleModule[] {
+  if (expansions.length > 1) throw new Error('A game uses at most one expansion');
   const selected = expansions.map(id => {
     const module = modules.get(id);
     if (!module) throw new Error(`Expansion not implemented: ${id}`);
     return module;
   });
   if (selected.length && !selected.some(module => module.scenarios.includes(scenarioId))) throw new Error('Scenario unavailable');
-  for (const module of selected) for (const other of selected) if (other !== module && !module.supports(other.id)) throw new Error('Incompatible expansions');
   return selected;
 }
+/** True when an expansion may be chosen in the lobby: registered and marked playable. */
+export const isPlayableExpansion = (id: Expansion): boolean =>
+  modules.has(id) && EXPANSIONS.some(entry => entry.id === id && entry.playable);

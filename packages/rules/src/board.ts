@@ -1,10 +1,12 @@
-import { Board, Edge, Hex, Resource, Terrain, Vertex } from './model.js';
+import type { Board, Edge, FrameCell, Hex, Resource, Terrain, Vertex } from './model.js';
+import { rng, shuffle } from './random.js';
+export { rng, shuffle } from './random.js';
 import { BASE_TILES, BASE_NUMBERS, BASE_HARBORS, BOARD_GEOMETRY } from './constants.js';
 
 export interface MapDefinition { id: string; name: string; description: string; kind: 'fixed' | 'random'; fixedSeed?: number; supportedPlayers: number[]; expansions: string[] }
 export interface HexTile { q: number; r: number; terrain: Terrain; number: number | null }
 export interface HarborPlacement { q: number; r: number; side: number; type: Resource | 'any' }
-export interface MapBlueprint { hexes: HexTile[]; harbors?: HarborPlacement[]; distributeBaseHarbors?: boolean; robberHex?: { q: number; r: number } }
+export interface MapBlueprint { hexes: HexTile[]; harbors?: HarborPlacement[]; distributeBaseHarbors?: boolean; robberHex?: { q: number; r: number }; frame?: { q: number; r: number }[] }
 export type MapBuilder = (seed: number) => MapBlueprint;
 export const MAPS: MapDefinition[] = [
   { id: 'beginner', name: 'First Island', description: 'A familiar 19-hex starting board.', kind: 'fixed', fixedSeed: 28601, supportedPlayers: [3, 4], expansions: [] },
@@ -20,16 +22,6 @@ export function registerMapDefinition(definition: MapDefinition, builder: MapBui
   mapBuilders.set(definition.id, builder);
 }
 
-
-export function rng(seed: number): () => number {
-  let x = seed >>> 0;
-  return () => { x += 0x6D2B79F5; let t = x; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; };
-}
-export function shuffle<T>(values: T[], random: () => number): T[] {
-  const result = [...values];
-  for (let i = result.length - 1; i > 0; i--) { const j = Math.floor(random() * (i + 1)); [result[i], result[j]] = [result[j]!, result[i]!]; }
-  return result;
-}
 
 function baseBlueprint(seed: number): MapBlueprint {
   const random = rng(seed);
@@ -94,6 +86,29 @@ export function createBoard(mapId: string, seed: number): Board {
     vertices[hex.vertices[harbor.side]!]!.port = harbor.type;
     vertices[hex.vertices[(harbor.side + 1) % 6]!]!.port = harbor.type;
   }
+  const frame = buildFrame(hexes, blueprint.frame);
   const robber = blueprint.robberHex ? `h:${blueprint.robberHex.q},${blueprint.robberHex.r}` : Object.values(hexes).find(h => h.terrain === 'desert')?.id ?? '';
-  return { hexes, vertices, edges, robber };
+  return { hexes, vertices, edges, frame, robber };
+}
+
+const NEIGHBORS: [number, number][] = [[1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1]];
+/** Sea cells around the map, kept in the state so the client draws what the rules know. */
+function buildFrame(hexes: Record<string, Hex>, explicit?: { q: number; r: number }[]): FrameCell[] {
+  const cells = new Map<string, { q: number; r: number }>();
+  const add = (q: number, r: number) => { if (!hexes[`h:${q},${r}`]) cells.set(`sea:${q},${r}`, { q, r }); };
+  if (explicit) for (const c of explicit) add(c.q, c.r);
+  else {
+    let layer = Object.values(hexes).map(h => ({ q: h.q, r: h.r }));
+    const seen = new Set(Object.keys(hexes));
+    for (let depth = 0; depth < BOARD_GEOMETRY.frameDepth; depth++) {
+      const next: { q: number; r: number }[] = [];
+      for (const c of layer) for (const [dq, dr] of NEIGHBORS) {
+        const q = c.q + dq, r = c.r + dr, id = `h:${q},${r}`;
+        if (seen.has(id)) continue;
+        seen.add(id); next.push({ q, r }); add(q, r);
+      }
+      layer = next;
+    }
+  }
+  return [...cells].map(([id, { q, r }]) => ({ id, q, r, x: Math.sqrt(3) * (q + r / 2), y: 1.5 * r }));
 }

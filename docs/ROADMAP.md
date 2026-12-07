@@ -24,6 +24,8 @@ Sizes are relative: S, M, L, XL. An expansion is marked playable (`playable: tru
 
 ## Phase 0: Foundations (L). Same gameplay, new structure
 
+- [x] **Done.** Left over: `turn` is still a player index with a string `phase` as the step (modules may add steps); only dice, costs, scoring, setup order, robber targets and turn order moved into the `baseModule` hooks, while placement, trade and development-card handling stay in `engine.ts`; the sea frame is in state (`board.frame`) but sea hexes join `board.hexes` in Phase 2; module pieces use `Player.pieces` while roads, settlements and cities keep their own fields; and `ClientModule` is a registry with no module registered yet.
+
 Every existing unit and browser test must still pass after this phase.
 
 ### Rules package (`packages/rules`)

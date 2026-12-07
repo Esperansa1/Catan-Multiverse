@@ -1,13 +1,18 @@
-import type { Development, Hand, Resource, Terrain } from './model.js';
+import type { Development, Terrain } from './model.js';
+import type { Hand, Resource } from './cards.js';
+export { RESOURCES } from './cards.js';
 
 export const GAME_RULES = {
   minPlayers: 3, maxPlayers: 4, targetScore: 10, diceSides: 6,
   startingBankPerResource: 19, maxSettlements: 5, maxCities: 4, maxRoads: 15,
   discardThreshold: 7, robberRoll: 7, longestRoadMinimum: 5, largestArmyMinimum: 3,
   defaultTradeRate: 4, genericPortRate: 3, resourcePortRate: 2,
-  freeRoadsCard: 2
+  freeRoadsCard: 2, baseDiceCount: 2
 } as const;
-export const BOARD_GEOMETRY = { radius: 2, coordinatePrecision: 10000, harborOffset: 0.4 } as const;
+export const BOARD_GEOMETRY = { radius: 2, coordinatePrecision: 10000, harborOffset: 0.4, frameDepth: 1 } as const;
+/** Timer presets offered in the lobby. Zero turns the timer off. */
+export const TIMER_PRESETS = { off: { turnMs: 0, decisionMs: 0 }, relaxed: { turnMs: 180_000, decisionMs: 60_000 }, brisk: { turnMs: 75_000, decisionMs: 30_000 } } as const;
+export const TIMER_LIMITS = { maxTurnMs: 600_000, maxDecisionMs: 300_000 } as const;
 
 export const BASE_TILES: Terrain[] = [
   'brick','brick','brick','lumber','lumber','lumber','lumber','wool','wool','wool','wool',
@@ -18,9 +23,10 @@ export const BASE_HARBORS: (Resource | 'any')[] = ['any','grain','any','ore','an
 export const DEVELOPMENT_COUNTS: Record<Development, number> = {
   knight: 14, roadBuilding: 2, yearPlenty: 2, monopoly: 2, victoryPoint: 5
 };
-export const COST: Record<'road' | 'settlement' | 'city' | 'development', Hand> = {
-  road: { brick: 1, lumber: 1, wool: 0, grain: 0, ore: 0 },
-  settlement: { brick: 1, lumber: 1, wool: 1, grain: 1, ore: 0 },
-  city: { brick: 0, lumber: 0, wool: 0, grain: 2, ore: 3 },
-  development: { brick: 0, lumber: 0, wool: 1, grain: 1, ore: 1 }
+export type BuildItem = 'road' | 'settlement' | 'city' | 'development';
+export const COST: Record<BuildItem, Hand> = {
+  road: { brick: 1, lumber: 1 },
+  settlement: { brick: 1, lumber: 1, wool: 1, grain: 1 },
+  city: { grain: 2, ore: 3 },
+  development: { wool: 1, grain: 1, ore: 1 }
 };

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Board as BoardModel, Player } from '@hex/rules';
 import { GAME_ART, PLAYER_PIECE_ASSETS, PORT_ASSETS, TERRAIN, TERRAIN_ASSETS } from './constants';
 
@@ -16,9 +17,9 @@ interface Props {
   onEdge: (id: string) => void;
   onHex: (id: string) => void;
   onOwnedSettlement?: (id: string) => void;
+  /** SVG layers added by expansion modules, drawn above the base pieces. */
+  layers?: ReactNode;
 }
-const SEA_RING_RADIUS = 3;
-const LAND_RADIUS = 2;
 const HEX_WIDTH = Math.sqrt(3);
 const HEX_HEIGHT = 2;
 const TILE_BORDER = { outer: '#7b5928', gold: '#f3cc78', outerWidth: .07, goldWidth: .035 } as const;
@@ -29,17 +30,6 @@ const hexPoints = (x: number, y: number) =>
     const angle = Math.PI * (index / 3 - 1 / 6);
     return point(x + Math.cos(angle), y + Math.sin(angle));
   }).join(' ');
-const SEA_RING = (() => {
-  const cells: { id: string; x: number; y: number }[] = [];
-  for (let row = -SEA_RING_RADIUS; row <= SEA_RING_RADIUS; row++) {
-    for (let column = -SEA_RING_RADIUS; column <= SEA_RING_RADIUS; column++) {
-      const distance = Math.max(Math.abs(column), Math.abs(row), Math.abs(column + row));
-      if (distance <= LAND_RADIUS || distance > SEA_RING_RADIUS) continue;
-      cells.push({ id: `sea:${column},${row}`, x: HEX_WIDTH * (column + row / 2), y: 1.5 * row });
-    }
-  }
-  return cells;
-})();
 const NUMBER_DOTS: Record<number, number> = {
   2: 1, 3: 2, 4: 3, 5: 4, 6: 5, 8: 5, 9: 4, 10: 3, 11: 2, 12: 1
 };
@@ -48,7 +38,7 @@ const NUMBER_TOKEN = {
   numberSize: .42, dotsY: .57, dotRadius: .027, dotSpacing: .105
 } as const;
 
-export function Board({ board, players, legal, mode, selected, viewerId, onVertex, onEdge, onHex, onOwnedSettlement }: Props) {
+export function Board({ board, players, legal, mode, selected, viewerId, onVertex, onEdge, onHex, onOwnedSettlement, layers }: Props) {
   const buildingAt = (id: string) => players.find(player => player.settlements.includes(id) || player.cities.includes(id));
   const roadAt = (id: string) => players.find(player => player.roads.includes(id));
   const pieceArt = (owner: VisiblePlayer) => PLAYER_PIECE_ASSETS[players.indexOf(owner)] ?? PLAYER_PIECE_ASSETS[0]!;
@@ -64,7 +54,7 @@ export function Board({ board, players, legal, mode, selected, viewerId, onVerte
         <path d="M .02 .2 Q .12 .12 .21 .2 T .4 .2" fill="none" stroke="#b7e4ee" strokeWidth=".013" opacity=".31"/>
       </pattern>
     </defs>
-    {SEA_RING.map(cell => <g key={cell.id}>
+    {board.frame.map(cell => <g key={cell.id}>
       <polygon points={hexPoints(cell.x, cell.y)} fill="#0875ad" stroke="#3c9cba" strokeWidth=".035"/>
       <polygon points={hexPoints(cell.x, cell.y)} fill="url(#sea-lines)"/>
     </g>)}
@@ -152,5 +142,6 @@ export function Board({ board, players, legal, mode, selected, viewerId, onVerte
           onClick={event => { event.stopPropagation(); onVertex(vertex.id); }}/>}
       </g>;
     })}
+    {layers}
   </svg>;
 }

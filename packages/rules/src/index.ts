@@ -1,6 +1,12 @@
 export * from './model.js';
+export * from './cards.js';
+export * from './random.js';
 export * from './board.js';
 export * from './engine.js';
+export * from './legal.js';
+export * from './validate.js';
+export * from './timers.js';
 export * from './view.js';
 export * from './constants.js';
 export * from './extensions.js';
+export { hooksFor, baseModule } from './base.js';

@@ -1,0 +1,24 @@
+import type { EXPANSIONS, GameState, MAPS, TimerSettings, playerView } from '@hex/rules';
+
+export interface Seat { id: string; name: string; color: string; connected: boolean; ready: boolean }
+export type VisibleGame = ReturnType<typeof playerView>;
+/** The viewer's own entry in the game: the only one that carries a hand. */
+export type SelfPlayer = GameState['players'][number];
+export interface Snapshot {
+  roomId: string; viewerId: string; hostId: string; seats: Seat[]; sandbox: boolean;
+  mapId: string; seed: number; maps: typeof MAPS; replacementSeat?: string; game?: VisibleGame;
+  expansion?: GameState['expansions'][number]; scenario: string; timers: TimerSettings; serverNow: number;
+  expansions: typeof EXPANSIONS[number][];
+}
+export type BuildMode = 'settlement' | 'road' | 'city' | 'robber' | null;
+export type ConnectionMode = 'create' | 'join' | 'reconnect' | 'sandbox';
+export interface ResourceMotion {
+  toPlayer: string; resource?: string; count: number; sourceHex?: string; sourcePlayer?: string;
+}
+export interface FlyingCard {
+  id: number; resource?: string; x: number; y: number; dx: number; dy: number;
+  destination: string; delay: number;
+}
+export interface PendingPlacement {
+  kind: 'settlement' | 'road' | 'city' | 'robber'; id: string; x: number; y: number;
+}

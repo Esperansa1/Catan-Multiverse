@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Action, BaseRuleModule, GameState, MAPS, RESOURCES, applyAction, createBoard, createGame, emptyHand, legalRoadEdges, legalSettlementVertices, playerView, registerMapDefinition, registerRuleModule, roadLength, sumHand } from '../src/index.js';
+import { Action, BaseRuleModule, pendingDiscards, GameState, MAPS, RESOURCES, applyAction, createBoard, createGame, emptyHand, legalRoadEdges, legalSettlementVertices, playerView, registerMapDefinition, registerRuleModule, roadLength, sumHand } from '../src/index.js';
 
 const people = [
   { id: 'a', name: 'Ada', color: '#f00' },
@@ -89,7 +89,7 @@ describe('base board and game', () => {
     state = run(state, 'a', { type: 'endTurn' });
     state = run(state, 'b', { type: 'roll', dice: [3, 4] });
     expect(['discard', 'robber']).toContain(state.phase);
-    for (const [id, amount] of Object.entries(state.discards)) {
+    for (const [id, amount] of Object.entries(pendingDiscards(state))) {
       const hand = emptyHand();
       const p = state.players.find(x => x.id === id)!;
       let remaining = amount;

@@ -1,34 +1,50 @@
-export const RESOURCES = ['brick', 'lumber', 'wool', 'grain', 'ore'] as const;
-export type Resource = typeof RESOURCES[number];
-export type Hand = Record<Resource, number>;
+import type { CardId, Hand, Resource } from './cards.js';
+export { RESOURCES, emptyHand, sumHand, hasCards, amount } from './cards.js';
+export type { CardId, Hand, Resource } from './cards.js';
+
 export type Terrain = Resource | 'desert' | 'sea' | 'gold';
 export type Building = 'settlement' | 'city';
 export type Development = 'knight' | 'roadBuilding' | 'yearPlenty' | 'monopoly' | 'victoryPoint';
-export type Phase = 'setupSettlement' | 'setupRoad' | 'roll' | 'discard' | 'robber' | 'action' | 'finished';
+export type BasePhase = 'setupSettlement' | 'setupRoad' | 'roll' | 'discard' | 'robber' | 'action' | 'finished';
+/** Modules may add their own steps (for example a special building phase). */
+export type Phase = BasePhase | (string & {});
 export type Expansion = 'seafarers' | 'citiesKnights' | 'tradersBarbarians' | 'explorersPirates';
 
 export interface Hex { id: string; q: number; r: number; x: number; y: number; terrain: Terrain; number: number | null; vertices: string[] }
 export interface Vertex { id: string; x: number; y: number; hexes: string[]; edges: string[]; port?: Resource | 'any' }
 export interface Edge { id: string; a: string; b: string; hexes: string[] }
-export interface Board { hexes: Record<string, Hex>; vertices: Record<string, Vertex>; edges: Record<string, Edge>; robber: string }
+/** A sea cell drawn around the playable hexes. It carries no rules. */
+export interface FrameCell { id: string; q: number; r: number; x: number; y: number }
+export interface Board { hexes: Record<string, Hex>; vertices: Record<string, Vertex>; edges: Record<string, Edge>; frame: FrameCell[]; robber: string }
 export interface Player {
   id: string; name: string; color: string; hand: Hand; development: Development[];
   newDevelopment: Development[]; playedKnights: number; roads: string[]; settlements: string[]; cities: string[];
+  /** Pieces added by expansion modules, keyed by piece type (ships, knights, walls...). */
+  pieces: Record<string, string[]>;
   victoryPoints: number; connected: boolean;
 }
-export interface TradeResponse { status: 'accepted' | 'rejected'; resource?: Resource }
+export interface TradeResponse { status: 'accepted' | 'rejected'; resource?: CardId }
 export interface TradeOffer {
   id: number; from: string; give: Hand; receive: Hand; receiveAny?: boolean;
   responses: Record<string, TradeResponse>;
 }
+/** A decision some player must make before the game can go on. */
+export interface PendingDecision {
+  id: number; kind: string; player: string; count?: number; deadline?: number; data?: unknown;
+}
+/** `to` limits who may see an entry; without it the whole table sees it. */
+export interface LogEntry { id: number; text: string; to?: string[] }
+export interface TimerSettings { turnMs: number; decisionMs: number }
 export interface GameState {
   board: Board; players: Player[]; phase: Phase; turn: number; setupStep: number; setupVertex?: string;
-  dice?: [number, number]; discards: Record<string, number>; robberVictims: string[];
+  dice?: number[]; pending: PendingDecision[]; nextPendingId: number; robberVictims: string[];
   bank: Hand; deck: Development[]; offers: TradeOffer[]; nextOfferId: number;
   longestRoad?: string; largestArmy?: string; winner?: string; lastEvent: string;
+  log: LogEntry[]; nextLogId: number;
   mapId: string; seed: number; targetScore: number; expansions: Expansion[]; scenarioId: string;
   playedDevelopmentThisTurn: boolean; freeRoads: number;
   afterRobberPhase: 'roll' | 'action';
+  timers: TimerSettings; deadline?: number;
   moduleState: Record<string, unknown>;
 }
 export type Action =
@@ -36,18 +52,16 @@ export type Action =
   | { type: 'placeSettlement'; vertex: string }
   | { type: 'placeRoad'; edge: string }
   | { type: 'upgradeCity'; vertex: string }
-  | { type: 'roll'; dice: [number, number] }
+  /** `dice` is honored only when the engine is given no random source (tests and replays). */
+  | { type: 'roll'; dice?: number[] }
   | { type: 'discard'; cards: Hand }
-  | { type: 'moveRobber'; hex: string; victim?: string; stolen?: Resource }
-  | { type: 'bankTrade'; give: Resource; receive: Resource; rate: number }
+  | { type: 'moveRobber'; hex: string; victim?: string; stolen?: CardId }
+  | { type: 'bankTrade'; give: CardId; receive: CardId; rate: number }
   | { type: 'offerTrade'; give: Hand; receive: Hand; receiveAny?: boolean }
-  | { type: 'respondTrade'; offerId: number; accept: boolean; resource?: Resource }
+  | { type: 'respondTrade'; offerId: number; accept: boolean; resource?: CardId }
   | { type: 'acceptTrade'; offerId: number; partnerId: string }
   | { type: 'cancelTrade'; offerId: number }
-  | { type: 'buyDevelopment'; card: Development }
+  | { type: 'buyDevelopment'; card?: Development }
   | { type: 'playDevelopment'; card: Development; resources?: [Resource, Resource]; resource?: Resource }
   | { type: 'endTurn' };
-
-export const emptyHand = (): Hand => ({ brick: 0, lumber: 0, wool: 0, grain: 0, ore: 0 });
-export const sumHand = (hand: Hand): number => RESOURCES.reduce((sum, r) => sum + hand[r], 0);
-export const hasCards = (hand: Hand, cost: Hand): boolean => RESOURCES.every(r => hand[r] >= cost[r]);
+export type ActionType = Action['type'];

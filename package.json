@@ -11,7 +11,8 @@
     "build": "npm run build -w @hex/rules && npm run build -w @hex/server && npm run build -w @hex/client",
     "test": "vitest run",
     "test:e2e": "playwright test",
-    "typecheck": "tsc -b"
+    "typecheck": "tsc -b",
+    "smoke": "node scripts/smoke-multiplayer.mjs && node scripts/smoke-timers.mjs"
   },
   "devDependencies": {
     "@playwright/test": "^1.56.1",

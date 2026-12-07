@@ -1,0 +1,65 @@
+import { COST, GAME_RULES } from './constants.js';
+import { sumHand, type Hand } from './cards.js';
+import { configuredModules, type BuildKind, type RuleHooks, type RuleModule } from './extensions.js';
+import type { Action, GameState, Player } from './model.js';
+import type { Random } from './random.js';
+import { ownsVertex } from './util.js';
+
+/** The base game as the first rule module: its answers are the defaults every expansion builds on. */
+export const baseModule = {
+  rollDice: (_s: GameState, random: Random) =>
+    Array.from({ length: GAME_RULES.baseDiceCount }, () => 1 + random.int(GAME_RULES.diceSides)),
+  rollTotal: (_s: GameState, dice: number[]) => dice.slice(0, GAME_RULES.baseDiceCount).reduce((a, b) => a + b, 0),
+  cost: (_s: GameState, _p: Player, item: BuildKind, base: Hand) => base,
+  points: (s: GameState, p: Player) => p.settlements.length + p.cities.length * 2 + p.development.filter(d => d === 'victoryPoint').length
+    + (s.longestRoad === p.id ? 2 : 0) + (s.largestArmy === p.id ? 2 : 0),
+  targetScore: () => GAME_RULES.targetScore,
+  setupOrder: (s: GameState) => {
+    const n = s.players.length;
+    return Array.from({ length: n * 2 }, (_, step) => step < n ? step : 2 * n - 1 - step);
+  },
+  robberTargets: (s: GameState, hex: string, actor: string) =>
+    s.players.filter(p => p.id !== actor && sumHand(p.hand) > 0 && s.board.hexes[hex]!.vertices.some(v => ownsVertex(p, v))).map(p => p.id)
+};
+
+export interface Hooks {
+  modules: RuleModule[];
+  rollDice(s: GameState, random: Random): number[];
+  rollTotal(s: GameState, dice: number[]): number;
+  afterProduction(s: GameState, total: number): void;
+  cost(s: GameState, p: Player, item: BuildKind): Hand;
+  points(s: GameState, p: Player): number;
+  targetScore(s: GameState): number;
+  setupOrder(s: GameState): number[];
+  robberTargets(s: GameState, hex: string, actor: string): string[];
+  nextTurn(s: GameState): ReturnType<NonNullable<RuleHooks['nextTurn']>>;
+  routeEdges(s: GameState, p: Player): string[];
+  edgeOccupied(s: GameState, edge: string): boolean;
+  legalActions(s: GameState, id: string): Action[];
+}
+
+/** Last module that answers wins, so an expansion overrides the base game. */
+function lastAnswer<A extends unknown[], R>(fallback: (...a: A) => R, chain: ((...a: A) => R | undefined)[]): (...a: A) => R {
+  return (...a: A) => { for (const f of [...chain].reverse()) { const r = f(...a); if (r !== undefined) return r; } return fallback(...a); };
+}
+
+export function hooksFor(s: Pick<GameState, 'expansions' | 'scenarioId'>): Hooks {
+  const modules = configuredModules(s.expansions, s.scenarioId);
+  const pick = <K extends keyof RuleHooks>(key: K) =>
+    modules.filter(m => typeof m[key] === 'function').map(m => (m[key] as (...a: never[]) => unknown).bind(m));
+  return {
+    modules,
+    rollDice: lastAnswer(baseModule.rollDice, pick('rollDice') as never) as Hooks['rollDice'],
+    rollTotal: lastAnswer(baseModule.rollTotal, pick('rollTotal') as never) as Hooks['rollTotal'],
+    afterProduction: (st, total) => { for (const m of modules) m.afterProduction?.(st, total); },
+    cost: (st, p, item) => modules.reduce((hand, m) => m.cost?.(st, p, item, hand) ?? hand, baseModule.cost(st, p, item, COST[item])),
+    points: (st, p) => baseModule.points(st, p) + modules.reduce((sum, m) => sum + (m.points?.(st, p) ?? 0), 0),
+    targetScore: lastAnswer(baseModule.targetScore, pick('targetScore') as never) as Hooks['targetScore'],
+    setupOrder: lastAnswer(baseModule.setupOrder, pick('setupOrder') as never) as Hooks['setupOrder'],
+    robberTargets: lastAnswer(baseModule.robberTargets, pick('robberTargets') as never) as Hooks['robberTargets'],
+    nextTurn: (st) => { for (const m of [...modules].reverse()) { const r = m.nextTurn?.(st); if (r) return r; } return undefined; },
+    routeEdges: (st, p) => modules.flatMap(m => m.routeEdges?.(st, p) ?? []),
+    edgeOccupied: (st, edge) => modules.some(m => m.edgeOccupied?.(st, edge) === true),
+    legalActions: (st, id) => modules.flatMap(m => m.legalActions?.(st, id) ?? [])
+  };
+}

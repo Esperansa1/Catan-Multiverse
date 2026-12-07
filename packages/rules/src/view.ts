@@ -1,27 +1,43 @@
-import { GameState } from './model.js';
-import { legalCityVertices, legalRoadEdges, legalSettlementVertices, roadLength } from './engine.js';
-import { configuredModules } from './extensions.js';
+import type { GameState } from './model.js';
+import { cardTypesFor, sumHand } from './cards.js';
+import { roadLength } from './engine.js';
+import { legalActions } from './legal.js';
+import { hooksFor } from './base.js';
+
+/** Fields copied to every viewer. Anything not listed here never leaves the server. */
+export const PUBLIC_STATE_FIELDS = [
+  'board', 'phase', 'turn', 'setupStep', 'setupVertex', 'dice', 'pending', 'bank', 'longestRoad', 'largestArmy',
+  'winner', 'lastEvent', 'mapId', 'seed', 'targetScore', 'expansions', 'scenarioId', 'playedDevelopmentThisTurn',
+  'freeRoads', 'afterRobberPhase', 'timers', 'deadline'
+] as const satisfies readonly (keyof GameState)[];
 
 export function playerView(s: GameState, viewerId: string) {
+  const hooks = hooksFor(s);
+  const shared = Object.fromEntries(PUBLIC_STATE_FIELDS.map(key => [key, s[key]])) as Pick<GameState, typeof PUBLIC_STATE_FIELDS[number]>;
+  const actions = legalActions(s, viewerId);
+  const targets = <T extends string>(type: T, key: string) =>
+    actions.flatMap(a => a.type === type ? [(a as unknown as Record<string, string>)[key]!] : []);
   return {
-    ...s,
-    deck: undefined,
+    ...structuredClone(shared),
+    cardTypes: cardTypesFor(s.expansions).map(({ id, kind }) => ({ id, kind })),
     developmentRemaining: s.deck.length,
     roadLengths: Object.fromEntries(s.players.map(p => [p.id, roadLength(s, p)])),
-    moduleState: Object.fromEntries(configuredModules(s.expansions, s.scenarioId).map(module => [module.id, module.projectState(s, viewerId)])),
+    moduleState: Object.fromEntries(hooks.modules.map(module => [module.id, module.projectState(s, viewerId)])),
+    log: s.log.filter(entry => !entry.to || entry.to.includes(viewerId)),
     players: s.players.map(p => p.id === viewerId ? { ...p } : {
-      ...p, hand: undefined, development: undefined, newDevelopment: undefined,
+      id: p.id, name: p.name, color: p.color, playedKnights: p.playedKnights, roads: p.roads, settlements: p.settlements, cities: p.cities,
+      pieces: p.pieces, connected: p.connected,
       victoryPoints: s.phase === 'finished' ? p.victoryPoints : p.victoryPoints - p.development.filter(d => d === 'victoryPoint').length,
-      resourceCount: Object.values(p.hand).reduce((a, b) => a + b, 0), developmentCount: p.development.length
+      resourceCount: sumHand(p.hand), developmentCount: p.development.length
     }),
     offers: s.offers.map(offer => ({ ...offer, responses: Object.fromEntries(
       Object.entries(offer.responses).map(([playerId, response]) => [playerId,
         playerId === viewerId || offer.from === viewerId ? response : { status: response.status }])
     ) })),
     legal: {
-      settlements: legalSettlementVertices(s, viewerId),
-      roads: legalRoadEdges(s, viewerId),
-      cities: legalCityVertices(s, viewerId)
+      settlements: targets('placeSettlement', 'vertex'),
+      roads: targets('placeRoad', 'edge'),
+      cities: targets('upgradeCity', 'vertex')
     }
   };
 }

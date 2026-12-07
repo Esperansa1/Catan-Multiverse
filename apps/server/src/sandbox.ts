@@ -1,6 +1,5 @@
 import {
-  Development, GameState, Player, RESOURCES, applyAction, createGame,
-  legalRoadEdges, legalSettlementVertices
+  Action, Development, GAME_RULES, GameState, Player, Random, amount, applyAction, createGame, legalActions
 } from '@hex/rules';
 import { COLORS } from './config.js';
 
@@ -15,10 +14,10 @@ export const SANDBOX = {
 type Identity = Pick<Player, 'id' | 'name' | 'color'>;
 
 function topUp(state: GameState, player: Player, target: number): void {
-  for (const resource of RESOURCES) {
-    const amount = Math.min(Math.max(0, target - player.hand[resource]), state.bank[resource]);
-    player.hand[resource] += amount;
-    state.bank[resource] -= amount;
+  for (const card of Object.keys(state.bank)) {
+    const missing = Math.min(Math.max(0, target - amount(player.hand, card)), amount(state.bank, card));
+    player.hand[card] = amount(player.hand, card) + missing;
+    state.bank[card] = amount(state.bank, card) - missing;
   }
 }
 
@@ -29,10 +28,8 @@ export function createSandboxGame(owner: Identity, mapId: string, seed: number):
   let state = createGame(identities, mapId, seed);
   while (state.phase === 'setupSettlement' || state.phase === 'setupRoad') {
     const actor = state.players[state.turn]!;
-    const action = state.phase === 'setupSettlement'
-      ? { type: 'placeSettlement' as const, vertex: legalSettlementVertices(state, actor.id)[0]! }
-      : { type: 'placeRoad' as const, edge: legalRoadEdges(state, actor.id)[0]! };
-    state = applyAction(state, actor.id, action);
+    const placing = state.phase === 'setupSettlement' ? 'placeSettlement' : 'placeRoad';
+    state = applyAction(state, actor.id, legalActions(state, actor.id).find(action => action.type === placing)!);
   }
   topUp(state, state.players[0]!, SANDBOX.playerHandTarget);
   for (const demo of state.players.slice(1)) topUp(state, demo, SANDBOX.demoHandTarget);
@@ -62,7 +59,7 @@ export function prepareSandboxRoll(state: GameState, ownerId: string): GameState
   next.turn = turn;
   next.phase = 'roll';
   next.dice = undefined;
-  next.discards = {};
+  next.pending = [];
   next.offers = [];
   next.playedDevelopmentThisTurn = false;
   next.freeRoads = 0;
@@ -78,4 +75,12 @@ export function prepareSandboxRobber(state: GameState, ownerId: string): GameSta
   next.afterRobberPhase = 'action';
   next.lastEvent = 'Choose a hex for the robber.';
   return next;
+}
+
+/** Sandbox rolls never land on the robber number, so the table stays easy to explore. */
+export function rerollWithoutRobber(state: GameState, actorId: string, action: Action, random: Random): GameState {
+  for (;;) {
+    const next = applyAction(state, actorId, action, random);
+    if (next.dice?.slice(0, GAME_RULES.baseDiceCount).reduce((a, b) => a + b, 0) !== GAME_RULES.robberRoll) return next;
+  }
 }

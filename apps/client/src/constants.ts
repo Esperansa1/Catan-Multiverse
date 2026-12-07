@@ -1,4 +1,5 @@
-import { COST, Development, Hand, RESOURCES, Terrain } from '@hex/rules';
+import { COST, Development, Hand, Terrain } from '@hex/rules';
+import { clientCardArt } from './modules';
 
 export const COPY = {
   title: 'Hex Harbor', subtitle: 'An island of possibilities',
@@ -64,7 +65,9 @@ export const TERRAIN_ASSETS: Partial<Record<Terrain, string>> = {
   ore: '/generated_tile_ore.svg',
   desert: '/tile_desert.svg'
 };
-export const costLabel = (cost: Hand) => RESOURCES.filter(r => cost[r]).map(r => `${cost[r] > 1 ? `${cost[r]} ` : ''}${RESOURCE_LABELS[r].toLowerCase()}`).join(' Â· ');
+export const cardLabel = (id: string): string => (RESOURCE_LABELS as Record<string, string>)[id] ?? clientCardArt(id)?.label ?? id;
+export const cardAsset = (id: string): string => (RESOURCE_ASSETS as Record<string, string>)[id] ?? clientCardArt(id)?.asset ?? GAME_ART.resourceBack;
+export const costLabel = (cost: Hand) => Object.entries(cost).filter(([, n]) => n).map(([id, n]) => `${n > 1 ? `${n} ` : ''}${cardLabel(id).toLowerCase()}`).join(' · ');
 export const BUILD_COST_LABELS = { road: costLabel(COST.road), settlement: costLabel(COST.settlement), city: costLabel(COST.city) };
 export const TERRAIN = {
   brick: { label: 'Hills', color: '#b46d55' }, lumber: { label: 'Forest', color: '#598673' },

@@ -1,0 +1,305 @@
+import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
+import { ArrowUpRight, Copy, LocateFixed, Minus, Plus, X } from 'lucide-react';
+import { GAME_RULES, amount, emptyHand, sumHand, type Hand } from '@hex/rules';
+import { Board } from './Board';
+import { COPY, DICE_ASSETS, GAME_ART, cardAsset, cardLabel } from './constants';
+import { Countdown } from './Countdown';
+import { Dock } from './Dock';
+import { DevelopmentPicker, developmentReady, type DevelopmentChoice } from './DevelopmentPicker';
+import { clientModulesFor, type ModuleContext } from './modules';
+import { PlacementMenu } from './PlacementMenu';
+import { Sidebar } from './Sidebar';
+import { playSound, setSoundEnabled, soundEnabled } from './sound';
+import { TradeOffer, TradePanel, type TradeDraft } from './TradePanel';
+import { center } from './useRoom';
+import type { BuildMode, FlyingCard, PendingPlacement, SelfPlayer, Snapshot, VisibleGame } from './types';
+
+const CAMERA = { minZoom: .65, maxZoom: 2.5, zoomStep: 1.18, dragThreshold: 5 } as const;
+const DICE_IDLE: readonly number[] = [1, GAME_RULES.diceSides];
+const inviteUrl = (id: string) => `${location.origin}?room=${id}`;
+const RULES_URL = 'https://www.catan.com/sites/default/files/2021-06/catan_base_rules_2020_200707.pdf';
+
+function HandEditor({ game, value, onChange }: { game: VisibleGame; value: Hand; onChange: (value: Hand) => void }) {
+  return <div className="hand-editor">{game.cardTypes.map(card => <label key={card.id}>
+    <img src={cardAsset(card.id)} alt=""/><span>{cardLabel(card.id)}</span>
+    <input aria-label={cardLabel(card.id)} type="number" min="0" max={GAME_RULES.startingBankPerResource}
+      value={amount(value, card.id)} onChange={event => onChange({ ...value, [card.id]: Math.max(0, Number(event.target.value) || 0) })}/>
+  </label>)}</div>;
+}
+
+interface Props {
+  snapshot: Snapshot; game: VisibleGame; error: string; flights: FlyingCard[]; clockOffset: number;
+  send: (command: object) => void; act: (action: object) => void; leaveSandbox: () => void;
+}
+
+/** The game screen: owns the board camera, placement mode and the panels that hang off it. */
+export function Table({ snapshot, game, error, flights, clockOffset, send, act, leaveSandbox }: Props) {
+  const self = game.players.find(player => player.id === snapshot.viewerId) as SelfPlayer | undefined;
+  const isTurn = game.players[game.turn]?.id === snapshot.viewerId;
+  const isHost = snapshot.hostId === snapshot.viewerId;
+  const paused = game.players.some(player => !player.connected);
+  const opponents = game.players.filter(player => player.id !== snapshot.viewerId);
+  const owedDiscard = game.pending.find(decision => decision.kind === 'discard' && decision.player === snapshot.viewerId);
+  const ctx: ModuleContext = { snapshot, game, viewerId: snapshot.viewerId, self, isTurn, act };
+
+  const [mode, setMode] = useState<BuildMode>(null);
+  const [pending, setPending] = useState<PendingPlacement | null>(null);
+  const [victim, setVictim] = useState('');
+  const [discard, setDiscard] = useState<Hand>(emptyHand(game.expansions));
+  const [tradeOpen, setTradeOpen] = useState(false);
+  const [draft, setDraftState] = useState<TradeDraft>({ give: emptyHand(game.expansions), receive: emptyHand(game.expansions), receiveAny: false });
+  const [developmentChoice, setDevelopmentChoice] = useState<DevelopmentChoice | null>(null);
+  const [developmentPick, setDevelopmentPick] = useState<string[]>([]);
+  const [audioOn, setAudioOn] = useState(soundEnabled());
+  const [tableInfoOpen, setTableInfoOpen] = useState(false);
+  const [camera, setCamera] = useState({ x: 0, y: 0, zoom: 1 });
+  const cameraRef = useRef(camera);
+  const cameraElement = useRef<HTMLDivElement>(null);
+  const drag = useRef<{ x: number; y: number; panX: number; panY: number; moved: boolean } | null>(null);
+  const suppressBoardClick = useRef(false);
+  const availableVictims = mode === 'robber' ? opponents.filter(player => (player.resourceCount ?? 0) > 0) : [];
+
+  useEffect(() => {
+    if (game.phase === 'setupSettlement') setMode('settlement');
+    else if (game.phase === 'setupRoad') setMode('road');
+    else if (game.phase === 'robber') setMode('robber');
+    else setMode(null);
+  }, [game.phase, game.setupStep]);
+  useEffect(() => setPending(null), [game.phase, game.setupStep, game.turn]);
+  useEffect(() => {
+    if (!isTurn || !['roll', 'action'].includes(game.phase) || game.playedDevelopmentThisTurn) {
+      setDevelopmentChoice(null);
+      setDevelopmentPick([]);
+    }
+  }, [isTurn, game.phase, game.playedDevelopmentThisTurn]);
+  useEffect(() => {
+    const soundOnClick = (event: MouseEvent) => {
+      if ((event.target as HTMLElement).closest('button')) playSound('tap');
+    };
+    document.addEventListener('click', soundOnClick);
+    return () => document.removeEventListener('click', soundOnClick);
+  }, []);
+  useEffect(() => {
+    if (game.phase !== 'roll' || !isTurn || paused) return;
+    const rollWithSpace = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement;
+      if (event.code !== 'Space' || event.repeat || target.closest('input, select, textarea, [contenteditable="true"]')) return;
+      event.preventDefault();
+      act({ type: 'roll' });
+    };
+    window.addEventListener('keydown', rollWithSpace);
+    return () => window.removeEventListener('keydown', rollWithSpace);
+  });
+  useEffect(() => {
+    if (!flights.length) return;
+    let frame: number;
+    const followHand = () => {
+      for (const card of flights) {
+        const destination = document.querySelector(card.destination);
+        const sprite = document.querySelector<HTMLElement>(`[data-flight-id="${card.id}"]`);
+        if (!destination || !sprite) continue;
+        const to = center(destination.getBoundingClientRect());
+        sprite.style.setProperty('--flight-x', `${to.x - card.x}px`);
+        sprite.style.setProperty('--flight-y', `${to.y - card.y}px`);
+      }
+      frame = requestAnimationFrame(followHand);
+    };
+    frame = requestAnimationFrame(followHand);
+    return () => cancelAnimationFrame(frame);
+  }, [flights]);
+  useEffect(() => {
+    if (!pending) return;
+    const dismissKey = (event: KeyboardEvent) => { if (event.key === 'Escape') setPending(null); };
+    const dismissPointer = (event: PointerEvent) => {
+      if (!(event.target instanceof Element) || !event.target.closest('.placement-confirm')) setPending(null);
+    };
+    window.addEventListener('keydown', dismissKey);
+    document.addEventListener('pointerdown', dismissPointer);
+    return () => {
+      window.removeEventListener('keydown', dismissKey);
+      document.removeEventListener('pointerdown', dismissPointer);
+    };
+  }, [pending]);
+
+  const selectPlacement = (kind: PendingPlacement['kind'], id: string) => {
+    if (suppressBoardClick.current) return;
+    const attribute = kind === 'road' ? 'data-edge-id' : kind === 'robber' ? 'data-hex-id' : 'data-vertex-id';
+    const element = document.querySelector(`[${attribute}="${id}"] [data-legal-placement]`)
+      ?? document.querySelector(`[${attribute}="${id}"] > image`);
+    const rect = element?.getBoundingClientRect();
+    if (!rect) return;
+    const spot = center(rect);
+    setPending({ kind, id, x: spot.x, y: spot.y });
+  };
+  const confirmPlacement = () => {
+    if (!pending) return;
+    const { kind, id } = pending;
+    if (kind === 'settlement') act({ type: 'placeSettlement', vertex: id });
+    if (kind === 'road') act({ type: 'placeRoad', edge: id });
+    if (kind === 'city') act({ type: 'upgradeCity', vertex: id });
+    if (kind === 'robber') {
+      const candidates = opponents.filter(player =>
+        (player.resourceCount ?? 0) > 0 && game.board.hexes[id]!.vertices.some(vertex =>
+          player.settlements.includes(vertex) || player.cities.includes(vertex)));
+      const chosen = candidates.find(player => player.id === victim) ?? candidates[0];
+      act({ type: 'moveRobber', hex: id, victim: chosen?.id });
+    }
+    setPending(null);
+  };
+  const applyCamera = (next: typeof camera) => {
+    cameraRef.current = next;
+    cameraElement.current?.style.setProperty('--pan-x', `${next.x}px`);
+    cameraElement.current?.style.setProperty('--pan-y', `${next.y}px`);
+    cameraElement.current?.style.setProperty('--zoom', String(next.zoom));
+  };
+  const changeZoom = (factor: number) => {
+    const next = { ...cameraRef.current, zoom: Math.max(CAMERA.minZoom, Math.min(CAMERA.maxZoom, cameraRef.current.zoom * factor)) };
+    applyCamera(next);
+    setCamera(next);
+  };
+  const pointerDown = (event: ReactPointerEvent<HTMLElement>) => {
+    if (event.button !== 0) return;
+    drag.current = { x: event.clientX, y: event.clientY, panX: cameraRef.current.x, panY: cameraRef.current.y, moved: false };
+  };
+  const pointerMove = (event: ReactPointerEvent<HTMLElement>) => {
+    const activeDrag = drag.current;
+    if (!activeDrag) return;
+    const distance = Math.hypot(event.clientX - activeDrag.x, event.clientY - activeDrag.y);
+    if (distance > CAMERA.dragThreshold && !activeDrag.moved) {
+      activeDrag.moved = true;
+      cameraElement.current?.classList.add('board-camera-dragging');
+      event.currentTarget.setPointerCapture(event.pointerId);
+    }
+    if (activeDrag.moved) {
+      if (pending) setPending(null);
+      applyCamera({ ...cameraRef.current, x: activeDrag.panX + event.clientX - activeDrag.x, y: activeDrag.panY + event.clientY - activeDrag.y });
+    }
+  };
+  const pointerUp = (event: ReactPointerEvent<HTMLElement>) => {
+    if (drag.current?.moved) {
+      suppressBoardClick.current = true;
+      requestAnimationFrame(() => { suppressBoardClick.current = false; });
+      setCamera(cameraRef.current);
+    }
+    drag.current = null;
+    cameraElement.current?.classList.remove('board-camera-dragging');
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
+  };
+  const startTrade = (card: string) => {
+    setDevelopmentChoice(null);
+    setDraftState({ give: { ...emptyHand(game.expansions), [card]: 1 }, receive: emptyHand(game.expansions), receiveAny: false });
+    setTradeOpen(true);
+  };
+  const playChosenDevelopment = () => {
+    if (!developmentChoice || !developmentReady(developmentChoice, developmentPick)) return;
+    if (developmentChoice === 'monopoly') act({ type: 'playDevelopment', card: developmentChoice, resource: developmentPick[0] });
+    else act({ type: 'playDevelopment', card: developmentChoice, resources: [developmentPick[0], developmentPick[1]] });
+    setDevelopmentChoice(null);
+    setDevelopmentPick([]);
+  };
+  const pendingAllowed = pending?.kind === 'robber'
+    ? game.phase === 'robber' && isTurn
+    : pending?.kind === 'settlement' ? game.legal.settlements.includes(pending.id)
+      : pending?.kind === 'road' ? game.legal.roads.includes(pending.id)
+        : pending?.kind === 'city' ? game.legal.cities.includes(pending.id) : false;
+  const dice = game.dice ?? DICE_IDLE;
+  const diceTotal = (game.dice ?? []).slice(0, GAME_RULES.baseDiceCount).reduce((a, b) => a + b, 0);
+  const mapName = snapshot.maps.find(map => map.id === game.mapId)?.name;
+  const modules = clientModulesFor(game.expansions);
+
+  return <main className="game-screen" onContextMenu={event => event.preventDefault()} onDragStart={event => event.preventDefault()}>
+    <header className="hud-top">
+      <button className="hud-menu" aria-label="Table menu" onClick={() => setTableInfoOpen(value => !value)}>
+        <img src={GAME_ART.settings} alt=""/>
+      </button>
+      <div className="hud-location"><small>{snapshot.sandbox ? 'SANDBOX MAP' : 'PLAYING ON'}</small><strong>{mapName}</strong></div>
+      <div className="hud-turn"><small>THE CURRENT TURN</small><strong>{game.phase === 'finished'
+        ? `${game.players.find(player => player.id === game.winner)?.name} wins`
+        : `${game.players[game.turn]?.name}'s turn`}</strong></div>
+      <div className="hud-dice">{game.dice
+        ? <><span>⚄</span> {game.dice[0]} + {game.dice[1]} = {diceTotal}</>
+        : (COPY as Record<string, string>)[game.phase] ?? game.phase}</div>
+    </header>
+    <section className="board-stage" onPointerDown={pointerDown} onPointerMove={pointerMove}
+      onPointerUp={pointerUp} onPointerCancel={pointerUp}
+      onWheel={event => { event.preventDefault(); changeZoom(event.deltaY < 0 ? CAMERA.zoomStep : 1 / CAMERA.zoomStep); }}>
+      {paused && <div className="pause-banner">Game paused while a player is disconnected. {isHost && 'Choose their seat to allow a replacement.'}</div>}
+      {game.phase === 'robber' && isTurn && <div className="phase-popover"><label>Rob a player
+        <select value={victim} onChange={event => setVictim(event.target.value)}>
+          <option value="">Auto-select adjacent player</option>{availableVictims.map(player =>
+            <option key={player.id} value={player.id}>{player.name}</option>)}</select>
+      </label></div>}
+      {game.phase === 'discard' && owedDiscard && <div className="phase-popover discard-controls">
+        <p>Return {owedDiscard.count} cards {owedDiscard.deadline && <Countdown deadline={owedDiscard.deadline} offset={clockOffset} label="Discard"/>}</p>
+        <HandEditor game={game} value={discard} onChange={setDiscard}/>
+        <button className="btn-primary" disabled={sumHand(discard) !== owedDiscard.count}
+          onClick={() => { act({ type: 'discard', cards: discard }); setDiscard(emptyHand(game.expansions)); }}>Discard cards</button>
+      </div>}
+      {modules.map(module => <div key={module.id}>{module.prompts?.(ctx)}</div>)}
+      {error && <div className="game-error" role="alert">{error}</div>}
+      <div ref={cameraElement} className="board-camera" style={{ '--pan-x': `${camera.x}px`,
+        '--pan-y': `${camera.y}px`, '--zoom': camera.zoom } as CSSProperties}>
+        <Board board={game.board} players={game.players} legal={game.legal} mode={mode}
+          selected={pending} viewerId={snapshot.viewerId}
+          onVertex={id => selectPlacement(mode === 'city' ? 'city' : 'settlement', id)}
+          onEdge={id => selectPlacement('road', id)}
+          onHex={id => selectPlacement('robber', id)}
+          onOwnedSettlement={id => selectPlacement('city', id)}
+          layers={modules.map(module => <g key={module.id}>{module.boardLayers?.(ctx)}</g>)}/>
+      </div>
+      <div className="board-zoom" onPointerDown={event => event.stopPropagation()}>
+        <button aria-label="Zoom in" onClick={() => changeZoom(CAMERA.zoomStep)}><Plus/></button>
+        <button aria-label="Zoom out" onClick={() => changeZoom(1 / CAMERA.zoomStep)}><Minus/></button>
+        <button aria-label="Reset board view" onClick={() => { const reset = { x: 0, y: 0, zoom: 1 }; applyCamera(reset); setCamera(reset); }}><LocateFixed/></button>
+      </div>
+      <button className={`dice-display ${game.phase === 'roll' && isTurn && !paused ? 'dice-rollable' : ''}`}
+        key={`${game.dice?.join('-') ?? 'idle'}-${game.lastEvent}`}
+        aria-label={game.phase === 'roll' && isTurn ? 'Roll dice' : 'Dice result'}
+        title={game.phase === 'roll' && isTurn ? 'Roll dice (Space)' : undefined}
+        disabled={game.phase !== 'roll' || !isTurn || paused}
+        onPointerDown={event => event.stopPropagation()}
+        onClick={() => act({ type: 'roll' })}>
+        <img src={DICE_ASSETS[dice[0]!]} alt=""/>
+        <img src={DICE_ASSETS[dice[1]!]} alt=""/>
+      </button>
+      <div className="board-footer"><span>{game.lastEvent}</span><span>{snapshot.sandbox ? 'Sandbox, resets when you leave' : `First to ${game.targetScore} points`}</span></div>
+    </section>
+    <Sidebar snapshot={snapshot} game={game} isHost={isHost} clockOffset={clockOffset} ctx={ctx} send={send}/>
+    <Dock snapshot={snapshot} game={game} self={self} isTurn={isTurn} mode={mode} setMode={setMode}
+      tradeOpen={tradeOpen} toggleTrade={() => { setDevelopmentChoice(null); setTradeOpen(value => !value); }}
+      startTrade={startTrade} act={act} ctx={ctx}
+      chooseDevelopment={card => { setDevelopmentChoice(card); setDevelopmentPick([]); setTradeOpen(false); setPending(null); }}/>
+    {pending && <PlacementMenu pending={pending} game={game} self={self} allowed={pendingAllowed} confirm={confirmPlacement}/>}
+    {tableInfoOpen && <div className="table-menu" role="dialog" aria-label="Table menu">
+      <button className="icon-button close-dialog" aria-label="Close table menu" onClick={() => setTableInfoOpen(false)}><X/></button>
+      <span className="section-kicker">Table menu</span><h2>{mapName}</h2>
+      <p>{snapshot.sandbox ? 'Explore builds, cards, trades, and maps at your own pace.' : `Room ${snapshot.roomId} · First to ${game.targetScore} points`}</p>
+      <button className="btn-secondary menu-action sound-toggle" onClick={() => {
+        setAudioOn(value => { setSoundEnabled(!value); return !value; });
+      }}>Sound: {audioOn ? 'On' : 'Off'}</button>
+      {snapshot.sandbox ? <div className="sandbox-tools">
+        <button className="btn-secondary" onClick={() => send({ type: 'sandbox', command: 'refill' })}>Refill resources</button>
+        <button className="btn-secondary" onClick={() => { setPending(null); setMode(null); send({ type: 'sandbox', command: 'roll' }); }}>Next roll</button>
+        <button className="btn-secondary" onClick={() => { setPending(null); setMode('robber'); send({ type: 'sandbox', command: 'robber' }); setTableInfoOpen(false); }}>Move robber</button>
+        <button className="btn-secondary" onClick={() => { setPending(null); setMode(null); send({ type: 'sandbox', command: 'reset' }); }}>Reset table</button>
+        <label className="field">Map<select value={snapshot.mapId} onChange={event => {
+          setPending(null); setMode(null);
+          send({ type: 'sandbox', command: 'map', mapId: event.target.value, newSeed: event.target.value === 'random' });
+        }}>{snapshot.maps.filter(map => map.supportedPlayers.includes(GAME_RULES.minPlayers) && !map.expansions.length)
+          .map(map => <option key={map.id} value={map.id}>{map.name}</option>)}</select></label>
+        {snapshot.mapId === 'random' && <button className="btn-secondary" onClick={() => send({ type: 'sandbox', command: 'reset', newSeed: true })}>Shuffle map</button>}
+        <button className="btn-secondary sandbox-leave" onClick={leaveSandbox}>Leave sandbox</button>
+      </div> : <button className="btn-secondary menu-action" onClick={() => navigator.clipboard.writeText(inviteUrl(snapshot.roomId))}>Copy invite link<Copy/></button>}
+      <a className="text-link" href={RULES_URL} target="_blank" rel="noreferrer">Read the rules<ArrowUpRight/></a>
+    </div>}
+    {game.phase === 'action' && tradeOpen && <TradePanel game={game} self={self} isTurn={isTurn} draft={draft}
+      setDraft={update => setDraftState(update)} close={() => setTradeOpen(false)} act={act}/>}
+    <TradeOffer snapshot={snapshot} game={game} self={self} act={act}/>
+    {developmentChoice && <DevelopmentPicker game={game} choice={developmentChoice} picks={developmentPick}
+      setPicks={setDevelopmentPick} close={() => setDevelopmentChoice(null)} play={playChosenDevelopment}/>}
+    {flights.map(card => <div className="resource-flight" key={card.id} data-flight-id={card.id}
+      style={{ left: card.x, top: card.y, '--flight-x': `${card.dx}px`, '--flight-y': `${card.dy}px`, animationDelay: `${card.delay}ms` } as CSSProperties}>
+      <img src={card.resource ? cardAsset(card.resource) : GAME_ART.resourceBack} alt=""/>
+    </div>)}
+  </main>;
+}
