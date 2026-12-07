@@ -56,6 +56,10 @@ export interface RuleHooks {
   robberHexAllowed?(state: GameState, hex: string): boolean;
   /** Which awards the scenario uses. Base: both. */
   awards?(state: GameState): { longestRoad: boolean; largestArmy: boolean };
+  /** Runs right after the dice are known and before production or a 7 (the pirate fleet moves here). */
+  afterRoll?(state: GameState, dice: number[], random?: Random): void;
+  /** Called when a Knight card is played. Return true when the module handled it, so no robber move follows. */
+  onKnight?(state: GameState, playerId: string): boolean;
   /** Replaces the default "points reach the target" win test for the player whose turn it is. */
   winCheck?(state: GameState, current: Player): boolean | undefined;
 }
@@ -65,8 +69,8 @@ export interface RuleModule extends RuleHooks {
   readonly scenarios: readonly string[];
   /** Called once when a game is created. `random` is the server-only source, used for hidden stacks. */
   initialize(state: GameState, random: Random): void;
-  beforeAction(state: GameState, actorId: string, action: Action): void;
-  afterAction(state: GameState, actorId: string, action: Action): void;
+  beforeAction(state: GameState, actorId: string, action: Action, random?: Random): void;
+  afterAction(state: GameState, actorId: string, action: Action, random?: Random): void;
   applyExtensionAction(state: GameState, actorId: string, command: string, payload: unknown, random?: Random): void;
   projectState(state: GameState, viewerId: string): unknown;
 }
@@ -75,8 +79,8 @@ export abstract class BaseRuleModule implements RuleModule {
   abstract readonly id: Expansion;
   abstract readonly scenarios: readonly string[];
   initialize(_state: GameState, _random: Random): void {}
-  beforeAction(_state: GameState, _actorId: string, _action: Action): void {}
-  afterAction(_state: GameState, _actorId: string, _action: Action): void {}
+  beforeAction(_state: GameState, _actorId: string, _action: Action, _random?: Random): void {}
+  afterAction(_state: GameState, _actorId: string, _action: Action, _random?: Random): void {}
   applyExtensionAction(_state: GameState, _actorId: string, _command: string, _payload: unknown, _random?: Random): void {
     throw new Error('Expansion action unavailable');
   }

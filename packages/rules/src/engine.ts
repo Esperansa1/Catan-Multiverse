@@ -155,7 +155,7 @@ export function applyAction(s: GameState, actorId: string, action: Action, rando
   const p = player(s, actorId);
   const onTurn = p.id === active(s).id;
   const hooks = hooksFor(s);
-  for (const module of hooks.modules) module.beforeAction(s, actorId, action);
+  for (const module of hooks.modules) module.beforeAction(s, actorId, action, random);
   switch (action.type) {
     case 'extension': {
       if (!s.expansions.includes(action.module)) fail('Expansion not enabled');
@@ -194,6 +194,7 @@ export function applyAction(s: GameState, actorId: string, action: Action, rando
         if (!Array.isArray(dice) || dice.length !== GAME_RULES.baseDiceCount || !dice.every(n => Number.isInteger(n) && n >= 1 && n <= GAME_RULES.diceSides)) fail('Invalid dice');
       }
       s.dice = dice; s.offers = [];
+      hooks.afterRoll(s, dice, random);
       const total = hooks.rollTotal(s, dice);
       if (total === GAME_RULES.robberRoll) {
         for (const x of s.players) if (sumHand(x.hand) > GAME_RULES.discardThreshold)
@@ -292,7 +293,7 @@ export function applyAction(s: GameState, actorId: string, action: Action, rando
       if (action.card === 'yearPlenty' && (!action.resources || action.resources.length !== 2 || action.resources.some(r => !isResource(r)))) fail('Choose two resources');
       if (action.card === 'monopoly' && !isResource(action.resource)) fail('Choose a resource');
       p.development.splice(p.development.indexOf(action.card), 1); s.playedDevelopmentThisTurn = true;
-      if (action.card === 'knight') { p.playedKnights++; s.afterRobberPhase = s.phase as 'roll' | 'action'; s.phase = 'robber'; }
+      if (action.card === 'knight') { p.playedKnights++; if (!hooks.onKnight(s, p.id)) { s.afterRobberPhase = s.phase as 'roll' | 'action'; s.phase = 'robber'; } }
       if (action.card === 'roadBuilding') s.freeRoads = Math.min(GAME_RULES.freeRoadsCard, GAME_RULES.maxRoads - p.roads.length);
       if (action.card === 'yearPlenty') {
         for (const r of action.resources!) { if (amount(s.bank, r) < 1) fail('Bank lacks resource'); s.bank[r] = amount(s.bank, r) - 1; p.hand[r] = amount(p.hand, r) + 1; }
@@ -313,7 +314,7 @@ export function applyAction(s: GameState, actorId: string, action: Action, rando
     }
     default: fail('Unknown action');
   }
-  for (const module of hooks.modules) module.afterAction(s, actorId, action);
+  for (const module of hooks.modules) module.afterAction(s, actorId, action, random);
   updateAwards(s); updateScores(s);
   return s;
 }

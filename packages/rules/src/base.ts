@@ -41,6 +41,8 @@ export interface Hooks {
   robberHexAllowed(s: GameState, hex: string): boolean;
   awards(s: GameState): { longestRoad: boolean; largestArmy: boolean };
   winCheck(s: GameState, current: Player): boolean | undefined;
+  afterRoll(s: GameState, dice: number[], random?: Random): void;
+  onKnight(s: GameState, playerId: string): boolean;
 }
 
 /** Last module that answers wins, so an expansion overrides the base game. */
@@ -84,6 +86,8 @@ export function hooksFor(s: Pick<GameState, 'expansions' | 'scenarioId'>): Hooks
     vertexAllowed: (st, v, id) => modules.every(m => m.vertexAllowed?.(st, v, id) !== false),
     robberHexAllowed: (st, hex) => modules.every(m => m.robberHexAllowed?.(st, hex) !== false),
     awards: st => modules.reduce<{ longestRoad: boolean; largestArmy: boolean }>((a, m) => { const x = m.awards?.(st); return x ? { longestRoad: a.longestRoad && x.longestRoad, largestArmy: a.largestArmy && x.largestArmy } : a; }, { longestRoad: true, largestArmy: true }),
+    afterRoll: (st, dice, random) => { for (const m of modules) m.afterRoll?.(st, dice, random); },
+    onKnight: (st, id) => modules.some(m => m.onKnight?.(st, id) === true),
     winCheck: (st, p) => { for (const m of [...modules].reverse()) { const r = m.winCheck?.(st, p); if (r !== undefined) return r; } return undefined; }
   };
 }

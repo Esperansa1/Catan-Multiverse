@@ -117,8 +117,8 @@ describe('base board and game', () => {
   });
 
   it('dispatches extension actions through a registered module', () => {
-    class TestSeafarers extends BaseRuleModule {
-      readonly id = 'seafarers' as const;
+    class TestModule extends BaseRuleModule {
+      readonly id = 'tradersBarbarians' as const;
       readonly scenarios = ['testVoyage'];
       initialize(state: GameState) { state.moduleState[this.id] = { visits: 0, secret: 'hidden' }; }
       applyExtensionAction(state: GameState, _actor: string, command: string) {
@@ -127,13 +127,13 @@ describe('base board and game', () => {
       }
       projectState(state: GameState) { return { visits: (state.moduleState[this.id] as { visits: number }).visits }; }
     }
-    registerRuleModule(new TestSeafarers());
-    let state = createGame(people, 'beginner', 1, ['seafarers'], 'testVoyage');
-    state = applyAction(state, 'a', { type: 'extension', module: 'seafarers', command: 'visit', payload: null });
-    expect(state.moduleState.seafarers).toEqual({ visits: 1, secret: 'hidden' });
-    expect(playerView(state, 'b').moduleState.seafarers).toEqual({ visits: 1 });
-    expect(() => applyAction(state, 'a', { type: 'extension', module: 'seafarers', command: 'unknown', payload: null })).toThrow();
-    expect(state.moduleState.seafarers).toEqual({ visits: 1, secret: 'hidden' });
+    registerRuleModule(new TestModule());
+    let state = createGame(people, 'beginner', 1, ['tradersBarbarians'], 'testVoyage');
+    state = applyAction(state, 'a', { type: 'extension', module: 'tradersBarbarians', command: 'visit', payload: null });
+    expect(state.moduleState.tradersBarbarians).toEqual({ visits: 1, secret: 'hidden' });
+    expect(playerView(state, 'b').moduleState.tradersBarbarians).toEqual({ visits: 1 });
+    expect(() => applyAction(state, 'a', { type: 'extension', module: 'tradersBarbarians', command: 'unknown', payload: null })).toThrow();
+    expect(state.moduleState.tradersBarbarians).toEqual({ visits: 1, secret: 'hidden' });
   });
 
   it('builds, trades, and buys cards without losing bank resources', () => {

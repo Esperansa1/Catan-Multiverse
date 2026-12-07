@@ -1,2 +1,5 @@
 // Scenario-specific rule files register themselves here.
-export {};
+import './forgotten.js';
+import './cloth.js';
+import './wonders.js';
+import './pirates.js';

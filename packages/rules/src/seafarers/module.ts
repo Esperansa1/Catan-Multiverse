@@ -34,7 +34,7 @@ export interface SeaState {
 }
 
 export const seaState = (s: Pick<GameState, 'moduleState'>): SeaState => s.moduleState[SEAFARERS] as SeaState;
-const ships = (p: Player): string[] => p.pieces.ships ?? [];
+export const ships = (p: Player): string[] => p.pieces.ships ?? [];
 const edgeOf = (s: GameState, hexId: string, side: number): string => {
   const hex = s.board.hexes[hexId]!; const a = hex.vertices[side]!, b = hex.vertices[(side + 1) % 6]!;
   return `e:${[a, b].sort().join('|')}`;
@@ -187,11 +187,15 @@ export interface ScenarioRules {
   points?(s: GameState, p: Player): number;
   winCheck?(s: GameState, current: Player): boolean | undefined;
   afterAction?(s: GameState, actorId: string, action: Action, random?: Random): void;
-  afterRoll?(s: GameState, random: Random): void;
+  beforeAction?(s: GameState, actorId: string, action: Action, random?: Random): void;
+  afterRoll?(s: GameState, dice: number[], random?: Random): void;
+  onKnight?(s: GameState, playerId: string): boolean;
+  /** What the pirate may take from a player: 'card' and/or 'cloth'. Default: a card when they hold any. */
+  stealOptions?(s: GameState, victim: Player): string[];
+  stealCloth?(s: GameState, thief: Player, victim: Player): void;
   legalActions?(s: GameState, playerId: string): Action[];
   apply?(s: GameState, actorId: string, command: string, payload: Record<string, unknown>, random?: Random): boolean;
   validate?(command: string, payload: Record<string, unknown>): Record<string, unknown> | undefined;
-  pirateTargets?(s: GameState, hex: string, actor: string): string[];
   project?(s: GameState, viewerId: string, view: Record<string, unknown>): void;
   afterProduction?(s: GameState, total: number): void;
   /** Extra cards a player may steal from a player when the pirate lands (cloth). */
@@ -210,11 +214,10 @@ function extrasFor(s: Pick<GameState, 'scenarioId'>): ScenarioRules { return EXT
 
 /** Players who could be robbed when the pirate lands on `hex`: those with a ship on one of its edges. */
 function pirateVictims(s: GameState, hex: string, actor: string): string[] {
-  const extra = extrasFor(s).pirateTargets?.(s, hex, actor);
-  if (extra) return extra;
   const edges = Object.values(s.board.edges).filter(e => e.hexes.includes(hex)).map(e => e.id);
-  return s.players.filter(p => p.id !== actor && sumHand(p.hand) > 0 && edges.some(e => ships(p).includes(e))).map(p => p.id);
+  return s.players.filter(p => p.id !== actor && stealOptions(s, p).length > 0 && edges.some(e => ships(p).includes(e))).map(p => p.id);
 }
+const stealOptions = (s: GameState, victim: Player): string[] => extrasFor(s).stealOptions?.(s, victim) ?? (sumHand(victim.hand) > 0 ? ['card'] : []);
 const seaHexes = (s: GameState) => Object.values(s.board.hexes).filter(h => h.terrain === 'sea').map(h => h.id);
 
 // ---- the module --------------------------------------------------------------------------------
@@ -289,9 +292,12 @@ class SeafarersModule extends BaseRuleModule {
     extrasFor(s).afterProduction?.(s, total);
   }
 
-  beforeAction(s: GameState, _actorId: string, action: Action): void {
+  beforeAction(s: GameState, actorId: string, action: Action, random?: Random): void {
     if (s.pending.some(d => d.kind === 'gold') && !(action.type === 'extension' && action.command === 'chooseGold')) fail('Choose gold resources first');
+    extrasFor(s).beforeAction?.(s, actorId, action, random);
   }
+  afterRoll(s: GameState, dice: number[], random?: Random): void { extrasFor(s).afterRoll?.(s, dice, random); }
+  onKnight(s: GameState, playerId: string): boolean { return extrasFor(s).onKnight?.(s, playerId) === true; }
 
   afterAction(s: GameState, actorId: string, action: Action, random?: Random): void {
     const sea = seaState(s);
@@ -378,7 +384,10 @@ class SeafarersModule extends BaseRuleModule {
         if (victims.length && (!victim || !victims.includes(victim))) fail('Choose an adjacent player');
         if (!victims.length && victim) fail('No player to rob');
         sea.pirate = hex; log(s, `${p.name} moved the pirate.`);
-        if (victim) {
+        if (victim && data.take === 'cloth') {
+          if (!stealOptions(s, player(s, victim)).includes('cloth')) fail('No cloth to take');
+          extrasFor(s).stealCloth!(s, p, player(s, victim));
+        } else if (victim) {
           const target = player(s, victim);
           const stolen = random ? pickCard(target.hand, random) : data.stolen as string;
           if (!stolen || amount(target.hand, stolen) < 1) fail('Invalid stolen card');
@@ -424,7 +433,9 @@ class SeafarersModule extends BaseRuleModule {
         if (sea.pirate !== null) options.push(null);
         for (const hex of options) {
           const victims = hex === null ? [] : pirateVictims(s, hex, playerId);
-          if (victims.length) for (const victim of victims) out.push(act('movePirate', { hex, victim })); else out.push(act('movePirate', { hex }));
+          if (victims.length) for (const victim of victims) for (const take of stealOptions(s, player(s, victim)))
+            out.push(act('movePirate', { hex, victim, ...(take === 'cloth' ? { take } : {}) }));
+          else out.push(act('movePirate', { hex }));
         }
       }
     }
