@@ -1,5 +1,7 @@
 import type { GameState, Player } from './model.js';
 
+/** Land that can be built on or robbed: not sea, not unexplored fog. */
+export const isLand = (terrain: string): boolean => terrain !== 'sea' && terrain !== 'fog';
 export const fail = (reason: string): never => { throw new Error(reason); };
 export const active = (s: GameState): Player => s.players[s.turn]!;
 export const player = (s: GameState, id: string): Player => s.players.find(p => p.id === id) ?? fail('Unknown player');

@@ -50,25 +50,34 @@ export interface RuleHooks {
   legalActions?(state: GameState, playerId: string): Action[];
   /** Check and clean the payload of one of the module's commands. */
   validateCommand?(command: string, payload: unknown): unknown;
+  /** False when a settlement may not stand on this corner (restricted islands, markers). Any module may veto. */
+  vertexAllowed?(state: GameState, vertex: string, playerId: string): boolean;
+  /** False when the robber may not move to this hex. Any module may veto. */
+  robberHexAllowed?(state: GameState, hex: string): boolean;
+  /** Which awards the scenario uses. Base: both. */
+  awards?(state: GameState): { longestRoad: boolean; largestArmy: boolean };
+  /** Replaces the default "points reach the target" win test for the player whose turn it is. */
+  winCheck?(state: GameState, current: Player): boolean | undefined;
 }
 
 export interface RuleModule extends RuleHooks {
   readonly id: Expansion;
   readonly scenarios: readonly string[];
-  initialize(state: GameState): void;
+  /** Called once when a game is created. `random` is the server-only source, used for hidden stacks. */
+  initialize(state: GameState, random: Random): void;
   beforeAction(state: GameState, actorId: string, action: Action): void;
   afterAction(state: GameState, actorId: string, action: Action): void;
-  applyExtensionAction(state: GameState, actorId: string, command: string, payload: unknown): void;
+  applyExtensionAction(state: GameState, actorId: string, command: string, payload: unknown, random?: Random): void;
   projectState(state: GameState, viewerId: string): unknown;
 }
 
 export abstract class BaseRuleModule implements RuleModule {
   abstract readonly id: Expansion;
   abstract readonly scenarios: readonly string[];
-  initialize(_state: GameState): void {}
+  initialize(_state: GameState, _random: Random): void {}
   beforeAction(_state: GameState, _actorId: string, _action: Action): void {}
   afterAction(_state: GameState, _actorId: string, _action: Action): void {}
-  applyExtensionAction(_state: GameState, _actorId: string, _command: string, _payload: unknown): void {
+  applyExtensionAction(_state: GameState, _actorId: string, _command: string, _payload: unknown, _random?: Random): void {
     throw new Error('Expansion action unavailable');
   }
   projectState(_state: GameState, _viewerId: string): unknown { return undefined; }

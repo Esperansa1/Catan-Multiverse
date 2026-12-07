@@ -2,7 +2,8 @@ import type { CardId, Hand, Resource } from './cards.js';
 export { RESOURCES, emptyHand, sumHand, hasCards, amount } from './cards.js';
 export type { CardId, Hand, Resource } from './cards.js';
 
-export type Terrain = Resource | 'desert' | 'sea' | 'gold';
+/** `fog` is an unexplored hex space: it has edges and corners but no terrain until a module reveals it. */
+export type Terrain = Resource | 'desert' | 'sea' | 'gold' | 'fog';
 export type Building = 'settlement' | 'city';
 export type Development = 'knight' | 'roadBuilding' | 'yearPlenty' | 'monopoly' | 'victoryPoint';
 export type BasePhase = 'setupSettlement' | 'setupRoad' | 'roll' | 'discard' | 'robber' | 'action' | 'finished';

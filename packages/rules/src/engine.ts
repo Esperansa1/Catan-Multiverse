@@ -1,12 +1,14 @@
 import { createBoard, MAPS } from './board.js';
-import { rng, shuffle, type Random } from './random.js';
+import { rng, seededRandom, shuffle, type Random } from './random.js';
 import { Action, GameState, Player, TimerSettings } from './model.js';
 import { amount, cardTypesFor, emptyHand, handCards, hasCards, isCardId, isResource, startingBank, sumHand, type CardId, type Hand } from './cards.js';
 import { DEVELOPMENT_COUNTS, EXTENDED_DEVELOPMENT_COUNTS, GAME_RULES } from './constants.js';
 import { hooksFor } from './base.js';
-import { active, fail, isSetup, log, neighbor, ownerAt, ownsVertex, player } from './util.js';
+import { active, fail, isLand, isSetup, log, neighbor, ownerAt, ownsVertex, player } from './util.js';
 
 const deckFor = (counts: typeof DEVELOPMENT_COUNTS) => Object.entries(counts).flatMap(([card, count]) => Array(count).fill(card)) as GameState['deck'];
+/** Keeps module stacks independent of the development deck shuffle that uses the same deck seed. */
+const INITIALIZE_SALT = 0x5eed;
 const NO_TIMERS: TimerSettings = { turnMs: 0, decisionMs: 0 };
 const ownedRoad = (s: GameState, id: string) => s.players.find(p => p.roads.includes(id));
 const edgeTaken = (s: GameState, id: string) => Boolean(ownedRoad(s, id)) || hooksFor(s).edgeOccupied(s, id);
@@ -23,31 +25,40 @@ function updateScores(s: GameState): void {
   const hooks = hooksFor(s);
   for (const p of s.players) p.victoryPoints = hooks.points(s, p);
   const current = active(s);
-  if (!isSetup(s) && current.victoryPoints >= s.targetScore) { s.winner = current.id; s.phase = 'finished'; log(s, `${current.name} wins!`); }
+  if (!isSetup(s) && s.phase !== 'finished' && (hooks.winCheck(s, current) ?? current.victoryPoints >= s.targetScore)) { s.winner = current.id; s.phase = 'finished'; log(s, `${current.name} wins!`); }
 }
-/** Longest connected route for a player: roads plus module routes such as ships. */
+/**
+ * Longest connected route for a player: roads plus module routes such as ships. A road and a
+ * ship join only at one of the player's own buildings; a ship joins another ship anywhere.
+ */
 export function roadLength(s: GameState, p: Player): number {
-  const owned = new Set([...p.roads, ...hooksFor(s).routeEdges(s, p)]);
-  const dfs = (vertexId: string, used: Set<string>): number => {
+  const roads = new Set(p.roads), routes = new Set(hooksFor(s).routeEdges(s, p));
+  const kindOf = (id: string) => roads.has(id) ? 'road' : routes.has(id) ? 'route' : undefined;
+  const dfs = (vertexId: string, used: Set<string>, arrived: string | undefined): number => {
     if (ownerAt(s, vertexId) && !ownsVertex(p, vertexId)) return 0;
     let longest = 0;
     for (const edgeId of s.board.vertices[vertexId]!.edges) {
-      if (!owned.has(edgeId) || used.has(edgeId)) continue;
+      const kind = kindOf(edgeId);
+      if (!kind || used.has(edgeId) || (arrived && kind !== arrived && !ownsVertex(p, vertexId))) continue;
       used.add(edgeId);
-      longest = Math.max(longest, 1 + dfs(neighbor(s, edgeId, vertexId), used));
+      longest = Math.max(longest, 1 + dfs(neighbor(s, edgeId, vertexId), used, kind));
       used.delete(edgeId);
     }
     return longest;
   };
-  return Math.max(0, ...[...owned].flatMap(id => {
-    const e = s.board.edges[id]!; return [dfs(e.a, new Set()), dfs(e.b, new Set())];
+  return Math.max(0, ...[...roads, ...routes].flatMap(id => {
+    const e = s.board.edges[id]!; return [dfs(e.a, new Set([id]), kindOf(id)), dfs(e.b, new Set([id]), kindOf(id))].map(n => n + 1);
   }));
 }
 function updateAwards(s: GameState): void {
+  const { longestRoad, largestArmy } = hooksFor(s).awards(s);
+  if (!largestArmy) s.largestArmy = undefined;
+  if (!longestRoad) s.longestRoad = undefined;
   const armyLeader = [...s.players].sort((a, b) => b.playedKnights - a.playedKnights)[0];
-  if (armyLeader && armyLeader.playedKnights >= GAME_RULES.largestArmyMinimum) {
+  if (largestArmy && armyLeader && armyLeader.playedKnights >= GAME_RULES.largestArmyMinimum) {
     if (!s.largestArmy || armyLeader.playedKnights > player(s, s.largestArmy).playedKnights) s.largestArmy = armyLeader.id;
   }
+  if (!longestRoad) return;
   const lengths = s.players.map(p => ({ id: p.id, length: roadLength(s, p) })).sort((a, b) => b.length - a.length);
   if ((lengths[0]?.length ?? 0) >= GAME_RULES.longestRoadMinimum) {
     const incumbent = lengths.find(v => v.id === s.longestRoad);
@@ -69,8 +80,9 @@ export function createGame(names: { id: string; name: string; color: string }[],
   if (names.length < GAME_RULES.minPlayers || names.length > GAME_RULES.maxPlayers || new Set(names.map(n => n.id)).size !== names.length) fail('Requires 3–6 distinct players');
   const paired = names.length >= GAME_RULES.pairedFromPlayers;
   const map = MAPS.find(m => m.id === mapId);
-  if (!map || !map.supportedPlayers.includes(names.length) || map.expansions.some(id => !expansions.includes(id as GameState['expansions'][number]))) fail('Map unavailable for this game');
-  const board = createBoard(mapId, seed);
+  if (!map || !map.supportedPlayers.includes(names.length) || map.expansions.some(id => !expansions.includes(id as GameState['expansions'][number]))
+    || (map.scenario && map.scenario !== scenarioId)) fail('Map unavailable for this game');
+  const board = createBoard(mapId, seed, names.length);
   const state: GameState = {
     board, players: names.map(n => ({ ...n, hand: emptyHand(expansions), development: [], newDevelopment: [], playedKnights: 0,
       roads: [], settlements: [], cities: [], pieces: {}, victoryPoints: 0, connected: true })),
@@ -81,7 +93,7 @@ export function createGame(names: { id: string; name: string; color: string }[],
   };
   log(state, 'Place your first settlement.');
   state.turn = hooks.setupOrder(state)[0] ?? 0;
-  for (const module of hooks.modules) module.initialize(state);
+  for (const module of hooks.modules) module.initialize(state, seededRandom(deckSeed ^ INITIALIZE_SALT));
   state.targetScore = hooks.targetScore(state);
   return state;
 }
@@ -90,22 +102,32 @@ export function legalSettlementVertices(s: GameState, playerId: string): string[
   const setup = s.phase === 'setupSettlement';
   if (!setup && (s.phase !== 'action' || active(s).id !== p.id || p.settlements.length >= GAME_RULES.maxSettlements || !hasCards(p.hand, hooksFor(s).cost(s, p, 'settlement')))) return [];
   if (setup && active(s).id !== p.id) return [];
-  return Object.values(s.board.vertices).filter(v => v.hexes.some(id => s.board.hexes[id]!.terrain !== 'sea') && !ownerAt(s, v.id)
+  const hooks = hooksFor(s);
+  const joined = (v: string) => s.board.vertices[v]!.edges.some(eid => p.roads.includes(eid) || hooks.routeEdges(s, p).includes(eid));
+  return Object.values(s.board.vertices).filter(v => v.hexes.some(id => isLand(s.board.hexes[id]!.terrain)) && !ownerAt(s, v.id)
     && v.edges.every(eid => !ownerAt(s, neighbor(s, eid, v.id)))
-    && (setup || v.edges.some(eid => p.roads.includes(eid)))).map(v => v.id);
+    && hooks.vertexAllowed(s, v.id, playerId)
+    && (setup || joined(v.id))).map(v => v.id);
 }
 export function legalRoadEdges(s: GameState, playerId: string): string[] {
   const p = player(s, playerId);
   const setup = s.phase === 'setupRoad';
   if (!setup && ((s.phase !== 'action' && !(s.phase === 'roll' && s.freeRoads > 0)) || active(s).id !== p.id || p.roads.length >= GAME_RULES.maxRoads || (s.freeRoads === 0 && !hasCards(p.hand, hooksFor(s).cost(s, p, 'road'))))) return [];
   if (setup && active(s).id !== p.id) return [];
-  return Object.values(s.board.edges).filter(e => e.hexes.some(id => s.board.hexes[id]!.terrain !== 'sea') && !edgeTaken(s, e.id) && (setup
+  return Object.values(s.board.edges).filter(e => e.hexes.some(id => isLand(s.board.hexes[id]!.terrain)) && !edgeTaken(s, e.id) && (setup
     ? e.a === s.setupVertex || e.b === s.setupVertex
     : [e.a, e.b].some(v => ownsVertex(p, v) || (!ownerAt(s, v) && s.board.vertices[v]!.edges.some(id => p.roads.includes(id)))))).map(e => e.id);
 }
 export function legalCityVertices(s: GameState, playerId: string): string[] {
   const p = player(s, playerId);
   return s.phase === 'action' && active(s).id === p.id && p.cities.length < GAME_RULES.maxCities && hasCards(p.hand, hooksFor(s).cost(s, p, 'city')) ? [...p.settlements] : [];
+}
+/** The road or ship after a starting settlement is down: move on to the next placement or start play. */
+export function finishSetupPiece(s: GameState): void {
+  const order = hooksFor(s).setupOrder(s);
+  s.setupStep++;
+  if (s.setupStep >= order.length) { s.turn = 0; s.phase = 'roll'; log(s, 'Setup complete. Roll the dice.'); }
+  else { s.turn = order[s.setupStep]!; s.phase = 'setupSettlement'; log(s, `${active(s).name} places a settlement.`); }
 }
 function production(s: GameState, total: number): void {
   const hexes = Object.values(s.board.hexes).filter(h => h.number === total && h.id !== s.board.robber);
@@ -137,7 +159,7 @@ export function applyAction(s: GameState, actorId: string, action: Action, rando
   switch (action.type) {
     case 'extension': {
       if (!s.expansions.includes(action.module)) fail('Expansion not enabled');
-      hooks.modules.find(module => module.id === action.module)!.applyExtensionAction(s, actorId, action.command, action.payload);
+      hooks.modules.find(module => module.id === action.module)!.applyExtensionAction(s, actorId, action.command, action.payload, random);
       break;
     }
     case 'placeSettlement': {
@@ -145,7 +167,7 @@ export function applyAction(s: GameState, actorId: string, action: Action, rando
       if (s.phase === 'action') transfer(p.hand, s.bank, hooks.cost(s, p, 'settlement'));
       p.settlements.push(action.vertex);
       if (s.phase === 'setupSettlement') {
-        if (s.setupStep >= s.players.length) rewardSecondSettlement(s, p, action.vertex);
+        if (s.setupStep >= hooks.setupOrder(s).length - s.players.length) rewardSecondSettlement(s, p, action.vertex);
         s.setupVertex = action.vertex; s.phase = 'setupRoad';
       }
       log(s, `${p.name} placed a settlement.`); break;
@@ -154,12 +176,8 @@ export function applyAction(s: GameState, actorId: string, action: Action, rando
       if (!legalRoadEdges(s, actorId).includes(action.edge)) fail('Illegal road location');
       if (s.phase === 'action' || s.phase === 'roll') { if (s.freeRoads > 0) s.freeRoads--; else transfer(p.hand, s.bank, hooks.cost(s, p, 'road')); }
       p.roads.push(action.edge);
-      if (s.phase === 'setupRoad') {
-        const order = hooks.setupOrder(s);
-        s.setupStep++;
-        if (s.setupStep >= order.length) { s.turn = 0; s.phase = 'roll'; log(s, 'Setup complete. Roll the dice.'); }
-        else { s.turn = order[s.setupStep]!; s.phase = 'setupSettlement'; log(s, `${active(s).name} places a settlement.`); }
-      } else log(s, `${p.name} built a road.`);
+      if (s.phase === 'setupRoad') finishSetupPiece(s);
+      else log(s, `${p.name} built a road.`);
       break;
     }
     case 'upgradeCity': {
@@ -196,7 +214,7 @@ export function applyAction(s: GameState, actorId: string, action: Action, rando
     }
     case 'moveRobber': {
       const hex = s.board.hexes[action.hex];
-      if (!onTurn || s.phase !== 'robber' || !hex || hex.terrain === 'sea' || action.hex === s.board.robber) fail('Illegal robber move');
+      if (!onTurn || s.phase !== 'robber' || !hex || !isLand(hex.terrain) || action.hex === s.board.robber || !hooks.robberHexAllowed(s, action.hex)) fail('Illegal robber move');
       const victims = hooks.robberTargets(s, action.hex, actorId);
       if (victims.length && (!action.victim || !victims.includes(action.victim))) fail('Choose an adjacent player');
       if (!victims.length && action.victim) fail('No player to rob');

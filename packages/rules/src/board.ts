@@ -3,11 +3,12 @@ import { rng, shuffle } from './random.js';
 export { rng, shuffle } from './random.js';
 import { BASE_TILES, BASE_NUMBERS, BASE_HARBORS, BOARD_GEOMETRY, EXTENDED_HARBORS, EXTENDED_NUMBERS, EXTENDED_ROWS, EXTENDED_TILES } from './constants.js';
 
-export interface MapDefinition { id: string; name: string; description: string; kind: 'fixed' | 'random'; fixedSeed?: number; supportedPlayers: number[]; expansions: string[] }
+export interface MapDefinition { id: string; name: string; description: string; kind: 'fixed' | 'random'; fixedSeed?: number; supportedPlayers: number[]; expansions: string[]; /** Set when the map belongs to one scenario of its expansion. */ scenario?: string }
 export interface HexTile { q: number; r: number; terrain: Terrain; number: number | null }
 export interface HarborPlacement { q: number; r: number; side: number; type: Resource | 'any' }
 export interface MapBlueprint { hexes: HexTile[]; harbors?: HarborPlacement[]; distributeBaseHarbors?: boolean; harborTypes?: (Resource | 'any')[]; robberHex?: { q: number; r: number }; frame?: { q: number; r: number }[] }
-export type MapBuilder = (seed: number) => MapBlueprint;
+/** Builds a map. `players` lets one map definition differ by player count. */
+export type MapBuilder = (seed: number, players: number) => MapBlueprint;
 export const MAPS: MapDefinition[] = [
   { id: 'beginner', name: 'First Island', description: 'A familiar 19-hex starting board.', kind: 'fixed', fixedSeed: 28601, supportedPlayers: [3, 4], expansions: [] },
   { id: 'amberCoast', name: 'Amber Coast', description: 'A second fixed island for a fresh opening.', kind: 'fixed', fixedSeed: 53119, supportedPlayers: [3, 4], expansions: [] },
@@ -37,7 +38,7 @@ function extendedCoordinates(): [number, number][] {
   });
   return out;
 }
-function extendedBlueprint(seed: number): MapBlueprint {
+function extendedBlueprint(seed: number, _players?: number): MapBlueprint {
   const random = rng(seed);
   const layout = shuffle(EXTENDED_TILES, random);
   const coordinates = extendedCoordinates();
@@ -54,7 +55,7 @@ export function registerMapDefinition(definition: MapDefinition, builder: MapBui
 }
 
 
-function baseBlueprint(seed: number): MapBlueprint {
+function baseBlueprint(seed: number, _players?: number): MapBlueprint {
   const random = rng(seed);
   const layout = shuffle(BASE_TILES, random);
   const coordinates: [number, number][] = [];
@@ -67,10 +68,10 @@ function baseBlueprint(seed: number): MapBlueprint {
   return { hexes: coordinates.map(([q, r], index) => ({ q, r, terrain: layout[index]!, number: layout[index] === 'desert' ? null : tokens[token++]! })), distributeBaseHarbors: true };
 }
 
-export function createBoard(mapId: string, seed: number): Board {
+export function createBoard(mapId: string, seed: number, players = 4): Board {
   const definition = MAPS.find(m => m.id === mapId);
   if (!definition) throw new Error('Unknown map');
-  const blueprint = (mapBuilders.get(mapId) ?? (definition.supportedPlayers.includes(5) ? extendedBlueprint : baseBlueprint))(definition.fixedSeed ?? seed);
+  const blueprint = (mapBuilders.get(mapId) ?? (definition.supportedPlayers.includes(5) ? extendedBlueprint : baseBlueprint))(definition.fixedSeed ?? seed, players);
   const hexes: Record<string, Hex> = {};
   const vertices: Record<string, Vertex> = {};
   const edges: Record<string, Edge> = {};

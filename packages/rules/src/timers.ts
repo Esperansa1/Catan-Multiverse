@@ -37,10 +37,16 @@ function randomDiscard(hand: Hand, count: number, random: Random): Hand {
   }
   return chosen;
 }
-function forceDiscards(s: GameState, random: Random, only?: (playerId: string) => boolean): GameState {
-  for (const d of s.pending.filter(d => d.kind === 'discard' && (!only || only(d.player)))) {
+/** Settle pending decisions: discards at random, anything a module owns by one of that module's legal commands. */
+function forcePending(s: GameState, random: Random, only?: (playerId: string) => boolean): GameState {
+  for (const d of s.pending.filter(d => !only || only(d.player))) {
+    if (!s.pending.some(x => x.id === d.id)) continue;
     const owner = s.players.find(p => p.id === d.player)!;
-    s = applyAction(s, d.player, { type: 'discard', cards: randomDiscard(owner.hand, d.count ?? 0, random) }, random);
+    if (d.kind === 'discard') s = applyAction(s, d.player, { type: 'discard', cards: randomDiscard(owner.hand, d.count ?? 0, random) }, random);
+    else {
+      const options = legalActions(s, d.player).filter(a => a.type === 'extension');
+      if (options.length) s = applyAction(s, d.player, pick(options, random), random);
+    }
   }
   return s;
 }
@@ -54,11 +60,11 @@ export function resolveExpiry(state: GameState, now: number, random: Random): Ga
   let s = state;
   if (s.phase === 'finished') return s;
   const lapsed = s.pending.filter(d => d.deadline !== undefined && d.deadline <= now);
-  if (lapsed.length) return forceDiscards(s, random, id => lapsed.some(d => d.player === id));
+  if (lapsed.length) return forcePending(s, random, id => lapsed.some(d => d.player === id));
   if (s.deadline === undefined || s.deadline > now) return s;
   const startTurn = s.turn, startSetup = s.setupStep;
   for (let i = 0; i < MAX_FORCED_STEPS && s.phase !== 'finished' && s.turn === startTurn && s.setupStep === startSetup; i++) {
-    if (s.phase === 'discard') { s = forceDiscards(s, random); continue; }
+    if (s.pending.length) { const before = s.pending.length; s = forcePending(s, random); if (s.pending.length < before) continue; }
     const actor = active(s).id;
     let action: Action;
     if (s.phase === 'roll') action = { type: 'roll' };

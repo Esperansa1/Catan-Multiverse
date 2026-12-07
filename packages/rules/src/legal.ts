@@ -2,7 +2,7 @@ import { amount, cardTypesFor, handCards, hasCards, isResource, RESOURCES, sumHa
 import { bankRate, legalCityVertices, legalRoadEdges, legalSettlementVertices } from './engine.js';
 import { hooksFor } from './base.js';
 import type { Action, Development, GameState } from './model.js';
-import { active, player } from './util.js';
+import { active, isLand, player } from './util.js';
 
 const PLAYABLE: Development[] = ['knight', 'roadBuilding', 'yearPlenty', 'monopoly'];
 const MAX_DISCARD_CHOICES = 6;
@@ -38,7 +38,7 @@ export function legalActions(s: GameState, playerId: string): Action[] {
     if (s.phase === 'roll') out.push({ type: 'roll' });
     if (s.phase === 'robber') {
       for (const hex of Object.values(s.board.hexes)) {
-        if (hex.terrain === 'sea' || hex.id === s.board.robber) continue;
+        if (!isLand(hex.terrain) || hex.id === s.board.robber || !hooks.robberHexAllowed(s, hex.id)) continue;
         const victims = hooks.robberTargets(s, hex.id, playerId);
         if (victims.length) for (const victim of victims) out.push({ type: 'moveRobber', hex: hex.id, victim });
         else out.push({ type: 'moveRobber', hex: hex.id });

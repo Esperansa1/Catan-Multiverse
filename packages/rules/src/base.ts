@@ -37,6 +37,10 @@ export interface Hooks {
   routeEdges(s: GameState, p: Player): string[];
   edgeOccupied(s: GameState, edge: string): boolean;
   legalActions(s: GameState, id: string): Action[];
+  vertexAllowed(s: GameState, vertex: string, playerId: string): boolean;
+  robberHexAllowed(s: GameState, hex: string): boolean;
+  awards(s: GameState): { longestRoad: boolean; largestArmy: boolean };
+  winCheck(s: GameState, current: Player): boolean | undefined;
 }
 
 /** Last module that answers wins, so an expansion overrides the base game. */
@@ -76,6 +80,10 @@ export function hooksFor(s: Pick<GameState, 'expansions' | 'scenarioId'>): Hooks
     nextTurn: (st) => { for (const m of [...modules, { nextTurn: pairedTurns.nextTurn } as RuleHooks].reverse()) { const r = m.nextTurn?.(st); if (r) return r; } return undefined; },
     routeEdges: (st, p) => modules.flatMap(m => m.routeEdges?.(st, p) ?? []),
     edgeOccupied: (st, edge) => modules.some(m => m.edgeOccupied?.(st, edge) === true),
-    legalActions: (st, id) => modules.flatMap(m => m.legalActions?.(st, id) ?? [])
+    legalActions: (st, id) => modules.flatMap(m => m.legalActions?.(st, id) ?? []),
+    vertexAllowed: (st, v, id) => modules.every(m => m.vertexAllowed?.(st, v, id) !== false),
+    robberHexAllowed: (st, hex) => modules.every(m => m.robberHexAllowed?.(st, hex) !== false),
+    awards: st => modules.reduce<{ longestRoad: boolean; largestArmy: boolean }>((a, m) => { const x = m.awards?.(st); return x ? { longestRoad: a.longestRoad && x.longestRoad, largestArmy: a.largestArmy && x.largestArmy } : a; }, { longestRoad: true, largestArmy: true }),
+    winCheck: (st, p) => { for (const m of [...modules].reverse()) { const r = m.winCheck?.(st, p); if (r !== undefined) return r; } return undefined; }
   };
 }
