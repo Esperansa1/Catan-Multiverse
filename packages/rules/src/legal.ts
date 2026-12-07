@@ -84,6 +84,8 @@ export function legalActions(s: GameState, playerId: string): Action[] {
     if (offer.receiveAny) { for (const id of Object.keys(p.hand)) if (amount(p.hand, id) > 0 && isResource(id)) out.push({ type: 'respondTrade', offerId: offer.id, accept: true, resource: id }); }
     else if (hasCards(p.hand, offer.receive)) out.push({ type: 'respondTrade', offerId: offer.id, accept: true });
   }
+  // A pending decision a module owns (gold, port choice...) blocks everything but that decision.
+  if (s.pending.some(d => d.kind !== 'discard')) return hooks.legalActions(s, playerId);
   out.push(...hooks.legalActions(s, playerId));
   return out;
 }

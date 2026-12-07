@@ -26,7 +26,7 @@ export interface RuleHooks {
   /** Dice rolled at the start of a turn. Base: two six-sided dice. */
   rollDice?(state: GameState, random: Random): number[];
   /** The number that produces resources, from a roll. */
-  rollTotal?(state: GameState, dice: number[]): number;
+  rollTotal?(state: GameState, dice: number[]): number | undefined;
   /** Extra production after the normal payout (gold fields, commodities...). */
   afterProduction?(state: GameState, total: number): void;
   /** Cost of a build, given the base cost. */
@@ -35,7 +35,7 @@ export interface RuleHooks {
   points?(state: GameState, player: Player): number;
   targetScore?(state: GameState): number;
   /** Player indexes in the order they place during setup. */
-  setupOrder?(state: GameState): number[];
+  setupOrder?(state: GameState): number[] | undefined;
   /** Players the robber may rob after moving to `hex`. */
   robberTargets?(state: GameState, hex: string, actor: string): string[];
   /** Where the game goes when a player ends their turn (for example a special building phase). */
