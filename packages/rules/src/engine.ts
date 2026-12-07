@@ -2,11 +2,11 @@ import { createBoard, MAPS } from './board.js';
 import { rng, shuffle, type Random } from './random.js';
 import { Action, GameState, Player, TimerSettings } from './model.js';
 import { amount, cardTypesFor, emptyHand, handCards, hasCards, isCardId, isResource, startingBank, sumHand, type CardId, type Hand } from './cards.js';
-import { DEVELOPMENT_COUNTS, GAME_RULES } from './constants.js';
+import { DEVELOPMENT_COUNTS, EXTENDED_DEVELOPMENT_COUNTS, GAME_RULES } from './constants.js';
 import { hooksFor } from './base.js';
 import { active, fail, isSetup, log, neighbor, ownerAt, ownsVertex, player } from './util.js';
 
-const deckCards = Object.entries(DEVELOPMENT_COUNTS).flatMap(([card, count]) => Array(count).fill(card)) as GameState['deck'];
+const deckFor = (counts: typeof DEVELOPMENT_COUNTS) => Object.entries(counts).flatMap(([card, count]) => Array(count).fill(card)) as GameState['deck'];
 const NO_TIMERS: TimerSettings = { turnMs: 0, decisionMs: 0 };
 const ownedRoad = (s: GameState, id: string) => s.players.find(p => p.roads.includes(id));
 const edgeTaken = (s: GameState, id: string) => Boolean(ownedRoad(s, id)) || hooksFor(s).edgeOccupied(s, id);
@@ -66,17 +66,18 @@ function rewardSecondSettlement(s: GameState, p: Player, vertexId: string): void
 export function createGame(names: { id: string; name: string; color: string }[], mapId: string, seed: number,
   expansions: GameState['expansions'] = [], scenarioId = 'base', deckSeed = seed, timers: TimerSettings = NO_TIMERS): GameState {
   const hooks = hooksFor({ expansions, scenarioId });
-  if (names.length < GAME_RULES.minPlayers || names.length > GAME_RULES.maxPlayers || new Set(names.map(n => n.id)).size !== names.length) fail('Requires 3–4 distinct players');
+  if (names.length < GAME_RULES.minPlayers || names.length > GAME_RULES.maxPlayers || new Set(names.map(n => n.id)).size !== names.length) fail('Requires 3–6 distinct players');
+  const paired = names.length >= GAME_RULES.pairedFromPlayers;
   const map = MAPS.find(m => m.id === mapId);
   if (!map || !map.supportedPlayers.includes(names.length) || map.expansions.some(id => !expansions.includes(id as GameState['expansions'][number]))) fail('Map unavailable for this game');
   const board = createBoard(mapId, seed);
   const state: GameState = {
     board, players: names.map(n => ({ ...n, hand: emptyHand(expansions), development: [], newDevelopment: [], playedKnights: 0,
       roads: [], settlements: [], cities: [], pieces: {}, victoryPoints: 0, connected: true })),
-    phase: 'setupSettlement', turn: 0, setupStep: 0, pending: [], nextPendingId: 1, robberVictims: [], bank: startingBank(expansions),
-    deck: shuffle(deckCards, rng(deckSeed)), offers: [], nextOfferId: 1, lastEvent: '', log: [], nextLogId: 1,
+    phase: 'setupSettlement', turn: 0, setupStep: 0, pending: [], nextPendingId: 1, robberVictims: [], bank: startingBank(expansions, paired),
+    deck: shuffle(deckFor(paired ? EXTENDED_DEVELOPMENT_COUNTS : DEVELOPMENT_COUNTS), rng(deckSeed)), offers: [], nextOfferId: 1, lastEvent: '', log: [], nextLogId: 1,
     mapId, seed, targetScore: GAME_RULES.targetScore, expansions, scenarioId, playedDevelopmentThisTurn: false, freeRoads: 0,
-    afterRobberPhase: 'action', timers, moduleState: {}
+    afterRobberPhase: 'action', pairedTurns: paired, timers, moduleState: {}
   };
   log(state, 'Place your first settlement.');
   state.turn = hooks.setupOrder(state)[0] ?? 0;
@@ -220,7 +221,7 @@ export function applyAction(s: GameState, actorId: string, action: Action, rando
       log(s, `${p.name} traded with the bank.`); break;
     }
     case 'offerTrade': {
-      if (s.phase !== 'action' || !onTurn) fail('Trade unavailable');
+      if (s.phase !== 'action' || !onTurn || !hooks.canTradeWithPlayers(s)) fail('Trade unavailable');
       validHand(s, action.give); validHand(s, action.receive);
       if (!sumHand(action.give) || (action.receiveAny ? sumHand(action.receive) !== 0 : !sumHand(action.receive)) || !hasCards(p.hand, action.give)) fail('Invalid trade offer');
       s.offers = [{ id: s.nextOfferId++, from: actorId, give: { ...action.give },
@@ -287,7 +288,8 @@ export function applyAction(s: GameState, actorId: string, action: Action, rando
     case 'endTurn': {
       if (!onTurn || s.phase !== 'action') fail('Cannot end turn');
       const next = hooks.nextTurn(s) ?? { turn: (s.turn + 1) % s.players.length, phase: 'roll' };
-      s.turn = next.turn; s.phase = next.phase; s.dice = undefined; s.offers = [];
+      s.turn = next.turn; s.phase = next.phase; s.partnerOf = next.partnerOf; s.offers = [];
+      if (next.phase === 'roll') s.dice = undefined;
       s.playedDevelopmentThisTurn = false; s.freeRoads = 0; active(s).newDevelopment = [];
       log(s, `${active(s).name}'s turn.`); break;
     }

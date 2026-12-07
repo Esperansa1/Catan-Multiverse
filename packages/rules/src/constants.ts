@@ -3,7 +3,7 @@ import type { Hand, Resource } from './cards.js';
 export { RESOURCES } from './cards.js';
 
 export const GAME_RULES = {
-  minPlayers: 3, maxPlayers: 4, targetScore: 10, diceSides: 6,
+  minPlayers: 3, maxPlayers: 6, pairedFromPlayers: 5, partnerSeatOffset: 3, targetScore: 10, diceSides: 6,
   startingBankPerResource: 19, maxSettlements: 5, maxCities: 4, maxRoads: 15,
   discardThreshold: 7, robberRoll: 7, longestRoadMinimum: 5, largestArmyMinimum: 3,
   defaultTradeRate: 4, genericPortRate: 3, resourcePortRate: 2,
@@ -23,6 +23,18 @@ export const BASE_HARBORS: (Resource | 'any')[] = ['any','grain','any','ore','an
 export const DEVELOPMENT_COUNTS: Record<Development, number> = {
   knight: 14, roadBuilding: 2, yearPlenty: 2, monopoly: 2, victoryPoint: 5
 };
+/** Development deck for 5–6 players: the base deck plus 6 knights and one of each progress card. */
+export const EXTENDED_DEVELOPMENT_COUNTS: Record<Development, number> = {
+  knight: 20, roadBuilding: 3, yearPlenty: 3, monopoly: 3, victoryPoint: 5
+};
+/** Land rows (hex counts, top to bottom) of the larger 5–6 player board. */
+export const EXTENDED_ROWS = [3, 4, 5, 6, 5, 4, 3] as const;
+export const EXTENDED_TILES: Terrain[] = [
+  ...Array<Terrain>(5).fill('brick'), ...Array<Terrain>(6).fill('lumber'), ...Array<Terrain>(6).fill('wool'),
+  ...Array<Terrain>(6).fill('grain'), ...Array<Terrain>(5).fill('ore'), 'desert', 'desert'
+];
+export const EXTENDED_NUMBERS = [2,2,3,3,3,4,4,4,5,5,5,6,6,6,8,8,8,9,9,9,10,10,10,11,11,11,12,12] as const;
+export const EXTENDED_HARBORS: (Resource | 'any')[] = ['any','any','any','any','any','any','brick','lumber','wool','grain','ore'];
 export type BuildItem = 'road' | 'settlement' | 'city' | 'development';
 export const COST: Record<BuildItem, Hand> = {
   road: { brick: 1, lumber: 1 },

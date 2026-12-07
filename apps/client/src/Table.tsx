@@ -215,7 +215,8 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
       <div className="hud-location"><small>{snapshot.sandbox ? 'SANDBOX MAP' : 'PLAYING ON'}</small><strong>{mapName}</strong></div>
       <div className="hud-turn"><small>THE CURRENT TURN</small><strong>{game.phase === 'finished'
         ? `${game.players.find(player => player.id === game.winner)?.name} wins`
-        : `${game.players[game.turn]?.name}'s turn`}</strong></div>
+        : `${game.players[game.turn]?.name}'s turn`}</strong>
+        {game.partnerOf !== undefined && game.phase !== 'finished' && <small className="paired-tag">Paired with {game.players[game.partnerOf]?.name}</small>}</div>
       <div className="hud-dice">{game.dice
         ? <><span>⚄</span> {game.dice[0]} + {game.dice[1]} = {diceTotal}</>
         : (COPY as Record<string, string>)[game.phase] ?? game.phase}</div>
@@ -224,6 +225,9 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
       onPointerUp={pointerUp} onPointerCancel={pointerUp}
       onWheel={event => { event.preventDefault(); changeZoom(event.deltaY < 0 ? CAMERA.zoomStep : 1 / CAMERA.zoomStep); }}>
       {paused && <div className="pause-banner">Game paused while a player is disconnected. {isHost && 'Choose their seat to allow a replacement.'}</div>}
+      {game.partnerOf !== undefined && isTurn && game.phase === 'action' && <div className="phase-popover partner-prompt" role="status">
+        <p>You are the paired player this turn. Build or trade with the bank, then end your turn. There is no roll and no player trading.</p>
+      </div>}
       {game.phase === 'robber' && isTurn && <div className="phase-popover"><label>Rob a player
         <select value={victim} onChange={event => setVictim(event.target.value)}>
           <option value="">Auto-select adjacent player</option>{availableVictims.map(player =>

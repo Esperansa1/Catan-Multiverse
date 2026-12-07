@@ -22,7 +22,7 @@ export function Dock({ snapshot, game, self, isTurn, mode, setMode, tradeOpen, t
       </>}
       <>
         <button className={`command-button ${tradeOpen ? 'selected' : ''}`}
-          disabled={game.phase !== 'action' || !isTurn}
+          disabled={game.phase !== 'action' || !isTurn || game.partnerOf !== undefined}
           onClick={toggleTrade}><img src={GAME_ART.trade} alt=""/><strong>Trade</strong></button>
         {(['road', 'settlement', 'city'] as const).map(build => <button key={build}
           className={`command-button ${mode === build ? 'selected' : ''}`}

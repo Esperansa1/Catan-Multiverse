@@ -20,7 +20,7 @@ export function expectViewsHideSecrets(state: GameState): void {
 
 /** Bank plus every hand must equal what the game started with, card type by card type. */
 export function expectCardsConserved(state: GameState): void {
-  const start = startingBank(state.expansions);
+  const start = startingBank(state.expansions, state.players.length >= 5);
   for (const id of cardIdsFor(state.expansions)) {
     expect(amount(state.bank, id) + state.players.reduce((n, p) => n + amount(p.hand, id), 0), `card ${id}`).toBe(start[id]);
     expect(amount(state.bank, id)).toBeGreaterThanOrEqual(0);

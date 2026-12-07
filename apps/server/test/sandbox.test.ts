@@ -6,7 +6,7 @@ const owner = { id: 'owner', name: 'Explorer', color: '#d42' };
 const makeGame = (mapId = MAPS[0]!.id) => createSandboxGame(owner, mapId, 123);
 
 describe('sandbox table', () => {
-  it.each(MAPS.filter(map => !map.expansions.length))('starts on $name without a lobby', map => {
+  it.each(MAPS.filter(map => !map.expansions.length && map.supportedPlayers.includes(3)))('starts on $name without a lobby', map => {
     const state = makeGame(map.id);
     expect(state.phase).toBe('action');
     expect(state.players).toHaveLength(1 + SANDBOX.demoNames.length);

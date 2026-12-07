@@ -53,7 +53,7 @@ export function legalActions(s: GameState, playerId: string): Action[] {
       }
       if (s.deck.length && hasCards(p.hand, hooks.cost(s, p, 'development'))) out.push({ type: 'buyDevelopment' });
       const offers: Action[] = [];
-      if (!s.offers.length) for (const give of tradeCards) if (amount(p.hand, give) > 0) for (const receive of tradeCards)
+      if (!s.offers.length && hooks.canTradeWithPlayers(s)) for (const give of tradeCards) if (amount(p.hand, give) > 0) for (const receive of tradeCards)
         if (receive !== give) offers.push({ type: 'offerTrade', give: { [give]: 1 }, receive: { [receive]: 1 } });
       out.push(...offers.slice(0, MAX_TRADE_OFFERS));
       for (const offer of s.offers) {

@@ -39,7 +39,9 @@ export interface RuleHooks {
   /** Players the robber may rob after moving to `hex`. */
   robberTargets?(state: GameState, hex: string, actor: string): string[];
   /** Where the game goes when a player ends their turn (for example a special building phase). */
-  nextTurn?(state: GameState): { turn: number; phase: Phase } | undefined;
+  nextTurn?(state: GameState): { turn: number; phase: Phase; partnerOf?: number } | undefined;
+  /** False while players may not trade with each other. */
+  canTradeWithPlayers?(state: GameState): boolean;
   /** Edges a player owns beyond roads (ships); they count toward the longest route. */
   routeEdges?(state: GameState, player: Player): string[];
   /** True when an edge holds a piece that blocks a road. */

@@ -163,12 +163,13 @@ export class GameRoom extends Room {
       } else if (message.type === 'ready' && !this.game) {
         this.seats.find(s => s.id === id)!.ready = Boolean(message.value);
       } else if (message.type === 'configure' && !this.game && id === this.hostId) {
-        if (typeof message.mapId !== 'string' || !MAPS.some(m => m.id === message.mapId)) throw new Error('Unknown map');
-        this.mapId = message.mapId;
+        const chosen = MAPS.find(m => m.id === message.mapId);
+        if (!chosen) throw new Error('Unknown map');
+        if (this.seats.length > Math.max(...chosen.supportedPlayers)) throw new Error('Too many players for this map');
+        this.mapId = chosen.id;
         if (Number.isSafeInteger(message.seed) && Number(message.seed) > 0) this.seed = Number(message.seed);
         if ('expansion' in message) this.chooseExpansion(message.expansion, message.scenario);
         if ('timers' in message) this.timers = parseTimers(message.timers);
-        if (this.seats.length > this.seatLimit()) throw new Error('Too many players for this map');
         this.seats.forEach(s => s.ready = false);
       } else if (message.type === 'removeSeat' && !this.game && id === this.hostId) {
         const index = this.seats.findIndex(s => s.id === message.playerId && !s.connected && s.id !== id);

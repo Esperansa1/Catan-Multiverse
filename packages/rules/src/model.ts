@@ -44,6 +44,8 @@ export interface GameState {
   mapId: string; seed: number; targetScore: number; expansions: Expansion[]; scenarioId: string;
   playedDevelopmentThisTurn: boolean; freeRoads: number;
   afterRobberPhase: 'roll' | 'action';
+  /** 5–6 players: a second player takes a shortened turn after the first. */
+  pairedTurns: boolean; partnerOf?: number;
   timers: TimerSettings; deadline?: number;
   moduleState: Record<string, unknown>;
 }

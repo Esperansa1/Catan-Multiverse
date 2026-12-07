@@ -27,7 +27,9 @@ export const PLAYER_PIECE_ASSETS = [
   { road: `${ASSET_ROOT}/road_red.svg`, settlement: `${ASSET_ROOT}/settlement_red.svg`, city: `${ASSET_ROOT}/city_red.svg` },
   { road: `${ASSET_ROOT}/road_green.svg`, settlement: `${ASSET_ROOT}/settlement_green.svg`, city: `${ASSET_ROOT}/city_gold.svg` },
   { road: `${ASSET_ROOT}/road_orange.svg`, settlement: `${ASSET_ROOT}/settlement_orange.svg`, city: `${ASSET_ROOT}/city_orange.svg` },
-  { road: `${ASSET_ROOT}/road_blue.svg`, settlement: `${ASSET_ROOT}/settlement_blue.svg`, city: `${ASSET_ROOT}/city_gold.svg` }
+  { road: `${ASSET_ROOT}/road_blue.svg`, settlement: `${ASSET_ROOT}/settlement_blue.svg`, city: `${ASSET_ROOT}/city_gold.svg` },
+  { road: `${ASSET_ROOT}/road_purple.svg`, settlement: `${ASSET_ROOT}/settlement_purple.svg`, city: `${ASSET_ROOT}/city_gold.svg` },
+  { road: `${ASSET_ROOT}/road_teal.svg`, settlement: `${ASSET_ROOT}/settlement_teal.svg`, city: `${ASSET_ROOT}/city_gold.svg` }
 ] as const;
 export const PORT_ASSETS = {
   any: `${ASSET_ROOT}/port.svg`,
@@ -67,7 +69,7 @@ export const TERRAIN_ASSETS: Partial<Record<Terrain, string>> = {
 };
 export const cardLabel = (id: string): string => (RESOURCE_LABELS as Record<string, string>)[id] ?? clientCardArt(id)?.label ?? id;
 export const cardAsset = (id: string): string => (RESOURCE_ASSETS as Record<string, string>)[id] ?? clientCardArt(id)?.asset ?? GAME_ART.resourceBack;
-export const costLabel = (cost: Hand) => Object.entries(cost).filter(([, n]) => n).map(([id, n]) => `${n > 1 ? `${n} ` : ''}${cardLabel(id).toLowerCase()}`).join(' · ');
+export const costLabel = (cost: Hand) => Object.entries(cost).filter(([, n]) => n).map(([id, n]) => `${n > 1 ? `${n} ` : ''}${cardLabel(id).toLowerCase()}`).join(' Â· ');
 export const BUILD_COST_LABELS = { road: costLabel(COST.road), settlement: costLabel(COST.settlement), city: costLabel(COST.city) };
 export const TERRAIN = {
   brick: { label: 'Hills', color: '#b46d55' }, lumber: { label: 'Forest', color: '#598673' },

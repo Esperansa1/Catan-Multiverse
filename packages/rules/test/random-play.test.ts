@@ -4,7 +4,8 @@ import { expectCardsConserved, expectViewsHideSecrets, people } from './helpers.
 
 const GAMES = [
   { seed: 1, players: 3, map: 'beginner' }, { seed: 2, players: 4, map: 'amberCoast' }, { seed: 3, players: 3, map: 'random' },
-  { seed: 4, players: 4, map: 'greenValley' }, { seed: 5, players: 3, map: 'westernReach' }, { seed: 6, players: 4, map: 'random' }
+  { seed: 4, players: 4, map: 'greenValley' }, { seed: 5, players: 3, map: 'westernReach' }, { seed: 6, players: 4, map: 'random' },
+  { seed: 7, players: 5, map: 'grandIsland' }, { seed: 8, players: 6, map: 'grandRandom' }
 ];
 const MAX_STEPS = 700;
 const VIEW_CHECK_EVERY = 25;

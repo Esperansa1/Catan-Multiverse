@@ -32,6 +32,7 @@ export interface Hooks {
   targetScore(s: GameState): number;
   setupOrder(s: GameState): number[];
   robberTargets(s: GameState, hex: string, actor: string): string[];
+  canTradeWithPlayers(s: GameState): boolean;
   nextTurn(s: GameState): ReturnType<NonNullable<RuleHooks['nextTurn']>>;
   routeEdges(s: GameState, p: Player): string[];
   edgeOccupied(s: GameState, edge: string): boolean;
@@ -42,6 +43,20 @@ export interface Hooks {
 function lastAnswer<A extends unknown[], R>(fallback: (...a: A) => R, chain: ((...a: A) => R | undefined)[]): (...a: A) => R {
   return (...a: A) => { for (const f of [...chain].reverse()) { const r = f(...a); if (r !== undefined) return r; } return fallback(...a); };
 }
+
+/**
+ * The paired players' turn of 5–6 player games. After the first player's turn a second player,
+ * three seats on, plays a shortened turn without a roll or player trading; then both move one seat on.
+ */
+const pairedTurns: RuleHooks = {
+  nextTurn: s => {
+    const n = s.players.length;
+    if (!s.pairedTurns) return undefined;
+    if (s.partnerOf === undefined) return { turn: (s.turn + GAME_RULES.partnerSeatOffset) % n, phase: 'action', partnerOf: s.turn };
+    return { turn: (s.partnerOf + 1) % n, phase: 'roll', partnerOf: undefined };
+  },
+  canTradeWithPlayers: s => s.partnerOf === undefined
+};
 
 export function hooksFor(s: Pick<GameState, 'expansions' | 'scenarioId'>): Hooks {
   const modules = configuredModules(s.expansions, s.scenarioId);
@@ -57,7 +72,8 @@ export function hooksFor(s: Pick<GameState, 'expansions' | 'scenarioId'>): Hooks
     targetScore: lastAnswer(baseModule.targetScore, pick('targetScore') as never) as Hooks['targetScore'],
     setupOrder: lastAnswer(baseModule.setupOrder, pick('setupOrder') as never) as Hooks['setupOrder'],
     robberTargets: lastAnswer(baseModule.robberTargets, pick('robberTargets') as never) as Hooks['robberTargets'],
-    nextTurn: (st) => { for (const m of [...modules].reverse()) { const r = m.nextTurn?.(st); if (r) return r; } return undefined; },
+    canTradeWithPlayers: st => pairedTurns.canTradeWithPlayers!(st) && modules.every(m => m.canTradeWithPlayers?.(st) !== false),
+    nextTurn: (st) => { for (const m of [...modules, { nextTurn: pairedTurns.nextTurn } as RuleHooks].reverse()) { const r = m.nextTurn?.(st); if (r) return r; } return undefined; },
     routeEdges: (st, p) => modules.flatMap(m => m.routeEdges?.(st, p) ?? []),
     edgeOccupied: (st, edge) => modules.some(m => m.edgeOccupied?.(st, edge) === true),
     legalActions: (st, id) => modules.flatMap(m => m.legalActions?.(st, id) ?? [])

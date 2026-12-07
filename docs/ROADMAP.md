@@ -74,10 +74,13 @@ Every existing unit and browser test must still pass after this phase.
 
 ## Phase 1: Base game for 5–6 players (S–M)
 
-- **Rules:** a rules spec written in our own words from the 2020 base rulebook, covering the special building phase, the larger board, and the extra pieces, cards and bank.
-- **Rules package:** an `extraPlayers` variant that uses the turn-step and setup-order hooks. This is the first real test of the Phase 0 hooks.
-- **Server and client:** 6 seats, 6 colors and piece sets, the larger map frame, a sidebar that fits 6 players, and a prompt for the special building phase.
-- **Assets needed:** two more player colors (roads, settlements, cities).
+- [x] **Done.** Left over: the six piece colours are generated colour shifts (cities reuse the gold city art), the two fixed/random grand maps place harbors by even spacing rather than the printed board, and the paired rule is not yet combined with any expansion (Phase 6).
+
+Plan changed after reading the official sources: CATAN's 2021 "paired players' turn" rule officially replaces the old special building phase for all 5–6 player games, and the 2020 base book has no 5–6 rules. We build the paired rule. Spec: `docs/rules/base-5-6.md`.
+
+- **Rules:** a rules spec (done). A `pairedTurns` setting that is on for 5–6 players and uses the turn-step hook (`nextTurn`) and a new trade hook, with a second player taking a shortened turn after the first. Larger board (30 hexes), 24-card bank, 34-card development deck.
+- **Server and client:** 6 seats and 6 colours, the larger map frame, a sidebar that fits 6 players, and a prompt for the paired player's turn.
+- **Assets needed:** two more player colours (roads, settlements, cities). Generated as colour shifts of the existing pieces (city art reuses the gold city).
 - **Done when:** a full 5-player and 6-player game passes in a browser test, and the random-play test passes at 5–6 players.
 
 ## Phase 2: Seafarers (XL)

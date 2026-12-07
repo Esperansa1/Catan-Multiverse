@@ -10,4 +10,4 @@ export const SERVER = {
   maxMapSeed: 0x7fffffff
 } as const;
 
-export const COLORS = ['#d36b4c', '#548f83', '#c79a4a', '#7379ad'] as const;
+export const COLORS = ['#d36b4c', '#548f83', '#c79a4a', '#7379ad', '#9a6bb5', '#4aa6b8'] as const;

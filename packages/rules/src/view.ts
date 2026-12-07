@@ -8,7 +8,7 @@ import { hooksFor } from './base.js';
 export const PUBLIC_STATE_FIELDS = [
   'board', 'phase', 'turn', 'setupStep', 'setupVertex', 'dice', 'pending', 'bank', 'longestRoad', 'largestArmy',
   'winner', 'lastEvent', 'mapId', 'seed', 'targetScore', 'expansions', 'scenarioId', 'playedDevelopmentThisTurn',
-  'freeRoads', 'afterRobberPhase', 'timers', 'deadline'
+  'freeRoads', 'afterRobberPhase', 'pairedTurns', 'partnerOf', 'timers', 'deadline'
 ] as const satisfies readonly (keyof GameState)[];
 
 export function playerView(s: GameState, viewerId: string) {

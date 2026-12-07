@@ -533,3 +533,9 @@ svg.lucide { flex: none; width: 16px; height: 16px; stroke-width: 1.5; }
 .timer-row { display: flex; align-items: center; justify-content: space-between; padding: .2rem .1rem; }
 .countdown { font-variant-numeric: tabular-nums; font-weight: 700; }
 .countdown-urgent { color: #e0705a; }
+
+/* Six players plus the log must fit a short screen: the rail scrolls and the log stays compact. */
+.game-sidebar { overflow-y: auto; }
+.log-entries { max-height: 5.5rem; }
+.event-scroll { min-height: 0; }
+.partner-prompt { max-width: 22rem; }

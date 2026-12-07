@@ -16,7 +16,7 @@ interface Props {
 
 export function Menu({ name, setName, roomCode, setRoomCode, panel, setPanel, error, clearError, connect }: Props) {
   return <main className="menu-screen">
-    <header className="menu-topline"><span>Private prototype</span><span>3–4 players, live online</span></header>
+    <header className="menu-topline"><span>Private prototype</span><span>3–6 players, live online</span></header>
     <PreviewIsland className="menu-art"/>
     <section className="menu-content">
       <h1 className="wordmark">Hex Harbor</h1>
