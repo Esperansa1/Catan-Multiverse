@@ -52,6 +52,7 @@ Every existing unit and browser test must still pass after this phase.
 - `configure` accepts expansions, scenario, variants and player count, checked against the module registry.
 - An action log is sent to each player through their own view.
 - Sandbox demo players use `legalActions`.
+- Turn timers: each turn step and each pending decision gets a deadline from the room settings. The server applies a default action when it expires, and every player sees the countdown.
 
 ### Client (`apps/client`)
 
@@ -179,10 +180,14 @@ This keeps the project in line with `AGENTS.md` and leaves it in a position to p
 - Replace the third-party art extracted from colonist.io that the README flags. Each phase's asset list above is the asset request `AGENTS.md` asks for.
 - Write rules specs and in-app help in our own words. No rulebook text, and no claim of official affiliation.
 
-## Open decisions
+## Decisions
 
-1. **Long games and persistence.** C&K and Seafarers games are long, and a server restart currently ends every game. `AGENTS.md` rules out persistence unless the requirement changes. Should it?
-2. **Bots for empty seats.** `legalActions` makes simple bots cheap. In real rooms, or only in the sandbox?
-3. **Turn timers, spectators and chat.** Any of these in scope?
-4. **Which combinations matter.** Each one is real work. Which pairings, beyond each expansion on its own?
-5. **Art.** Commission or draw replacement art now, or keep placeholders while the project is private?
+1. **Persistence:** not needed for now. Games stay in memory, and a server restart ends them.
+2. **Bots:** not needed for now. `legalActions` still drives the random-play test and the sandbox demo players.
+3. **Turn timers:** in scope (Phase 0, server). Chat and spectators are a bonus and out of scope for now.
+4. **Combinations:** open. Each expansion is first built to play on its own. Playing two together (for example ships and knights in one game) needs extra rules and tests per pair. Until a pair is chosen, the registry refuses all combinations and Phase 6 covers only the 5–6 player versions.
+5. **Art:** new assets come from downloads, our own generated art, or colonist.io. Only downloads with a license that allows reuse and our own art can ship if the project is ever published. Art taken from colonist.io keeps the project private, as the README already says for the current set.
+
+## Still open
+
+- **What happens when a timer runs out.** Each kind of decision needs a default, for example end the turn, discard at random, or decline a trade.
