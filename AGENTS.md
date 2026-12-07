@@ -7,7 +7,7 @@ This workspace is a private prototype. The base game is the current milestone. T
 ## Architecture
 
 - Keep game rules in `packages/rules`, independent of React, Colyseus, and the browser. The server alone creates random dice, development draws, and stolen cards.
-- Add expansion mechanics through `RuleModule` and `BaseRuleModule` in `extensions.ts`. Register a concrete module, add its state and typed actions, then add scenario map definitions and client controls. Use composition of modules for supported combinations; reject conflicts in the registry. Avoid changing base behavior for an expansion unless it is a general hook needed by all modules.
+- Add expansion mechanics through `RuleModule` and `BaseRuleModule` in `extensions.ts`. Register a concrete module, add its state and typed actions, then add scenario map definitions and client controls. A game uses at most one expansion; the registry rejects more than one. Avoid changing base behavior for an expansion unless it is a general hook needed by all modules.
 - Put rule quantities, costs, deck counts, scenario settings, map metadata, and user-facing labels in named constants or data definitions. Avoid raw numeric or string literals scattered through action handling. Use interfaces for extension contracts and the base class only for shared no-op behavior.
 - Preserve server authority and visibility: clients send intent, the server validates, and `playerView` removes other players' hidden information and the development deck. Test any new hidden state from two player views.
 - Rooms are independent and in memory. Do not add a database or persistence unless the requirement changes. Restarting the server ends games. Seat tokens stay private to the joining browser; a host-approved replacement invalidates the former token.
@@ -23,11 +23,11 @@ Use these supplied official books as the authoritative rules. The expansion-spec
 - [Traders & Barbarians (2025)](https://www.catan.com/sites/default/files/2025-04/CN3089%20CATAN%20%E2%80%93%20T%26B%20Rulebook.pdf)
 - [Explorers & Pirates (2025)](https://www.catan.com/sites/default/files/2025-04/CN3085%20CATAN%20%E2%80%93%20E%26P%20Rulebook.pdf)
 
-Seafarers and Explorers & Pirates have incompatible ship rules. Other combinations require explicit, tested combination rules rather than automatic mixing.
+Expansions are not combined: one expansion per game.
 
 ## Verification
 
-Run `npm run build` and rules tests after changing shared types or rules. Test legal and illegal actions, bank conservation, turn order, scoring, hidden information, room isolation, reconnect/replacement, and a complete browser game. Add scenario and combination tests before making an expansion selectable. Docker Compose must start the client and server without a database.
+Run `npm run build` and rules tests after changing shared types or rules. Test legal and illegal actions, bank conservation, turn order, scoring, hidden information, room isolation, reconnect/replacement, and a complete browser game. Add scenario tests before making an expansion selectable. Docker Compose must start the client and server without a database.
 
 ## Version control
 

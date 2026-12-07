@@ -11,7 +11,7 @@ Sizes are relative: S, M, L, XL. An expansion is marked playable (`playable: tru
 | Cards | `RESOURCES` and `Hand` are fixed at 5 resources. The bank, discards, trades, views and client loops all go through that list | A registry of card types (resources, commodities, tokens) that modules add to |
 | Turns | `dice: [n,n]`, a fixed list of phases, and a one-off `discards` field | Dice a module can define (a third event die), phases a module can add, and one general queue of "waiting for these players to decide" |
 | Module hooks | `RuleModule` only has hooks for setup, before and after an action, a module's own actions, and its view | Hooks for production, legal moves, scoring and target score, costs, setup order, the robber or pirate, turn structure (a special building phase), and road length |
-| Combinations | `BaseRuleModule.supports` allows every pairing except Seafarers with Explorers & Pirates | `AGENTS.md` requires explicit, tested combination rules, so the default should be to refuse. Scenarios should declare which modules they need, because one `scenarioId` can't cover a scenario built for two modules |
+| Combinations | `BaseRuleModule.supports` allows every pairing except Seafarers with Explorers & Pirates | One expansion per game, so the registry just rejects more than one |
 | Hidden info | `playerView` copies the whole state (`...s`), then removes a few fields | Any new hidden state (fogged hexes, progress cards, draw piles) would leak to every player. Each player's view should be built from an explicit list of what they may see |
 | Randomness | `room.ts` fills in `dice`, `card` and `stolen` for specific action types | A server-only random source passed into `applyAction`, so modules draw for themselves and the room doesn't need to know about them |
 | Input checks | The room only checks that an action has a `type`. Expansion actions carry an unchecked `payload: unknown` | A validator for every action and every module command |
@@ -34,7 +34,7 @@ Every existing unit and browser test must still pass after this phase.
    - a `pending` queue of decisions (who, what kind, deadline, details). The base game's discard-on-7 moves into this queue;
    - module-defined dice.
 3. Expand `RuleModule` with hooks for production, costs, legal actions, scoring and target score, setup order, robber targets, turn steps and road-network rules. Move base rules into a `BaseModule`, so the base game is just the first module.
-4. Change combinations to refuse by default. Each module lists the pairings it supports, and each points to a combination rule set and its tests. Scenarios declare `requires: Expansion[]`.
+4. Allow at most one expansion per game: `configuredModules` rejects more than one, which replaces `BaseRuleModule.supports`.
 5. Add a server-only random source to `applyAction(state, actor, action, rng)`. Keep the seed out of every player's view. This also makes games replayable in tests.
 6. Rebuild `playerView` to include only listed fields, with a hook for each module and one for the board. Add a test helper that checks hidden state from two players' views at once.
 7. Add validators for every action, and have modules register validators for their own commands.
@@ -149,7 +149,7 @@ Start with a rules spec from the linked 2025 Traders & Barbarians rulebook. Regi
 - **Rules:** five or more mostly separate small modules (scenarios and variants), built on the hooks from Phases 0–3. Each one is its own `RuleModule` with its own scenario map, settings and tests.
 - **Client:** each scenario adds a board layer and one or two panels. River edges, moving pieces on the board and tokens all use the same layer system.
 - **Assets needed:** decided per scenario (fish, rivers, caravans, barbarians, wagons and so on). Request each set before building that scenario.
-- **Done when:** each scenario passes on its own. Combinations with other expansions are handled in Phase 6.
+- **Done when:** each scenario passes on its own.
 
 ## Phase 5: Explorers & Pirates (XL)
 
@@ -160,31 +160,19 @@ Start with a rules spec from the linked 2025 Explorers & Pirates rulebook. Regis
 - **Assets needed:** E&P ships with cargo states, crews, harbor settlements, lairs, fish and spice tokens, and mission tracks.
 - **Done when:** each scenario passes, and a browser test checks the hidden-tile view.
 
-## Phase 6: Combinations and 5–6 player versions (L, ongoing)
+## Phase 6: 5–6 player versions (M–L)
 
-- Each supported pairing (Seafarers with C&K being the obvious first) needs:
-  - its own written rules;
-  - a combination rule set in code;
-  - scenario maps that declare `requires: [a, b]`;
-  - combination tests.
-- Everything else stays refused.
 - Add 5–6 player versions of each expansion, using the Phase 1 machinery.
 
-## Hex Harbor's own identity
+## Rules text
 
-This keeps the project in line with `AGENTS.md` and leaves it in a position to publish later.
-
-- Build the mechanics under Hex Harbor's own identity:
-  - give each module and scenario our own name in the UI (`EXPANSIONS.name` currently uses the official names);
-  - design original scenario maps instead of copying the official layouts.
-- Replace the third-party art extracted from colonist.io that the README flags. Each phase's asset list above is the asset request `AGENTS.md` asks for.
-- Write rules specs and in-app help in our own words. No rulebook text, and no claim of official affiliation.
+- Write rules specs and in-app help in our own words. No rulebook text, as `AGENTS.md` asks.
 
 ## Decisions
 
 1. **Persistence:** not needed for now. Games stay in memory, and a server restart ends them.
 2. **Bots:** not needed for now. `legalActions` still drives the random-play test and the sandbox demo players.
 3. **Turn timers:** in scope (Phase 0, server). Chat and spectators are a bonus and out of scope for now.
-4. **Combinations:** open. Each expansion is first built to play on its own. Playing two together (for example ships and knights in one game) needs extra rules and tests per pair. Until a pair is chosen, the registry refuses all combinations and Phase 6 covers only the 5–6 player versions.
-5. **Art:** new assets come from downloads, our own generated art, or colonist.io. Only downloads with a license that allows reuse and our own art can ship if the project is ever published. Art taken from colonist.io keeps the project private, as the README already says for the current set.
+4. **Combinations:** not allowed for now. A game uses the base game plus at most one expansion.
+5. **Art:** new assets come from downloads, our own generated art, or colonist.io. The project will not be published, so asset licensing is not a blocker.
 6. **Timer expiry:** the turn ends automatically. A decision that must be made before the game can go on gets the smallest forced default: required discards are picked at random, open trade offers are declined, and a required robber or placement move picks a random legal option.
