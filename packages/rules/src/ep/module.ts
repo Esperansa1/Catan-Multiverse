@@ -156,7 +156,7 @@ export class ExplorersPiratesModule extends BaseRuleModule {
   private get features() { return SCENARIO_FEATURES[this.scenario]!; }
 
   initialize(s: GameState, random: Random): void {
-    const cells = layout(); const home = cells.filter(c => c.kind === 'L').map(c => hexKey(c.q, c.r));
+    const cells = layout(s.players.length); const home = cells.filter(c => c.kind === 'L').map(c => hexKey(c.q, c.r));
     const hub = cells.find(c => c.kind === 'C')!; const council = hexKey(hub.q, hub.r);
     const region: Record<string, Region> = {}; const hidden: Record<string, HiddenTile> = {}; const lairNumbers = shuffled([...EP_RULES.lairNumbers], random);
     for (const r of ['parrot', 'goose'] as const) {

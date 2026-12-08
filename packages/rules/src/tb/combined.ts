@@ -218,4 +218,4 @@ function tradersBlueprint(seed: number, players: number): MapBlueprint {
   return { hexes, distributeBaseHarbors: true };
 }
 registerMapDefinition({ id: 'tb-traders', name: 'Traders & Barbarians', description: 'Three commodity hexes, wagons to upgrade and barbarians on the edges.', kind: 'random',
-  supportedPlayers: [3, 4], expansions: ['tradersBarbarians'], scenario: TRADERS_SCENARIO }, tradersBlueprint);
+  supportedPlayers: [3, 4, 5, 6], expansions: ['tradersBarbarians'], scenario: TRADERS_SCENARIO }, tradersBlueprint);

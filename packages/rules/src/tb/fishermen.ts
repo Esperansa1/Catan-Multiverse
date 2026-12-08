@@ -157,4 +157,4 @@ function fishermenBlueprint(seed: number, players: number) {
   return bp;
 }
 registerMapDefinition({ id: 'tb-fishermen', name: 'Fishermen of Catan', description: 'A lake in the middle and six fishing grounds along the coast.', kind: 'random',
-  supportedPlayers: [3, 4], expansions: ['tradersBarbarians'], scenario: FISH_SCENARIO }, fishermenBlueprint);
+  supportedPlayers: [3, 4, 5, 6], expansions: ['tradersBarbarians'], scenario: FISH_SCENARIO }, fishermenBlueprint);

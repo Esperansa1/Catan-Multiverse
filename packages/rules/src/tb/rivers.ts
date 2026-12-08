@@ -1,6 +1,6 @@
 import { amount } from '../cards.js';
 import { baseBlueprint, placeTokens, registerMapDefinition, rng, shuffle } from '../board.js';
-import { BASE_NUMBERS } from '../constants.js';
+import { BASE_NUMBERS, EXTENDED_NUMBERS } from '../constants.js';
 import { BaseRuleModule } from '../extensions.js';
 import type { Action, GameState, Player, Terrain } from '../model.js';
 import type { MapBlueprint } from '../board.js';
@@ -17,7 +17,14 @@ export const RIVER_RULES = {
     { hexes: [[-1, -1], [0, -1], [1, -1], [2, -1]], terrain: ['ore', 'brick', 'wool', 'desert'] },
     { hexes: [[0, 1], [-1, 1], [-2, 1]], terrain: ['ore', 'brick', 'desert'] }
   ] as { hexes: [number, number][]; terrain: Terrain[] }[],
-  landTerrain: ['brick', 'wool', 'wool', 'ore', 'lumber', 'lumber', 'lumber', 'lumber', 'grain', 'grain', 'grain', 'grain'] as Terrain[]
+  landTerrain: ['brick', 'wool', 'wool', 'ore', 'lumber', 'lumber', 'lumber', 'lumber', 'grain', 'grain', 'grain', 'grain'] as Terrain[],
+  /** The same two rivers on the larger 5–6 player board (our own layout: the extension book is not among the supplied rulebooks). */
+  largeRivers: [
+    { hexes: [[-1, -1], [0, -1], [1, -1], [2, -1], [3, -1]], terrain: ['ore', 'brick', 'wool', 'lumber', 'desert'] },
+    { hexes: [[2, 1], [1, 1], [0, 1], [-1, 1], [-2, 1]], terrain: ['ore', 'brick', 'lumber', 'wool', 'desert'] }
+  ] as { hexes: [number, number][]; terrain: Terrain[] }[],
+  largeLandTerrain: [...Array<Terrain>(4).fill('brick'), ...Array<Terrain>(5).fill('lumber'), ...Array<Terrain>(4).fill('wool'), ...Array<Terrain>(5).fill('grain'), ...Array<Terrain>(2).fill('ore')] as Terrain[],
+  largeFrom: 5, largeExtraNumbers: [4, 10] as readonly number[]
 } as const;
 export const RIVER_SCENARIO = 'rivers';
 const hexId = (q: number, r: number) => `h:${q},${r}`;
@@ -47,13 +54,15 @@ const affordable = (p: Player, cost: Record<string, number>) => Object.entries(c
 
 function riversBlueprint(seed: number, players: number): MapBlueprint {
   const base = baseBlueprint(seed, players); const random = rng(seed ^ 0x71e5);
-  const riverKeys = new Set(RIVER_RULES.rivers.flatMap(r => r.hexes.map(([q, r2]) => hexId(q, r2))));
+  const large = players >= RIVER_RULES.largeFrom; const rivers = large ? RIVER_RULES.largeRivers : RIVER_RULES.rivers;
+  const riverKeys = new Set(rivers.flatMap(r => r.hexes.map(([q, r2]) => hexId(q, r2))));
   const free = base.hexes.filter(h => !riverKeys.has(hexId(h.q, h.r)));
-  const land = shuffle([...RIVER_RULES.landTerrain], random);
-  const tiles = [...RIVER_RULES.rivers.flatMap(r => r.hexes.map(([q, r2], i) => ({ q, r: r2, terrain: r.terrain[i]!, number: null as number | null }))),
+  const land = shuffle([...(large ? RIVER_RULES.largeLandTerrain : RIVER_RULES.landTerrain)], random);
+  const tiles = [...rivers.flatMap(r => r.hexes.map(([q, r2], i) => ({ q, r: r2, terrain: r.terrain[i]!, number: null as number | null }))),
     ...free.map((h, i) => ({ q: h.q, r: h.r, terrain: land[i]!, number: null as number | null }))];
   const productive = tiles.filter(t => t.terrain !== 'desert');
-  const numbers = [...BASE_NUMBERS]; numbers.splice(numbers.indexOf(2), 1);
+  const numbers: number[] = large ? [...(EXTENDED_NUMBERS as readonly number[])].filter(n => n !== 2).concat(RIVER_RULES.largeExtraNumbers) : [...BASE_NUMBERS];
+  if (!large) numbers.splice(numbers.indexOf(2), 1);
   const spread = placeTokens(productive.map(t => [t.q, t.r] as [number, number]), numbers, random);
   productive.forEach((t, i) => { t.number = spread[i]!; });
   const swamps = tiles.filter(t => t.terrain === 'desert');
@@ -65,7 +74,7 @@ export class RiversModule extends BaseRuleModule {
   readonly scenarios = [RIVER_SCENARIO];
 
   initialize(s: GameState): void {
-    const rivers = RIVER_RULES.rivers.map(r => {
+    const rivers = (s.players.length >= RIVER_RULES.largeFrom ? RIVER_RULES.largeRivers : RIVER_RULES.rivers).map(r => {
       const hexes = r.hexes.map(([q, r2]) => hexId(q, r2)); const sites: string[] = [];
       for (let i = 0; i + 1 < hexes.length; i++) sites.push(Object.values(s.board.edges).find(e => e.hexes.includes(hexes[i]!) && e.hexes.includes(hexes[i + 1]!))!.id);
       const last = s.board.hexes[hexes[hexes.length - 1]!]!; const first = s.board.hexes[hexes[0]!]!; const dir = Math.sign(last.x - first.x);
@@ -131,4 +140,4 @@ export class RiversModule extends BaseRuleModule {
 }
 export const riversModule = new RiversModule();
 registerMapDefinition({ id: 'tb-rivers', name: 'Rivers of Catan', description: 'Two rivers with swamps; build bridges and earn gold.', kind: 'random',
-  supportedPlayers: [3, 4], expansions: ['tradersBarbarians'], scenario: RIVER_SCENARIO }, riversBlueprint);
+  supportedPlayers: [3, 4, 5, 6], expansions: ['tradersBarbarians'], scenario: RIVER_SCENARIO }, riversBlueprint);

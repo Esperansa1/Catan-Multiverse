@@ -1,9 +1,11 @@
 import { test, expect, type Page } from '@playwright/test';
 
-const names = ['Ada', 'Bea', 'Cam'];
+const ALL = ['Ada', 'Bea', 'Cam', 'Dee', 'Eli'];
 const SCENARIOS = ['landHo', 'pirateLairs', 'fishForCatan', 'spicesForCatan', 'explorersPirates'];
 
-for (const scenario of SCENARIOS) test(`three players finish setup in Explorers & Pirates: ${scenario}`, async ({ browser }) => {
+const CASES = [...SCENARIOS.map(scenario => ({ scenario, count: 3 })), { scenario: 'explorersPirates', count: 5 }];
+for (const { scenario, count } of CASES) test(`${count} players finish setup in Explorers & Pirates: ${scenario}`, async ({ browser }) => {
+  const names = ALL.slice(0, count);
   const contexts = await Promise.all(names.map(() => browser.newContext()));
   const pages: Page[] = await Promise.all(contexts.map(context => context.newPage()));
   try {
@@ -14,7 +16,7 @@ for (const scenario of SCENARIOS) test(`three players finish setup in Explorers 
     await expect(pages[0]!.getByRole('heading', { name: /Gather around/ })).toBeVisible();
     await pages[0]!.getByLabel('Expansion').selectOption(`explorersPirates:${scenario}`);
     const url = pages[0]!.url();
-    for (let i = 1; i < 3; i++) {
+    for (let i = 1; i < count; i++) {
       await pages[i]!.goto(url);
       await pages[i]!.getByLabel('Your name').fill(names[i]!);
       await pages[i]!.getByRole('button', { name: /Join a table/ }).click();
@@ -24,7 +26,7 @@ for (const scenario of SCENARIOS) test(`three players finish setup in Explorers 
     await pages[0]!.getByRole('button', { name: /Start game/ }).click();
     for (const page of pages) await expect(page.locator('svg.board')).toBeVisible();
     let roller: Page | undefined;
-    for (let step = 0; step < 120 && !roller; step++) {
+    for (let step = 0; step < 200 && !roller; step++) {
       for (const page of pages) {
         if (await page.locator('.dice-rollable').count()) { roller = page; break; }
         if (await page.locator('[data-legal-placement="settlement"]').count()) {

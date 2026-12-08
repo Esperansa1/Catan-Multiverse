@@ -76,7 +76,6 @@ export class CitiesKnightsModule extends BaseRuleModule {
   readonly scenarios = ['citiesKnights'];
 
   initialize(s: GameState, random: Random): void {
-    if (s.players.length > 4) fail('Cities & Knights supports 3–4 players');
     const decks = Object.fromEntries(TRACKS.map(t => [t, shuffled(PROGRESS[t].flatMap(c => Array<string>(c.copies).fill(c.id)), random)])) as Record<Track, string[]>;
     const state: CkState = {
       ship: 0, attacked: false, desert: s.board.robber, tracks: {}, knights: {}, walls: [], metro: {}, defender: {}, vp: {}, decks, progress: {},

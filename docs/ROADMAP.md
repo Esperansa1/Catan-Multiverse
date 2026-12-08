@@ -174,6 +174,7 @@ Start with a rules spec from the linked 2025 Explorers & Pirates rulebook. Regis
 ## Phase 6: 5–6 player versions (M–L)
 
 - Add 5–6 player versions of each expansion, using the Phase 1 machinery.
+- [x] **Done.** Left over: the 5–6 player extension books are not among the supplied rulebooks, so every 5–6 layout is our own scaling and no extension-specific rule (extra pieces, extra progress cards) is built. Offered for 5–6: Cities & Knights on the two grand maps (commodity stacks grow by half); Traders & Barbarians Fishermen, Rivers (longer rivers), Merchant Trains and the combined game on the grand board; all five Explorers & Pirates scenarios (a three-column home island); Seafarers New World (a larger generated island set). Not offered for 5–6 because they need a hand-built layout we have no source for: the other eight Seafarers scenarios and Barbarian Attack (its castle ring has one hex per number). Browser coverage is one 5-player Explorers & Pirates setup; the rest is covered by rules tests and random play (`phase6.test.ts`). The lobby shows every scenario, and a table that is too large for one is refused when the host picks it.
 
 ## Rules text
 

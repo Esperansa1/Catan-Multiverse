@@ -27,6 +27,9 @@ export const EP_RULES = {
   regionNumbers: { parrot: [3, 5, 6, 8, 9, 11], goose: [4, 5, 6, 8, 9, 10] } as Record<Region, number[]>,
   lairNumbers: [3, 4, 5, 9, 10, 11],
   islandNumbers: [3, 4, 4, 5, 6, 6, 8, 8, 9, 10, 10, 11, 11, 12],
+  /** Seven more island hexes and discs for 5–6 players (our own: the extension book is not among the supplied rulebooks). */
+  largeIslandNumbers: [3, 5, 9, 10, 2, 8, 6],
+  largeIslandTerrain: ['brick', 'lumber', 'wool', 'wool', 'grain', 'ore', 'lumber'] as Terrain[],
   islandTerrain: [...Array<Terrain>(2).fill('brick'), ...Array<Terrain>(4).fill('lumber'), ...Array<Terrain>(3).fill('wool'), ...Array<Terrain>(2).fill('grain'), ...Array<Terrain>(3).fill('ore')] as Terrain[],
   regionLand: { parrot: ['ore', 'ore', 'grain', 'wool', 'lumber', 'brick'], goose: ['ore', 'grain', 'grain', 'wool', 'lumber', 'brick'] } as Record<Region, Terrain[]>,
   shoals: { parrot: [1, 2, 3], goose: [4, 5, 6] } as Record<Region, number[]>,

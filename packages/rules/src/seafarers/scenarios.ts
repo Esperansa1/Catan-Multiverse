@@ -110,19 +110,30 @@ const SCENARIOS: ScenarioConfig[] = [
 export const scenarioConfig = (id: string): ScenarioConfig => SCENARIOS.find(s => s.id === id) ?? (() => { throw new Error('Unknown Seafarers scenario'); })();
 export const SEAFARERS_SCENARIOS = SCENARIOS.map(s => s.id);
 export const SEAFARERS_PLAYER_COUNTS = [3, 4] as const;
+/** Scenarios with a map for 5–6 players: only the generated one, as the fixed maps exist for 3 and 4 players in the supplied book. */
+export const SEAFARERS_LARGE_SCENARIOS: readonly string[] = ['newWorld'];
 
 /** The New World island set: 23 land hexes among 19 sea hexes in a frame of 6 rows of 7. */
-const NEW_WORLD = {
+const NEW_WORLD_SMALL = {
   rows: 6, columns: 7,
   land: [...Array<Terrain>(4).fill('brick'), ...Array<Terrain>(5).fill('lumber'), ...Array<Terrain>(5).fill('wool'), ...Array<Terrain>(5).fill('grain'), ...Array<Terrain>(4).fill('ore')],
   seaHexes: 19,
   numbers: [2, 3, 3, 3, 4, 4, 4, 5, 5, 5, 6, 6, 8, 8, 9, 9, 9, 10, 10, 10, 11, 11, 12],
   threeToOnePorts: 5
 };
+/** The larger New World for 5–6 players: our own set (the extension book is not among the supplied rulebooks). */
+const NEW_WORLD_LARGE = {
+  rows: 7, columns: 9,
+  land: [...Array<Terrain>(6).fill('brick'), ...Array<Terrain>(7).fill('lumber'), ...Array<Terrain>(7).fill('wool'), ...Array<Terrain>(7).fill('grain'), ...Array<Terrain>(6).fill('ore')],
+  seaHexes: 63 - 33,
+  numbers: [2, 2, 3, 3, 3, 4, 4, 4, 5, 5, 5, 6, 6, 6, 8, 8, 8, 9, 9, 9, 10, 10, 10, 11, 11, 11, 12, 12, 3, 4, 5, 9, 10],
+  threeToOnePorts: 8
+};
+export const NEW_WORLD_LARGE_FROM = 5;
 const NEIGHBORS: [number, number][] = [[1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1]];
 /** Random New World map: shuffled hexes, red numbers kept apart, ports spaced by at least one edge. */
-export function newWorldBlueprint(seed: number): MapBlueprint {
-  const random = rng(seed);
+export function newWorldBlueprint(seed: number, players = 4): MapBlueprint {
+  const random = rng(seed); const NEW_WORLD: typeof NEW_WORLD_SMALL = players >= NEW_WORLD_LARGE_FROM ? NEW_WORLD_LARGE : NEW_WORLD_SMALL;
   for (let attempt = 0; attempt < 200; attempt++) {
     const cells: [number, number][] = [];
     for (let r = 0; r < NEW_WORLD.rows; r++) for (let i = 0; i < NEW_WORLD.columns; i++) cells.push([i - Math.floor(r / 2), r]);
@@ -160,7 +171,7 @@ export function newWorldBlueprint(seed: number): MapBlueprint {
 }
 
 export function scenarioMapBlueprint(scenario: string, players: number, seed: number): ParsedMap {
-  if (scenario === 'newWorld') { const blueprint = newWorldBlueprint(seed); return { blueprint, info: { edgeTokens: [], villages: [], corners: {}, sides: {}, path: [], robber: undefined, pirate: pickSea(blueprint, seed) } }; }
+  if (scenario === 'newWorld') { const blueprint = newWorldBlueprint(seed, players); return { blueprint, info: { edgeTokens: [], villages: [], corners: {}, sides: {}, path: [], robber: undefined, pirate: pickSea(blueprint, seed) } }; }
   const raw = MAP_DATA[scenario]?.[players];
   if (!raw) throw new Error(`No ${scenario} map for ${players} players`);
   return parseMap(raw, seed);

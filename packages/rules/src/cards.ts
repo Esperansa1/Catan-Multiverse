@@ -18,6 +18,8 @@ export type Resource = typeof RESOURCES[number];
 export const BASE_BANK_PER_RESOURCE = 19;
 /** Bank size per resource in a 5–6 player game. */
 export const EXTENDED_BANK_PER_RESOURCE = 24;
+/** Commodity stacks grow by this factor in a 5–6 player game (our reading: the extension books are not among the supplied rulebooks). */
+export const EXTENDED_COMMODITY_FACTOR = 1.5;
 
 const cardTypes = new Map<CardId, CardType>();
 export function registerCardType(type: CardType): void {
@@ -42,7 +44,7 @@ export const sumHand = (hand: Hand): number => Object.values(hand).reduce((a, b)
 export const hasCards = (hand: Hand, cost: Hand): boolean => Object.entries(cost).every(([id, n]) => amount(hand, id) >= n);
 export const startingBank = (expansions: readonly string[], extended = false): Hand =>
   Object.fromEntries(cardTypesFor(expansions).map(type => [type.id,
-    extended && type.kind === 'resource' && !type.module ? EXTENDED_BANK_PER_RESOURCE : type.bank]));
+    extended && type.kind === 'resource' && !type.module ? EXTENDED_BANK_PER_RESOURCE : extended && type.kind === 'commodity' ? Math.round(type.bank * EXTENDED_COMMODITY_FACTOR) : type.bank]));
 /** Cards in a hand as a flat list, one entry per card. */
 export const handCards = (hand: Hand): CardId[] => Object.entries(hand).flatMap(([id, n]) => Array<CardId>(n).fill(id));
 export const handOf = (cards: CardId[], expansions: readonly string[] = []): Hand => {

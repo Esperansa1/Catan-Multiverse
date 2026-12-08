@@ -139,4 +139,4 @@ function caravansBlueprint(seed: number, players: number) {
   return bp;
 }
 registerMapDefinition({ id: 'tb-caravans', name: 'Merchant Trains', description: 'A watering hole in the middle and wagon trains to vote on.', kind: 'random',
-  supportedPlayers: [3, 4], expansions: ['tradersBarbarians'], scenario: CARAVAN_SCENARIO }, caravansBlueprint);
+  supportedPlayers: [3, 4, 5, 6], expansions: ['tradersBarbarians'], scenario: CARAVAN_SCENARIO }, caravansBlueprint);
