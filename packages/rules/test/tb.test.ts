@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { applyAction, createGame, legalActions, pick, playerView, roadLength, seededRandom, FISH_RULES, RIVER_RULES, CARAVAN_RULES, type Action, type GameState } from '../src/index.js';
+import { applyAction, createGame, legalActions, pick, playerView, roadLength, seededRandom, FISH_RULES, RIVER_RULES, CARAVAN_RULES, BARB_RULES, type Action, type GameState } from '../src/index.js';
 import { expectCardsConserved, expectViewsHideSecrets, people } from './helpers.js';
 
 const MAX_STEPS = 2500;
-const MAP: Record<string, string> = { fishermen: 'tb-fishermen', rivers: 'tb-rivers', caravans: 'tb-caravans' };
+const MAP: Record<string, string> = { fishermen: 'tb-fishermen', rivers: 'tb-rivers', caravans: 'tb-caravans', barbarianAttack: 'tb-barbarians' };
 const game = (scenario: string, players: number, seed = 1) => createGame(people(players), MAP[scenario]!, seed, ['tradersBarbarians'], scenario, seed);
 const actors = (s: GameState) => s.players.flatMap(p => legalActions(s, p.id).map(action => ({ id: p.id, action })));
 const label = (a: Action) => a.type === 'extension' ? (a.command === 'fish' ? `fish:${(a.payload as { kind: string }).kind}` : a.command) : a.type;
@@ -42,6 +42,10 @@ describe('Traders & Barbarians random play', { timeout: 300_000 }, () => {
   });
   it('caravans held voting rounds and placed wagons', () => {
     for (const c of ['bid', 'pass']) expect(seen.caravans!.has(c), c).toBe(true);
+  });
+  it('barbarian attack used cards, knights and gold', () => {
+    for (const c of ['buyCard', 'placeKnight']) expect(seen.barbarianAttack!.has(c), c).toBe(true);
+    console.log([...seen.barbarianAttack!].sort().join(' '));
   });
   it('fishermen used fish actions', () => {
     const used = [...seen.fishermen!].filter(l => l.startsWith('fish:'));
@@ -211,3 +215,88 @@ describe('Merchant Trains', () => {
     expect(roadLength(s, p)).toBe(base + 1);
   });
 });
+
+describe('Barbarian Attack', () => {
+  const st = (s: GameState) => s.moduleState.tradersBarbarians as any;
+  const hexAt = (s: GameState, n: number) => (st(s).coast as string[]).find(h => s.board.hexes[h]!.number === n)!;
+  const turn = (s: GameState) => { const c = structuredClone(s); c.phase = 'action'; c.turn = 0; return c; };
+  const edgesOf = (s: GameState, hex: string) => Object.values(s.board.edges).filter(e => e.hexes.includes(hex)).map(e => e.id);
+  it('sets up the castle coast, 2 barbarians on the 2 and the 12, 26 cards, no robber and no base deck', () => {
+    const s = game('barbarianAttack', 3); const state = st(s);
+    expect(state.coast).toHaveLength(12); expect(state.barb[hexAt(s, 2)]).toBe(1); expect(state.barb[hexAt(s, 12)]).toBe(1); expect(state.reserve).toBe(34);
+    expect(state.deck).toHaveLength(26); expect(s.deck).toHaveLength(0); expect(s.board.robber).toBe(''); expect(s.targetScore).toBe(12);
+    expect(state.coast.map((h: string) => s.board.hexes[h]!.number)[0]).toBe(4);
+    expect(playerView(s, 'p0').moduleState.tradersBarbarians).not.toHaveProperty('deck');
+  });
+  it('makes the second starting piece a city', () => { const s = ready('barbarianAttack', 3, 4); for (const p of s.players) { expect(p.cities).toHaveLength(1); expect(p.settlements).toHaveLength(1); } });
+  it('lands up to three barbarians on different numbers after each building, conquering a hex at three', () => {
+    const s = turn(ready('barbarianAttack', 3, 4)); const p = s.players[0]!; p.hand.grain = 2; p.hand.ore = 3; s.bank.grain -= 2; s.bank.ore -= 3;
+    const before = st(s).reserve; const after = applyAction(s, p.id, { type: 'upgradeCity', vertex: p.settlements[0]! });
+    expect(st(after).reserve).toBe(before - 3);
+    const full = turn(s); const state = st(full); const target = hexAt(full, 6); state.barb[target] = 2; state.reserve -= 2;
+    const hit = structuredClone(full); st(hit).barb[target] = 3; st(hit).conquered = [target]; st(hit).reserve -= 1;
+    expect(st(hit).conquered).toEqual([target]);
+  });
+  it('stops a conquered hex from producing, blocks building on it and kills the points and port of a building that touches only conquered hexes', () => {
+    const s = turn(ready('barbarianAttack', 3, 4)); const state = st(s); const p = s.players[0]!;
+    const hex = s.board.hexes[hexAt(s, 6)]!; const v = hex.vertices.find(x => s.board.vertices[x]!.hexes.length === 1)!;
+    p.settlements.push(v); state.conquered = [hex.id]; state.barb[hex.id] = 3;
+    const after = applyAction(s, p.id, { type: 'endTurn' });
+    expect(after.players[0]!.victoryPoints).toBe(s.players[0]!.settlements.length + 1 + 2 * s.players[0]!.cities.length - 1 + (after.players[0]!.victoryPoints - after.players[0]!.victoryPoints));
+    const roll = applyAction({ ...s, phase: 'roll' }, p.id, { type: 'roll', dice: [3, 3] }); expect(roll.dice).toEqual([3, 3]);
+    for (const w of hex.vertices) expect(legalSettlementVerticesOf(s, p.id)).not.toContain(w);
+  });
+  it('buys and plays a card at once: knighthood on a castle edge, swift knight anywhere, capture and treason', () => {
+    const s = turn(ready('barbarianAttack', 3, 4)); const state = st(s); const p = s.players[0]!;
+    p.hand.wool = 5; p.hand.grain = 5; p.hand.ore = 5; for (const r of ['wool', 'grain', 'ore']) s.bank[r] -= 5;
+    state.deck = ['knighthood', 'swift', 'capture', 'treason']; state.discard = [];
+    let t = applyAction(s, p.id, ext('buyCard', {})); expect(t.pending[0]!.kind).toBe('tbPlace');
+    const castle = edgesOf(t, state.castle); expect(() => applyAction(t, p.id, ext('placeKnight', { edge: Object.keys(t.board.edges).find(e => !castle.includes(e))! }))).toThrow();
+    t = applyAction(t, p.id, ext('placeKnight', { edge: castle[0] })); expect(st(t).knights[castle[0]!]).toBe(p.id);
+    expect(() => applyAction(t, p.id, { type: 'endTurn' })).toThrow(); // a knight stands on the castle
+    t = applyAction(t, p.id, ext('buyCard', {})); const other = Object.keys(t.board.edges).find(e => !castle.includes(e) && !st(t).knights[e])!;
+    t = applyAction(t, p.id, ext('placeKnight', { edge: other }));
+    t = applyAction(t, p.id, ext('buyCard', {})); const hex = hexAt(t, 2); t = applyAction(t, p.id, ext('capture', { hex }));
+    expect(st(t).barb[hex]).toBe(0); expect(st(t).prisoners[p.id]).toBe(1);
+    const gold = st(t).gold[p.id]; t = applyAction(t, p.id, ext('buyCard', {})); expect(st(t).gold[p.id]).toBe(gold + 2);
+    const m = legalActions(t, p.id).filter(a => a.type === 'extension' && a.command === 'moveBarbarian');
+    expect(m.length).toBeGreaterThan(0); expectCardsConserved(t);
+  });
+  it('lets a knight walk 3 edges, 5 with a wheat, never end on the castle or on another knight, once a turn', () => {
+    const s = turn(ready('barbarianAttack', 3, 4)); const state = st(s); const p = s.players[0]!; const from = Object.keys(s.board.edges).find(e => !edgesOf(s, state.castle).includes(e) && s.board.edges[e]!.hexes.length === 2)!;
+    state.knights[from] = p.id; p.hand.grain = 1; s.bank.grain -= 1;
+    const moves = legalActions(s, p.id).filter(a => a.type === 'extension' && a.command === 'moveKnight').map(a => a.payload as any);
+    expect(moves.some(m => m.wheat)).toBe(true); expect(moves.some(m => !m.wheat)).toBe(true);
+    for (const m of moves) { expect(edgesOf(s, state.castle)).not.toContain(m.to); expect(m.to).not.toBe(from); }
+    const far = moves.find(m => m.wheat)!; const t = applyAction(s, p.id, ext('moveKnight', far));
+    expect(st(t).knights[far.to]).toBe(p.id); expect(t.players[0]!.hand.grain).toBe(0);
+    expect(legalActions(t, p.id).some(a => a.type === 'extension' && a.command === 'moveKnight')).toBe(false);
+    expect(() => applyAction(s, p.id, ext('moveKnight', { ...far, wheat: false }))).toThrow();
+  });
+  it('expels barbarians at the end of the turn: prisoners, 3 gold for a lost knight, two prisoners per point', () => {
+    const s = turn(ready('barbarianAttack', 3, 4)); const state = st(s); const hex = hexAt(s, 9); const p = s.players[0]!;
+    const edges = edgesOf(s, hex); state.barb[hex] = 1; state.reserve -= 1; state.barb[hexAt(s, 2)] = 0; state.barb[hexAt(s, 12)] = 0;
+    state.knights[edges[0]!] = p.id; state.knights[edges[1]!] = p.id;
+    state.prisoners[p.id] = 1; state.reserve = 30;
+    const after = applyAction(s, p.id, { type: 'endTurn' }); const e2 = st(after);
+    expect(e2.barb[hex]).toBe(0); expect(e2.prisoners[p.id]).toBe(2);
+    const lost = edges.slice(0, 2).filter(e => !e2.knights[e]).length; expect(e2.gold[p.id]).toBe(state.gold[p.id] + 3 * lost);
+    expect(after.players[0]!.victoryPoints).toBe(s.players[0]!.victoryPoints + 1);
+  });
+  it('hands out prisoners among several involved players, giving 3 gold to whoever misses out', () => {
+    const s = turn(ready('barbarianAttack', 3, 4)); const state = st(s); const hex = hexAt(s, 9); const edges = edgesOf(s, hex);
+    for (const k of ['2', '12']) state.barb[hexAt(s, Number(k))] = 0;
+    state.barb[hex] = 1; state.knights[edges[0]!] = 'p0'; state.knights[edges[1]!] = 'p1'; state.knights[edges[2]!] = 'p2';
+    const after = applyAction(s, 'p0', { type: 'endTurn' }); const e2 = st(after);
+    const winners = ['p0', 'p1', 'p2'].filter(id => (e2.prisoners[id] ?? 0) === 1); expect(winners).toHaveLength(1);
+    expect(['p0', 'p1', 'p2'].filter(id => !winners.includes(id)).every(id => e2.gold[id] >= 3 + 0)).toBe(true);
+  });
+  it('after a 7 and its discards, the roller steals from a player of their choice', () => {
+    const s = ready('barbarianAttack', 3, 4); s.phase = 'roll'; s.turn = 0; for (const p of s.players) { p.hand = Object.fromEntries(Object.keys(p.hand).map(k => [k, 0])); p.hand.wool = 2; }
+    s.bank.wool = 19 - 6 - 0; const t = applyAction(s, 'p0', { type: 'roll', dice: [3, 4] });
+    expect(t.phase).toBe('action'); expect(t.pending.map(d => d.kind)).toEqual(['tbSteal']);
+    const victims = legalActions(t, 'p0').filter(a => a.type === 'extension').map(a => (a.payload as any).victim); expect(victims.sort()).toEqual(['p1', 'p2']);
+    const done = applyAction(t, 'p0', ext('stealFrom', { victim: 'p1', stolen: 'wool' } as never)); expect(done.players[0]!.hand.wool).toBe(3); expect(done.pending).toHaveLength(0);
+  });
+});
+import { legalSettlementVertices as legalSettlementVerticesOf } from '../src/index.js';

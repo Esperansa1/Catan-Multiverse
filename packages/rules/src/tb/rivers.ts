@@ -1,18 +1,17 @@
 import { amount } from '../cards.js';
 import { baseBlueprint, placeTokens, registerMapDefinition, rng, shuffle } from '../board.js';
 import { BASE_NUMBERS } from '../constants.js';
-import { bankRate } from '../engine.js';
 import { BaseRuleModule } from '../extensions.js';
 import type { Action, GameState, Player, Terrain } from '../model.js';
 import type { MapBlueprint } from '../board.js';
 import { active, fail, log, ownsVertex, pieceOwnerAt, player } from '../util.js';
-import { RESOURCES } from '../cards.js';
 import { TB, act, str, tbState, type Payload } from './common.js';
+import { applyGold, giveGold, goldActions, goldOf as goldIn, newGold, validateGold, type GoldState } from './gold.js';
 
 /** Rivers of Catan. Layout, costs and gold amounts follow the book's pictures and tables. */
 export const RIVER_RULES = {
   target: 10, bridgesEach: 3, bridgeCost: { brick: 2, lumber: 1 } as Record<string, number>, bridgeGold: 3, buildGold: 1,
-  goldPrice: 2, goldBuysPerTurn: 2, supply: 100, wealthy: 1, poor: -2, doubleNumbers: [2, 12] as readonly number[],
+  wealthy: 1, poor: -2, doubleNumbers: [2, 12] as readonly number[],
   /** Rivers flow along a row of hexes: the book's four-hex and three-hex river tiles. The last hex is a swamp. */
   rivers: [
     { hexes: [[-1, -1], [0, -1], [1, -1], [2, -1]], terrain: ['ore', 'brick', 'wool', 'desert'] },
@@ -23,16 +22,15 @@ export const RIVER_RULES = {
 export const RIVER_SCENARIO = 'rivers';
 const hexId = (q: number, r: number) => `h:${q},${r}`;
 
-export interface RiversState {
+export interface RiversState extends GoldState {
   rivers: { hexes: string[]; sites: string[] }[]; swamps: string[]; twoHex: string;
   riverVertices: string[]; riverEdges: string[];
-  bridges: Record<string, string>; gold: Record<string, number>; supply: number; spent: number;
+  bridges: Record<string, string>;
 }
+
 const rs = (s: GameState) => tbState<RiversState>(s);
-export const goldOf = (s: GameState, p: Player): number => rs(s).gold[p.id] ?? 0;
-const give = (s: GameState, p: Player, n: number): void => {
-  const st = rs(s); const got = Math.min(n, st.supply); st.supply -= got; st.gold[p.id] = (st.gold[p.id] ?? 0) + got;
-};
+const goldOf = (s: GameState, p: Player): number => goldIn(rs(s), p);
+const give = (s: GameState, p: Player, n: number): void => giveGold(rs(s), p, n);
 const bridgesOf = (s: GameState, p: Player): string[] => Object.entries(rs(s).bridges).filter(([, o]) => o === p.id).map(([e]) => e);
 /** The wealth tiles follow the gold counts: one holder of the most gold, and everyone with the least. */
 export function wealth(s: GameState): { wealthy?: string; poor: string[] } {
@@ -81,7 +79,7 @@ export class RiversModule extends BaseRuleModule {
       rivers, swamps: Object.values(s.board.hexes).filter(h => riverHexes.has(h.id) && h.terrain === 'desert').map(h => h.id), twoHex: twelve,
       riverVertices: [...new Set([...riverHexes].flatMap(h => s.board.hexes[h]!.vertices))],
       riverEdges: Object.values(s.board.edges).filter(e => e.hexes.some(h => riverHexes.has(h))).map(e => e.id),
-      bridges: {}, gold: Object.fromEntries(s.players.map(p => [p.id, 0])), supply: RIVER_RULES.supply, spent: 0
+      bridges: {}, ...newGold(s)
     } satisfies RiversState;
   }
   targetScore(): number { return RIVER_RULES.target; }
@@ -107,9 +105,7 @@ export class RiversModule extends BaseRuleModule {
   validateCommand(command: string, payload: unknown): unknown {
     const raw = (payload ?? {}) as Payload; const out: Payload = {};
     if (command === 'bridge') out.edge = str(raw.edge);
-    else if (command === 'buyGold') out.give = str(raw.give);
-    else if (command === 'spendGold') out.resource = str(raw.resource);
-    else fail('Unknown command');
+    else return validateGold(command, raw) ?? fail('Unknown command');
     return out;
   }
   applyExtensionAction(s: GameState, actorId: string, command: string, payload: unknown): void {
@@ -121,26 +117,14 @@ export class RiversModule extends BaseRuleModule {
         for (const [id, n] of Object.entries(RIVER_RULES.bridgeCost)) { p.hand[id] = amount(p.hand, id) - n; s.bank[id] = amount(s.bank, id) + n; }
         st.bridges[edge] = actorId; give(s, p, RIVER_RULES.bridgeGold); log(s, `${p.name} built a bridge.`); break;
       }
-      case 'buyGold': {
-        const card = str(data.give); const rate = bankRate(s, p, card);
-        if (!(RESOURCES as readonly string[]).includes(card) || amount(p.hand, card) < rate || st.supply < 1) fail('Cannot buy gold');
-        p.hand[card] = amount(p.hand, card) - rate; s.bank[card] = amount(s.bank, card) + rate; give(s, p, 1); log(s, `${p.name} bought gold.`); break;
-      }
-      case 'spendGold': {
-        const card = str(data.resource);
-        if (!(RESOURCES as readonly string[]).includes(card) || goldOf(s, p) < RIVER_RULES.goldPrice || st.spent >= RIVER_RULES.goldBuysPerTurn || amount(s.bank, card) < 1) fail('Cannot spend gold');
-        st.gold[p.id] = goldOf(s, p) - RIVER_RULES.goldPrice; st.supply += RIVER_RULES.goldPrice; st.spent++;
-        s.bank[card] = amount(s.bank, card) - 1; p.hand[card] = amount(p.hand, card) + 1; log(s, `${p.name} paid gold for a resource.`); break;
-      }
-      default: fail('Unknown command');
+      default: if (!applyGold(s, st, p, command, data)) fail('Unknown command');
     }
   }
   legalActions(s: GameState, playerId: string): Action[] {
     if (active(s).id !== playerId || s.phase !== 'action') return [];
     const p = player(s, playerId); const st = rs(s); const out: Action[] = [];
     if (affordable(p, RIVER_RULES.bridgeCost)) for (const edge of bridgeSites(s, p)) out.push(act('bridge', { edge }));
-    for (const card of RESOURCES) if (amount(p.hand, card) >= bankRate(s, p, card) && st.supply > 0) out.push(act('buyGold', { give: card }));
-    if (goldOf(s, p) >= RIVER_RULES.goldPrice && st.spent < RIVER_RULES.goldBuysPerTurn) for (const card of RESOURCES) if (amount(s.bank, card) > 0) out.push(act('spendGold', { resource: card }));
+    out.push(...goldActions(s, st, p));
     return out;
   }
   projectState(s: GameState): unknown { return { ...structuredClone(rs(s)), wealth: wealth(s) }; }

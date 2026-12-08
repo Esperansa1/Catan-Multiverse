@@ -133,7 +133,7 @@ export function finishSetupPiece(s: GameState): void {
 }
 function production(s: GameState, total: number): void {
   const hooks = hooksFor(s);
-  const hexes = Object.values(s.board.hexes).filter(h => h.number === total && h.id !== s.board.robber);
+  const hexes = Object.values(s.board.hexes).filter(h => h.number === total && h.id !== s.board.robber && hooks.hexProduces(s, h.id));
   const wants = new Map<CardId, Map<string, number>>();
   const add = (card: CardId, id: string, n: number) => { const m = wants.get(card) ?? new Map<string, number>(); m.set(id, (m.get(id) ?? 0) + n); wants.set(card, m); };
   for (const h of hexes) {
@@ -153,9 +153,10 @@ function production(s: GameState, total: number): void {
 export const pendingDiscards = (s: GameState): Record<string, number> =>
   Object.fromEntries(s.pending.filter(d => d.kind === 'discard').map(d => [d.player, d.count ?? 0]));
 export const bankRate = (s: GameState, p: Player, give: CardId): number => {
-  const ports = [...p.settlements, ...p.cities].map(v => s.board.vertices[v]?.port);
+  const hooks = hooksFor(s);
+  const ports = [...p.settlements, ...p.cities].filter(v => hooks.portActive(s, v)).map(v => s.board.vertices[v]?.port);
   const base = ports.includes(give as never) ? GAME_RULES.resourcePortRate : ports.includes('any') ? GAME_RULES.genericPortRate : GAME_RULES.defaultTradeRate;
-  return Math.min(base, hooksFor(s).bankRate(s, p, give) ?? base);
+  return Math.min(base, hooks.bankRate(s, p, give) ?? base);
 };
 /** Cards the bank trades: resources and commodities, never tokens. */
 export const bankCards = (s: GameState): CardId[] => cardTypesFor(s.expansions).filter(t => t.kind !== 'token').map(t => t.id);

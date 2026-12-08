@@ -59,6 +59,10 @@ export interface RuleHooks {
   validateCommand?(command: string, payload: unknown): unknown;
   /** False when a settlement may not stand on this corner (restricted islands, markers). Any module may veto. */
   vertexAllowed?(state: GameState, vertex: string, playerId: string): boolean;
+  /** False when a hex pays no resources (conquered hexes). Any module may veto. */
+  hexProduces?(state: GameState, hex: string): boolean;
+  /** False when the port at this corner cannot be used (conquered buildings). Any module may veto. */
+  portActive?(state: GameState, vertex: string): boolean;
   /** False when the robber may not move to this hex. Any module may veto. */
   robberHexAllowed?(state: GameState, hex: string): boolean;
   /** Which awards the scenario uses. Base: both. */

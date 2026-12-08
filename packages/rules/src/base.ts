@@ -41,6 +41,8 @@ export interface Hooks {
   legalActions(s: GameState, id: string): Action[];
   vertexAllowed(s: GameState, vertex: string, playerId: string): boolean;
   robberHexAllowed(s: GameState, hex: string): boolean;
+  hexProduces(s: GameState, hex: string): boolean;
+  portActive(s: GameState, vertex: string): boolean;
   awards(s: GameState): { longestRoad: boolean; largestArmy: boolean };
   winCheck(s: GameState, current: Player): boolean | undefined;
   afterRoll(s: GameState, dice: number[], random?: Random): void;
@@ -93,6 +95,8 @@ export function hooksFor(s: Pick<GameState, 'expansions' | 'scenarioId'>): Hooks
     edgeOccupied: (st, edge) => modules.some(m => m.edgeOccupied?.(st, edge) === true),
     legalActions: (st, id) => modules.flatMap(m => m.legalActions?.(st, id) ?? []),
     vertexAllowed: (st, v, id) => modules.every(m => m.vertexAllowed?.(st, v, id) !== false),
+    hexProduces: (st, hex) => modules.every(m => m.hexProduces?.(st, hex) !== false),
+    portActive: (st, v) => modules.every(m => m.portActive?.(st, v) !== false),
     robberHexAllowed: (st, hex) => modules.every(m => m.robberHexAllowed?.(st, hex) !== false),
     awards: st => modules.reduce<{ longestRoad: boolean; largestArmy: boolean }>((a, m) => { const x = m.awards?.(st); return x ? { longestRoad: a.longestRoad && x.longestRoad, largestArmy: a.largestArmy && x.largestArmy } : a; }, { longestRoad: true, largestArmy: true }),
     afterRoll: (st, dice, random) => { for (const m of modules) m.afterRoll?.(st, dice, random); },
