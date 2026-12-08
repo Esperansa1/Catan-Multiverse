@@ -3,7 +3,7 @@ import { baseBlueprint, registerMapDefinition } from '../board.js';
 import { BaseRuleModule } from '../extensions.js';
 import type { Action, GameState, Player } from '../model.js';
 import { isLand, active, fail, log, player } from '../util.js';
-import { TB, act, int, str, tbState, type Payload } from './common.js';
+import { TB, act, int, renumber, str, tbState, type Payload } from './common.js';
 
 /** Merchant Trains. Start sites and the wagon count follow the book's pictures and component list. */
 export const CARAVAN_RULES = {
@@ -135,6 +135,7 @@ export const caravansModule = new CaravansModule();
 function caravansBlueprint(seed: number, players: number) {
   const bp = baseBlueprint(seed, players); const desert = bp.hexes.find(h => h.terrain === 'desert')!; const centre = bp.hexes.find(h => h.q === 0 && h.r === 0)!;
   if (desert !== centre) { [desert.terrain, centre.terrain] = [centre.terrain, desert.terrain]; [desert.number, centre.number] = [centre.number, null]; }
+  renumber(bp.hexes, seed ^ 0x2e12);
   return bp;
 }
 registerMapDefinition({ id: 'tb-caravans', name: 'Merchant Trains', description: 'A watering hole in the middle and wagon trains to vote on.', kind: 'random',

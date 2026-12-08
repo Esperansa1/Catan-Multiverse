@@ -6,7 +6,7 @@ import type { Action, GameState, Player } from '../model.js';
 import type { Random } from '../random.js';
 import { active, fail, log, player } from '../util.js';
 import { legalRoadEdges } from '../engine.js';
-import { TB, act, cornersOf, fromActive, int, payments, sameList, shuffled, str, takeTokens, tbState, visiblePoints, type Payload } from './common.js';
+import { TB, act, cornersOf, renumber, fromActive, int, payments, sameList, shuffled, str, takeTokens, tbState, visiblePoints, type Payload } from './common.js';
 
 /** Fishing on Catan. Lake and ground numbers are read from the book's component pictures. */
 export const FISH_RULES = {
@@ -153,6 +153,7 @@ function fishermenBlueprint(seed: number, players: number) {
     const target = shuffle(bp.hexes.filter(inner), random)[0]!;
     [desert.terrain, target.terrain] = [target.terrain, desert.terrain]; [desert.number, target.number] = [target.number, null];
   }
+  renumber(bp.hexes, seed ^ 0x2e11);
   return bp;
 }
 registerMapDefinition({ id: 'tb-fishermen', name: 'Fishermen of Catan', description: 'A lake in the middle and six fishing grounds along the coast.', kind: 'random',

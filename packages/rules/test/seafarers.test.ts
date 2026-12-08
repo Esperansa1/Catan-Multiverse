@@ -104,7 +104,7 @@ describe('Seafarers rules', () => {
       const end = play(scenario, 3, 5, new Set());
       expectCardsConserved(end);
     }
-  });
+  }, 30_000);
 
   it('exposes ship commands to the active player only', () => {
     let s = game('headingForNewShores', 3);

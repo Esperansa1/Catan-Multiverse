@@ -159,6 +159,7 @@ Start with a rules spec from the linked 2025 Traders & Barbarians rulebook. Regi
 - **Client:** each scenario adds a board layer and one or two panels. River edges, moving pieces on the board and tokens all use the same layer system.
 - **Assets needed:** decided per scenario (fish, rivers, caravans, barbarians, wagons and so on). Request each set before building that scenario.
 - **Done when:** each scenario passes on its own.
+- [x] **Done.** Left over: the four variants (Friendly Robber, Harbors, Event Cards, Catan for Two) are not built; gold cannot be traded between players; the layouts for Rivers, Merchant Trains and the commodity hexes are our reading of the pictures (no interior paths or X markers; plaza entry from any corner); later wagon upgrade costs reuse the first; browser tests cover setup of each scenario only, play is covered by rules tests and random play; art is placeholder SVG shapes (missing: lake and fishing ground tiles, fish tokens, river hexes, bridges, coins, wagons, barbarians, knights, castle and commodity hexes, wagon boards, commodity tokens, development card faces). See `docs/rules/traders-barbarians.md`.
 
 ## Phase 5: Explorers & Pirates (XL)
 

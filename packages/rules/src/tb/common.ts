@@ -1,6 +1,7 @@
 import type { Action, GameState, Player } from '../model.js';
 import type { Random } from '../random.js';
 import { BOARD_GEOMETRY } from '../constants.js';
+import { placeTokens, rng, type HexTile } from '../board.js';
 import { fail } from '../util.js';
 
 export const TB = 'tradersBarbarians' as const;
@@ -41,3 +42,8 @@ export function takeTokens(from: number[], pick: number[]): void {
 }
 export const str = (v: unknown): string => typeof v === 'string' && v.length > 0 && v.length < 200 ? v : fail('Invalid command');
 export const int = (v: unknown, max = 99): number => Number.isSafeInteger(v) && (v as number) >= 0 && (v as number) <= max ? v as number : fail('Invalid command');
+/** Deal the number discs again over the hexes that carry one, so no two red numbers touch. */
+export function renumber(hexes: HexTile[], seed: number): void {
+  const land = hexes.filter(h => h.number !== null); const tokens = placeTokens(land.map(h => [h.q, h.r] as [number, number]), land.map(h => h.number!), rng(seed));
+  land.forEach((h, i) => { h.number = tokens[i]!; });
+}

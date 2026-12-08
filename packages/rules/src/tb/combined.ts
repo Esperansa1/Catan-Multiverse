@@ -6,7 +6,7 @@ import { BaseRuleModule } from '../extensions.js';
 import { seededRandom, type Random } from '../random.js';
 import type { Action, GameState, Player, Terrain } from '../model.js';
 import { active, fail, isLand, log, player } from '../util.js';
-import { TB, act, shuffled, str, tbState, type Payload } from './common.js';
+import { TB, act, renumber, shuffled, str, tbState, type Payload } from './common.js';
 import { applyGold, giveGold, goldActions, goldOf, newGold, validateGold, type GoldState } from './gold.js';
 
 /** Traders & Barbarians (the combined scenario). Wagon board values were read from the book's picture; later upgrade costs and the plaza paths are simplified. */
@@ -214,6 +214,7 @@ function tradersBlueprint(seed: number, players: number): MapBlueprint {
   let i = 0;
   const hexes = base.hexes.map(h => keys.has(hexId(h.q, h.r)) ? { q: h.q, r: h.r, terrain: 'desert' as Terrain, number: null }
     : { q: h.q, r: h.r, terrain: land[i]!, number: numbers[i++]! });
+  renumber(hexes, seed ^ 0x2e13);
   return { hexes, distributeBaseHarbors: true };
 }
 registerMapDefinition({ id: 'tb-traders', name: 'Traders & Barbarians', description: 'Three commodity hexes, wagons to upgrade and barbarians on the edges.', kind: 'random',

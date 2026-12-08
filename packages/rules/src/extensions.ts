@@ -15,7 +15,7 @@ export interface ExpansionDescription {
 export const EXPANSIONS: readonly ExpansionDescription[] = [
   { id: 'seafarers', name: 'Seafarers', scenarios: ['headingForNewShores','fourIslands','fogIslands','throughTheDesert','forgottenTribe','clothForCatan','pirateIslands','wondersOfCatan','newWorld'], playable: true },
   { id: 'citiesKnights', name: 'Cities & Knights', scenarios: ['citiesKnights'], playable: true, maxPlayers: 4 },
-  { id: 'tradersBarbarians', name: 'Traders & Barbarians', scenarios: ['fishermen','rivers','caravans','barbarianAttack','tradersBarbarians'], playable: false, maxPlayers: 4 },
+  { id: 'tradersBarbarians', name: 'Traders & Barbarians', scenarios: ['fishermen','rivers','caravans','barbarianAttack','tradersBarbarians'], playable: true, maxPlayers: 4 },
   { id: 'explorersPirates', name: 'Explorers & Pirates', scenarios: ['landHo','pirateLairs','fishForCatan','spicesForCatan','explorersPirates'], playable: false }
 ];
 
