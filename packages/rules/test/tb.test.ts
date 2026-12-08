@@ -239,16 +239,17 @@ describe('Barbarian Attack', () => {
   });
   it('stops a conquered hex from producing, blocks building on it and kills the points and port of a building that touches only conquered hexes', () => {
     const s = turn(ready('barbarianAttack', 3, 4)); const state = st(s); const p = s.players[0]!;
-    const hex = s.board.hexes[hexAt(s, 6)]!; const v = hex.vertices.find(x => s.board.vertices[x]!.hexes.length === 1)!;
+    const hex = s.board.hexes[hexAt(s, 8)]!; const v = hex.vertices.find(x => s.board.vertices[x]!.hexes.length === 1 && !s.players.some(o => o.settlements.includes(x) || o.cities.includes(x)))!;
     p.settlements.push(v); state.conquered = [hex.id]; state.barb[hex.id] = 3;
     const after = applyAction(s, p.id, { type: 'endTurn' });
-    expect(after.players[0]!.victoryPoints).toBe(s.players[0]!.settlements.length + 1 + 2 * s.players[0]!.cities.length - 1 + (after.players[0]!.victoryPoints - after.players[0]!.victoryPoints));
+    const plain = (x: GameState) => x.players[0]!.settlements.length + 2 * x.players[0]!.cities.length;
+    expect(after.players[0]!.victoryPoints).toBe(plain(after) - 1); // the conquered settlement scores nothing
     const roll = applyAction({ ...s, phase: 'roll' }, p.id, { type: 'roll', dice: [3, 3] }); expect(roll.dice).toEqual([3, 3]);
     for (const w of hex.vertices) expect(legalSettlementVerticesOf(s, p.id)).not.toContain(w);
   });
   it('buys and plays a card at once: knighthood on a castle edge, swift knight anywhere, capture and treason', () => {
     const s = turn(ready('barbarianAttack', 3, 4)); const state = st(s); const p = s.players[0]!;
-    p.hand.wool = 5; p.hand.grain = 5; p.hand.ore = 5; for (const r of ['wool', 'grain', 'ore']) s.bank[r] -= 5;
+    for (const r of ['wool', 'grain', 'ore']) { p.hand[r] = (p.hand[r] ?? 0) + 5; s.bank[r] -= 5; }
     state.deck = ['knighthood', 'swift', 'capture', 'treason']; state.discard = [];
     let t = applyAction(s, p.id, ext('buyCard', {})); expect(t.pending[0]!.kind).toBe('tbPlace');
     const castle = edgesOf(t, state.castle); expect(() => applyAction(t, p.id, ext('placeKnight', { edge: Object.keys(t.board.edges).find(e => !castle.includes(e))! }))).toThrow();
