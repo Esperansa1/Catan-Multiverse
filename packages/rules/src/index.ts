@@ -11,3 +11,4 @@ export * from './constants.js';
 export * from './extensions.js';
 export { hooksFor, baseModule } from './base.js';
 export * from './seafarers/index.js';
+export * from './ck/index.js';

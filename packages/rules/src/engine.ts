@@ -4,7 +4,7 @@ import { Action, GameState, Player, TimerSettings } from './model.js';
 import { amount, cardTypesFor, emptyHand, handCards, hasCards, isCardId, isResource, startingBank, sumHand, type CardId, type Hand } from './cards.js';
 import { DEVELOPMENT_COUNTS, EXTENDED_DEVELOPMENT_COUNTS, GAME_RULES } from './constants.js';
 import { hooksFor } from './base.js';
-import { active, fail, isLand, isSetup, log, neighbor, ownerAt, ownsVertex, player } from './util.js';
+import { active, fail, isLand, isSetup, log, neighbor, ownerAt, ownsPiece, ownsVertex, pieceOwnerAt, player } from './util.js';
 
 const deckFor = (counts: typeof DEVELOPMENT_COUNTS) => Object.entries(counts).flatMap(([card, count]) => Array(count).fill(card)) as GameState['deck'];
 /** Keeps module stacks independent of the development deck shuffle that uses the same deck seed. */
@@ -35,11 +35,11 @@ export function roadLength(s: GameState, p: Player): number {
   const roads = new Set(p.roads), routes = new Set(hooksFor(s).routeEdges(s, p));
   const kindOf = (id: string) => roads.has(id) ? 'road' : routes.has(id) ? 'route' : undefined;
   const dfs = (vertexId: string, used: Set<string>, arrived: string | undefined): number => {
-    if (ownerAt(s, vertexId) && !ownsVertex(p, vertexId)) return 0;
+    if (pieceOwnerAt(s, vertexId) && !ownsPiece(p, vertexId)) return 0;
     let longest = 0;
     for (const edgeId of s.board.vertices[vertexId]!.edges) {
       const kind = kindOf(edgeId);
-      if (!kind || used.has(edgeId) || (arrived && kind !== arrived && !ownsVertex(p, vertexId))) continue;
+      if (!kind || used.has(edgeId) || (arrived && kind !== arrived && !ownsPiece(p, vertexId))) continue;
       used.add(edgeId);
       longest = Math.max(longest, 1 + dfs(neighbor(s, edgeId, vertexId), used, kind));
       used.delete(edgeId);
@@ -104,7 +104,7 @@ export function legalSettlementVertices(s: GameState, playerId: string): string[
   if (setup && active(s).id !== p.id) return [];
   const hooks = hooksFor(s);
   const joined = (v: string) => s.board.vertices[v]!.edges.some(eid => p.roads.includes(eid) || hooks.routeEdges(s, p).includes(eid));
-  return Object.values(s.board.vertices).filter(v => v.hexes.some(id => isLand(s.board.hexes[id]!.terrain)) && !ownerAt(s, v.id)
+  return Object.values(s.board.vertices).filter(v => v.hexes.some(id => isLand(s.board.hexes[id]!.terrain)) && !pieceOwnerAt(s, v.id)
     && v.edges.every(eid => !ownerAt(s, neighbor(s, eid, v.id)))
     && hooks.vertexAllowed(s, v.id, playerId)
     && (setup || joined(v.id))).map(v => v.id);
@@ -116,7 +116,7 @@ export function legalRoadEdges(s: GameState, playerId: string): string[] {
   if (setup && active(s).id !== p.id) return [];
   return Object.values(s.board.edges).filter(e => e.hexes.some(id => isLand(s.board.hexes[id]!.terrain)) && !edgeTaken(s, e.id) && (setup
     ? e.a === s.setupVertex || e.b === s.setupVertex
-    : [e.a, e.b].some(v => ownsVertex(p, v) || (!ownerAt(s, v) && s.board.vertices[v]!.edges.some(id => p.roads.includes(id)))))).map(e => e.id);
+    : [e.a, e.b].some(v => ownsPiece(p, v) || (!pieceOwnerAt(s, v) && s.board.vertices[v]!.edges.some(id => p.roads.includes(id)))))).map(e => e.id);
 }
 export function legalCityVertices(s: GameState, playerId: string): string[] {
   const p = player(s, playerId);
@@ -130,14 +130,21 @@ export function finishSetupPiece(s: GameState): void {
   else { s.turn = order[s.setupStep]!; s.phase = 'setupSettlement'; log(s, `${active(s).name} places a settlement.`); }
 }
 function production(s: GameState, total: number): void {
+  const hooks = hooksFor(s);
   const hexes = Object.values(s.board.hexes).filter(h => h.number === total && h.id !== s.board.robber);
-  const cards = new Set(hexes.map(h => producedCard(s, h.terrain)).filter((c): c is CardId => c !== undefined));
-  for (const card of cards) {
-    const awards = s.players.map(p => ({ p, amount: hexes.filter(h => producedCard(s, h.terrain) === card)
-      .reduce((n, h) => n + h.vertices.reduce((a, v) => a + (p.cities.includes(v) ? 2 : p.settlements.includes(v) ? 1 : 0), 0), 0) }));
-    const sum = awards.reduce((a, b) => a + b.amount, 0);
-    if (sum > amount(s.bank, card) && awards.filter(a => a.amount > 0).length > 1) continue;
-    for (const { p, amount: want } of awards) { const n = Math.min(want, amount(s.bank, card)); p.hand[card] = amount(p.hand, card) + n; s.bank[card] = amount(s.bank, card) - n; }
+  const wants = new Map<CardId, Map<string, number>>();
+  const add = (card: CardId, id: string, n: number) => { const m = wants.get(card) ?? new Map<string, number>(); m.set(id, (m.get(id) ?? 0) + n); wants.set(card, m); };
+  for (const h of hexes) {
+    const card = producedCard(s, h.terrain); if (!card) continue;
+    for (const p of s.players) for (const v of h.vertices) {
+      if (p.settlements.includes(v)) add(card, p.id, 1);
+      if (p.cities.includes(v)) for (const c of hooks.cityYield(s, h.terrain) ?? [card, card]) add(c, p.id, 1);
+    }
+  }
+  for (const [card, byPlayer] of wants) {
+    const sum = [...byPlayer.values()].reduce((a, b) => a + b, 0);
+    if (sum > amount(s.bank, card) && byPlayer.size > 1) continue;
+    for (const [id, want] of byPlayer) { const p = player(s, id); const n = Math.min(want, amount(s.bank, card)); p.hand[card] = amount(p.hand, card) + n; s.bank[card] = amount(s.bank, card) - n; }
   }
 }
 /** Players who must discard after a robber roll, with the number of cards each owes. */
@@ -145,9 +152,12 @@ export const pendingDiscards = (s: GameState): Record<string, number> =>
   Object.fromEntries(s.pending.filter(d => d.kind === 'discard').map(d => [d.player, d.count ?? 0]));
 export const bankRate = (s: GameState, p: Player, give: CardId): number => {
   const ports = [...p.settlements, ...p.cities].map(v => s.board.vertices[v]?.port);
-  return ports.includes(give as never) ? GAME_RULES.resourcePortRate : ports.includes('any') ? GAME_RULES.genericPortRate : GAME_RULES.defaultTradeRate;
+  const base = ports.includes(give as never) ? GAME_RULES.resourcePortRate : ports.includes('any') ? GAME_RULES.genericPortRate : GAME_RULES.defaultTradeRate;
+  return Math.min(base, hooksFor(s).bankRate(s, p, give) ?? base);
 };
-const tradeable = (s: GameState, id: CardId) => cardTypesFor(s.expansions).some(t => t.id === id && t.kind === 'resource');
+/** Cards the bank trades: resources and commodities, never tokens. */
+export const bankCards = (s: GameState): CardId[] => cardTypesFor(s.expansions).filter(t => t.kind !== 'token').map(t => t.id);
+const tradeable = (s: GameState, id: CardId) => bankCards(s).includes(id);
 
 export function applyAction(s: GameState, actorId: string, action: Action, random?: Random): GameState {
   s = structuredClone(s);
@@ -191,16 +201,16 @@ export function applyAction(s: GameState, actorId: string, action: Action, rando
       if (random) dice = hooks.rollDice(s, random);
       else {
         dice = action.dice ?? fail('Invalid dice');
-        if (!Array.isArray(dice) || dice.length !== GAME_RULES.baseDiceCount || !dice.every(n => Number.isInteger(n) && n >= 1 && n <= GAME_RULES.diceSides)) fail('Invalid dice');
+        if (!Array.isArray(dice) || dice.length < GAME_RULES.baseDiceCount || dice.length > GAME_RULES.baseDiceCount + 1 || !dice.every(n => Number.isInteger(n) && n >= 1 && n <= GAME_RULES.diceSides)) fail('Invalid dice');
       }
       s.dice = dice; s.offers = [];
       hooks.afterRoll(s, dice, random);
       const total = hooks.rollTotal(s, dice);
       if (total === GAME_RULES.robberRoll) {
-        for (const x of s.players) if (sumHand(x.hand) > GAME_RULES.discardThreshold)
+        for (const x of s.players) if (sumHand(x.hand) > hooks.discardThreshold(s, x))
           s.pending.push({ id: s.nextPendingId++, kind: 'discard', player: x.id, count: Math.floor(sumHand(x.hand) / 2) });
         s.afterRobberPhase = 'action';
-        s.phase = s.pending.some(d => d.kind === 'discard') ? 'discard' : 'robber';
+        s.phase = s.pending.some(d => d.kind === 'discard') ? 'discard' : hooks.robberActive(s) ? 'robber' : 'action';
       } else { production(s, total); hooks.afterProduction(s, total); s.phase = 'action'; }
       log(s, `${p.name} rolled ${total}.`); break;
     }
@@ -210,7 +220,7 @@ export function applyAction(s: GameState, actorId: string, action: Action, rando
       validHand(s, action.cards);
       if (sumHand(action.cards) !== owed!.count) fail('Wrong number of cards');
       transfer(p.hand, s.bank, action.cards); s.pending = s.pending.filter(d => d !== owed && d.id !== owed!.id);
-      if (!s.pending.some(d => d.kind === 'discard')) s.phase = 'robber';
+      if (!s.pending.some(d => d.kind === 'discard')) s.phase = hooks.robberActive(s) ? 'robber' : s.afterRobberPhase;
       log(s, `${p.name} discarded cards.`); break;
     }
     case 'moveRobber': {
@@ -305,7 +315,7 @@ export function applyAction(s: GameState, actorId: string, action: Action, rando
       log(s, `${p.name} played a ${action.card} card.`); break;
     }
     case 'endTurn': {
-      if (!onTurn || s.phase !== 'action') fail('Cannot end turn');
+      if (!onTurn || s.phase !== 'action' || !hooks.canEndTurn(s)) fail('Cannot end turn');
       const next = hooks.nextTurn(s) ?? { turn: (s.turn + 1) % s.players.length, phase: 'roll' };
       s.turn = next.turn; s.phase = next.phase; s.partnerOf = next.partnerOf; s.offers = [];
       if (next.phase === 'roll') s.dice = undefined;

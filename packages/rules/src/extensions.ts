@@ -60,6 +60,16 @@ export interface RuleHooks {
   afterRoll?(state: GameState, dice: number[], random?: Random): void;
   /** Called when a Knight card is played. Return true when the module handled it, so no robber move follows. */
   onKnight?(state: GameState, playerId: string): boolean;
+  /** Cards a city collects from a producing hex of this terrain. Base: two of the hex's resource. */
+  cityYield?(state: GameState, terrain: string): string[] | undefined;
+  /** Hand size above which a player discards on a 7. Base: 7. */
+  discardThreshold?(state: GameState, player: Player): number | undefined;
+  /** Bank trade rate for giving this card; the lowest answer wins. */
+  bankRate?(state: GameState, player: Player, give: string): number | undefined;
+  /** False while the active player may not end the turn (too many progress cards). Any module may veto. */
+  canEndTurn?(state: GameState): boolean;
+  /** False while a 7 does not move the robber. Any module may veto. */
+  robberActive?(state: GameState): boolean;
   /** Replaces the default "points reach the target" win test for the player whose turn it is. */
   winCheck?(state: GameState, current: Player): boolean | undefined;
 }

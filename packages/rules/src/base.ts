@@ -43,6 +43,11 @@ export interface Hooks {
   winCheck(s: GameState, current: Player): boolean | undefined;
   afterRoll(s: GameState, dice: number[], random?: Random): void;
   onKnight(s: GameState, playerId: string): boolean;
+  cityYield(s: GameState, terrain: string): string[] | undefined;
+  discardThreshold(s: GameState, p: Player): number;
+  bankRate(s: GameState, p: Player, give: string): number | undefined;
+  robberActive(s: GameState): boolean;
+  canEndTurn(s: GameState): boolean;
 }
 
 /** Last module that answers wins, so an expansion overrides the base game. */
@@ -87,6 +92,11 @@ export function hooksFor(s: Pick<GameState, 'expansions' | 'scenarioId'>): Hooks
     robberHexAllowed: (st, hex) => modules.every(m => m.robberHexAllowed?.(st, hex) !== false),
     awards: st => modules.reduce<{ longestRoad: boolean; largestArmy: boolean }>((a, m) => { const x = m.awards?.(st); return x ? { longestRoad: a.longestRoad && x.longestRoad, largestArmy: a.largestArmy && x.largestArmy } : a; }, { longestRoad: true, largestArmy: true }),
     afterRoll: (st, dice, random) => { for (const m of modules) m.afterRoll?.(st, dice, random); },
+    cityYield: (st, terrain) => { for (const m of [...modules].reverse()) { const r = m.cityYield?.(st, terrain); if (r) return r; } return undefined; },
+    discardThreshold: (st, p) => { for (const m of [...modules].reverse()) { const r = m.discardThreshold?.(st, p); if (r !== undefined) return r; } return GAME_RULES.discardThreshold; },
+    bankRate: (st, p, give) => { const rates = modules.map(m => m.bankRate?.(st, p, give)).filter((r): r is number => r !== undefined); return rates.length ? Math.min(...rates) : undefined; },
+    canEndTurn: st => modules.every(m => m.canEndTurn?.(st) !== false),
+    robberActive: st => modules.every(m => m.robberActive?.(st) !== false),
     onKnight: (st, id) => modules.some(m => m.onKnight?.(st, id) === true),
     winCheck: (st, p) => { for (const m of [...modules].reverse()) { const r = m.winCheck?.(st, p); if (r !== undefined) return r; } return undefined; }
   };

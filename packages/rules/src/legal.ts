@@ -1,5 +1,5 @@
 import { amount, cardTypesFor, handCards, hasCards, isResource, RESOURCES, sumHand, type Hand } from './cards.js';
-import { bankRate, legalCityVertices, legalRoadEdges, legalSettlementVertices } from './engine.js';
+import { bankCards, bankRate, legalCityVertices, legalRoadEdges, legalSettlementVertices } from './engine.js';
 import { hooksFor } from './base.js';
 import type { Action, Development, GameState } from './model.js';
 import { active, isLand, player } from './util.js';
@@ -45,7 +45,7 @@ export function legalActions(s: GameState, playerId: string): Action[] {
       }
     }
     if (s.phase === 'action') {
-      const tradeCards = cardTypesFor(s.expansions).filter(t => t.kind === 'resource').map(t => t.id);
+      const tradeCards = bankCards(s);
       for (const give of tradeCards) {
         const rate = bankRate(s, p, give);
         if (amount(p.hand, give) >= rate) for (const receive of tradeCards)
@@ -65,7 +65,7 @@ export function legalActions(s: GameState, playerId: string): Action[] {
           if (hasCards(p.hand, offer.give) && sumHand(payment) > 0 && hasCards(player(s, partnerId).hand, payment)) out.push({ type: 'acceptTrade', offerId: offer.id, partnerId });
         }
       }
-      out.push({ type: 'endTurn' });
+      if (hooks.canEndTurn(s)) out.push({ type: 'endTurn' });
     }
     if (['roll', 'action'].includes(s.phase) && !s.playedDevelopmentThisTurn) {
       for (const card of PLAYABLE) {
