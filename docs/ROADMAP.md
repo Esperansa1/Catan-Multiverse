@@ -169,6 +169,7 @@ Start with a rules spec from the linked 2025 Explorers & Pirates rulebook. Regis
 - **Client:** cargo shown on ships, a load and unload interface, mission panels, and lair markers.
 - **Assets needed:** E&P ships with cargo states, crews, harbor settlements, lairs, fish and spice tokens, and mission tracks.
 - **Done when:** each scenario passes, and a browser test checks the hidden-tile view.
+- [x] **Done.** Left over: map layout, region number discs, lair numbers and the Pirate Bonus numbers are our own (the book's pictures were read for shape); the Mission Guide is not linked, so the four smaller scenarios use our targets (8, 10, 10, 10; the full game is 17); setup places a harbor settlement with a ship first and a settlement with a road second; any coastal corner can hold the first harbor settlement; phases of a turn are not enforced; swapping pieces and removing a piece to make room are not offered; gold counts toward the discard limit; the 2-player variant is not built; browser tests cover setup and the hidden-hex count, while exploring, lairs, spices, fish and the pirate are covered by rules tests and random play; art is placeholder SVG shapes (missing: ships per colour with cargo, crews, settlers, harbor settlements, lair tokens, fish hauls, spice sacks, gold coins, shoal and spice farm hexes, the Council hex, mission tracks, pirate ship). See `docs/rules/explorers-pirates.md`.
 
 ## Phase 6: 5–6 player versions (M–L)
 

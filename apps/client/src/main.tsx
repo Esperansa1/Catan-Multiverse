@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import './seafarers';
 import './ck';
 import './tb';
+import './ep';
 import { Lobby } from './Lobby';
 import { Menu, type MenuPanel } from './Menu';
 import { Table } from './Table';

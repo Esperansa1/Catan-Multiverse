@@ -38,7 +38,8 @@ function blueprint(seed: number) {
   renumber(hexes.filter(h => h.number !== null), seed ^ 0x3c1d);
   return { hexes, robberHex: undefined };
 }
+const NAMES: Record<string, string> = { landHo: 'Land Ho!', pirateLairs: 'Pirate Lairs', fishForCatan: 'Fish for Catan', spicesForCatan: 'Spices for Catan', explorersPirates: 'Explorers & Pirates' };
 for (const scenario of Object.keys(SCENARIO_FEATURES)) registerMapDefinition({
-  id: `ep-${scenario}`, name: 'Home Island', description: 'A home island, the Council hex and two unexplored regions.', kind: 'random',
+  id: `ep-${scenario}`, name: NAMES[scenario]!, description: 'A home island, the Council hex and two unexplored regions.', kind: 'random',
   supportedPlayers: [3, 4], expansions: ['explorersPirates'], scenario
 }, blueprint);
