@@ -35,6 +35,8 @@ export interface Hooks {
   canTradeWithPlayers(s: GameState): boolean;
   nextTurn(s: GameState): ReturnType<NonNullable<RuleHooks['nextTurn']>>;
   routeEdges(s: GameState, p: Player): string[];
+  roadLikeEdges(s: GameState, p: Player): string[];
+  edgeLength(s: GameState, p: Player, edge: string): number;
   edgeOccupied(s: GameState, edge: string): boolean;
   legalActions(s: GameState, id: string): Action[];
   vertexAllowed(s: GameState, vertex: string, playerId: string): boolean;
@@ -86,6 +88,8 @@ export function hooksFor(s: Pick<GameState, 'expansions' | 'scenarioId'>): Hooks
     canTradeWithPlayers: st => pairedTurns.canTradeWithPlayers!(st) && modules.every(m => m.canTradeWithPlayers?.(st) !== false),
     nextTurn: (st) => { for (const m of [...modules, { nextTurn: pairedTurns.nextTurn } as RuleHooks].reverse()) { const r = m.nextTurn?.(st); if (r) return r; } return undefined; },
     routeEdges: (st, p) => modules.flatMap(m => m.routeEdges?.(st, p) ?? []),
+    roadLikeEdges: (st, p) => modules.flatMap(m => m.roadLikeEdges?.(st, p) ?? []),
+    edgeLength: (st, p, edge) => modules.reduce((n, m) => m.edgeLength?.(st, p, edge) ?? n, 1),
     edgeOccupied: (st, edge) => modules.some(m => m.edgeOccupied?.(st, edge) === true),
     legalActions: (st, id) => modules.flatMap(m => m.legalActions?.(st, id) ?? []),
     vertexAllowed: (st, v, id) => modules.every(m => m.vertexAllowed?.(st, v, id) !== false),

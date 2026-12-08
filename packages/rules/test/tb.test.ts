@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { applyAction, createGame, legalActions, pick, playerView, seededRandom, FISH_RULES, type Action, type GameState } from '../src/index.js';
+import { applyAction, createGame, legalActions, pick, playerView, roadLength, seededRandom, FISH_RULES, RIVER_RULES, type Action, type GameState } from '../src/index.js';
 import { expectCardsConserved, expectViewsHideSecrets, people } from './helpers.js';
 
 const MAX_STEPS = 2500;
-const MAP: Record<string, string> = { fishermen: 'tb-fishermen' };
+const MAP: Record<string, string> = { fishermen: 'tb-fishermen', rivers: 'tb-rivers' };
 const game = (scenario: string, players: number, seed = 1) => createGame(people(players), MAP[scenario]!, seed, ['tradersBarbarians'], scenario, seed);
 const actors = (s: GameState) => s.players.flatMap(p => legalActions(s, p.id).map(action => ({ id: p.id, action })));
 const label = (a: Action) => a.type === 'extension' ? (a.command === 'fish' ? `fish:${(a.payload as { kind: string }).kind}` : a.command) : a.type;
@@ -36,6 +36,9 @@ describe('Traders & Barbarians random play', { timeout: 300_000 }, () => {
   for (const scenario of Object.keys(MAP)) for (const players of [3, 4]) for (const seed of [1, 2, 3]) it(`${scenario}: ${players} players, seed ${seed}`, () => {
     const end = play(scenario, players, seed * 17 + players, seen[scenario] ??= new Set());
     expectViewsHideSecrets(end);
+  });
+  it('rivers used bridges and gold', () => {
+    for (const c of ['bridge', 'buyGold', 'spendGold']) expect(seen.rivers!.has(c), c).toBe(true);
   });
   it('fishermen used fish actions', () => {
     const used = [...seen.fishermen!].filter(l => l.startsWith('fish:'));
@@ -90,5 +93,60 @@ describe('Fishing on Catan', () => {
     s.players[0]!.victoryPoints = 4; s.players[1]!.victoryPoints = 3; s.players[2]!.victoryPoints = 4;
     expect(() => applyAction(s, 'p0', ext('giveBoot', { to: 'p1' }))).toThrow();
     expect((applyAction(s, 'p0', ext('giveBoot', { to: 'p2' })).moduleState.tradersBarbarians as any).boot).toBe('p2');
+  });
+});
+
+describe('Rivers of Catan', () => {
+  const st = (s: GameState) => s.moduleState.tradersBarbarians as any;
+  it('builds the map: 7 river hexes, 2 swamps, 17 numbers with the 2 on the 12, robber on a swamp', () => {
+    const s = game('rivers', 3); const state = st(s); const hexes = Object.values(s.board.hexes);
+    expect(hexes).toHaveLength(19); expect(state.swamps).toHaveLength(2); expect(state.swamps).toContain(s.board.robber);
+    expect(hexes.filter(h => h.number !== null)).toHaveLength(17); expect(s.board.hexes[state.twoHex]!.number).toBe(12);
+    expect(state.rivers.map((r: any) => r.hexes.length)).toEqual([4, 3]); expect(state.rivers.map((r: any) => r.sites.length)).toEqual([4, 3]);
+    expect(s.targetScore).toBe(RIVER_RULES.target);
+  });
+  it('blocks roads on bridge sites and pays 1 gold for river settlements and roads', () => {
+    const s = ready('rivers', 3, 7); const state = st(s);
+    for (const p of s.players) for (const e of p.roads) expect(state.rivers.some((r: any) => r.sites.includes(e))).toBe(false);
+    const total = Object.values(state.gold).reduce((a: number, b: any) => a + b, 0) as number;
+    const touching = s.players.flatMap(p => [...p.settlements, ...p.cities]).filter(v => state.riverVertices.includes(v)).length
+      + s.players.flatMap(p => p.roads).filter(e => state.riverEdges.includes(e)).length;
+    expect(total).toBe(touching);
+  });
+  it('builds a bridge for 2 brick and 1 lumber, pays 3 gold, refuses a disconnected or filled site, and counts it for the longest route', () => {
+    const s = ready('rivers', 3, 7); s.phase = 'action'; s.turn = 0; const state = st(s); const p = s.players[0]!;
+    p.hand.brick = 4; p.hand.lumber = 4; s.bank.brick = 15; s.bank.lumber = 15;
+    const target = state.rivers[0].sites[0] as string; p.settlements.push(s.board.edges[target]!.a);
+    const after = applyAction(s, p.id, ext('bridge', { edge: target }));
+    expect(st(after).bridges[target]).toBe(p.id); expect(st(after).gold[p.id]).toBe(state.gold[p.id] + 3);
+    expect(after.players[0]!.hand.brick).toBe(2); expect(after.players[0]!.hand.lumber).toBe(3);
+    expect(() => applyAction(after, p.id, ext('bridge', { edge: target }))).toThrow();
+    expect(roadLength(after, after.players[0]!)).toBeGreaterThanOrEqual(1);
+    const e = s.board.edges[target]!; const end = s.board.vertices[e.b]!;
+    const next = legalActions({ ...after, phase: 'action', turn: 0 }, p.id).filter(a => a.type === 'placeRoad').some(a => end.edges.includes((a as { edge: string }).edge));
+    expect(next).toBe(true); // a road may continue from the bridge's far end
+    const far = state.rivers[1].sites[1]; const other = s.players[1]!; other.hand.brick = 4; other.hand.lumber = 4; s.turn = 1;
+    expect(() => applyAction(s, other.id, ext('bridge', { edge: far }))).toThrow();
+  });
+  it('trades resources for gold at the bank rate and gold for resources twice a turn', () => {
+    const s = ready('rivers', 3, 7); s.phase = 'action'; s.turn = 0; const p = s.players[0]!; p.hand.grain = 4; s.bank.grain -= 4; st(s).gold[p.id] = 5;
+    const bought = applyAction(s, p.id, ext('buyGold', { give: 'grain' })); expect(st(bought).gold[p.id]).toBe(6); expect(bought.players[0]!.hand.grain).toBe(0);
+    let t = bought; for (let i = 0; i < 2; i++) t = applyAction(t, p.id, ext('spendGold', { resource: 'ore' }));
+    expect(st(t).gold[p.id]).toBe(2); expect(() => applyAction(t, p.id, ext('spendGold', { resource: 'ore' }))).toThrow();
+    expectCardsConserved(t);
+  });
+  it('scores the wealthiest +1 (unique most gold) and the poorest -2, on top of buildings', () => {
+    const s = ready('rivers', 3, 7); const state = st(s);
+    state.gold = { p0: 5, p1: 2, p2: 0 }; const done = applyAction({ ...s, phase: 'action', turn: 0 }, 'p0', { type: 'endTurn' });
+    const base = (id: string) => { const p = done.players.find(x => x.id === id)!; return p.settlements.length + 2 * p.cities.length; };
+    expect(done.players[0]!.victoryPoints).toBe(base('p0') + 1); expect(done.players[1]!.victoryPoints).toBe(base('p1')); expect(done.players[2]!.victoryPoints).toBe(base('p2') - 2);
+    state.gold = { p0: 3, p1: 3, p2: 3 }; const tie = applyAction({ ...s, phase: 'action', turn: 0 }, 'p0', { type: 'endTurn' });
+    expect(tie.players[0]!.victoryPoints).toBe(base('p0') - 2);
+  });
+  it('pays on a 2 from the hex that carries the 12', () => {
+    const s = ready('rivers', 3, 7); const state = st(s); const hex = s.board.hexes[state.twoHex]!; const p = s.players[0]!;
+    const v = hex.vertices.find(x => !s.players.some(o => o.settlements.includes(x) || o.cities.includes(x)))!; p.settlements.push(v);
+    const before = (p.hand[hex.terrain] ?? 0); const rolled = applyAction({ ...s, phase: 'roll', turn: 0 }, p.id, { type: 'roll', dice: [1, 1] });
+    expect(rolled.players[0]!.hand[hex.terrain]).toBeGreaterThanOrEqual(before + 1);
   });
 });

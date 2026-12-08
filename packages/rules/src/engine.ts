@@ -32,7 +32,8 @@ function updateScores(s: GameState): void {
  * ship join only at one of the player's own buildings; a ship joins another ship anywhere.
  */
 export function roadLength(s: GameState, p: Player): number {
-  const roads = new Set(p.roads), routes = new Set(hooksFor(s).routeEdges(s, p));
+  const hooks = hooksFor(s);
+  const roads = new Set([...p.roads, ...hooks.roadLikeEdges(s, p)]), routes = new Set(hooks.routeEdges(s, p));
   const kindOf = (id: string) => roads.has(id) ? 'road' : routes.has(id) ? 'route' : undefined;
   const dfs = (vertexId: string, used: Set<string>, arrived: string | undefined): number => {
     if (pieceOwnerAt(s, vertexId) && !ownsPiece(p, vertexId)) return 0;
@@ -41,13 +42,13 @@ export function roadLength(s: GameState, p: Player): number {
       const kind = kindOf(edgeId);
       if (!kind || used.has(edgeId) || (arrived && kind !== arrived && !ownsPiece(p, vertexId))) continue;
       used.add(edgeId);
-      longest = Math.max(longest, 1 + dfs(neighbor(s, edgeId, vertexId), used, kind));
+      longest = Math.max(longest, hooks.edgeLength(s, p, edgeId) + dfs(neighbor(s, edgeId, vertexId), used, kind));
       used.delete(edgeId);
     }
     return longest;
   };
   return Math.max(0, ...[...roads, ...routes].flatMap(id => {
-    const e = s.board.edges[id]!; return [dfs(e.a, new Set([id]), kindOf(id)), dfs(e.b, new Set([id]), kindOf(id))].map(n => n + 1);
+    const e = s.board.edges[id]!; return [dfs(e.a, new Set([id]), kindOf(id)), dfs(e.b, new Set([id]), kindOf(id))].map(n => n + hooks.edgeLength(s, p, id));
   }));
 }
 function updateAwards(s: GameState): void {
@@ -114,9 +115,10 @@ export function legalRoadEdges(s: GameState, playerId: string): string[] {
   const setup = s.phase === 'setupRoad';
   if (!setup && ((s.phase !== 'action' && !(s.phase === 'roll' && s.freeRoads > 0)) || active(s).id !== p.id || p.roads.length >= GAME_RULES.maxRoads || (s.freeRoads === 0 && !hasCards(p.hand, hooksFor(s).cost(s, p, 'road'))))) return [];
   if (setup && active(s).id !== p.id) return [];
+  const like = hooksFor(s).roadLikeEdges(s, p);
   return Object.values(s.board.edges).filter(e => e.hexes.some(id => isLand(s.board.hexes[id]!.terrain)) && !edgeTaken(s, e.id) && (setup
     ? e.a === s.setupVertex || e.b === s.setupVertex
-    : [e.a, e.b].some(v => ownsPiece(p, v) || (!pieceOwnerAt(s, v) && s.board.vertices[v]!.edges.some(id => p.roads.includes(id)))))).map(e => e.id);
+    : [e.a, e.b].some(v => ownsPiece(p, v) || (!pieceOwnerAt(s, v) && s.board.vertices[v]!.edges.some(id => p.roads.includes(id) || like.includes(id)))))).map(e => e.id);
 }
 export function legalCityVertices(s: GameState, playerId: string): string[] {
   const p = player(s, playerId);

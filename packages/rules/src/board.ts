@@ -21,7 +21,7 @@ export const MAPS: MapDefinition[] = [
 const mapBuilders = new Map<string, MapBuilder>();
 const adjacent = (a: [number, number], b: [number, number]) => Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1]), Math.abs((a[0] + a[1]) - (b[0] + b[1]))) === 1;
 /** Shuffle number tokens so no two red numbers (6 or 8) touch. */
-function placeTokens(land: [number, number][], numbers: readonly number[], random: () => number): number[] {
+export function placeTokens(land: [number, number][], numbers: readonly number[], random: () => number): number[] {
   let tokens: number[];
   do { tokens = shuffle([...numbers], random); }
   while (land.some((a, i) => [6, 8].includes(tokens[i]!) && land.some((b, j) => j > i && [6, 8].includes(tokens[j]!) && adjacent(a, b))));

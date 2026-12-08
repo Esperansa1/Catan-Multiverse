@@ -47,6 +47,10 @@ export interface RuleHooks {
   canTradeWithPlayers?(state: GameState): boolean;
   /** Edges a player owns beyond roads (ships); they count toward the longest route. */
   routeEdges?(state: GameState, player: Player): string[];
+  /** Edges that act exactly like the player's roads: they join roads and count for the longest route (bridges). */
+  roadLikeEdges?(state: GameState, player: Player): string[];
+  /** Length an edge adds to the longest route (default 1; a road with a wagon counts 2). */
+  edgeLength?(state: GameState, player: Player, edge: string): number | undefined;
   /** True when an edge holds a piece that blocks a road. */
   edgeOccupied?(state: GameState, edge: string): boolean;
   /** Extra legal actions for a player. */

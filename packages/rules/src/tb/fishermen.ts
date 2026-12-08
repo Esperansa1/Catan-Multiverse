@@ -1,6 +1,6 @@
 import { amount, handCards, sumHand } from '../cards.js';
 import { registerMapDefinition } from '../board.js';
-import { baseBlueprint } from '../board.js';
+import { baseBlueprint, rng, shuffle } from '../board.js';
 import { BaseRuleModule } from '../extensions.js';
 import type { Action, GameState, Player } from '../model.js';
 import type { Random } from '../random.js';
@@ -8,11 +8,11 @@ import { active, fail, log, player } from '../util.js';
 import { legalRoadEdges } from '../engine.js';
 import { TB, act, cornersOf, fromActive, int, payments, sameList, shuffled, str, takeTokens, tbState, visiblePoints, type Payload } from './common.js';
 
-/** Fishing on Catan. Lake and ground numbers are our own choice (the printed tiles were not checked). */
+/** Fishing on Catan. Lake and ground numbers are read from the book's component pictures. */
 export const FISH_RULES = {
   target: 10, bootExtra: 1, maxTokens: 7, grounds: 6,
   tokens: { 1: 11, 2: 10, 3: 8 } as Record<number, number>, boot: 0,
-  lakeNumbers: [3, 5, 9, 11] as readonly number[], groundNumbers: [2, 4, 6, 8, 10, 12] as readonly number[],
+  lakeNumbers: [2, 3, 11, 12] as readonly number[], groundNumbers: [4, 5, 6, 8, 9, 10] as readonly number[],
   costs: { removeRobber: 2, steal: 3, resource: 4, road: 5, development: 7 } as Record<string, number>
 } as const;
 export const FISH_SCENARIO = 'fishermen';
@@ -144,5 +144,16 @@ export class FishermenModule extends BaseRuleModule {
   }
 }
 export const fishermenModule = new FishermenModule();
+/** The lake replaces the desert, which the setup places in the inner seven hexes. */
+function fishermenBlueprint(seed: number, players: number) {
+  const bp = baseBlueprint(seed, players); const random = rng(seed ^ 0x1a4e);
+  const inner = (h: { q: number; r: number }) => Math.max(Math.abs(h.q), Math.abs(h.r), Math.abs(h.q + h.r)) <= 1;
+  const desert = bp.hexes.find(h => h.terrain === 'desert')!;
+  if (!inner(desert)) {
+    const target = shuffle(bp.hexes.filter(inner), random)[0]!;
+    [desert.terrain, target.terrain] = [target.terrain, desert.terrain]; [desert.number, target.number] = [target.number, null];
+  }
+  return bp;
+}
 registerMapDefinition({ id: 'tb-fishermen', name: 'Fishermen of Catan', description: 'A lake in the middle and six fishing grounds along the coast.', kind: 'random',
-  supportedPlayers: [3, 4], expansions: ['tradersBarbarians'], scenario: FISH_SCENARIO }, baseBlueprint);
+  supportedPlayers: [3, 4], expansions: ['tradersBarbarians'], scenario: FISH_SCENARIO }, fishermenBlueprint);
