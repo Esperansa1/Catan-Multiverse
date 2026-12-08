@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { applyAction, createGame, legalActions, pick, playerView, roadLength, seededRandom, FISH_RULES, RIVER_RULES, CARAVAN_RULES, BARB_RULES, type Action, type GameState } from '../src/index.js';
+import { applyAction, createGame, legalActions, pick, playerView, roadLength, seededRandom, FISH_RULES, RIVER_RULES, CARAVAN_RULES, BARB_RULES, TRADERS_RULES, type Action, type GameState } from '../src/index.js';
 import { expectCardsConserved, expectViewsHideSecrets, people } from './helpers.js';
 
 const MAX_STEPS = 2500;
-const MAP: Record<string, string> = { fishermen: 'tb-fishermen', rivers: 'tb-rivers', caravans: 'tb-caravans', barbarianAttack: 'tb-barbarians' };
+const MAP: Record<string, string> = { fishermen: 'tb-fishermen', rivers: 'tb-rivers', caravans: 'tb-caravans', barbarianAttack: 'tb-barbarians', tradersBarbarians: 'tb-traders' };
 const game = (scenario: string, players: number, seed = 1) => createGame(people(players), MAP[scenario]!, seed, ['tradersBarbarians'], scenario, seed);
 const actors = (s: GameState) => s.players.flatMap(p => legalActions(s, p.id).map(action => ({ id: p.id, action })));
 const label = (a: Action) => a.type === 'extension' ? (a.command === 'fish' ? `fish:${(a.payload as { kind: string }).kind}` : a.command) : a.type;
@@ -46,6 +46,10 @@ describe('Traders & Barbarians random play', { timeout: 300_000 }, () => {
   it('barbarian attack used cards, knights and gold', () => {
     for (const c of ['buyCard', 'placeKnight']) expect(seen.barbarianAttack!.has(c), c).toBe(true);
     console.log([...seen.barbarianAttack!].sort().join(' '));
+  });
+  it('traders used wagons and cards', () => {
+    for (const c of ['moveWagon', 'buyCard']) expect(seen.tradersBarbarians!.has(c), c).toBe(true);
+    console.log([...seen.tradersBarbarians!].sort().join(' '));
   });
   it('fishermen used fish actions', () => {
     const used = [...seen.fishermen!].filter(l => l.startsWith('fish:'));
@@ -301,3 +305,70 @@ describe('Barbarian Attack', () => {
   });
 });
 import { legalSettlementVertices as legalSettlementVerticesOf } from '../src/index.js';
+
+describe('Traders & Barbarians (combined)', () => {
+  const st = (s: GameState) => s.moduleState.tradersBarbarians as any;
+  const turn = (s: GameState) => { const c = structuredClone(s); c.phase = 'action'; c.turn = 0; return c; };
+  it('sets up 3 commodity hexes, 3 barbarians, 5 gold each, wagons on the starting cities and a 13 point goal', () => {
+    const s = game('tradersBarbarians', 3); const state = st(s);
+    expect(state.commodityHexes).toHaveLength(3); expect(state.barbarians).toHaveLength(3); expect(s.targetScore).toBe(13);
+    expect(Object.values(s.board.hexes).filter(h => h.terrain !== 'desert' && h.number !== null)).toHaveLength(16);
+    expect(Object.values(s.board.hexes).some(h => h.number === 2 || h.number === 12)).toBe(false);
+    for (const p of s.players) expect(state.gold[p.id]).toBe(TRADERS_RULES.startGold);
+    const r = ready('tradersBarbarians', 3, 4); for (const p of r.players) expect(st(r).wagons[p.id].at).toBe(p.cities[0]);
+    expect(playerView(s, 'p1').moduleState.tradersBarbarians).not.toHaveProperty('stacks');
+  });
+  it('rolls again on a 2 or 12', () => {
+    const s = ready('tradersBarbarians', 3, 4); s.phase = 'roll'; s.turn = 0;
+    for (let seed = 0; seed < 200; seed++) { const t = applyAction(structuredClone(s), 'p0', { type: 'roll' }, seededRandom(seed)); const n = t.dice!.reduce((a, b) => a + b, 0); expect([2, 12]).not.toContain(n); }
+  });
+  it('lets a 7 discard, then move a barbarian, stealing from the owner of a road it lands on', () => {
+    const s = ready('tradersBarbarians', 3, 4); s.phase = 'roll'; s.turn = 0; const state = st(s);
+    for (const p of s.players) { p.hand = Object.fromEntries(Object.keys(p.hand).map(k => [k, 0])); p.hand.wool = 1; }
+    const road = s.players[1]!.roads[0]!; const t = applyAction(s, 'p0', { type: 'roll', dice: [3, 4] });
+    expect(t.pending.map(d => d.kind)).toEqual(['tbMoveBarb']);
+    const done = applyAction(t, 'p0', ext('moveBarbarian', { from: state.barbarians[0], to: road }));
+    expect(st(done).barbarians).toContain(road); expect(done.players[0]!.hand.wool).toBe(2); expect(done.players[1]!.hand.wool).toBe(0); expect(done.pending).toHaveLength(0);
+  });
+  it('moves a wagon for 1 MP on own roads, 2 off roads, +2 over a barbarian, and pays 1 gold on a rival road', () => {
+    const s = turn(ready('tradersBarbarians', 3, 4)); const state = st(s); const p = s.players[0]!; state.barbarians = [];
+    const own = p.roads[0]!; const e = s.board.edges[own]!; const at = state.wagons.p0.at;
+    state.wagons.p0.at = e.a; const mine = legalActions(s, 'p0').filter(a => a.type === 'extension' && a.command === 'moveWagon').map(a => (a.payload as any).to);
+    expect(mine).toContain(e.b);
+    const a1 = applyAction(s, 'p0', ext('moveWagon', { to: e.b })); expect(st(a1).turn.mp).toBe(3);
+    const bare = Object.values(s.board.vertices[e.a]!.edges).map(id => s.board.edges[id]!).find(x => !s.players.some(o => o.roads.includes(x.id)) && isLandEdge(s, x.id))!;
+    const a2 = applyAction(s, 'p0', ext('moveWagon', { to: bare.a === e.a ? bare.b : bare.a })); expect(st(a2).turn.mp).toBe(2);
+    state.barbarians = [bare.id]; const a3 = applyAction(s, 'p0', ext('moveWagon', { to: bare.a === e.a ? bare.b : bare.a })); expect(st(a3).turn.mp).toBe(0);
+    state.barbarians = []; const rival = s.players[1]!.roads[0]!; const re = s.board.edges[rival]!; state.wagons.p0.at = re.a; state.gold.p0 = 1; state.gold.p1 = 0;
+    const a4 = applyAction(s, 'p0', ext('moveWagon', { to: re.b })); expect(st(a4).turn.mp).toBe(3); expect(st(a4).gold.p0).toBe(0); expect(st(a4).gold.p1).toBe(1);
+    state.gold.p0 = 0; expect(() => applyAction(s, 'p0', ext('moveWagon', { to: re.b }))).toThrow(); void at;
+  });
+  it('delivers a wanted commodity at a plaza for VP and gold, then draws a new one, and ends the move', () => {
+    const s = turn(ready('tradersBarbarians', 3, 4)); const state = st(s); const c = state.commodityHexes[0]; const hex = s.board.hexes[c.id]!;
+    state.wagons.p0.at = hex.vertices[0]; state.wagons.p0.load = c.wants[0]; state.wagons.p0.level = 2;
+    const t = applyAction(s, 'p0', ext('enterPlaza', { hex: c.id })); const w = st(t).wagons.p0;
+    expect(w.delivered).toBe(1); expect(st(t).gold.p0).toBe(state.gold.p0 + 3); expect(c.gives).toContain(w.load); expect(t.players[0]!.victoryPoints).toBe(s.players[0]!.victoryPoints + 1);
+    expect(legalActions(t, 'p0').some(a => a.type === 'extension' && ['moveWagon', 'enterPlaza'].includes((a as any).command))).toBe(false);
+  });
+  it('upgrades a wagon for 1 lumber, 1 wool and 1 ore, scores the full-upgrade point, and drives a barbarian off on a good die', () => {
+    const s = turn(ready('tradersBarbarians', 3, 4)); const state = st(s); const p = s.players[0]!;
+    for (const r of ['lumber', 'wool', 'ore']) { p.hand[r] = (p.hand[r] ?? 0) + 4; s.bank[r] -= 4; }
+    let t = s; for (let i = 0; i < 4; i++) t = applyAction(t, 'p0', ext('upgradeWagon', {}));
+    expect(st(t).wagons.p0.level).toBe(4); expect(t.players[0]!.victoryPoints).toBe(s.players[0]!.victoryPoints + 1); expect(() => applyAction(t, 'p0', ext('upgradeWagon', {}))).toThrow();
+    const at = state.wagons.p0.at; const edge = s.board.vertices[at]!.edges[0]!; state.barbarians = [edge]; state.wagons.p0.level = 4;
+    const target = Object.keys(s.board.edges).find(e => e !== edge && isLandEdge(s, e))!;
+    const driven = [0, 1, 2, 3, 4, 5].map(seed => applyAction(structuredClone(s), 'p0', ext('driveOff', { from: edge, to: target }), seededRandom(seed)));
+    expect(driven.some(x => st(x).barbarians[0] === target)).toBe(true); expect(driven.every(x => st(x).turn.tried.includes(edge))).toBe(true);
+    expect(() => applyAction(driven[0]!, 'p0', ext('driveOff', { from: edge, to: target }))).toThrow();
+  });
+  it('keeps development cards hidden and counts hidden victory point cards toward the win', () => {
+    const s = turn(ready('tradersBarbarians', 3, 4)); const state = st(s); state.cards.p0 = ['victoryPoint', 'victoryPoint', 'knight'];
+    expect(playerView(s, 'p0').moduleState.tradersBarbarians.cards).toHaveLength(3); expect(playerView(s, 'p1').moduleState.tradersBarbarians.cards).toEqual([]);
+    expect(playerView(s, 'p1').moduleState.tradersBarbarians.cardCounts.p0).toBe(3); expectViewsHideSecrets(s);
+    const w = turn(s); st(w).wagons.p0.delivered = 11 - w.players[0]!.settlements.length - 2 * w.players[0]!.cities.length;
+    st(w).cards.p0 = ['victoryPoint', 'knight']; w.players[0]!.hand.wool = 0; expect(applyAction(w, 'p0', ext('playCard', { card: 'knight' })).winner).toBeUndefined();
+    st(w).cards.p0 = ['victoryPoint', 'victoryPoint', 'knight'];
+    const end = applyAction(w, 'p0', ext('playCard', { card: 'knight' })); expect(end.winner).toBe('p0');
+  });
+});
+const isLandEdge = (s: GameState, id: string) => s.board.edges[id]!.hexes.some(h => s.board.hexes[h]!.terrain !== 'sea');
