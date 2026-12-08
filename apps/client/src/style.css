@@ -329,7 +329,7 @@ svg.lucide { flex: none; width: 16px; height: 16px; stroke-width: 1.5; }
   min-height: 0; overflow: hidden; border-top: 1px solid var(--line); background: var(--bg);
 }
 .hand-panel {
-  order: 0; flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px;
+  order: 0; flex: 1 0 300px; min-width: 0; display: flex; align-items: center; gap: 12px;
   padding: 8px 12px; overflow-x: auto; overflow-y: hidden;
 }
 .resource-grid, .development-cards { flex: none; display: flex; align-items: center; gap: 4px; }
@@ -342,7 +342,7 @@ svg.lucide { flex: none; width: 16px; height: 16px; stroke-width: 1.5; }
 .resource strong { top: 0; right: -2px; }
 .resource:hover:not(:disabled), .development-cards button:hover:not(:disabled) { transform: translateY(-4px); }
 .resource:disabled, .development-cards button:disabled { filter: grayscale(1); opacity: .48; }
-.dock-actions { order: 1; flex: 0 0 auto; display: flex; align-items: center; gap: 4px; padding: 8px 12px 8px 0; overflow-x: auto; }
+.dock-actions { order: 1; flex: 0 1 auto; max-width: 62%; display: flex; align-items: center; gap: 4px; padding: 8px 12px 8px 0; overflow-x: auto; }
 .command-button {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
   width: 64px; height: 72px; padding: 4px; border: 0; border-radius: 10px;
@@ -539,3 +539,12 @@ svg.lucide { flex: none; width: 16px; height: 16px; stroke-width: 1.5; }
 .log-entries { max-height: 5.5rem; }
 .event-scroll { min-height: 0; }
 .partner-prompt { max-width: 22rem; }
+
+.ck-panel, .sea-panel { padding: 0 16px 12px; display: grid; gap: 6px; }
+.ck-track { display: flex; gap: 6px; font-size: 16px; color: var(--text-2); }
+.ck-small { margin: 0; color: var(--text-3); font-size: 12px; }
+.ck-improve { display: grid; grid-template-columns: 72px 1fr auto; align-items: center; gap: 8px; font-size: 13px; }
+.ck-level { letter-spacing: 2px; color: var(--text-2); }
+.ck-hand, .ck-options, .gold-choices { display: flex; flex-wrap: wrap; gap: 6px; }
+.ck-prompt { display: grid; gap: 8px; max-width: 360px; }
+.event-die { filter: hue-rotate(200deg) saturate(1.4); }

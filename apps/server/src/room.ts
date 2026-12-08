@@ -254,7 +254,11 @@ export class GameRoom extends Room {
     if (!entry || !isPlayableExpansion(entry.id)) throw new Error('Expansion unavailable');
     if (typeof scenario !== 'string' || !entry.scenarios.includes(scenario)) throw new Error('Scenario unavailable');
     // An expansion scenario plays on its own map.
+    if (this.seats.length > (entry.maxPlayers ?? SERVER.maxPlayers)) throw new Error('Too many players for this expansion');
     const map = MAPS.find(m => m.expansions.includes(entry.id) && m.scenario === scenario);
+    const current = MAPS.find(m => m.id === this.mapId)!;
+    if (!map && (current.expansions.length || Math.max(...current.supportedPlayers) > (entry.maxPlayers ?? SERVER.maxPlayers)))
+      this.mapId = MAPS.find(m => !m.expansions.length && Math.max(...m.supportedPlayers) <= (entry.maxPlayers ?? SERVER.maxPlayers))!.id;
     if (map) {
       if (this.seats.length > Math.max(...map.supportedPlayers)) throw new Error('Too many players for this scenario');
       this.mapId = map.id;

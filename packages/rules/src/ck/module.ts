@@ -76,6 +76,7 @@ export class CitiesKnightsModule extends BaseRuleModule {
   readonly scenarios = ['citiesKnights'];
 
   initialize(s: GameState, random: Random): void {
+    if (s.players.length > 4) fail('Cities & Knights supports 3–4 players');
     const decks = Object.fromEntries(TRACKS.map(t => [t, shuffled(PROGRESS[t].flatMap(c => Array<string>(c.copies).fill(c.id)), random)])) as Record<Track, string[]>;
     const state: CkState = {
       ship: 0, attacked: false, desert: s.board.robber, tracks: {}, knights: {}, walls: [], metro: {}, defender: {}, vp: {}, decks, progress: {},
@@ -361,13 +362,16 @@ export class CitiesKnightsModule extends BaseRuleModule {
   }
 }
 const MAX_CARD_CHOICES = 8;
-/** A few ways to pick `count` cards from a hand (the full set can be huge). */
+/** Every way to pick one or two cards, or a few samples for larger counts (the full set can be huge). */
 function cardChoices(from: Hand, count: number): Hand[] {
-  const cards = handCards(from); const seen = new Map<string, Hand>();
+  const ids = Object.keys(from).filter(id => amount(from, id) > 0); const seen = new Map<string, Hand>();
+  const add = (chosen: Hand) => { if (sumHand(chosen) === count && Object.entries(chosen).every(([id, n]) => amount(from, id) >= n)) seen.set(JSON.stringify(Object.entries(chosen).sort()), chosen); };
+  if (count <= 2) { for (const a of ids) for (const b of count === 1 ? [''] : ids) add(count === 1 ? { [a]: 1 } : a === b ? { [a]: 2 } : { [a]: 1, [b]: 1 }); return [...seen.values()]; }
+  const cards = handCards(from);
   for (let start = 0; start < Math.min(cards.length, MAX_CARD_CHOICES); start++) {
     const chosen: Hand = {};
     for (let i = 0; i < count; i++) { const id = cards[(start * 3 + i) % cards.length]!; chosen[id] = amount(chosen, id) + 1; }
-    if (sumHand(chosen) === count && Object.entries(chosen).every(([id, n]) => amount(from, id) >= n)) seen.set(JSON.stringify(Object.entries(chosen).sort()), chosen);
+    add(chosen);
   }
   return [...seen.values()];
 }

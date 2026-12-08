@@ -119,6 +119,8 @@ The first step is a rules spec written in our own words from the linked 2025 Sea
 
 ## Phase 3: Cities & Knights (XL+, the largest)
 
+- [x] **Done.** Left over: the barbarian track has 7 steps (the book's picture was not checked); the server picks which city is pillaged; Commercial Harbor is played in one go, and Guild Dues and Espionage show cards through a prompt rather than a table view; 3–4 players on the base maps only (not combined with Seafarers, which the one-expansion rule excludes); art is placeholder: commodity cards are generated faces, knights, walls, metropolises and the barbarian ship are SVG shapes, and progress cards are text buttons (missing: knight pieces at three levels in two states, walls, metropolis pieces, barbarian ship and track, around 50 progress faces, improvement icons); the browser test plays set-up and four rolled turns, while knight actions and progress cards are covered by rules tests and random play.
+
 Start with a rules spec from the linked 2025 Cities & Knights rulebook.
 
 - **Rules:**

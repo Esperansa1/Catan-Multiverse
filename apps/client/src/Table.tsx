@@ -266,6 +266,7 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
         onClick={() => act({ type: 'roll' })}>
         <img src={DICE_ASSETS[dice[0]!]} alt=""/>
         <img src={DICE_ASSETS[dice[1]!]} alt=""/>
+        {dice[2] !== undefined && <img className="event-die" src={DICE_ASSETS[dice[2]]} alt="Event die"/>}
       </button>
       <div className="board-footer"><span>{game.lastEvent}</span><span>{snapshot.sandbox ? 'Sandbox, resets when you leave' : `First to ${game.targetScore} points`}</span></div>
     </section>

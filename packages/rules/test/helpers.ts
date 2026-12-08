@@ -3,7 +3,7 @@ import { GameState, PUBLIC_STATE_FIELDS, amount, cardIdsFor, playerView, startin
 
 export const people = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `p${i}`, name: `Player ${i}`, color: `#00${i}` }));
 
-const VIEW_KEYS = new Set<string>([...PUBLIC_STATE_FIELDS, 'cardTypes', 'developmentRemaining', 'roadLengths', 'moduleState', 'log', 'players', 'offers', 'legal']);
+const VIEW_KEYS = new Set<string>([...PUBLIC_STATE_FIELDS, 'cardTypes', 'developmentRemaining', 'bankRates', 'roadLengths', 'moduleState', 'log', 'players', 'offers', 'legal']);
 const HIDDEN_PLAYER_KEYS = ['hand', 'development', 'newDevelopment'] as const;
 
 /** Build every player's view and check that nothing hidden from them is in it. */

@@ -15,11 +15,8 @@ interface PanelProps {
 export function TradePanel({ game, self, isTurn, draft, setDraft, close, act }: PanelProps) {
   const { give, receive, receiveAny } = draft;
   const cards = game.cardTypes.map(card => card.id);
-  const tradable = game.cardTypes.filter(card => card.kind === 'resource').map(card => card.id);
-  const ports = self ? [...self.settlements, ...self.cities].map(vertex => game.board.vertices[vertex]?.port) : [];
-  const bankRates = Object.fromEntries(tradable.map(card => [card,
-    ports.includes(card as never) ? GAME_RULES.resourcePortRate
-      : ports.includes('any') ? GAME_RULES.genericPortRate : GAME_RULES.defaultTradeRate]));
+  const tradable = game.cardTypes.filter(card => card.kind !== 'token').map(card => card.id);
+  const bankRates = game.bankRates;
   const bankTrade = (() => {
     if (!self || receiveAny) return null;
     const offered = cards.filter(card => amount(give, card));

@@ -1,6 +1,6 @@
 import type { GameState } from './model.js';
 import { cardTypesFor, sumHand } from './cards.js';
-import { roadLength } from './engine.js';
+import { bankCards, bankRate, roadLength } from './engine.js';
 import { legalActions } from './legal.js';
 import { hooksFor } from './base.js';
 
@@ -21,6 +21,8 @@ export function playerView(s: GameState, viewerId: string) {
     ...structuredClone(shared),
     cardTypes: cardTypesFor(s.expansions).map(({ id, kind }) => ({ id, kind })),
     developmentRemaining: s.deck.length,
+    /** What the viewer pays the bank for one card of each type. */
+    bankRates: Object.fromEntries(bankCards(s).map(id => [id, bankRate(s, s.players.find(p => p.id === viewerId) ?? s.players[0]!, id)])) as Record<string, number>,
     roadLengths: Object.fromEntries(s.players.map(p => [p.id, roadLength(s, p)])),
     moduleState: Object.fromEntries(hooks.modules.map(module => [module.id, module.projectState(s, viewerId)])),
     log: s.log.filter(entry => !entry.to || entry.to.includes(viewerId)),

@@ -17,6 +17,8 @@ export function Lobby({ snapshot, isHost, error, send }: Props) {
   const currentSeat = snapshot.seats.find(seat => seat.id === snapshot.viewerId);
   const everyoneReady = snapshot.seats.every(seat => seat.ready);
   const map = snapshot.maps.find(candidate => candidate.id === snapshot.mapId);
+  const expansion = snapshot.expansions.find(entry => entry.id === snapshot.expansion);
+  const scenarioMap = snapshot.maps.some(candidate => candidate.scenario === snapshot.scenario && snapshot.expansion && candidate.expansions.includes(snapshot.expansion));
   const seatLimit = Math.min(GAME_RULES.maxPlayers, Math.max(...(map?.supportedPlayers ?? [GAME_RULES.maxPlayers])));
   const playersNeeded = Math.max(0, Math.min(...(map?.supportedPlayers ?? [GAME_RULES.minPlayers])) - snapshot.seats.length);
   const canStart = isHost && playersNeeded === 0 && everyoneReady;
@@ -41,7 +43,8 @@ export function Lobby({ snapshot, isHost, error, send }: Props) {
           <div className="seat empty-seat" key={index}><span className="empty-avatar"><Plus/></span><span className="seat-name">Open seat<small>Waiting for a player</small></span></div>)}</div>
         <button className="btn-secondary invite-button" onClick={() => navigator.clipboard.writeText(inviteUrl(snapshot.roomId))}>Copy invite link<Copy/></button>
         <div className="lobby-heading map-heading"><h2>Map</h2></div>
-        <div className="map-picker">{snapshot.maps.filter(candidate => snapshot.expansion ? candidate.scenario === snapshot.scenario : !candidate.expansions.length).map(candidate => <button key={candidate.id} disabled={!isHost}
+        <div className="map-picker">{snapshot.maps.filter(candidate => !snapshot.expansion ? !candidate.expansions.length
+          : scenarioMap ? candidate.scenario === snapshot.scenario : !candidate.expansions.length && Math.max(...candidate.supportedPlayers) <= (expansion?.maxPlayers ?? GAME_RULES.maxPlayers)).map(candidate => <button key={candidate.id} disabled={!isHost}
           className={snapshot.mapId === candidate.id ? 'active' : ''}
           onClick={() => send({ type: 'configure', mapId: candidate.id, seed: snapshot.seed })}>
           <span className="map-medallion"><Hexagon/></span><span className="map-text"><strong>{candidate.name}</strong><small>{candidate.description}</small></span>
@@ -57,7 +60,7 @@ export function Lobby({ snapshot, isHost, error, send }: Props) {
           }}>
           <option value="">Base game</option>
           {snapshot.expansions.flatMap(entry => entry.scenarios.map(scenario =>
-            <option key={`${entry.id}:${scenario}`} value={`${entry.id}:${scenario}`}>{entry.name}: {snapshot.maps.find(m => m.expansions.includes(entry.id) && m.scenario === scenario)?.name ?? scenario}</option>))}
+            <option key={`${entry.id}:${scenario}`} value={`${entry.id}:${scenario}`}>{snapshot.maps.find(m => m.expansions.includes(entry.id) && m.scenario === scenario)?.name ? `${entry.name}: ${snapshot.maps.find(m => m.expansions.includes(entry.id) && m.scenario === scenario)!.name}` : entry.name}</option>))}
         </select></label>}
         <label className="seed-label">Turn timer<select disabled={!isHost} value={timerPreset(snapshot)}
           onChange={event => send({ type: 'configure', mapId: snapshot.mapId, seed: snapshot.seed,
