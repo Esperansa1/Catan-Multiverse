@@ -41,6 +41,7 @@ export interface Hooks {
   legalActions(s: GameState, id: string): Action[];
   vertexAllowed(s: GameState, vertex: string, playerId: string): boolean;
   robberHexAllowed(s: GameState, hex: string): boolean;
+  roadAllowed(s: GameState, edge: string, playerId: string): boolean;
   hexProduces(s: GameState, hex: string): boolean;
   portActive(s: GameState, vertex: string): boolean;
   awards(s: GameState): { longestRoad: boolean; largestArmy: boolean };
@@ -95,6 +96,7 @@ export function hooksFor(s: Pick<GameState, 'expansions' | 'scenarioId'>): Hooks
     edgeOccupied: (st, edge) => modules.some(m => m.edgeOccupied?.(st, edge) === true),
     legalActions: (st, id) => modules.flatMap(m => m.legalActions?.(st, id) ?? []),
     vertexAllowed: (st, v, id) => modules.every(m => m.vertexAllowed?.(st, v, id) !== false),
+    roadAllowed: (st, edge, id) => modules.every(m => m.roadAllowed?.(st, edge, id) !== false),
     hexProduces: (st, hex) => modules.every(m => m.hexProduces?.(st, hex) !== false),
     portActive: (st, v) => modules.every(m => m.portActive?.(st, v) !== false),
     robberHexAllowed: (st, hex) => modules.every(m => m.robberHexAllowed?.(st, hex) !== false),

@@ -115,8 +115,8 @@ export function legalRoadEdges(s: GameState, playerId: string): string[] {
   const setup = s.phase === 'setupRoad';
   if (!setup && ((s.phase !== 'action' && !(s.phase === 'roll' && s.freeRoads > 0)) || active(s).id !== p.id || p.roads.length >= GAME_RULES.maxRoads || (s.freeRoads === 0 && !hasCards(p.hand, hooksFor(s).cost(s, p, 'road'))))) return [];
   if (setup && active(s).id !== p.id) return [];
-  const like = hooksFor(s).roadLikeEdges(s, p);
-  return Object.values(s.board.edges).filter(e => e.hexes.some(id => isLand(s.board.hexes[id]!.terrain)) && !edgeTaken(s, e.id) && (setup
+  const hooks = hooksFor(s); const like = hooks.roadLikeEdges(s, p);
+  return Object.values(s.board.edges).filter(e => e.hexes.some(id => isLand(s.board.hexes[id]!.terrain)) && !edgeTaken(s, e.id) && hooks.roadAllowed(s, e.id, playerId) && (setup
     ? e.a === s.setupVertex || e.b === s.setupVertex
     : [e.a, e.b].some(v => ownsPiece(p, v) || (!pieceOwnerAt(s, v) && s.board.vertices[v]!.edges.some(id => p.roads.includes(id) || like.includes(id)))))).map(e => e.id);
 }

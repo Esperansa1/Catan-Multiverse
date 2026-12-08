@@ -69,8 +69,10 @@ export function resolveExpiry(state: GameState, now: number, random: Random): Ga
     let action: Action;
     if (s.phase === 'roll') action = { type: 'roll' };
     else if (s.phase === 'robber' || s.phase === 'setupSettlement' || s.phase === 'setupRoad') {
-      const options = legalActions(s, actor).filter(a => a.type === (s.phase === 'robber' ? 'moveRobber' : s.phase === 'setupRoad' ? 'placeRoad' : 'placeSettlement'));
-      action = pick(options, random);
+      const all = legalActions(s, actor);
+      const wanted = all.filter(a => a.type === (s.phase === 'robber' ? 'moveRobber' : s.phase === 'setupRoad' ? 'placeRoad' : 'placeSettlement'));
+      // A module may replace the robber (pirate ship) or a setup road (starting ship) with its own command.
+      action = pick(wanted.length ? wanted : all.filter(a => a.type === 'extension'), random);
     } else if (s.offers.some(o => o.from === actor)) action = { type: 'cancelTrade', offerId: s.offers.find(o => o.from === actor)!.id };
     else action = { type: 'endTurn' };
     s = applyAction(s, actor, action, random);

@@ -16,7 +16,7 @@ export const EXPANSIONS: readonly ExpansionDescription[] = [
   { id: 'seafarers', name: 'Seafarers', scenarios: ['headingForNewShores','fourIslands','fogIslands','throughTheDesert','forgottenTribe','clothForCatan','pirateIslands','wondersOfCatan','newWorld'], playable: true },
   { id: 'citiesKnights', name: 'Cities & Knights', scenarios: ['citiesKnights'], playable: true, maxPlayers: 4 },
   { id: 'tradersBarbarians', name: 'Traders & Barbarians', scenarios: ['fishermen','rivers','caravans','barbarianAttack','tradersBarbarians'], playable: true, maxPlayers: 4 },
-  { id: 'explorersPirates', name: 'Explorers & Pirates', scenarios: ['landHo','pirateLairs','fishForCatan','spicesForCatan','explorersPirates'], playable: false }
+  { id: 'explorersPirates', name: 'Explorers & Pirates', scenarios: ['landHo','pirateLairs','fishForCatan','spicesForCatan','explorersPirates'], playable: true, maxPlayers: 4 }
 ];
 
 export type BuildKind = 'road' | 'settlement' | 'city' | 'development';
@@ -59,6 +59,8 @@ export interface RuleHooks {
   validateCommand?(command: string, payload: unknown): unknown;
   /** False when a settlement may not stand on this corner (restricted islands, markers). Any module may veto. */
   vertexAllowed?(state: GameState, vertex: string, playerId: string): boolean;
+  /** False when a road may not be built on this edge (unexplored or guarded hexes, setup ships). Any module may veto. */
+  roadAllowed?(state: GameState, edge: string, playerId: string): boolean;
   /** False when a hex pays no resources (conquered hexes). Any module may veto. */
   hexProduces?(state: GameState, hex: string): boolean;
   /** False when the port at this corner cannot be used (conquered buildings). Any module may veto. */
