@@ -40,9 +40,10 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
   const paused = game.players.some(player => !player.connected);
   const opponents = game.players.filter(player => player.id !== snapshot.viewerId);
   const owedDiscard = game.pending.find(decision => decision.kind === 'discard' && decision.player === snapshot.viewerId);
-  const ctx: ModuleContext = { snapshot, game, viewerId: snapshot.viewerId, self, isTurn, act };
-
   const [mode, setMode] = useState<BuildMode>(null);
+  const [selection, setSelection] = useState<string | null>(null);
+  const ctx: ModuleContext = { snapshot, game, viewerId: snapshot.viewerId, self, isTurn, act, mode, setMode, selection, setSelection };
+
   const [pending, setPending] = useState<PendingPlacement | null>(null);
   const [victim, setVictim] = useState('');
   const [discard, setDiscard] = useState<Hand>(emptyHand(game.expansions));
@@ -65,7 +66,7 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
     else if (game.phase === 'robber') setMode('robber');
     else setMode(null);
   }, [game.phase, game.setupStep]);
-  useEffect(() => setPending(null), [game.phase, game.setupStep, game.turn]);
+  useEffect(() => { setPending(null); setSelection(null); }, [game.phase, game.setupStep, game.turn]);
   useEffect(() => {
     if (!isTurn || !['roll', 'action'].includes(game.phase) || game.playedDevelopmentThisTurn) {
       setDevelopmentChoice(null);

@@ -21,5 +21,5 @@ SEAFARERS_SCENARIOS.forEach((scenario, index) => {
 });
 void MAPS;
 // The expansion becomes selectable only when every scenario passes its tests: see ROADMAP Phase 2.
-export const SEAFARERS_PLAYABLE = false;
+export const SEAFARERS_PLAYABLE = true;
 void EXPANSIONS;

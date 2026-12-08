@@ -85,6 +85,8 @@ Plan changed after reading the official sources: CATAN's 2021 "paired players' t
 
 ## Phase 2: Seafarers (XL)
 
+- [x] **Done.** Left over: gold gives no starting card during setup; fog hexes in the sea ring are a bounding-box approximation of the physical frame; port tokens in The Forgotten Tribe are placed automatically; variable setups are not offered except New World; the wonder cost-to-tile mapping was inferred from the pictures; ships, the pirate, fog, gold and island markers are plain SVG shapes (missing: ship pieces per colour, pirate art, gold and fog tile art, sea-frame tiles, island-bonus markers, reveal animation); the Pirate Islands rules are covered by random play and a setup test only; the client panels for villages, wonders and pirate islands show raw scenario state; one browser game covers Heading for New Shores.
+
 The first step is a rules spec written in our own words from the linked 2025 Seafarers rulebook. The scenario ids in `extensions.ts` (`headingForNewShores`, `fogIslands` and the others) are what's registered today; check them against the 2025 book.
 
 - **Rules:**

@@ -37,7 +37,9 @@ export function playerView(s: GameState, viewerId: string) {
     legal: {
       settlements: targets('placeSettlement', 'vertex'),
       roads: targets('placeRoad', 'edge'),
-      cities: targets('upgradeCity', 'vertex')
+      cities: targets('upgradeCity', 'vertex'),
+      /** Module commands the viewer may send now (ships, pirate, gold, scenario actions). */
+      extensions: actions.filter(a => a.type === 'extension')
     }
   };
 }

@@ -10,6 +10,11 @@ export interface ModuleContext {
   self?: SelfPlayer;
   isTurn: boolean;
   act: (action: Action | object) => void;
+  /** Board mode and one selected id (a ship or hex) shared between module layers, buttons and prompts. */
+  mode: string | null;
+  setMode: (mode: string | null) => void;
+  selection: string | null;
+  setSelection: (id: string | null) => void;
 }
 export interface BuildButton { id: string; label: string; icon: string; cost?: string; disabled: boolean; onClick: () => void }
 export interface PlayerPieces { owner: Player | SelfPlayer; pieceArt: number }

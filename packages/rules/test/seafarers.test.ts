@@ -86,3 +86,69 @@ describe('random play in every Seafarers scenario', { timeout: 300_000 }, () => 
   });
 });
 void playerView; void roadLength;
+
+describe('Seafarers rules', () => {
+  it('never sends fog stacks or the fortress/info data to any viewer', () => {
+    const s = game('fogIslands', 3);
+    expect(seaState(s).fog!.terrain.length).toBeGreaterThan(0);
+    for (const p of s.players) {
+      const view = playerView(s, p.id).moduleState.seafarers as Record<string, unknown>;
+      expect(view.fog).toBeUndefined(); expect(view.info).toBeUndefined();
+      expect(view.fogRemaining).toBe(seaState(s).fog!.terrain.length);
+      expect(JSON.stringify(view)).not.toContain(JSON.stringify(seaState(s).fog!.terrain));
+    }
+  });
+
+  it('keeps every card in the bank or in hands through scenario play', () => {
+    for (const scenario of ['headingForNewShores', 'clothForCatan', 'wondersOfCatan']) {
+      const end = play(scenario, 3, 5, new Set());
+      expectCardsConserved(end);
+    }
+  });
+
+  it('exposes ship commands to the active player only', () => {
+    let s = game('headingForNewShores', 3);
+    const first = s.players[s.turn]!;
+    s = applyAction(s, first.id, legalActions(s, first.id).find(a => a.type === 'placeSettlement')!);
+    expect(legalActions(s, first.id).some(a => a.type === 'extension' && a.command === 'buildShip')).toBe(true);
+    const other = s.players.find(p => p.id !== first.id)!;
+    expect(playerView(s, other.id).legal.extensions).toEqual([]);
+  });
+
+  it('starts Pirate Islands with a fortress, a line start and 3 lairs per player', () => {
+    for (const players of [3, 4]) {
+      const s = game('pirateIslands', players);
+      const mine = seaState(s).extra.pirates as { fortresses: Record<string, { lairs: number }>; pirate?: unknown };
+      expect(Object.keys(mine.fortresses)).toHaveLength(players);
+      for (const f of Object.values(mine.fortresses)) expect(f.lairs).toBe(3);
+      for (const p of s.players) { expect(p.settlements).toHaveLength(1); expect(p.pieces.ships).toHaveLength(1); }
+      expect(seaState(s).pirate).toBeTruthy();
+    }
+  });
+  it('rejects ship moves that are not legal and counts the route across roads and ships', () => {
+    let s = game('headingForNewShores', 3);
+    const me = s.players[s.turn]!;
+    expect(() => applyAction(s, me.id, { type: 'extension', module: 'seafarers', command: 'moveShip', payload: { from: 'nope', to: 'nada' } })).toThrow();
+    // A simple path of 6 edges: the first 3 are roads, the rest ships, joined at one settlement.
+    const board = s.board; const walk: string[] = [];
+    const extend = (v: string, seen: Set<string>): boolean => {
+      if (walk.length === 6) return true;
+      for (const id of board.vertices[v]!.edges) {
+        const e = board.edges[id]!; const w = e.a === v ? e.b : e.a;
+        if (seen.has(w)) continue;
+        walk.push(id); seen.add(w);
+        if (extend(w, seen)) return true;
+        walk.pop(); seen.delete(w);
+      }
+      return false;
+    };
+    const start = Object.keys(board.vertices)[0]!;
+    expect(extend(start, new Set([start]))).toBe(true);
+    const joint = board.edges[walk[2]!]!.a === board.edges[walk[3]!]!.a || board.edges[walk[2]!]!.a === board.edges[walk[3]!]!.b ? board.edges[walk[2]!]!.a : board.edges[walk[2]!]!.b;
+    me.roads = walk.slice(0, 3); me.pieces.ships = walk.slice(3);
+    me.settlements = [joint];
+    expect(roadLength(s, me)).toBe(6);
+    me.settlements = [];
+    expect(roadLength(s, me)).toBeLessThan(6);
+  });
+});

@@ -10,7 +10,8 @@ export interface Snapshot {
   expansion?: GameState['expansions'][number]; scenario: string; timers: TimerSettings; serverNow: number;
   expansions: typeof EXPANSIONS[number][];
 }
-export type BuildMode = 'settlement' | 'road' | 'city' | 'robber' | null;
+/** Board interaction mode; modules add their own (`ship`, `moveShip`, `pirate`). */
+export type BuildMode = 'settlement' | 'road' | 'city' | 'robber' | (string & {}) | null;
 export type ConnectionMode = 'create' | 'join' | 'reconnect' | 'sandbox';
 export interface ResourceMotion {
   toPlayer: string; resource?: string; count: number; sourceHex?: string; sourcePlayer?: string;

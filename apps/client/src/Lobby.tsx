@@ -41,7 +41,7 @@ export function Lobby({ snapshot, isHost, error, send }: Props) {
           <div className="seat empty-seat" key={index}><span className="empty-avatar"><Plus/></span><span className="seat-name">Open seat<small>Waiting for a player</small></span></div>)}</div>
         <button className="btn-secondary invite-button" onClick={() => navigator.clipboard.writeText(inviteUrl(snapshot.roomId))}>Copy invite link<Copy/></button>
         <div className="lobby-heading map-heading"><h2>Map</h2></div>
-        <div className="map-picker">{snapshot.maps.filter(candidate => candidate.expansions.every(id => id === snapshot.expansion)).map(candidate => <button key={candidate.id} disabled={!isHost}
+        <div className="map-picker">{snapshot.maps.filter(candidate => snapshot.expansion ? candidate.scenario === snapshot.scenario : !candidate.expansions.length).map(candidate => <button key={candidate.id} disabled={!isHost}
           className={snapshot.mapId === candidate.id ? 'active' : ''}
           onClick={() => send({ type: 'configure', mapId: candidate.id, seed: snapshot.seed })}>
           <span className="map-medallion"><Hexagon/></span><span className="map-text"><strong>{candidate.name}</strong><small>{candidate.description}</small></span>
@@ -57,7 +57,7 @@ export function Lobby({ snapshot, isHost, error, send }: Props) {
           }}>
           <option value="">Base game</option>
           {snapshot.expansions.flatMap(entry => entry.scenarios.map(scenario =>
-            <option key={`${entry.id}:${scenario}`} value={`${entry.id}:${scenario}`}>{entry.name}: {scenario}</option>))}
+            <option key={`${entry.id}:${scenario}`} value={`${entry.id}:${scenario}`}>{entry.name}: {snapshot.maps.find(m => m.expansions.includes(entry.id) && m.scenario === scenario)?.name ?? scenario}</option>))}
         </select></label>}
         <label className="seed-label">Turn timer<select disabled={!isHost} value={timerPreset(snapshot)}
           onChange={event => send({ type: 'configure', mapId: snapshot.mapId, seed: snapshot.seed,

@@ -75,5 +75,5 @@ export const TERRAIN = {
   brick: { label: 'Hills', color: '#b46d55' }, lumber: { label: 'Forest', color: '#598673' },
   wool: { label: 'Pasture', color: '#a4b77e' }, grain: { label: 'Fields', color: '#d7b867' },
   ore: { label: 'Mountains', color: '#8b9699' }, desert: { label: 'Desert', color: '#d9c49a' },
-  sea: { label: 'Sea', color: '#709eaa' }, gold: { label: 'Gold', color: '#d9aa55' }
+  sea: { label: 'Sea', color: '#0875ad' }, gold: { label: 'Gold', color: '#e0b43a' }, fog: { label: 'Fog', color: '#aeb8bd' }
 } as const;

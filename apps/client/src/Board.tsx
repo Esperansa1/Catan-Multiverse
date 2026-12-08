@@ -10,7 +10,7 @@ interface Props {
   board: BoardModel;
   players: VisiblePlayer[];
   legal: { settlements: string[]; roads: string[]; cities: string[] };
-  mode: PlacementKind | null;
+  mode: string | null;
   selected?: { kind: PlacementKind; id: string } | null;
   viewerId?: string;
   onVertex: (id: string) => void;

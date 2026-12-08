@@ -245,10 +245,20 @@ export class GameRoom extends Room {
   }
 
   private chooseExpansion(expansion: unknown, scenario: unknown) {
-    if (expansion === null || expansion === undefined || expansion === '') { this.expansion = undefined; this.scenario = 'base'; return; }
+    if (expansion === null || expansion === undefined || expansion === '') {
+      this.expansion = undefined; this.scenario = 'base';
+      if (MAPS.find(m => m.id === this.mapId)?.expansions.length) this.mapId = MAPS[0]!.id;
+      return;
+    }
     const entry = EXPANSIONS.find(candidate => candidate.id === expansion);
     if (!entry || !isPlayableExpansion(entry.id)) throw new Error('Expansion unavailable');
     if (typeof scenario !== 'string' || !entry.scenarios.includes(scenario)) throw new Error('Scenario unavailable');
+    // An expansion scenario plays on its own map.
+    const map = MAPS.find(m => m.expansions.includes(entry.id) && m.scenario === scenario);
+    if (map) {
+      if (this.seats.length > Math.max(...map.supportedPlayers)) throw new Error('Too many players for this scenario');
+      this.mapId = map.id;
+    }
     this.expansion = entry.id; this.scenario = scenario;
   }
 
