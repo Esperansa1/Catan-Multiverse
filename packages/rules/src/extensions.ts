@@ -1,6 +1,7 @@
 import type { Action, Expansion, GameState, Phase, Player } from './model.js';
 import type { Hand } from './cards.js';
 import type { Random } from './random.js';
+import { fail } from './util.js';
 
 export interface ExpansionDescription {
   id: Expansion;
@@ -14,7 +15,7 @@ export interface ExpansionDescription {
 export const EXPANSIONS: readonly ExpansionDescription[] = [
   { id: 'seafarers', name: 'Seafarers', scenarios: ['headingForNewShores','fourIslands','fogIslands','throughTheDesert','forgottenTribe','clothForCatan','pirateIslands','wondersOfCatan','newWorld'], playable: true },
   { id: 'citiesKnights', name: 'Cities & Knights', scenarios: ['citiesKnights'], playable: true, maxPlayers: 4 },
-  { id: 'tradersBarbarians', name: 'Traders & Barbarians', scenarios: ['fishermen','rivers','caravans','barbarianAttack','tradersBarbarians'], playable: false },
+  { id: 'tradersBarbarians', name: 'Traders & Barbarians', scenarios: ['fishermen','rivers','caravans','barbarianAttack','tradersBarbarians'], playable: false, maxPlayers: 4 },
   { id: 'explorersPirates', name: 'Explorers & Pirates', scenarios: ['landHo','pirateLairs','fishForCatan','spicesForCatan','explorersPirates'], playable: false }
 ];
 
@@ -100,20 +101,21 @@ export abstract class BaseRuleModule implements RuleModule {
   validateCommand(_command: string, _payload: unknown): unknown { throw new Error('Unknown command'); }
 }
 
-const modules = new Map<Expansion, RuleModule>();
+/** An expansion may register several modules, one per scenario (Traders & Barbarians); a game uses the one for its scenario. */
+const modules = new Map<Expansion, RuleModule[]>();
 export function registerRuleModule(module: RuleModule): void {
-  if (modules.has(module.id)) throw new Error(`Rule module already registered: ${module.id}`);
-  modules.set(module.id, module);
+  const same = modules.get(module.id) ?? [];
+  if (same.some(m => m.scenarios.some(sc => module.scenarios.includes(sc)))) throw new Error(`Rule module already registered: ${module.id}`);
+  modules.set(module.id, [...same, module]);
 }
 /** The expansion modules of a game. A game uses at most one expansion. */
 export function configuredModules(expansions: Expansion[], scenarioId: string): RuleModule[] {
   if (expansions.length > 1) throw new Error('A game uses at most one expansion');
   const selected = expansions.map(id => {
-    const module = modules.get(id);
-    if (!module) throw new Error(`Expansion not implemented: ${id}`);
-    return module;
+    const list = modules.get(id);
+    if (!list) throw new Error(`Expansion not implemented: ${id}`);
+    return list.find(module => module.scenarios.includes(scenarioId)) ?? fail('Scenario unavailable');
   });
-  if (selected.length && !selected.some(module => module.scenarios.includes(scenarioId))) throw new Error('Scenario unavailable');
   return selected;
 }
 /** True when an expansion may be chosen in the lobby: registered and marked playable. */

@@ -55,7 +55,7 @@ export function registerMapDefinition(definition: MapDefinition, builder: MapBui
 }
 
 
-function baseBlueprint(seed: number, _players?: number): MapBlueprint {
+export function baseBlueprint(seed: number, _players?: number): MapBlueprint {
   const random = rng(seed);
   const layout = shuffle(BASE_TILES, random);
   const coordinates: [number, number][] = [];
