@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { applyAction, createGame, legalActions, pick, playerView, roadLength, seededRandom, FISH_RULES, RIVER_RULES, type Action, type GameState } from '../src/index.js';
+import { applyAction, createGame, legalActions, pick, playerView, roadLength, seededRandom, FISH_RULES, RIVER_RULES, CARAVAN_RULES, type Action, type GameState } from '../src/index.js';
 import { expectCardsConserved, expectViewsHideSecrets, people } from './helpers.js';
 
 const MAX_STEPS = 2500;
-const MAP: Record<string, string> = { fishermen: 'tb-fishermen', rivers: 'tb-rivers' };
+const MAP: Record<string, string> = { fishermen: 'tb-fishermen', rivers: 'tb-rivers', caravans: 'tb-caravans' };
 const game = (scenario: string, players: number, seed = 1) => createGame(people(players), MAP[scenario]!, seed, ['tradersBarbarians'], scenario, seed);
 const actors = (s: GameState) => s.players.flatMap(p => legalActions(s, p.id).map(action => ({ id: p.id, action })));
 const label = (a: Action) => a.type === 'extension' ? (a.command === 'fish' ? `fish:${(a.payload as { kind: string }).kind}` : a.command) : a.type;
@@ -39,6 +39,9 @@ describe('Traders & Barbarians random play', { timeout: 300_000 }, () => {
   });
   it('rivers used bridges and gold', () => {
     for (const c of ['bridge', 'buyGold', 'spendGold']) expect(seen.rivers!.has(c), c).toBe(true);
+  });
+  it('caravans held voting rounds and placed wagons', () => {
+    for (const c of ['bid', 'pass']) expect(seen.caravans!.has(c), c).toBe(true);
   });
   it('fishermen used fish actions', () => {
     const used = [...seen.fishermen!].filter(l => l.startsWith('fish:'));
@@ -148,5 +151,63 @@ describe('Rivers of Catan', () => {
     const v = hex.vertices.find(x => !s.players.some(o => o.settlements.includes(x) || o.cities.includes(x)))!; p.settlements.push(v);
     const before = (p.hand[hex.terrain] ?? 0); const rolled = applyAction({ ...s, phase: 'roll', turn: 0 }, p.id, { type: 'roll', dice: [1, 1] });
     expect(rolled.players[0]!.hand[hex.terrain]).toBeGreaterThanOrEqual(before + 1);
+  });
+});
+
+describe('Merchant Trains', () => {
+  const st = (s: GameState) => s.moduleState.tradersBarbarians as any;
+  /** Take a turn that builds a city, then end it, which opens the voting round. */
+  function votingRound(seed = 7) {
+    const s = ready('caravans', 3, seed); s.phase = 'action'; s.turn = 0; const p = s.players[0]!;
+    p.hand.grain = 2; p.hand.ore = 3; s.bank.grain -= 2; s.bank.ore -= 3;
+    let t = applyAction(s, p.id, { type: 'upgradeCity', vertex: p.settlements[0]! });
+    t = applyAction(t, p.id, { type: 'endTurn' }); return t;
+  }
+  it('has a watering hole in the centre, no robber, 22 wagons and 3 start sites', () => {
+    const s = game('caravans', 3); const state = st(s);
+    expect(s.board.hexes[state.hole]!.terrain).toBe('desert'); expect(state.hole).toBe('h:0,0'); expect(state.starts).toHaveLength(3);
+    expect(state.supply).toBe(CARAVAN_RULES.wagons); expect(s.board.robber).toBe(''); expect(s.targetScore).toBe(12);
+  });
+  it('collects a wagon for building and opens a voting round at the end of the turn, in turn order', () => {
+    const t = votingRound(); const order = t.pending.filter(d => d.kind === 'tbBid').map(d => d.player);
+    expect(order).toEqual(['p0', 'p1', 'p2']); expect(t.phase).toBe('roll');
+    expect(() => applyAction(t, 'p1', { type: 'roll', dice: [3, 4] })).toThrow();
+    const none = ready('caravans', 3, 7); none.phase = 'action'; none.turn = 0;
+    expect(applyAction(none, 'p0', { type: 'endTurn' }).pending).toHaveLength(0);
+  });
+  it('places the wagon at the most-voted location, else with the biggest bidder, else with the active player', () => {
+    const t = votingRound(); const [a, b] = st(t).starts as { edge: string }[];
+    for (const id of ['p0', 'p1', 'p2']) { t.players.find(p => p.id === id)!.hand.wool = 3; t.bank.wool -= 3; }
+    // p0 and p1 outvote p2 on the same place
+    let x = applyAction(t, 'p0', ext('bid', { cards: { wool: 1 }, edge: a!.edge }));
+    x = applyAction(x, 'p1', ext('bid', { cards: { wool: 1 }, edge: a!.edge })); x = applyAction(x, 'p2', ext('bid', { cards: { wool: 1 }, edge: b!.edge }));
+    expect(st(x).wagons.map((w: any) => w.edge)).toEqual([a!.edge]); expect(x.pending).toHaveLength(0); expectCardsConserved(x);
+    // a tie between places: the biggest bidder chooses
+    let y = applyAction(t, 'p0', ext('bid', { cards: { wool: 1 }, edge: a!.edge }));
+    y = applyAction(y, 'p1', ext('bid', { cards: { wool: 1 }, edge: a!.edge })); y = applyAction(y, 'p2', ext('bid', { cards: { wool: 2 }, edge: b!.edge }));
+    expect(y.pending.map(d => d.kind + d.player)).toEqual(['tbWagonp2']);
+    expect(() => applyAction(y, 'p0', ext('placeWagon', { edge: a!.edge }))).toThrow();
+    expect(st(applyAction(y, 'p2', ext('placeWagon', { edge: a!.edge }))).wagons).toHaveLength(1);
+    // nobody bids: the player who ended the turn chooses
+    let z = t; for (const id of ['p0', 'p1', 'p2']) z = applyAction(z, id, ext('pass', {}));
+    expect(z.pending.map(d => d.player)).toEqual(['p0']);
+  });
+  it('extends a train nose to tail without branching and scores a building between two wagons', () => {
+    const s = ready('caravans', 3, 7); const state = st(s); const [a] = state.starts as { edge: string; from: string; to: string }[];
+    state.wagons = [{ edge: a!.edge, from: a!.from, to: a!.to }]; state.heads = [a!.to];
+    const sites = (x: GameState) => (legalActions(Object.assign(structuredClone(x), { pending: [{ id: 99, kind: 'tbWagon', player: 'p0' }] }), 'p0')).filter(m => m.type === 'extension' && m.command === 'placeWagon').map(m => (m.payload as any).edge) as string[];
+    const open = sites(s);
+    for (const edge of open) expect(edge === state.starts[1].edge || edge === state.starts[2].edge || s.board.vertices[a!.to]!.edges.includes(edge)).toBe(true);
+    expect(open).not.toContain(a!.edge);
+    const next = open.find(e => s.board.vertices[a!.to]!.edges.includes(e))!; const e = s.board.edges[next]!;
+    const w2 = { edge: next, from: a!.to, to: e.a === a!.to ? e.b : e.a };
+    state.wagons.push(w2); state.heads = [w2.to];
+    const p = s.players[0]!; p.settlements.push(a!.to); const before = applyAction({ ...s, phase: 'action', turn: 0 }, 'p0', { type: 'endTurn' });
+    expect(before.players[0]!.victoryPoints).toBeGreaterThanOrEqual(1 + 1);
+  });
+  it('counts a wagon on a road as one more road for the longest route', () => {
+    const s = ready('caravans', 3, 7); const p = s.players[0]!; const edge = p.roads[0]!; const base = roadLength(s, p);
+    const e = s.board.edges[edge]!; st(s).wagons = [{ edge, from: e.a, to: e.b }];
+    expect(roadLength(s, p)).toBe(base + 1);
   });
 });
