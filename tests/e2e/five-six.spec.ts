@@ -38,7 +38,10 @@ for (const count of [5, 6]) {
       }
       await pages[0]!.getByRole('button', { name: /Roll dice/ }).click();
       await expect(pages[0]!.locator('.hud-dice')).toContainText(/\d \+ \d = \d+/);
-      if (await pages[0]!.locator('[data-legal-placement="robber"]').count()) {
+      // A 7 shows the robber markers a moment after the dice; otherwise End turn becomes available.
+      const robberSpots = pages[0]!.locator('[data-legal-placement="robber"]');
+      await expect.poll(async () => await robberSpots.count() > 0 || await pages[0]!.getByRole('button', { name: /End turn/ }).isEnabled()).toBe(true);
+      if (await robberSpots.count()) {
         await pages[0]!.locator('[data-legal-placement="robber"]').first().click();
         await pages[0]!.getByRole('button', { name: 'Confirm robber' }).click();
         const rob = pages[0]!.getByRole('button', { name: /^Rob / });
