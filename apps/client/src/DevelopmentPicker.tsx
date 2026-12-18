@@ -1,6 +1,5 @@
 import { X } from 'lucide-react';
-import { amount } from '@hex/rules';
-import { cardAsset, cardLabel } from './constants';
+import { bankHas, cardAsset, cardLabel } from './constants';
 import type { VisibleGame } from './types';
 
 export type DevelopmentChoice = 'monopoly' | 'yearPlenty';
@@ -22,7 +21,7 @@ export function DevelopmentPicker({ game, choice, picks, setPicks, close, play }
     <div className="development-picker-body">
       <div className="development-picker-resources">{resources.map(resource => {
         const chosen = picks.filter(item => item === resource).length;
-        const available = choice === 'monopoly' || amount(game.bank, resource) > chosen;
+        const available = choice === 'monopoly' || bankHas(game, resource, chosen + 1);
         return <button key={resource} className={chosen ? 'chosen' : ''} aria-label={`Choose ${cardLabel(resource)}`}
           disabled={!available || (choice === 'yearPlenty' && picks.length >= PICK_COUNT.yearPlenty)}
           onClick={() => setPicks(current => choice === 'monopoly' ? [resource] : [...current, resource])}>

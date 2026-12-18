@@ -3,7 +3,7 @@ import { applyAction, createGame, legalActions, pick, playerView, seededRandom, 
 import { expectCardsConserved, expectViewsHideSecrets, people } from './helpers.js';
 
 const MAX_STEPS = 2500;
-const game = (players: number, seed = 1) => createGame(people(players), 'beginner', seed, ['citiesKnights'], 'citiesKnights', seed);
+const game = (players: number, seed = 1) => createGame(people(players), 'classic', seed, ['citiesKnights'], 'citiesKnights', seed);
 const actors = (s: GameState) => s.players.flatMap(p => legalActions(s, p.id).map(action => ({ id: p.id, action })));
 const label = (a: Action) => a.type === 'extension' ? (a.command === 'playProgress' ? `play:${(a.payload as { card: string }).card}` : a.command) : a.type;
 

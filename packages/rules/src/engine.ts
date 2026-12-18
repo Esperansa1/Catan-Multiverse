@@ -4,6 +4,7 @@ import { Action, GameState, Player, TimerSettings } from './model.js';
 import { amount, cardTypesFor, emptyHand, handCards, hasCards, isCardId, isResource, startingBank, sumHand, type CardId, type Hand } from './cards.js';
 import { DEVELOPMENT_COUNTS, DEVELOPMENT_LABELS, EXTENDED_DEVELOPMENT_COUNTS, GAME_RULES } from './constants.js';
 import { hooksFor } from './base.js';
+import { DEFAULT_SETTINGS, type LobbySettings } from './validate.js';
 import { active, cloneState, fail, isLand, isSetup, log, neighbor, ownerAt, ownsPiece, ownsVertex, pieceOwnerAt, player } from './util.js';
 
 const deckFor = (counts: typeof DEVELOPMENT_COUNTS) => Object.entries(counts).flatMap(([card, count]) => Array(count).fill(card)) as GameState['deck'];
@@ -92,7 +93,8 @@ function rewardSecondSettlement(s: GameState, p: Player, vertexId: string): void
   }
 }
 export function createGame(names: { id: string; name: string; color: string }[], mapId: string, seed: number,
-  expansions: GameState['expansions'] = [], scenarioId = 'base', deckSeed = seed, timers: TimerSettings = NO_TIMERS): GameState {
+  expansions: GameState['expansions'] = [], scenarioId = 'base', deckSeed = seed, timers: TimerSettings = NO_TIMERS,
+  settings: Partial<LobbySettings> = {}): GameState {
   const hooks = hooksFor({ expansions, scenarioId });
   if (names.length < GAME_RULES.minPlayers || names.length > GAME_RULES.maxPlayers || new Set(names.map(n => n.id)).size !== names.length) fail('Requires 3–6 distinct players');
   const paired = names.length >= GAME_RULES.pairedFromPlayers;
@@ -106,12 +108,14 @@ export function createGame(names: { id: string; name: string; color: string }[],
     phase: 'setupSettlement', turn: 0, setupStep: 0, pending: [], nextPendingId: 1, robberVictims: [], bank: startingBank(expansions, paired),
     deck: shuffle(deckFor(paired ? EXTENDED_DEVELOPMENT_COUNTS : DEVELOPMENT_COUNTS), rng(deckSeed)), offers: [], nextOfferId: 1, lastEvent: '', log: [], nextLogId: 1,
     mapId, seed, targetScore: GAME_RULES.targetScore, expansions, scenarioId, playedDevelopmentThisTurn: false, freeRoads: 0,
-    afterRobberPhase: 'action', pairedTurns: paired, timers, moduleState: {}
+    afterRobberPhase: 'action', pairedTurns: paired, timers, moduleState: {},
+    settings: { discardLimit: settings.discardLimit ?? DEFAULT_SETTINGS.discardLimit, friendlyRobber: settings.friendlyRobber ?? false,
+      balancedDice: settings.balancedDice ?? false, hideBank: settings.hideBank ?? false }
   };
   log(state, 'Place your first settlement.');
   state.turn = hooks.setupOrder(state)[0] ?? 0;
   for (const module of hooks.modules) module.initialize(state, seededRandom(deckSeed ^ INITIALIZE_SALT));
-  state.targetScore = hooks.targetScore(state);
+  state.targetScore = settings.targetScore ?? hooks.targetScore(state);
   return state;
 }
 export function legalSettlementVertices(s: GameState, playerId: string): string[] {

@@ -8,7 +8,7 @@ import { hooksFor } from './base.js';
 export const PUBLIC_STATE_FIELDS = [
   'board', 'phase', 'turn', 'setupStep', 'setupVertex', 'dice', 'pending', 'bank', 'longestRoad', 'largestArmy',
   'winner', 'lastEvent', 'mapId', 'seed', 'targetScore', 'expansions', 'scenarioId', 'playedDevelopmentThisTurn',
-  'freeRoads', 'afterRobberPhase', 'pairedTurns', 'partnerOf', 'timers', 'deadline'
+  'freeRoads', 'afterRobberPhase', 'pairedTurns', 'partnerOf', 'timers', 'deadline', 'settings'
 ] as const satisfies readonly (keyof GameState)[];
 
 /** More of each card than any cost needs, so the placement rules can be asked about geometry alone. */
@@ -33,6 +33,8 @@ export function playerView(s: GameState, viewerId: string) {
     actions.flatMap(a => a.type === type ? [(a as unknown as Record<string, string>)[key]!] : []);
   return {
     ...structuredClone(shared),
+    /** Hide bank cards: each pile shows only whether it has a card (1) or is empty (0). */
+    bank: s.settings.hideBank ? Object.fromEntries(Object.entries(s.bank).map(([id, n]) => [id, n > 0 ? 1 : 0])) : { ...s.bank },
     cardTypes: cardTypesFor(s.expansions).map(({ id, kind }) => ({ id, kind })),
     developmentRemaining: s.deck.length,
     /** What the viewer pays the bank for one card of each type. */

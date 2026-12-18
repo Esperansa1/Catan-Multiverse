@@ -14,14 +14,14 @@ test('three players join a private room and complete initial placement', async (
     await pages[0]!.getByRole('button', { name: /Host a game/ }).click();
     await pages[0]!.getByLabel('Your name').fill(names[0]!);
     await pages[0]!.getByRole('button', { name: /Create a private table/ }).click();
-    await expect(pages[0]!.getByRole('heading', { name: /Gather around/ })).toBeVisible();
+    await expect(pages[0]!.getByRole('heading', { name: 'Game mode' })).toBeVisible();
     await pages[0]!.screenshot({ path: 'test-results/lobby.png', fullPage: true });
     const url = pages[0]!.url();
     for (let i = 1; i < pages.length; i++) {
       await pages[i]!.goto(url);
       await pages[i]!.getByLabel('Your name').fill(names[i]!);
       await pages[i]!.getByRole('button', { name: /Join a table/ }).click();
-      await expect(pages[i]!.getByRole('heading', { name: /Gather around/ })).toBeVisible();
+      await expect(pages[i]!.getByRole('heading', { name: 'Game mode' })).toBeVisible();
       if (i === 1) {
         for (const page of pages.slice(0, 2)) await page.getByRole('button', { name: 'Ready to sail' }).click();
         await expect(pages[0]!.getByRole('status')).toContainText('Waiting for 1 more player');

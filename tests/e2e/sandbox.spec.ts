@@ -25,8 +25,11 @@ test('one player can open and reset a sandbox table', async ({ page }) => {
   await expect(page.locator('.resource-grid .resource strong').first()).toHaveText('4');
   await menu.getByRole('button', { name: 'Reset table' }).click();
   await expect(page.locator('svg.board image[href$="city_red.svg"]')).toHaveCount(0);
-  await menu.getByLabel('Map').selectOption('greenValley');
-  await expect(page.locator('.hud-location strong')).toHaveText('Green Valley');
+  const tiles = () => page.locator('svg.board .hex-terrain, svg.board image').evaluateAll(nodes => nodes.map(n => n.getAttribute('href') ?? n.getAttribute('fill')).join());
+  const before = await tiles();
+  await menu.getByRole('button', { name: 'Shuffle map' }).click();
+  await expect.poll(tiles).not.toBe(before);
+  await expect(page.locator('.hud-location strong')).toHaveText('Classic island');
   await menu.getByRole('button', { name: 'Close table menu' }).click();
   await page.getByRole('button', { name: 'Trade', exact: true }).click();
   const trade = page.getByRole('dialog', { name: 'Trade' });
@@ -41,7 +44,7 @@ test('one player can open and reset a sandbox table', async ({ page }) => {
   await page.getByRole('button', { name: 'Trade', exact: true }).click();
   await trade.getByRole('button', { name: 'Clear' }).click();
   await trade.getByRole('button', { name: 'Receive Ore' }).click();
-  for (let count = 0; count < 4 && await trade.getByRole('button', { name: 'Trade with bank' }).count() === 0; count++) {
+  for (let count = 0; count < 4 && await trade.getByRole('button', { name: 'Trade with bank' }).isDisabled(); count++) {
     await trade.getByRole('button', { name: 'Give Brick' }).click();
   }
   await trade.getByRole('button', { name: 'Trade with bank' }).click();

@@ -13,3 +13,9 @@ export const SERVER = {
 } as const;
 
 export const COLORS = ['#d36b4c', '#548f83', '#c79a4a', '#7379ad', '#9a6bb5', '#4aa6b8'] as const;
+
+/** Names for players who join without one, e.g. "Captain Cedar". */
+export const GENERATED_NAMES = {
+  titles: ['Captain', 'Admiral', 'Mayor', 'Ranger', 'Pilot', 'Keeper', 'Skipper', 'Warden'],
+  words: ['Cedar', 'Birch', 'Amber', 'Flint', 'Willow', 'Basalt', 'Heron', 'Marlin', 'Juniper', 'Cobble', 'Saffron', 'Tern']
+} as const;

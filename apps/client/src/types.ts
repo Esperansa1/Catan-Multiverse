@@ -1,5 +1,5 @@
 import type { SpotChoice } from './modules';
-import type { EXPANSIONS, GameState, MAPS, TimerSettings, playerView } from '@hex/rules';
+import type { EXPANSIONS, GameState, LobbySettings, MAPS, TimerSettings, playerView } from '@hex/rules';
 
 export interface Seat { id: string; name: string; color: string; connected: boolean; ready: boolean }
 export type VisibleGame = ReturnType<typeof playerView>;
@@ -10,6 +10,7 @@ export interface Snapshot {
   mapId: string; seed: number; maps: typeof MAPS; replacementSeat?: string; game?: VisibleGame;
   expansion?: GameState['expansions'][number]; scenario: string; timers: TimerSettings; serverNow: number;
   expansions: typeof EXPANSIONS[number][];
+  maxPlayers: number; settings: LobbySettings; defaultTarget: number;
   chat: ChatMessage[]; diceCounts: Record<number, number>;
 }
 export interface ChatMessage { id: number; from: string; text: string }

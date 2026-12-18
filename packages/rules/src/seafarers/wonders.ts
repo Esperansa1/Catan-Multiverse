@@ -7,7 +7,7 @@ import { cornerOf, registerScenarioRules, seaState, SEAFARERS } from './module.j
 export type WonderId = 'greatWall' | 'greatBridge' | 'grandTheater' | 'grandCastle' | 'grandMonument';
 /** Every level of a wonder costs the same five cards, and so does starting it. */
 export const WONDER_RULES = {
-  levels: 4, winPoints: 10, castlePoints: 6, theaterCities: 2, monumentRoute: 5,
+  levels: 4, castlePoints: 6, theaterCities: 2, monumentRoute: 5,
   costs: {
     greatWall: { brick: 3, lumber: 1, grain: 1 },
     greatBridge: { lumber: 3, wool: 1, grain: 1 },
@@ -54,7 +54,7 @@ registerScenarioRules('wondersOfCatan', {
   winCheck(s, current) {
     const state = wonders(s); const level = state.levels[current.id] ?? 0;
     const others = Math.max(0, ...s.players.filter(p => p.id !== current.id).map(p => state.levels[p.id] ?? 0));
-    return level >= WONDER_RULES.levels || (current.victoryPoints >= WONDER_RULES.winPoints && level > others);
+    return level >= WONDER_RULES.levels || (current.victoryPoints >= s.targetScore && level > others);
   },
   validate(command, payload) {
     if (command === 'claimWonder') return WONDER_IDS.includes(payload.wonder as WonderId) ? { wonder: payload.wonder } : undefined;

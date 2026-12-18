@@ -120,12 +120,12 @@ test('three players: settlement ghost, double-click, setup flights, trade flight
   await pages[0]!.getByRole('button', { name: /Host a game/ }).click();
   await pages[0]!.getByLabel('Your name').fill(names[0]!);
   await pages[0]!.getByRole('button', { name: /Create a private table/ }).click();
-  await expect(pages[0]!.getByRole('heading', { name: /Gather around/ })).toBeVisible();
+  await expect(pages[0]!.getByRole('heading', { name: 'Game mode' })).toBeVisible();
   for (let i = 1; i < 3; i++) {
     await pages[i]!.goto(pages[0]!.url());
     await pages[i]!.getByLabel('Your name').fill(names[i]!);
     await pages[i]!.getByRole('button', { name: /Join a table/ }).click();
-    await expect(pages[i]!.getByRole('heading', { name: /Gather around/ })).toBeVisible();
+    await expect(pages[i]!.getByRole('heading', { name: 'Game mode' })).toBeVisible();
   }
   for (const page of pages) await page.getByRole('button', { name: 'Ready to sail' }).click();
   await pages[0]!.getByRole('button', { name: /Start game/ }).click();
@@ -231,12 +231,13 @@ test('low-time warning ticks at 10 and 5 seconds only for the player who must ac
   await pages[0]!.getByRole('button', { name: /Host a game/ }).click();
   await pages[0]!.getByLabel('Your name').fill(names[0]!);
   await pages[0]!.getByRole('button', { name: /Create a private table/ }).click();
-  await pages[0]!.getByLabel('Turn timer').selectOption('brisk');
+  for (let step = 0; step < 3; step++) await pages[0]!.getByRole('button', { name: 'Longer turn timer' }).click();
+  await expect(pages[0]!.getByRole('group', { name: 'Turn timer' })).toContainText('90 s');
   for (let i = 1; i < 3; i++) {
     await pages[i]!.goto(pages[0]!.url());
     await pages[i]!.getByLabel('Your name').fill(names[i]!);
     await pages[i]!.getByRole('button', { name: /Join a table/ }).click();
-    await expect(pages[i]!.getByRole('heading', { name: /Gather around/ })).toBeVisible();
+    await expect(pages[i]!.getByRole('heading', { name: 'Game mode' })).toBeVisible();
   }
   for (const page of pages) await page.getByRole('button', { name: 'Ready to sail' }).click();
   await pages[0]!.getByRole('button', { name: /Start game/ }).click();

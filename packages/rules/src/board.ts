@@ -10,13 +10,8 @@ export interface MapBlueprint { hexes: HexTile[]; harbors?: HarborPlacement[]; d
 /** Builds a map. `players` lets one map definition differ by player count. */
 export type MapBuilder = (seed: number, players: number) => MapBlueprint;
 export const MAPS: MapDefinition[] = [
-  { id: 'beginner', name: 'First Island', description: 'A familiar 19-hex starting board.', kind: 'fixed', fixedSeed: 28601, supportedPlayers: [3, 4], expansions: [] },
-  { id: 'amberCoast', name: 'Amber Coast', description: 'A second fixed island for a fresh opening.', kind: 'fixed', fixedSeed: 53119, supportedPlayers: [3, 4], expansions: [] },
-  { id: 'greenValley', name: 'Green Valley', description: 'A different mix of terrain and harbors.', kind: 'fixed', fixedSeed: 82439, supportedPlayers: [3, 4], expansions: [] },
-  { id: 'westernReach', name: 'Western Reach', description: 'A fourth fixed island.', kind: 'fixed', fixedSeed: 108223, supportedPlayers: [3, 4], expansions: [] },
-  { id: 'grandIsland', name: 'Grand Island', description: 'A larger fixed island for five or six players.', kind: 'fixed', fixedSeed: 40417, supportedPlayers: [5, 6], expansions: [] },
-  { id: 'grandRandom', name: 'Grand Shores', description: 'A larger new board for five or six players, from a shareable seed.', kind: 'random', supportedPlayers: [5, 6], expansions: [] },
-  { id: 'random', name: 'New Shores', description: 'A new board from a shareable seed.', kind: 'random', supportedPlayers: [3, 4], expansions: [] }
+  { id: 'classic', name: 'Classic island', description: 'The 19-hex island with nine harbors. New terrain and numbers every game.', kind: 'random', supportedPlayers: [3, 4], expansions: [] },
+  { id: 'grandIsland', name: 'Grand island', description: 'The 30-hex island with eleven harbors. New terrain and numbers every game.', kind: 'random', supportedPlayers: [5, 6], expansions: [] }
 ];
 const mapBuilders = new Map<string, MapBuilder>();
 const adjacent = (a: [number, number], b: [number, number]) => Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1]), Math.abs((a[0] + a[1]) - (b[0] + b[1]))) === 1;

@@ -1,14 +1,33 @@
-import { COST, GAME_RULES } from './constants.js';
+import { COST, GAME_RULES, HOUSE_RULES } from './constants.js';
 import { sumHand, type Hand } from './cards.js';
 import { configuredModules, moduleRegistrations, type BuildKind, type RuleHooks, type RuleModule } from './extensions.js';
 import type { Action, GameState, Player } from './model.js';
 import type { Random } from './random.js';
-import { ownsVertex } from './util.js';
+import { isLand, ownsVertex } from './util.js';
+
+const DICE_OUTCOMES = GAME_RULES.diceSides * GAME_RULES.diceSides;
+/**
+ * The two production dice. With the balanced-dice house rule they come from a shuffled deck of all 36 outcomes,
+ * reshuffled when only a few remain; the deck lives in server-only state.
+ */
+export function productionDice(s: GameState, random: Random): number[] {
+  if (!s.settings?.balancedDice) return Array.from({ length: GAME_RULES.baseDiceCount }, () => 1 + random.int(GAME_RULES.diceSides));
+  if (!s.diceDeck || s.diceDeck.length <= HOUSE_RULES.balancedDiceReshuffleAt) {
+    const deck = Array.from({ length: DICE_OUTCOMES }, (_, i) => i);
+    for (let i = deck.length - 1; i > 0; i--) { const j = random.int(i + 1); [deck[i], deck[j]] = [deck[j]!, deck[i]!]; }
+    s.diceDeck = deck;
+  }
+  const outcome = s.diceDeck.pop()!;
+  return [1 + Math.floor(outcome / GAME_RULES.diceSides), 1 + outcome % GAME_RULES.diceSides];
+}
+/** Friendly robber: points other players can see (victory point cards stay hidden). */
+const visiblePoints = (p: Player) => p.victoryPoints - p.development.filter(d => d === 'victoryPoint').length;
+const friendlyRobberSpares = (s: GameState, hex: string) => s.board.hexes[hex]!.vertices.some(v =>
+  s.players.some(p => ownsVertex(p, v) && visiblePoints(p) <= HOUSE_RULES.friendlyRobberMaxPoints));
 
 /** The base game as the first rule module: its answers are the defaults every expansion builds on. */
 export const baseModule = {
-  rollDice: (_s: GameState, random: Random) =>
-    Array.from({ length: GAME_RULES.baseDiceCount }, () => 1 + random.int(GAME_RULES.diceSides)),
+  rollDice: productionDice,
   rollTotal: (_s: GameState, dice: number[]) => dice.slice(0, GAME_RULES.baseDiceCount).reduce((a, b) => a + b, 0),
   cost: (_s: GameState, _p: Player, item: BuildKind, base: Hand) => base,
   points: (s: GameState, p: Player) => p.settlements.length + p.cities.length * 2 + p.development.filter(d => d === 'victoryPoint').length
@@ -113,11 +132,16 @@ function buildHooks(s: Pick<GameState, 'expansions' | 'scenarioId'>): Hooks {
     roadAllowed: (st, edge, id) => modules.every(m => m.roadAllowed?.(st, edge, id) !== false),
     hexProduces: (st, hex) => modules.every(m => m.hexProduces?.(st, hex) !== false),
     portActive: (st, v) => modules.every(m => m.portActive?.(st, v) !== false),
-    robberHexAllowed: (st, hex) => modules.every(m => m.robberHexAllowed?.(st, hex) !== false),
+    robberHexAllowed: (st, hex) => {
+      const allowed = (h: string) => modules.every(m => m.robberHexAllowed?.(st, h) !== false);
+      if (!allowed(hex) || !st.settings?.friendlyRobber || !friendlyRobberSpares(st, hex)) return allowed(hex);
+      // Friendly robber: a spared hex is open again only when every hex the robber could otherwise take is spared.
+      return Object.values(st.board.hexes).every(h => h.id === st.board.robber || !isLand(h.terrain) || !allowed(h.id) || friendlyRobberSpares(st, h.id));
+    },
     awards: st => modules.reduce<{ longestRoad: boolean; largestArmy: boolean }>((a, m) => { const x = m.awards?.(st); return x ? { longestRoad: a.longestRoad && x.longestRoad, largestArmy: a.largestArmy && x.largestArmy } : a; }, { longestRoad: true, largestArmy: true }),
     afterRoll: (st, dice, random) => { for (const m of modules) m.afterRoll?.(st, dice, random); },
     cityYield: (st, terrain) => { for (const m of [...modules].reverse()) { const r = m.cityYield?.(st, terrain); if (r) return r; } return undefined; },
-    discardThreshold: (st, p) => { for (const m of [...modules].reverse()) { const r = m.discardThreshold?.(st, p); if (r !== undefined) return r; } return GAME_RULES.discardThreshold; },
+    discardThreshold: (st, p) => { for (const m of [...modules].reverse()) { const r = m.discardThreshold?.(st, p); if (r !== undefined) return r; } return st.settings?.discardLimit ?? GAME_RULES.discardThreshold; },
     bankRate: (st, p, give) => { const rates = modules.map(m => m.bankRate?.(st, p, give)).filter((r): r is number => r !== undefined); return rates.length ? Math.min(...rates) : undefined; },
     canEndTurn: st => modules.every(m => m.canEndTurn?.(st) !== false),
     robberActive: st => modules.every(m => m.robberActive?.(st) !== false),

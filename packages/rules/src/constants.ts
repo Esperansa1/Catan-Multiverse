@@ -13,6 +13,14 @@ export const BOARD_GEOMETRY = { radius: 2, coordinatePrecision: 10000, harborOff
 /** Timer presets offered in the lobby. Zero turns the timer off. */
 export const TIMER_PRESETS = { off: { turnMs: 0, decisionMs: 0 }, relaxed: { turnMs: 180_000, decisionMs: 60_000 }, brisk: { turnMs: 75_000, decisionMs: 30_000 } } as const;
 export const TIMER_LIMITS = { maxTurnMs: 600_000, maxDecisionMs: 300_000 } as const;
+/** Turn timer steps offered in the lobby, in seconds; zero is off. The decision timer follows from the turn timer. */
+export const TURN_TIMER_SECONDS = [0, 30, 60, 90, 120, 180] as const;
+/** Decision time is a third of the turn (as in the old presets: 180 s → 60 s, 75 s → 30 s), at least 30 s, never longer than the turn. */
+export const DECISION_TIMER = { turnShare: 1 / 3, minMs: 30_000 } as const;
+/** Lobby ranges for the host's advanced settings. */
+export const SETTING_LIMITS = { targetScore: { min: 3, max: 20 }, discardLimit: { min: 5, max: 20 } } as const;
+/** House rules (not from the rulebooks). The friendly robber spares players with this many visible points or fewer. */
+export const HOUSE_RULES = { friendlyRobberMaxPoints: 2, balancedDiceReshuffleAt: 5 } as const;
 
 export const BASE_TILES: Terrain[] = [
   'brick','brick','brick','lumber','lumber','lumber','lumber','wool','wool','wool','wool',

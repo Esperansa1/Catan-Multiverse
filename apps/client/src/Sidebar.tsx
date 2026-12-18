@@ -1,6 +1,6 @@
 import { useEffect, useRef, type CSSProperties } from 'react';
-import { amount, sumHand } from '@hex/rules';
-import { GAME_ART, cardAsset, cardLabel } from './constants';
+import { sumHand } from '@hex/rules';
+import { GAME_ART, bankLabel, cardAsset, cardLabel } from './constants';
 import { Chat } from './Chat';
 import { Countdown } from './Countdown';
 import { clientModulesFor } from './modules';
@@ -52,7 +52,7 @@ export function Sidebar({ snapshot, game, isHost, ctx, send, deadline, clockOffs
       <img className="bank-icon" src={GAME_ART.bank} alt="Bank"/>
       {game.cardTypes.map(card => <div className="bank-card" key={card.id} data-bank-resource={card.id}>
         <img src={cardAsset(card.id)} alt={cardLabel(card.id)}/>
-        <strong>{amount(game.bank, card.id)}</strong>
+        <strong>{bankLabel(game, card.id)}</strong>
       </div>)}
       <div className="bank-card" data-bank-development><img src={GAME_ART.developmentBack} alt="Development cards"/>
         <strong>{game.developmentRemaining}</strong></div>

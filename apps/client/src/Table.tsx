@@ -410,7 +410,7 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
     {tableInfoOpen && <div className="table-menu" role="dialog" aria-label="Table menu">
       <button className="icon-button close-dialog" aria-label="Close table menu" onClick={() => setTableInfoOpen(false)}><X/></button>
       <span className="section-kicker">Table menu</span><h2>{mapName}</h2>
-      <p>{snapshot.sandbox ? 'Explore builds, cards, trades, and maps at your own pace.' : `Room ${snapshot.roomId} · First to ${game.targetScore} points`}</p>
+      <p>{snapshot.sandbox ? 'Explore builds, cards, trades, and maps at your own pace.' : `Room ${snapshot.roomId} · First to ${game.targetScore} points · Discard above ${game.settings.discardLimit} cards`}</p>
       <div className="sound-settings">
         <button className="btn-secondary sound-toggle" aria-pressed={!audioOn} onClick={toggleAudio}>
           {audioOn ? <Volume2/> : <VolumeX/>}{audioOn ? 'Sound on' : 'Muted'}</button>
@@ -424,12 +424,7 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
         <button className="btn-secondary" onClick={() => { setPending(null); setMode(null); send({ type: 'sandbox', command: 'roll' }); }}>Next roll</button>
         <button className="btn-secondary" onClick={() => { setPending(null); setMode('robber'); send({ type: 'sandbox', command: 'robber' }); setTableInfoOpen(false); }}>Move robber</button>
         <button className="btn-secondary" onClick={() => { setPending(null); setMode(null); send({ type: 'sandbox', command: 'reset' }); }}>Reset table</button>
-        <label className="field">Map<select value={snapshot.mapId} onChange={event => {
-          setPending(null); setMode(null);
-          send({ type: 'sandbox', command: 'map', mapId: event.target.value, newSeed: event.target.value === 'random' });
-        }}>{snapshot.maps.filter(map => map.supportedPlayers.includes(GAME_RULES.minPlayers) && !map.expansions.length)
-          .map(map => <option key={map.id} value={map.id}>{map.name}</option>)}</select></label>
-        {snapshot.mapId === 'random' && <button className="btn-secondary" onClick={() => send({ type: 'sandbox', command: 'reset', newSeed: true })}>Shuffle map</button>}
+        <button className="btn-secondary" onClick={() => { setPending(null); setMode(null); send({ type: 'sandbox', command: 'reset', newSeed: true }); }}>Shuffle map</button>
         <button className="btn-secondary sandbox-leave" onClick={leaveSandbox}>Leave sandbox</button>
       </div> : <button className="btn-secondary menu-action" onClick={() => navigator.clipboard.writeText(inviteUrl(snapshot.roomId))}>Copy invite link<Copy/></button>}
       <a className="text-link" href={RULES_URL} target="_blank" rel="noreferrer">Read the rules<ArrowUpRight/></a>

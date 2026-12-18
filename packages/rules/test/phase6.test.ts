@@ -19,7 +19,7 @@ function play(state: GameState, seed: number, steps: number, seen: Set<string>):
 }
 const GAMES: { expansion: Expansion; scenario: string; map: string }[] = [
   { expansion: 'citiesKnights', scenario: 'citiesKnights', map: 'grandIsland' },
-  { expansion: 'citiesKnights', scenario: 'citiesKnights', map: 'grandRandom' },
+  { expansion: 'citiesKnights', scenario: 'citiesKnights', map: 'grandIsland' },
   ...['landHo', 'pirateLairs', 'fishForCatan', 'spicesForCatan', 'explorersPirates'].map(scenario => ({ expansion: 'explorersPirates' as Expansion, scenario, map: `ep-${scenario}` })),
   ...[['fishermen', 'tb-fishermen'], ['rivers', 'tb-rivers'], ['caravans', 'tb-caravans'], ['tradersBarbarians', 'tb-traders']].map(([scenario, map]) => ({ expansion: 'tradersBarbarians' as Expansion, scenario: scenario!, map: map! })),
   { expansion: 'seafarers', scenario: 'newWorld', map: 'seafarers-newWorld' }

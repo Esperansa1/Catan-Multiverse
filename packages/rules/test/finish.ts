@@ -3,8 +3,8 @@ import { applyAction, createGame, legalActions, pick, seededRandom, scoreOf, typ
 import { people } from './helpers.js';
 
 const CASES: [string, string, number, string[], string | undefined][] = [
-  ['base 4p', 'beginner', 4, [], undefined], ['base 6p', 'grandIsland', 6, [], undefined],
-  ['C&K 3p', 'beginner', 3, ['citiesKnights'], 'citiesKnights'],
+  ['base 4p', 'classic', 4, [], undefined], ['base 6p', 'grandIsland', 6, [], undefined],
+  ['C&K 3p', 'classic', 3, ['citiesKnights'], 'citiesKnights'],
   ['Seafarers NewShores 3p', 'seafarers-headingForNewShores', 3, ['seafarers'], 'headingForNewShores'],
   ['T&B combined 3p', 'tb-traders', 3, ['tradersBarbarians'], 'tradersBarbarians'],
   ['E&P landHo 3p', 'ep-landHo', 3, ['explorersPirates'], 'landHo']

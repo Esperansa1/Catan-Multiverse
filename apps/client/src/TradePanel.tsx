@@ -1,7 +1,7 @@
 import { useState, type CSSProperties } from 'react';
 import { ArrowDown, ArrowUp, Check, ChevronDown, ChevronUp, Minus, X } from 'lucide-react';
 import { GAME_RULES, amount, emptyHand, hasCards, sumHand, type Hand } from '@hex/rules';
-import { GAME_ART, cardAsset, cardLabel } from './constants';
+import { GAME_ART, bankHas, cardAsset, cardLabel } from './constants';
 import type { Snapshot, VisibleGame, SelfPlayer } from './types';
 
 type Self = SelfPlayer | undefined;
@@ -25,7 +25,7 @@ export function TradePanel({ game, self, isTurn, draft, setDraft, close, act }: 
     const from = offered[0]!, to = requested[0]!;
     const rate = bankRates[from], count = amount(receive, to);
     // Each bank trade swaps one card, so 8 for 2 at 4:1 is sent as two trades.
-    return rate && from !== to && amount(give, from) === rate * count && amount(game.bank, to) >= count
+    return rate && from !== to && amount(give, from) === rate * count && bankHas(game, to, count)
       ? { give: from, receive: to, rate, count } : null;
   })();
   const canOffer = isTurn && sumHand(give) > 0 && hasCards(self?.hand ?? {}, give) && (receiveAny || sumHand(receive) > 0);

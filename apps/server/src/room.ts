@@ -1,10 +1,11 @@
 import { randomInt, randomUUID } from 'node:crypto';
 import { Client, Room } from '@colyseus/core';
 import {
-  Action, EXPANSIONS, Expansion, GAME_RULES, GameState, MAPS, Random, TIMER_PRESETS, TimerSettings, amount, applyAction, createGame,
-  isPlayableExpansion, nextDeadline, parseAction, parseTimers, playerView, resolveExpiry, stampDeadlines
+  Action, DEFAULT_SETTINGS, EXPANSIONS, Expansion, GAME_RULES, GameState, LobbySettings, MAPS, Random, TIMER_PRESETS, TimerSettings, amount,
+  applyAction, createGame, hooksFor, isPlayableExpansion, nextDeadline, parseAction, parseSettings, parseTimers, playerView, resolveExpiry,
+  stampDeadlines
 } from '@hex/rules';
-import { COLORS, SERVER } from './config.js';
+import { COLORS, GENERATED_NAMES, SERVER } from './config.js';
 import { createSandboxGame, prepareSandboxRobber, prepareSandboxRoll, refillSandbox, rerollWithoutRobber } from './sandbox.js';
 
 interface Seat { id: string; token: string; name: string; color: string; connected: boolean; ready: boolean }
@@ -95,6 +96,9 @@ export class GameRoom extends Room {
   private game?: GameState;
   private mapId = MAPS[0]!.id;
   private seed = randomInt(1, SERVER.maxMapSeed);
+  private settings: LobbySettings = { ...DEFAULT_SETTINGS };
+  /** Seats the host opened, within what the map supports. */
+  private maxPlayers = Math.max(...MAPS[0]!.supportedPlayers);
   private replacementSeat?: string;
   private emptyTimer?: ReturnType<typeof setTimeout>;
   private sandbox = false;
@@ -165,8 +169,15 @@ export class GameRoom extends Room {
     if (!this.seats.some(s => s.connected)) this.emptyTimer = setTimeout(() => this.disconnect(), SERVER.emptyRoomLifetimeMs);
   }
 
-  private cleanName(name?: string): string {
-    return String(name || 'Player').trim().slice(0, SERVER.nameMaxLength) || 'Player';
+  private cleanName(name?: unknown): string {
+    return String(name ?? '').trim().slice(0, SERVER.nameMaxLength) || this.generatedName();
+  }
+
+  /** A name nobody at the table has, such as "Captain Cedar". */
+  private generatedName(): string {
+    const taken = new Set(this.seats.map(s => s.name));
+    const all = GENERATED_NAMES.titles.flatMap(title => GENERATED_NAMES.words.map(word => `${title} ${word}`)).filter(n => !taken.has(n));
+    return all[randomInt(all.length)] ?? 'Player';
   }
 
   private handle(client: Client, message: Incoming) {
@@ -184,14 +195,12 @@ export class GameRoom extends Room {
         this.chat = this.chat.slice(-SERVER.chatHistory);
       } else if (message.type === 'ready' && !this.game) {
         this.seats.find(s => s.id === id)!.ready = Boolean(message.value);
+      } else if (message.type === 'rename' && !this.game) {
+        const name = String(message.name ?? '').trim().slice(0, SERVER.nameMaxLength);
+        if (!name) throw new Error('Name is empty');
+        this.seats.find(s => s.id === id)!.name = name;
       } else if (message.type === 'configure' && !this.game && id === this.hostId) {
-        const chosen = MAPS.find(m => m.id === message.mapId);
-        if (!chosen) throw new Error('Unknown map');
-        if (this.seats.length > Math.max(...chosen.supportedPlayers)) throw new Error('Too many players for this map');
-        this.mapId = chosen.id;
-        if (Number.isSafeInteger(message.seed) && Number(message.seed) > 0) this.seed = Number(message.seed);
-        if ('expansion' in message) this.chooseExpansion(message.expansion, message.scenario);
-        if ('timers' in message) this.timers = parseTimers(message.timers);
+        this.configure(message);
         this.seats.forEach(s => s.ready = false);
       } else if (message.type === 'removeSeat' && !this.game && id === this.hostId) {
         const index = this.seats.findIndex(s => s.id === message.playerId && !s.connected && s.id !== id);
@@ -199,8 +208,10 @@ export class GameRoom extends Room {
         this.seats.splice(index, 1);
       } else if (message.type === 'start' && !this.game && id === this.hostId) {
         if (this.seats.length < SERVER.minPlayers || this.seats.some(s => !s.connected || !s.ready)) throw new Error('All 3–4 players must be ready');
+        // Every game gets fresh terrain and numbers on the chosen map's shape.
+        this.seed = randomInt(1, SERVER.maxMapSeed);
         this.game = createGame(this.seats.map(({ id, name, color }) => ({ id, name, color })), this.mapId, this.seed,
-          this.expansion ? [this.expansion] : [], this.scenario, randomInt(1, SERVER.maxMapSeed), this.timers);
+          this.expansion ? [this.expansion] : [], this.scenario, randomInt(1, SERVER.maxMapSeed), this.timers, this.settings);
         this.game = stampDeadlines(this.game, undefined, Date.now());
         this.diceCounts = {};
         this.schedule();
@@ -271,9 +282,44 @@ export class GameRoom extends Room {
     }
   }
 
-  /** Room size follows the chosen map: the most players it supports, never more than the rules allow. */
+  /** Room size: the host's max players, which stays within what the chosen map supports. */
   private seatLimit(): number {
-    return Math.min(SERVER.maxPlayers, Math.max(...MAPS.find(m => m.id === this.mapId)!.supportedPlayers));
+    return Math.min(SERVER.maxPlayers, this.maxPlayers);
+  }
+
+  /** Apply the host's lobby choices. Every field is optional and checked; a bad one rejects the whole update. */
+  private configure(message: Incoming) {
+    const before = { mapId: this.mapId, expansion: this.expansion, scenario: this.scenario, maxPlayers: this.maxPlayers, timers: this.timers, settings: this.settings };
+    try { this.applyConfiguration(message, before); }
+    catch (error) { Object.assign(this, before); throw error; }
+  }
+
+  private applyConfiguration(message: Incoming, before: { mapId: string; expansion?: Expansion; scenario: string }) {
+    if ('mapId' in message) {
+      const chosen = MAPS.find(m => m.id === message.mapId);
+      if (!chosen) throw new Error('Unknown map');
+      if (this.seats.length > Math.max(...chosen.supportedPlayers)) throw new Error('Too many players for this map');
+      this.mapId = chosen.id;
+    }
+    if ('expansion' in message) this.chooseExpansion(message.expansion, message.scenario);
+    const supported = MAPS.find(m => m.id === this.mapId)!.supportedPlayers;
+    // A new map opens all the seats it supports; the host may then lower it.
+    if (this.mapId !== before.mapId) this.maxPlayers = Math.max(...supported);
+    if ('maxPlayers' in message) {
+      if (!supported.includes(message.maxPlayers as number)) throw new Error('This map does not support that many players');
+      if (this.seats.length > (message.maxPlayers as number)) throw new Error('More players are already seated');
+      this.maxPlayers = message.maxPlayers as number;
+    }
+    if ('timers' in message) this.timers = parseTimers(message.timers);
+    // A new mode or scenario starts from its own points to win.
+    if (this.expansion !== before.expansion || this.scenario !== before.scenario) this.settings = { ...this.settings, targetScore: undefined };
+    if ('settings' in message) this.settings = parseSettings(message.settings, this.settings);
+  }
+
+  /** Points to win for the chosen mode and scenario when the host has not set them. */
+  private defaultTarget(): number {
+    return hooksFor({ expansions: this.expansion ? [this.expansion] : [], scenarioId: this.scenario })
+      .targetScore({ expansions: this.expansion ? [this.expansion] : [], scenarioId: this.scenario, players: [] } as unknown as GameState);
   }
 
   private chooseExpansion(expansion: unknown, scenario: unknown) {
@@ -333,6 +379,7 @@ export class GameRoom extends Room {
         roomId: this.roomId, viewerId, hostId: this.hostId, sandbox: this.sandbox,
         seats: this.seats.map(({ id, name, color, connected, ready }) => ({ id, name, color, connected, ready })),
         mapId: this.mapId, seed: this.seed, maps: MAPS, replacementSeat: this.replacementSeat,
+        maxPlayers: this.maxPlayers, settings: this.settings, defaultTarget: this.defaultTarget(),
         expansion: this.expansion, scenario: this.scenario, timers: this.timers, serverNow: Date.now(),
         chat: this.chat, diceCounts: this.diceCounts,
         expansions: EXPANSIONS.filter(entry => isPlayableExpansion(entry.id)),

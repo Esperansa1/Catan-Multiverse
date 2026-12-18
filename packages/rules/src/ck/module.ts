@@ -2,6 +2,8 @@ import { amount, handCards, registerCardType, sumHand, type Hand } from '../card
 import { BaseRuleModule } from '../extensions.js';
 import type { Action, GameState, Player } from '../model.js';
 import type { Random } from '../random.js';
+import { productionDice } from '../base.js';
+import { GAME_RULES } from '../constants.js';
 import { active, fail, log, player } from '../util.js';
 import { CARDS, wallsOf } from './progress.js';
 import {
@@ -87,8 +89,8 @@ export class CitiesKnightsModule extends BaseRuleModule {
 
   rollDice(s: GameState, random: Random): number[] {
     const state = ck(s); const alchemy = state.turn.alchemy; state.turn.alchemy = undefined;
-    const roll = () => 1 + random.int(6);
-    return [alchemy?.[0] ?? roll(), alchemy?.[1] ?? roll(), roll()];
+    const [red, yellow] = alchemy ?? productionDice(s, random);
+    return [red!, yellow!, 1 + random.int(GAME_RULES.diceSides)];
   }
   afterRoll(s: GameState, dice: number[]): void {
     const state = ck(s); state.turn.before = Object.fromEntries(s.players.map(p => [p.id, sumHand(p.hand)]));
@@ -106,7 +108,7 @@ export class CitiesKnightsModule extends BaseRuleModule {
     for (const p of s.players) if (level(s, p, 'science') >= CK_RULES.abilityLevel && before[p.id] === sumHand(p.hand) && resources(s).some(r => amount(s.bank, r) > 0)) pending(s, 'ckFree', p.id);
   }
   cityYield(_s: GameState, terrain: string): string[] | undefined { return CK_RULES.cityYield[terrain]; }
-  discardThreshold(s: GameState, p: Player): number { return 7 + CK_RULES.wallHandBonus * wallsOf(s, p); }
+  discardThreshold(s: GameState, p: Player): number { return s.settings.discardLimit + CK_RULES.wallHandBonus * wallsOf(s, p); }
   bankRate(s: GameState, p: Player, give: string): number | undefined {
     const state = ck(s); const merchantHex = state.merchant?.owner === p.id ? s.board.hexes[state.merchant.hex] : undefined;
     const merchantCard = merchantHex ? resources(s).find(r => r === merchantHex.terrain) : undefined;
