@@ -9,7 +9,9 @@ export interface Snapshot {
   mapId: string; seed: number; maps: typeof MAPS; replacementSeat?: string; game?: VisibleGame;
   expansion?: GameState['expansions'][number]; scenario: string; timers: TimerSettings; serverNow: number;
   expansions: typeof EXPANSIONS[number][];
+  chat: ChatMessage[]; diceCounts: Record<number, number>;
 }
+export interface ChatMessage { id: number; from: string; text: string }
 /** Board interaction mode; modules add their own (`ship`, `moveShip`, `pirate`). */
 export type BuildMode = 'settlement' | 'road' | 'city' | 'robber' | (string & {}) | null;
 export type ConnectionMode = 'create' | 'join' | 'reconnect' | 'sandbox';

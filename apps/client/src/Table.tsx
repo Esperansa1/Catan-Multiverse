@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
-import { ArrowUpRight, Copy, LocateFixed, Minus, Plus, X } from 'lucide-react';
+import { ArrowUpRight, BookOpen, Check, Copy, LocateFixed, Maximize, Minus, Plus, X } from 'lucide-react';
 import { GAME_RULES, amount, emptyHand, sumHand, type Hand } from '@hex/rules';
 import { Board } from './Board';
 import { COPY, DICE_ASSETS, GAME_ART, cardAsset, cardLabel } from './constants';
@@ -19,12 +19,16 @@ const DICE_IDLE: readonly number[] = [1, GAME_RULES.diceSides];
 const inviteUrl = (id: string) => `${location.origin}?room=${id}`;
 const RULES_URL = 'https://www.catan.com/sites/default/files/2021-06/catan_base_rules_2020_200707.pdf';
 
-function HandEditor({ game, value, onChange }: { game: VisibleGame; value: Hand; onChange: (value: Hand) => void }) {
-  return <div className="hand-editor">{game.cardTypes.map(card => <label key={card.id}>
-    <img src={cardAsset(card.id)} alt=""/><span>{cardLabel(card.id)}</span>
-    <input aria-label={cardLabel(card.id)} type="number" min="0" max={GAME_RULES.startingBankPerResource}
-      value={amount(value, card.id)} onChange={event => onChange({ ...value, [card.id]: Math.max(0, Number(event.target.value) || 0) })}/>
-  </label>)}</div>;
+/** The bottom status box: what the viewer should do now, or whose turn it is. */
+function statusText(game: VisibleGame, viewerId: string, isTurn: boolean): string {
+  if (game.phase === 'finished') return `${game.players.find(player => player.id === game.winner)?.name} wins`;
+  const owed = game.pending.find(decision => decision.kind === 'discard' && decision.player === viewerId);
+  if (owed) return `${COPY.discardCards} (${owed.count})`;
+  if (game.offers.some(offer => offer.from !== viewerId && !offer.responses[viewerId])) return COPY.answerTrade;
+  if (game.phase === 'discard') return COPY.waitDiscard;
+  if (!isTurn) return `${game.players[game.turn]?.name}'s turn`;
+  if (game.phase === 'action') return COPY.yourTurn;
+  return (COPY as Record<string, string>)[game.phase] ?? COPY.yourTurn;
 }
 
 interface Props {
@@ -45,7 +49,7 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
   const ctx: ModuleContext = { snapshot, game, viewerId: snapshot.viewerId, self, isTurn, act, mode, setMode, selection, setSelection };
 
   const [pending, setPending] = useState<PendingPlacement | null>(null);
-  const [victim, setVictim] = useState('');
+  const [robberHex, setRobberHex] = useState<string | null>(null);
   const [discard, setDiscard] = useState<Hand>(emptyHand(game.expansions));
   const [tradeOpen, setTradeOpen] = useState(false);
   const [draft, setDraftState] = useState<TradeDraft>({ give: emptyHand(game.expansions), receive: emptyHand(game.expansions), receiveAny: false });
@@ -58,7 +62,9 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
   const cameraElement = useRef<HTMLDivElement>(null);
   const drag = useRef<{ x: number; y: number; panX: number; panY: number; moved: boolean } | null>(null);
   const suppressBoardClick = useRef(false);
-  const availableVictims = mode === 'robber' ? opponents.filter(player => (player.resourceCount ?? 0) > 0) : [];
+  const robberCandidates = (hex: string) => opponents.filter(player =>
+    (player.resourceCount ?? 0) > 0 && game.board.hexes[hex]!.vertices.some(vertex =>
+      player.settlements.includes(vertex) || player.cities.includes(vertex)));
 
   useEffect(() => {
     if (game.phase === 'setupSettlement') setMode('settlement');
@@ -66,7 +72,8 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
     else if (game.phase === 'robber') setMode('robber');
     else setMode(null);
   }, [game.phase, game.setupStep]);
-  useEffect(() => { setPending(null); setSelection(null); }, [game.phase, game.setupStep, game.turn]);
+  useEffect(() => { setPending(null); setSelection(null); setRobberHex(null); }, [game.phase, game.setupStep, game.turn]);
+  useEffect(() => { if (!owedDiscard) setDiscard(emptyHand(game.expansions)); }, [owedDiscard?.id]);
   useEffect(() => {
     if (!isTurn || !['roll', 'action'].includes(game.phase) || game.playedDevelopmentThisTurn) {
       setDevelopmentChoice(null);
@@ -139,11 +146,10 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
     if (kind === 'road') act({ type: 'placeRoad', edge: id });
     if (kind === 'city') act({ type: 'upgradeCity', vertex: id });
     if (kind === 'robber') {
-      const candidates = opponents.filter(player =>
-        (player.resourceCount ?? 0) > 0 && game.board.hexes[id]!.vertices.some(vertex =>
-          player.settlements.includes(vertex) || player.cities.includes(vertex)));
-      const chosen = candidates.find(player => player.id === victim) ?? candidates[0];
-      act({ type: 'moveRobber', hex: id, victim: chosen?.id });
+      const candidates = robberCandidates(id);
+      // Several neighbours: the robber waits on the hex until the viewer picks whom to rob.
+      if (candidates.length > 1) setRobberHex(id);
+      else act({ type: 'moveRobber', hex: id, victim: candidates[0]?.id });
     }
     setPending(null);
   };
@@ -207,12 +213,16 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
   const diceTotal = (game.dice ?? []).slice(0, GAME_RULES.baseDiceCount).reduce((a, b) => a + b, 0);
   const mapName = snapshot.maps.find(map => map.id === game.mapId)?.name;
   const modules = clientModulesFor(game.expansions);
+  const soonest = Math.min(game.deadline ?? Infinity, ...game.pending.map(decision => decision.deadline ?? Infinity));
 
   return <main className="game-screen" onContextMenu={event => event.preventDefault()} onDragStart={event => event.preventDefault()}>
     <header className="hud-top">
       <button className="hud-menu" aria-label="Table menu" onClick={() => setTableInfoOpen(value => !value)}>
         <img src={GAME_ART.settings} alt=""/>
       </button>
+      <a className="hud-menu" href={RULES_URL} target="_blank" rel="noreferrer" aria-label="Rulebook" title="Rulebook"><BookOpen/></a>
+      <button className="hud-menu" aria-label="Full screen" title="Full screen" onClick={() => document.fullscreenElement
+        ? void document.exitFullscreen() : void document.documentElement.requestFullscreen?.()}><Maximize/></button>
       <div className="hud-location"><small>{snapshot.sandbox ? 'SANDBOX MAP' : 'PLAYING ON'}</small><strong>{mapName}</strong></div>
       <div className="hud-turn"><small>THE CURRENT TURN</small><strong>{game.phase === 'finished'
         ? `${game.players.find(player => player.id === game.winner)?.name} wins`
@@ -229,16 +239,24 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
       {game.partnerOf !== undefined && isTurn && game.phase === 'action' && <div className="phase-popover partner-prompt" role="status">
         <p>You are the paired player this turn. Build or trade with the bank, then end your turn. There is no roll and no player trading.</p>
       </div>}
-      {game.phase === 'robber' && isTurn && <div className="phase-popover"><label>Rob a player
-        <select value={victim} onChange={event => setVictim(event.target.value)}>
-          <option value="">Auto-select adjacent player</option>{availableVictims.map(player =>
-            <option key={player.id} value={player.id}>{player.name}</option>)}</select>
-      </label></div>}
-      {game.phase === 'discard' && owedDiscard && <div className="phase-popover discard-controls">
-        <p>Return {owedDiscard.count} cards {owedDiscard.deadline && <Countdown deadline={owedDiscard.deadline} offset={clockOffset} label="Discard"/>}</p>
-        <HandEditor game={game} value={discard} onChange={setDiscard}/>
-        <button className="btn-primary" disabled={sumHand(discard) !== owedDiscard.count}
-          onClick={() => { act({ type: 'discard', cards: discard }); setDiscard(emptyHand(game.expansions)); }}>Discard cards</button>
+      {game.phase === 'robber' && isTurn && robberHex && <div className="phase-popover robber-victims" role="dialog" aria-label="Choose a player to rob">
+        <p>Choose a player to rob</p>
+        <div className="robber-victim-list">{robberCandidates(robberHex).map(player =>
+          <button key={player.id} className="btn-secondary" aria-label={`Rob ${player.name}`}
+            onClick={() => { act({ type: 'moveRobber', hex: robberHex, victim: player.id }); setRobberHex(null); }}>
+            <span className="player-avatar" style={{ '--player-color': player.color } as CSSProperties}>{player.name[0]?.toUpperCase()}</span>
+            {player.name}<small>{player.resourceCount} {player.resourceCount === 1 ? 'card' : 'cards'}</small></button>)}</div>
+        <button className="text-link" onClick={() => setRobberHex(null)}>Pick another hex</button>
+      </div>}
+      {game.phase === 'discard' && owedDiscard && <div className="phase-popover discard-controls" role="dialog" aria-label="Discard cards">
+        <p><strong>{COPY.discardCards} ({sumHand(discard)}/{owedDiscard.count})</strong></p>
+        <p className="discard-hint">Click cards in your hand to choose them. Click a chosen card to put it back.</p>
+        <div className="discard-staged">{game.cardTypes.filter(card => amount(discard, card.id) > 0).map(card =>
+          <button key={card.id} className="resource" aria-label={`Keep ${cardLabel(card.id)}`}
+            onClick={() => setDiscard(hand => ({ ...hand, [card.id]: amount(hand, card.id) - 1 }))}>
+            <img src={cardAsset(card.id)} alt=""/><strong>{amount(discard, card.id)}</strong></button>)}</div>
+        <button className="btn-primary discard-confirm" aria-label="Confirm discard" disabled={sumHand(discard) !== owedDiscard.count}
+          onClick={() => act({ type: 'discard', cards: discard })}><Check/></button>
       </div>}
       {modules.map(module => <div key={module.id}>{module.prompts?.(ctx)}</div>)}
       {error && <div className="game-error" role="alert">{error}</div>}
@@ -268,12 +286,19 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
         <img src={DICE_ASSETS[dice[1]!]} alt=""/>
         {dice[2] !== undefined && <img className="event-die" src={DICE_ASSETS[dice[2]]} alt="Event die"/>}
       </button>
-      <div className="board-footer"><span>{game.lastEvent}</span><span>{snapshot.sandbox ? 'Sandbox, resets when you leave' : `First to ${game.targetScore} points`}</span></div>
+      <div className="board-footer"><span>{game.lastEvent}</span></div>
+      <div className="status-box" role="status" aria-label="Status">
+        <span className="player-avatar" style={{ '--player-color': game.players[game.turn]?.color } as CSSProperties}>{game.players[game.turn]?.name[0]?.toUpperCase()}</span>
+        <strong>{statusText(game, snapshot.viewerId, isTurn)}</strong>
+        {Number.isFinite(soonest) && <Countdown deadline={soonest} offset={clockOffset} label="Time left"/>}
+      </div>
     </section>
-    <Sidebar snapshot={snapshot} game={game} isHost={isHost} clockOffset={clockOffset} ctx={ctx} send={send}/>
+    <Sidebar snapshot={snapshot} game={game} isHost={isHost} ctx={ctx} send={send}/>
     <Dock snapshot={snapshot} game={game} self={self} isTurn={isTurn} mode={mode} setMode={setMode}
       tradeOpen={tradeOpen} toggleTrade={() => { setDevelopmentChoice(null); setTradeOpen(value => !value); }}
       startTrade={startTrade} act={act} ctx={ctx}
+      discard={game.phase === 'discard' && owedDiscard ? { staged: discard, stage: card => setDiscard(hand =>
+        sumHand(hand) < (owedDiscard.count ?? 0) ? { ...hand, [card]: amount(hand, card) + 1 } : hand) } : undefined}
       chooseDevelopment={card => { setDevelopmentChoice(card); setDevelopmentPick([]); setTradeOpen(false); setPending(null); }}/>
     {pending && <PlacementMenu pending={pending} game={game} self={self} allowed={pendingAllowed} confirm={confirmPlacement}/>}
     {tableInfoOpen && <div className="table-menu" role="dialog" aria-label="Table menu">

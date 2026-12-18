@@ -6,7 +6,8 @@ export const COPY = {
   create: 'Create a private table', join: 'Join a table',
   ready: 'Ready to sail', waiting: 'Waiting for the crew',
   setupSettlement: 'Place a settlement', setupRoad: 'Place a road', roll: 'Roll the dice',
-  discard: 'Discard half your cards', robber: 'Move the robber', action: 'Trade and build', finished: 'Game over'
+  discard: 'Discard half your cards', robber: 'Move the robber', action: 'Trade and build', finished: 'Game over',
+  yourTurn: 'Your turn', answerTrade: 'Answer the trade', discardCards: 'Discard cards', waitDiscard: 'Waiting for discards'
 } as const;
 export const SERVER_URL = import.meta.env.VITE_SERVER_URL || `${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.hostname}:2567`;
 export const RESOURCE_LABELS = { brick: 'Brick', lumber: 'Lumber', wool: 'Wool', grain: 'Grain', ore: 'Ore' } as const;

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ArrowRight, Copy, Hexagon, Plus } from 'lucide-react';
 import { GAME_RULES, TIMER_PRESETS } from '@hex/rules';
+import { Chat } from './Chat';
 import { COPY } from './constants';
 import { PreviewIsland } from './PreviewIsland';
 import type { Snapshot } from './types';
@@ -81,6 +82,7 @@ export function Lobby({ snapshot, isHost, error, send }: Props) {
             onClick={() => send({ type: 'start' })}>Start game<ArrowRight/></button>}
         </div>
         {error && <p className="error" role="alert">{error}</p>}
+        <Chat snapshot={snapshot} send={send}/>
       </section>
     </div>
   </main>;

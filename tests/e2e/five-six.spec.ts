@@ -40,6 +40,8 @@ for (const count of [5, 6]) {
       if (await pages[0]!.locator('[data-legal-placement="robber"]').count()) {
         await pages[0]!.locator('[data-legal-placement="robber"]').first().click();
         await pages[0]!.getByRole('button', { name: 'Confirm robber' }).click();
+        const rob = pages[0]!.getByRole('button', { name: /^Rob / });
+        if (await rob.count()) await rob.first().click();
       }
       await pages[0]!.screenshot({ path: `test-results/table-${count}.png`, fullPage: true });
       await pages[0]!.getByRole('button', { name: /End turn/ }).click();
@@ -47,7 +49,7 @@ for (const count of [5, 6]) {
       await expect(partner.locator('.hud-turn strong')).toHaveText(`${names[3]}'s turn`);
       await expect(partner.locator('.hud-turn .paired-tag')).toContainText(`Paired with ${names[0]}`);
       await expect(partner.locator('.partner-prompt')).toBeVisible();
-      await expect(partner.getByRole('button', { name: 'Trade' })).toBeDisabled();
+      await expect(partner.getByRole('button', { name: 'Trade', exact: true })).toBeDisabled();
       await expect(partner.getByRole('button', { name: 'Dice result' })).toBeDisabled();
       await partner.getByRole('button', { name: /End turn/ }).click();
       await expect(pages[1]!.locator('.hud-turn strong')).toHaveText(`${names[1]}'s turn`);

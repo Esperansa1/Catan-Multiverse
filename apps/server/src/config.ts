@@ -7,6 +7,8 @@ export const SERVER = {
   minPlayers: GAME_RULES.minPlayers,
   emptyRoomLifetimeMs: Number(process.env.EMPTY_ROOM_LIFETIME_MS ?? 15 * 60 * 1000),
   nameMaxLength: 24,
+  chatMaxLength: 200,
+  chatHistory: 100,
   maxMapSeed: 0x7fffffff
 } as const;
 

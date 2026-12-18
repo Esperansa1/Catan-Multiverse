@@ -119,6 +119,23 @@ describe('views and the action log', () => {
     expect(playerView(s, 'p0').log.some(e => e.text.startsWith('You drew'))).toBe(true);
     expect(playerView(s, 'p1').log.some(e => e.text.startsWith('You drew'))).toBe(false);
   });
+  it('logs starting resources and every player\'s production gains publicly, after the roll line', () => {
+    let s = finishSetup(createGame(people(3), 'beginner', 1));
+    const starting = s.log.filter(e => e.text.includes('received starting resources'));
+    expect(starting).toHaveLength(3);
+    expect(starting.every(e => !e.to && /: \d+ \w+(, \d+ \w+)*\.$/.test(e.text))).toBe(true);
+    const total = [2, 3, 4, 5, 6, 8, 9, 10, 11, 12].find(n => Object.values(s.board.hexes).some(h => h.number === n && h.id !== s.board.robber
+      && h.vertices.some(v => s.players.some(p => p.settlements.includes(v)))))!;
+    const before = s.players.map(p => sumHand(p.hand));
+    const from = s.log.length;
+    s = applyAction(s, 'p0', { type: 'roll', dice: [1, total - 1] });
+    const lines = s.log.slice(from).map(e => e.text);
+    expect(lines[0]).toBe(`${s.players[0]!.name} rolled ${total}.`);
+    const gainers = s.players.filter((p, i) => sumHand(p.hand) > before[i]!);
+    expect(gainers.length).toBeGreaterThan(0);
+    expect(lines.slice(1)).toEqual(gainers.map(p => expect.stringMatching(new RegExp(`^${p.name} got \\d+ \\w+`))));
+    expect(s.log.slice(from).every(e => !e.to)).toBe(true);
+  });
   it('derives the legal placement lists from legalActions', () => {
     const s = createGame(people(3), 'beginner', 1);
     const view = playerView(s, 'p0');

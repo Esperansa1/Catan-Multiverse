@@ -25,6 +25,8 @@ const HEX_HEIGHT = 2;
 const TILE_BORDER = { outer: '#7b5928', gold: '#f3cc78', outerWidth: .07, goldWidth: .035 } as const;
 const PIECE_SIZE = { settlement: .56, city: .64, robber: .52, roadLength: .96, roadWidth: .28, port: .34 } as const;
 const point = (x: number, y: number) => `${x},${y}`;
+// Sea inside the map draws like the surrounding frame water, without a land tile border.
+const isSea = (hex: { terrain: string }) => hex.terrain === 'sea';
 const hexPoints = (x: number, y: number) =>
   Array.from({ length: 6 }, (_, index) => {
     const angle = Math.PI * (index / 3 - 1 / 6);
@@ -54,18 +56,18 @@ export function Board({ board, players, legal, mode, selected, viewerId, onVerte
         <path d="M .02 .2 Q .12 .12 .21 .2 T .4 .2" fill="none" stroke="#b7e4ee" strokeWidth=".013" opacity=".31"/>
       </pattern>
     </defs>
-    {board.frame.map(cell => <g key={cell.id}>
-      <polygon points={hexPoints(cell.x, cell.y)} fill="#0875ad" stroke="#3c9cba" strokeWidth=".035"/>
+    {[...board.frame, ...Object.values(board.hexes).filter(isSea)].map(cell => <g key={cell.id}>
+      <polygon points={hexPoints(cell.x, cell.y)} fill={TERRAIN.sea.color} stroke="#3c9cba" strokeWidth=".035"/>
       <polygon points={hexPoints(cell.x, cell.y)} fill="url(#sea-lines)"/>
     </g>)}
-    {Object.values(board.hexes).map(hex => {
+    {Object.values(board.hexes).filter(hex => !isSea(hex)).map(hex => {
       const asset = TERRAIN_ASSETS[hex.terrain];
       return asset
         ? <image key={hex.id} href={asset} x={hex.x - HEX_WIDTH / 2} y={hex.y - HEX_HEIGHT / 2}
             width={HEX_WIDTH} height={HEX_HEIGHT} preserveAspectRatio="none" pointerEvents="none"/>
         : <polygon key={hex.id} points={hexPoints(hex.x, hex.y)} fill={TERRAIN[hex.terrain].color}/>;
     })}
-    {Object.values(board.hexes).map(hex => <g key={`border:${hex.id}`} pointerEvents="none">
+    {Object.values(board.hexes).filter(hex => !isSea(hex)).map(hex => <g key={`border:${hex.id}`} pointerEvents="none">
       <polygon points={hexPoints(hex.x, hex.y)} fill="none" stroke={TILE_BORDER.outer}
         strokeWidth={TILE_BORDER.outerWidth} strokeLinejoin="round"/>
       <polygon points={hexPoints(hex.x, hex.y)} fill="none" stroke={TILE_BORDER.gold}

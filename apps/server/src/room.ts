@@ -88,6 +88,9 @@ export class GameRoom extends Room {
   private scenario = 'base';
   private timers: TimerSettings = TIMER_PRESETS.off;
   private timeout?: ReturnType<typeof setTimeout>;
+  private chat: { id: number; from: string; text: string }[] = [];
+  private chatCount = 0;
+  private diceCounts: Record<number, number> = {};
 
   onCreate(options: { sandbox?: boolean }) {
     this.sandbox = options?.sandbox === true;
@@ -160,6 +163,11 @@ export class GameRoom extends Room {
         const seat = this.seats.find(s => s.id === id)!;
         client.send('identity', { playerId: seat.id, token: seat.token, roomId: this.roomId });
         this.publish();
+      } else if (message.type === 'chat') {
+        const text = String(message.text ?? '').trim().slice(0, SERVER.chatMaxLength);
+        if (!text) throw new Error('Message is empty');
+        this.chat.push({ id: ++this.chatCount, from: id, text });
+        this.chat = this.chat.slice(-SERVER.chatHistory);
       } else if (message.type === 'ready' && !this.game) {
         this.seats.find(s => s.id === id)!.ready = Boolean(message.value);
       } else if (message.type === 'configure' && !this.game && id === this.hostId) {
@@ -180,6 +188,7 @@ export class GameRoom extends Room {
         this.game = createGame(this.seats.map(({ id, name, color }) => ({ id, name, color })), this.mapId, this.seed,
           this.expansion ? [this.expansion] : [], this.scenario, randomInt(1, SERVER.maxMapSeed), this.timers);
         this.game = stampDeadlines(this.game, undefined, Date.now());
+        this.diceCounts = {};
         this.schedule();
       } else if (message.type === 'sandbox' && this.sandbox && this.game && id === this.hostId) {
         if (message.command === 'refill') this.game = refillSandbox(this.game, id);
@@ -222,6 +231,10 @@ export class GameRoom extends Room {
               catch { /* Try another demo player when this one cannot afford the offer. */ }
             }
           }
+        }
+        if (action.type === 'roll' && next.dice) {
+          const total = next.dice.slice(0, GAME_RULES.baseDiceCount).reduce((a, b) => a + b, 0);
+          this.diceCounts[total] = (this.diceCounts[total] ?? 0) + 1;
         }
         const motions = resourceMotions(previous, next, action, id, autoAcceptedTradePartner);
         this.game = stampDeadlines(next, previous, Date.now());
@@ -302,6 +315,7 @@ export class GameRoom extends Room {
         seats: this.seats.map(({ id, name, color, connected, ready }) => ({ id, name, color, connected, ready })),
         mapId: this.mapId, seed: this.seed, maps: MAPS, replacementSeat: this.replacementSeat,
         expansion: this.expansion, scenario: this.scenario, timers: this.timers, serverNow: Date.now(),
+        chat: this.chat, diceCounts: this.diceCounts,
         expansions: EXPANSIONS.filter(entry => isPlayableExpansion(entry.id)),
         game: this.game ? playerView(this.game, viewerId) : undefined
       });

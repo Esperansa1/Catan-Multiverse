@@ -79,6 +79,8 @@ test('three players join a private room and complete initial placement', async (
     if (await pages[0]!.locator('[data-legal-placement="robber"]').count()) {
       await pages[0]!.locator('[data-legal-placement="robber"]').first().click();
       await pages[0]!.getByRole('button', { name: 'Confirm robber' }).click();
+      const rob = pages[0]!.getByRole('button', { name: /^Rob / });
+      if (await rob.count()) await rob.first().click();
     }
     const board = pages[0]!.locator('svg.board');
     const boardStage = pages[0]!.locator('.board-stage');
@@ -94,8 +96,8 @@ test('three players join a private room and complete initial placement', async (
     const beforeZoom = await board.boundingBox();
     await pages[0]!.getByRole('button', { name: 'Zoom in' }).click();
     await expect.poll(async () => (await board.boundingBox())!.width).toBeGreaterThan(beforeZoom!.width);
-    await expect(pages[0]!.getByRole('button', { name: 'Trade' })).toBeVisible();
-    await pages[0]!.getByRole('button', { name: 'Trade' }).click();
+    await expect(pages[0]!.getByRole('button', { name: 'Trade', exact: true })).toBeVisible();
+    await pages[0]!.getByRole('button', { name: 'Trade', exact: true }).click();
     await expect(pages[0]!.getByRole('dialog', { name: 'Trade' })).toBeVisible();
     await pages[0]!.screenshot({ path: 'test-results/trade-table.png', fullPage: true });
     await pages[0]!.setViewportSize({ width: 390, height: 844 });

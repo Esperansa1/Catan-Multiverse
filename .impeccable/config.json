@@ -8,6 +8,12 @@
         "value": "fraunces",
         "createdAt": "2026-12-07T22:36:06.775Z",
         "reason": "Claude's call: the user picked the font option that proposed Figtree + Fraunces; Fraunces is used only for the Hex Harbor wordmark"
+      },
+      {
+        "rule": "overused-font",
+        "value": "open sans",
+        "createdAt": "2026-12-17T15:22:20.449Z",
+        "reason": "Deliberate: user asked to make the UI look like colonist.io, and Open Sans is the font measured on colonist.io's lobby (computed style). Not a user-confirmed font choice by name."
       }
     ]
   }

@@ -17,6 +17,9 @@ function transfer(from: Hand, to: Hand, cards: Hand): void {
   if (!hasCards(from, cards)) fail('Insufficient cards');
   for (const [id, n] of Object.entries(cards)) { from[id] = amount(from, id) - n; to[id] = amount(to, id) + n; }
 }
+/** Public log text for cards a player gained, e.g. "1 brick, 2 grain"; empty when nothing was gained. */
+const gainedText = (before: Hand, after: Hand) => Object.keys(after).filter(id => amount(after, id) > amount(before, id))
+  .map(id => `${amount(after, id) - amount(before, id)} ${id}`).join(', ');
 function validHand(s: GameState, cards: Hand): void {
   if (!cards || typeof cards !== 'object' || Object.entries(cards).some(([id, n]) => !isCardId(id) || !Number.isSafeInteger(n) || n < 0)) fail('Invalid cards');
   if (Object.keys(cards).some(id => !cardTypesFor(s.expansions).some(type => type.id === id))) fail('Invalid cards');
@@ -179,11 +182,15 @@ export function applyAction(s: GameState, actorId: string, action: Action, rando
       if (!legalSettlementVertices(s, actorId).includes(action.vertex)) fail('Illegal settlement location');
       if (s.phase === 'action') transfer(p.hand, s.bank, hooks.cost(s, p, 'settlement'));
       p.settlements.push(action.vertex);
+      const handBefore = { ...p.hand };
       if (s.phase === 'setupSettlement') {
         if (s.setupStep >= hooks.setupOrder(s).length - s.players.length) rewardSecondSettlement(s, p, action.vertex);
         s.setupVertex = action.vertex; s.phase = 'setupRoad';
       }
-      log(s, `${p.name} placed a settlement.`); break;
+      log(s, `${p.name} placed a settlement.`);
+      const starting = gainedText(handBefore, p.hand);
+      if (starting) log(s, `${p.name} received starting resources: ${starting}.`);
+      break;
     }
     case 'placeRoad': {
       if (!legalRoadEdges(s, actorId).includes(action.edge)) fail('Illegal road location');
@@ -209,13 +216,16 @@ export function applyAction(s: GameState, actorId: string, action: Action, rando
       s.dice = dice; s.offers = [];
       hooks.afterRoll(s, dice, random);
       const total = hooks.rollTotal(s, dice);
+      const handsBefore = s.players.map(x => ({ ...x.hand }));
       if (total === GAME_RULES.robberRoll) {
         for (const x of s.players) if (sumHand(x.hand) > hooks.discardThreshold(s, x))
           s.pending.push({ id: s.nextPendingId++, kind: 'discard', player: x.id, count: Math.floor(sumHand(x.hand) / 2) });
         s.afterRobberPhase = 'action';
         s.phase = s.pending.some(d => d.kind === 'discard') ? 'discard' : hooks.robberActive(s) ? 'robber' : 'action';
       } else { production(s, total); hooks.afterProduction(s, total); s.phase = 'action'; }
-      log(s, `${p.name} rolled ${total}.`); break;
+      log(s, `${p.name} rolled ${total}.`);
+      s.players.forEach((x, i) => { const got = gainedText(handsBefore[i]!, x.hand); if (got) log(s, `${x.name} got ${got}.`); });
+      break;
     }
     case 'discard': {
       const owed = s.pending.find(d => d.kind === 'discard' && d.player === p.id);
