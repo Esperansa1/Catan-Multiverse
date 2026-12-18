@@ -78,7 +78,7 @@ function resourceMotions(before: GameState, after: GameState, action: Action, ac
   }
   for (const [playerId, budget] of remaining) for (const resource of cardIds) {
     if ((budget[resource] ?? 0) > 0) motions.push({ toPlayer: playerId,
-      resource: acceptedOffer ? undefined : resource,
+      resource,
       count: budget[resource] ?? 0,
       sourcePlayer: acceptedOffer
         ? playerId === acceptedOffer.from ? acceptedOffer.partnerId : acceptedOffer.from
@@ -257,7 +257,12 @@ export class GameRoom extends Room {
         for (const peer of this.clients) peer.send('gameCue', {
           action: action.type, actorId: id, victimId: action.type === 'moveRobber' ? action.victim : undefined
         });
-        if (motions.length) for (const peer of this.clients) peer.send('resourceMotion', motions);
+        // Trade terms can include a private counter-offer: only the two parties see which cards moved.
+        const parties = action.type === 'acceptTrade' ? [id, action.partnerId]
+          : autoAcceptedTradePartner ? [id, autoAcceptedTradePartner] : undefined;
+        if (motions.length) for (const peer of this.clients) peer.send('resourceMotion',
+          parties && !parties.includes(this.sessions.get(peer.sessionId) ?? '')
+            ? motions.map(motion => ({ ...motion, resource: undefined })) : motions);
         return;
       } else throw new Error('Command unavailable');
       this.publish();
