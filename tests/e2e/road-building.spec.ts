@@ -9,7 +9,7 @@ async function tradeAway(page: Page, card: string) {
   await page.getByRole('button', { name: 'Trade', exact: true }).click();
   const trade = page.getByRole('dialog', { name: 'Trade' });
   await trade.getByRole('button', { name: 'Receive Ore' }).click();
-  for (let i = 0; i < 4 && await trade.getByRole('button', { name: 'Trade with bank' }).count() === 0; i++)
+  for (let i = 0; i < 4 && await trade.getByRole('button', { name: 'Trade with bank' }).isDisabled(); i++)
     await trade.getByRole('button', { name: `Give ${card}` }).click();
   await trade.getByRole('button', { name: 'Trade with bank' }).click();
   await expect(trade).toHaveCount(0);

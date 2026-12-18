@@ -129,19 +129,19 @@ export function Lobby({ snapshot, isHost, error, send }: Props) {
               <div className="setting-row"><span>Turn timer</span>
                 <div className="stepper" role="group" aria-label="Turn timer">
                   <button aria-label="Shorter turn timer" disabled={!isHost || turnStep === 0} onClick={() => stepTimer(-1)}><ChevronLeft/></button>
-                  <output>{timerLabel(snapshot.timers.turnMs)}</output>
+                  <span className="setting-value">{timerLabel(snapshot.timers.turnMs)}</span>
                   <button aria-label="Longer turn timer" disabled={!isHost || turnStep === TURN_TIMER_SECONDS.length - 1} onClick={() => stepTimer(1)}><ChevronRight/></button>
                 </div></div>
               <div className="setting-row"><span>Max players</span>
                 <div className="stepper" role="group" aria-label="Max players">
                   <button aria-label="Fewer players" disabled={!isHost || fewer === undefined || fewer < snapshot.seats.length} onClick={() => configure({ maxPlayers: fewer })}><ChevronLeft/></button>
-                  <output>{snapshot.maxPlayers}</output>
+                  <span className="setting-value">{snapshot.maxPlayers}</span>
                   <button aria-label="More players" disabled={!isHost || more === undefined} onClick={() => configure({ maxPlayers: more })}><ChevronRight/></button>
                 </div></div>
-              <label className="setting-row"><span>Points to win <output>{target}</output></span>
+              <label className="setting-row"><span>Points to win <span className="setting-value">{target}</span></span>
                 <input type="range" aria-label="Points to win" disabled={!isHost} min={SETTING_LIMITS.targetScore.min} max={SETTING_LIMITS.targetScore.max} value={target}
                   onChange={event => setting({ targetScore: Number(event.target.value) })}/></label>
-              <label className="setting-row"><span>Card discard limit <output>{snapshot.settings.discardLimit}</output></span>
+              <label className="setting-row"><span>Card discard limit <span className="setting-value">{snapshot.settings.discardLimit}</span></span>
                 <input type="range" aria-label="Card discard limit" disabled={!isHost} min={SETTING_LIMITS.discardLimit.min} max={SETTING_LIMITS.discardLimit.max} value={snapshot.settings.discardLimit}
                   onChange={event => setting({ discardLimit: Number(event.target.value) })}/></label>
               <p className="lobby-note">On a 7, anyone holding more than {snapshot.settings.discardLimit} cards discards half.{!isHost && ' Only the host can change the setup.'}</p>

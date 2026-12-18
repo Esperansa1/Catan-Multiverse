@@ -44,7 +44,7 @@ test('one player can open and reset a sandbox table', async ({ page }) => {
   await page.getByRole('button', { name: 'Trade', exact: true }).click();
   await trade.getByRole('button', { name: 'Clear' }).click();
   await trade.getByRole('button', { name: 'Receive Ore' }).click();
-  for (let count = 0; count < 4 && await trade.getByRole('button', { name: 'Trade with bank' }).count() === 0; count++) {
+  for (let count = 0; count < 4 && await trade.getByRole('button', { name: 'Trade with bank' }).isDisabled(); count++) {
     await trade.getByRole('button', { name: 'Give Brick' }).click();
   }
   await trade.getByRole('button', { name: 'Trade with bank' }).click();

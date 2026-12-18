@@ -303,7 +303,8 @@ export class GameRoom extends Room {
     }
     if ('expansion' in message) this.chooseExpansion(message.expansion, message.scenario);
     const supported = MAPS.find(m => m.id === this.mapId)!.supportedPlayers;
-    if (this.mapId !== before.mapId && !supported.includes(this.maxPlayers)) this.maxPlayers = Math.max(...supported);
+    // A new map opens all the seats it supports; the host may then lower it.
+    if (this.mapId !== before.mapId) this.maxPlayers = Math.max(...supported);
     if ('maxPlayers' in message) {
       if (!supported.includes(message.maxPlayers as number)) throw new Error('This map does not support that many players');
       if (this.seats.length > (message.maxPlayers as number)) throw new Error('More players are already seated');
