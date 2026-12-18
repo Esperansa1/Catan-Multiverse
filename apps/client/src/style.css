@@ -2,19 +2,28 @@
 
 /* Warm dark chrome around a full-color board. The board, cards and dice carry the color. */
 :root {
-  --bg-deep: #12110f;
-  --bg: #161513;
-  --card: #1c1a18;
-  --raised: #262421;
-  --raised-hover: #2e2b27;
-  --line: rgb(239 233 222 / 8%);
-  --line-strong: rgb(239 233 222 / 14%);
+  --bg-deep: #2b1d12;
+  --bg: #352416;
+  --card: #45301d;
+  --raised: #563d25;
+  --raised-hover: #64482c;
+  --line: rgb(243 214 160 / 12%);
+  --line-strong: rgb(243 214 160 / 22%);
   --text: #efe9de;
-  --text-2: #aaa398;
-  --text-3: #8a847a;
+  --text-2: #d6c4a6;
+  --text-3: #b39d7d;
   --brass: #d9a54a;
   --brass-hover: #e4b45c;
-  --brass-ink: #1f1b16;
+  --brass-ink: #2a1a0c;
+  /* Wood is the frame; content sits on darker stained-walnut panels. Brass is kept for the main action. */
+  --wood: url(/texture_wood.svg) 0 0 / 512px;
+  --wood-shade: linear-gradient(rgb(24 14 6 / 30%), rgb(24 14 6 / 30%));
+  --wood-light: linear-gradient(rgb(255 222 170 / 8%), rgb(255 222 170 / 8%));
+  --panel: linear-gradient(rgb(14 8 3 / 72%), rgb(14 8 3 / 72%)), var(--wood);
+  --panel-hover: linear-gradient(rgb(255 222 170 / 8%), rgb(255 222 170 / 8%)), var(--panel);
+  --panel-shadow: inset 0 1px 0 rgb(255 225 180 / 20%), 0 4px 0 rgb(0 0 0 / 45%);
+  --parchment: #e9d9b8;
+  --parchment-ink: #2a1a0c;
   --positive: #4cc38a;
   --negative: #e5484d;
   --sea: #075f92;
@@ -205,20 +214,20 @@ svg.lucide { flex: none; width: 16px; height: 16px; stroke-width: 1.5; }
 /* Game table */
 .game-screen {
   position: relative; display: grid; grid-template-columns: minmax(0, 1fr) var(--sidebar-width);
-  grid-template-rows: minmax(0, 1fr) 96px;
+  grid-template-rows: minmax(0, 1fr) 104px;
   height: 100svh; min-height: 640px; overflow: hidden;
   background: var(--bg-deep); color: var(--text); user-select: none; -webkit-user-select: none;
 }
-/* The settings control is the only visible part of the top bar; the rest stays for status text. */
-.hud-top { position: absolute; top: 8px; left: 8px; z-index: 10; pointer-events: none; }
+/* Top-left icon column; the rest of the top bar stays for status text. */
+.hud-top { position: absolute; top: 8px; left: 8px; z-index: 10; display: grid; gap: 8px; pointer-events: none; }
 .hud-top > :not(.hud-menu) { display: none; }
-.hud-menu {
-  pointer-events: auto; display: grid; place-items: center; width: 40px; height: 40px; padding: 8px;
-  border: 1px solid var(--line); border-radius: 8px; background: rgb(43 29 18 / 72%);
-  transition: background-color var(--fast) var(--ease);
+.hud-menu, .board-zoom button {
+  pointer-events: auto; position: relative; display: grid; place-items: center; width: 40px; height: 40px; padding: 8px;
+  border: 0; border-radius: 8px; background: var(--panel); box-shadow: var(--panel-shadow); color: var(--text);
 }
-.hud-menu:hover { background: var(--bg-deep); }
+.hud-menu:hover, .board-zoom button:hover { background: var(--panel-hover); }
 .hud-menu img { width: 24px; height: 24px; object-fit: contain; }
+.hud-menu svg.lucide { width: 22px; height: 22px; }
 .board-stage {
   grid-column: 1; grid-row: 1; position: relative; min-height: 0; overflow: hidden;
   background: var(--sea); cursor: grab; touch-action: none;
@@ -244,13 +253,8 @@ svg.lucide { flex: none; width: 16px; height: 16px; stroke-width: 1.5; }
 /* Legal spots bob like buoys so open choices read at a glance; units are board units (1 = hex radius). */
 .placement-marker { transform-box: fill-box; animation: marker-bob 1.4s ease-in-out infinite; }
 .placement-marker:hover, .placement-marker-selected { animation-play-state: paused; }
-.board-zoom { position: absolute; z-index: 4; left: 12px; bottom: 12px; display: grid; gap: 4px; }
-.board-zoom button {
-  display: grid; place-items: center; width: 32px; height: 32px; padding: 0;
-  border: 1px solid var(--line); border-radius: 8px; background: rgb(43 29 18 / 72%); color: var(--text-2);
-  transition: background-color var(--fast) var(--ease), color var(--fast) var(--ease);
-}
-.board-zoom button:hover { background: var(--bg-deep); color: var(--text); }
+.board-zoom { position: absolute; z-index: 4; left: 8px; bottom: 12px; display: grid; gap: 8px; }
+.board-zoom button { width: 32px; height: 32px; padding: 0; }
 .dice-display {
   position: absolute; z-index: 4; right: 12px; bottom: 12px; display: flex; gap: 4px;
   padding: 4px; border: 2px solid transparent; border-radius: 12px; background: transparent;
@@ -278,37 +282,50 @@ svg.lucide { flex: none; width: 16px; height: 16px; stroke-width: 1.5; }
 .hand-editor span { overflow: hidden; text-overflow: ellipsis; }
 .hand-editor input { width: 100%; height: 28px; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--raised); text-align: center; font-variant-numeric: tabular-nums; }
 
-/* Sidebar */
+/* Sidebar: wood frame; log, chat, bank, expansion panels and players (yours last) each on a walnut panel */
 .game-sidebar {
-  grid-column: 2; grid-row: 1 / 3; min-height: 0; display: flex; flex-direction: column;
-  border-left: 1px solid var(--line); background: var(--bg); overflow: auto;
+  grid-column: 2; grid-row: 1 / 3; min-height: 0; display: flex; flex-direction: column; gap: 12px; padding: 12px;
+  background: var(--wood-shade), var(--wood); box-shadow: -4px 0 16px rgb(0 0 0 / 25%); overflow-y: auto;
 }
-.event-scroll { flex: 0 0 auto; min-height: 120px; padding: 16px; border-bottom: 1px solid var(--line); }
-.event-scroll > strong { color: var(--text-3); font-size: 12px; font-weight: 400; }
+.game-sidebar > * { flex-shrink: 0; border-radius: 8px; background: var(--panel); box-shadow: var(--panel-shadow); }
+.chat-title { color: var(--text-3); font-size: 12px; font-weight: 400; }
+.panel-title, .game-sidebar .chat-title, .dice-stats .chat-title, .rail-header .section-kicker { color: var(--text-2); font-size: 13px; font-weight: 600; }
+.event-scroll { flex: 1 1 0; min-height: 72px; padding: 12px; overflow: hidden auto; }
 .event-scroll p { margin: 8px 0; color: var(--text); font-size: 14px; line-height: 1.5; }
 .event-scroll small { color: var(--text-3); font-size: 12px; font-variant-numeric: tabular-nums; }
-.bank-panel {
-  display: flex; align-items: center; justify-content: space-between; gap: 4px;
-  padding: 16px; border-bottom: 1px solid var(--line);
-}
+.log-entries { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 4px; font-size: 12px; }
+.log-entries .log-private { font-style: italic; opacity: .85; }
+.log-name { font-weight: 600; }
+.log-cards { display: inline-flex; gap: 1px; vertical-align: middle; }
+.log-cards img { width: 14px; height: 20px; object-fit: contain; }
+.bank-panel { display: flex; align-items: center; justify-content: space-between; gap: 4px; padding: 12px; }
 .bank-icon { width: 32px; height: 40px; object-fit: contain; }
 .bank-card { position: relative; width: min(14%, 40px); height: 56px; }
 .bank-card img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 2px 2px rgb(0 0 0 / 30%)); }
-.rail-header { display: flex; justify-content: space-between; align-items: baseline; padding: 16px 16px 8px; }
+/* Expansion panels shrink and scroll, so every player row stays on screen */
+.game-sidebar > .module-panel { flex: 0 1 auto; min-height: 120px; overflow: hidden auto; }
+.game-sidebar > .module-panel:empty { display: none; }
+.players-panel { padding: 12px 4px 4px; }
+.rail-header { display: flex; justify-content: space-between; align-items: baseline; padding: 0 8px 8px; }
 .rail-header strong { color: var(--text-3); font-size: 12px; font-weight: 400; font-variant-numeric: tabular-nums; }
-.player-list { display: grid; gap: 4px; padding: 0 8px 16px; }
+.player-list { display: grid; gap: 4px; }
 .player-line {
-  display: flex; align-items: center; gap: 8px; min-height: 64px; padding: 8px;
-  border: 1px solid transparent; border-radius: 12px;
+  display: flex; align-items: center; gap: 4px; min-height: 64px; padding: 8px 4px;
+  border: 1px solid transparent; border-radius: 8px; background: rgb(0 0 0 / 20%);
 }
+.player-line.self { order: 99; }
 .player-avatar {
-  display: grid; place-items: center; flex: none; width: 32px; height: 32px;
+  position: relative; display: grid; place-items: center; flex: none; width: 32px; height: 32px;
   border: 2px solid var(--player-color); border-radius: 50%; background: var(--raised);
   color: var(--player-color); font-weight: 600;
 }
-.player-name { display: grid; gap: 2px; flex: 1; min-width: 0; }
+.vp-badge {
+  position: absolute; left: 50%; bottom: -8px; translate: -50% 0; min-width: 18px; height: 16px; padding: 0 4px;
+  border-radius: 8px; background: var(--token); color: var(--token-ink); font: 700 11px/16px 'Figtree Variable', sans-serif; text-align: center;
+}
+.player-name { display: grid; gap: 4px; flex: 1; min-width: 0; margin-left: 4px; }
 .player-name strong { font-size: 14px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.player-name small { color: var(--text-3); font-size: 12px; }
+.player-name small { overflow: hidden; color: var(--text-3); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
 .player-stat { position: relative; display: block; flex: none; width: 28px; height: 40px; }
 .player-stat img { display: block; width: 28px; height: 40px; object-fit: contain; }
 .player-achievement {
@@ -316,25 +333,43 @@ svg.lucide { flex: none; width: 16px; height: 16px; stroke-width: 1.5; }
   width: 28px; gap: 2px; opacity: .4; color: var(--text-2); font-size: 12px; font-variant-numeric: tabular-nums;
 }
 .player-achievement img { width: 24px; height: 24px; object-fit: contain; }
-.player-achievement.awarded { opacity: 1; color: var(--brass); }
+.player-achievement.awarded { opacity: 1; color: var(--text); }
 /* Current player: a light parchment row with dark ink, no glow */
-.player-line.current { border-color: transparent; background: #e9d9b8; color: #2a1a0c; box-shadow: none; }
+.player-line.current { border-color: transparent; background: var(--parchment); color: var(--parchment-ink); box-shadow: none; }
 .player-line.current .player-name small, .player-line.current .player-achievement { color: #5a4026; }
 .player-line.current .player-achievement { opacity: .55; }
-.player-line.current .player-achievement.awarded { opacity: 1; color: #7a4a0c; }
+.player-line.current .player-achievement.awarded { opacity: 1; color: var(--parchment-ink); }
 .player-line.current .player-achievement img { filter: drop-shadow(0 1px 1px rgb(0 0 0 / 35%)); }
 .player-line.current .countdown-urgent { color: #b02a12; }
+/* Turn timer in the current player's row */
+.countdown { font-variant-numeric: tabular-nums; font-weight: 600; }
+.countdown-urgent { color: #e0705a; }
+.player-name .countdown { justify-self: start; padding: 0 4px; border-radius: 4px; background: rgb(0 0 0 / 12%); }
+.chat-panel { padding: 12px 16px; border-bottom: 1px solid var(--line); }
+.game-sidebar > .chat-panel { padding: 12px; border-bottom: 0; }
+.chat-messages { list-style: none; margin: 8px 0; padding: 0; max-height: 160px; overflow-y: auto; font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
+.chat-form { display: flex; gap: 8px; }
+.chat-form input { flex: 1; min-width: 0; }
+.game-sidebar .chat-form input {
+  flex: 1; min-width: 0; height: 28px; padding: 0 8px; border: 0; border-radius: 6px;
+  background: #1a0f07; box-shadow: inset 0 1px 3px rgb(0 0 0 / 70%); color: var(--text);
+}
 
-/* Dock: hand on the left, commands on the right */
+/* Dock: three walnut trays on the wood frame: resource hand, development cards, actions */
 .game-dock {
-  grid-column: 1; grid-row: 2; z-index: 2; display: flex; align-items: stretch; gap: 8px;
-  min-height: 0; overflow: hidden; border-top: 1px solid var(--line); background: var(--bg);
+  grid-column: 1; grid-row: 2; z-index: 2; display: flex; align-items: stretch; gap: 8px; padding: 8px;
+  min-height: 0; overflow: hidden; background: var(--wood);
+  border-top: 2px solid rgb(243 204 120 / 30%); box-shadow: inset 0 1px 0 rgb(255 240 210 / 8%);
 }
-.hand-panel {
-  order: 0; flex: 1 0 300px; min-width: 0; display: flex; align-items: center; gap: 12px;
-  padding: 8px 12px; overflow-x: auto; overflow-y: hidden;
+/* The trays' 4px drop shadow needs room below them inside the scrolling hand. */
+.hand-panel { order: 0; flex: 1 0 300px; min-width: 0; display: flex; align-items: stretch; gap: 8px; padding-bottom: 4px; overflow-x: auto; overflow-y: hidden; }
+.resource-grid, .development-cards, .dock-actions {
+  display: flex; align-items: center; gap: 4px; padding: 4px 8px; border-radius: 8px;
+  background: var(--panel); box-shadow: var(--panel-shadow);
 }
-.resource-grid, .development-cards { flex: none; display: flex; align-items: center; gap: 4px; }
+.resource-grid, .development-cards { flex: none; }
+.development-cards:empty { display: none; }
+.dock-actions { order: 1; flex: 0 1 auto; max-width: 62%; margin-bottom: 4px; overflow-x: auto; }
 .resource, .development-cards button {
   position: relative; flex: none; width: 48px; height: 68px; padding: 0;
   border: 0; border-radius: 4px; background: transparent;
@@ -344,22 +379,27 @@ svg.lucide { flex: none; width: 16px; height: 16px; stroke-width: 1.5; }
 .resource strong { top: 0; right: -2px; }
 .resource:hover:not(:disabled), .development-cards button:hover:not(:disabled) { transform: translateY(-4px); }
 .resource:disabled, .development-cards button:disabled { filter: grayscale(1); opacity: .48; }
-.dock-actions { order: 1; flex: 0 1 auto; max-width: 62%; display: flex; align-items: center; gap: 4px; padding: 8px 12px 8px 0; overflow-x: auto; }
+.hand-panel.discarding .resource-grid { background: linear-gradient(rgb(200 40 40 / 35%), rgb(200 40 40 / 35%)), var(--panel); box-shadow: inset 0 0 0 2px rgb(229 72 77 / 80%), 0 4px 0 rgb(0 0 0 / 45%); }
 .command-button {
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
-  width: 64px; height: 72px; padding: 4px; border: 0; border-radius: 10px;
-  background: var(--card); color: var(--text); box-shadow: inset 0 0 0 1px var(--line);
-  transition: background-color var(--fast) var(--ease), transform var(--fast) var(--ease);
+  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  width: 64px; height: 72px; padding: 4px; border: 0; border-radius: 8px;
+  background: var(--raised); color: var(--text); box-shadow: inset 0 1px 0 rgb(255 225 180 / 12%), 0 2px 0 rgb(0 0 0 / 30%);
+  transition: background-color var(--fast) var(--ease), transform var(--fast) var(--ease), translate var(--fast) var(--ease);
 }
-.command-button:hover:not(:disabled) { background: var(--raised); }
+.command-button:hover:not(:disabled) { background: var(--raised-hover); }
 .command-button:active:not(:disabled) { transform: scale(.97); }
-.command-button.selected { background: var(--raised); box-shadow: inset 0 0 0 1px var(--brass); }
+/* The selected command is lighter and raised */
+.command-button.selected {
+  background: linear-gradient(rgb(255 222 170 / 16%), rgb(255 222 170 / 16%)), var(--raised-hover);
+  box-shadow: inset 0 1px 0 rgb(255 225 180 / 12%), 0 4px 0 rgb(0 0 0 / 30%); translate: 0 -3px;
+}
 .command-button img { width: 32px; height: 32px; object-fit: contain; }
 .command-button strong { font-size: 11px; font-weight: 500; white-space: nowrap; }
 .command-button small { display: none; }
 .command-button:disabled { filter: grayscale(1); opacity: .4; cursor: default; }
-.command-primary { background: var(--brass); color: var(--brass-ink); box-shadow: none; }
+.command-primary { background: var(--brass); color: var(--brass-ink); }
 .command-primary:hover:not(:disabled) { background: var(--brass-hover); }
+.dock-status { flex: none; max-width: 112px; margin: 0 4px 0 0; color: var(--text); font-size: 12px; font-weight: 600; line-height: 1.3; }
 
 /* Placement */
 .placement-menu {
@@ -520,11 +560,11 @@ svg.lucide { flex: none; width: 16px; height: 16px; stroke-width: 1.5; }
   .game-screen { display: flex; flex-direction: column; height: auto; min-height: 100svh; overflow: visible; }
   .board-stage { flex: none; height: 62svh; min-height: 352px; }
   .board-camera .board { height: min(98%, 552px); }
-  .game-dock { order: 2; flex: none; flex-wrap: wrap; gap: 0; }
+  .game-dock { order: 2; flex: none; flex-wrap: wrap; }
   .hand-panel { flex-basis: 100%; }
-  .dock-actions { max-width: 100%; padding: 0 12px 8px; }
-  .game-sidebar { order: 3; border-left: 0; border-top: 1px solid var(--line); overflow: visible; }
-  .player-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dock-actions { max-width: 100%; }
+  .game-sidebar { order: 3; overflow: visible; }
+  .event-scroll { flex-basis: auto; max-height: 240px; }
   .player-line { min-width: 0; padding: 8px 4px; }
   .player-avatar { width: 28px; height: 28px; font-size: 12px; }
   .player-stat, .player-achievement { width: 24px; }
@@ -536,89 +576,33 @@ svg.lucide { flex: none; width: 16px; height: 16px; stroke-width: 1.5; }
   *, *:before, *:after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
 
-.log-entries { list-style: none; margin: .35rem 0 0; padding: 0; display: grid; gap: .2rem; max-height: 9rem; overflow-y: auto; font-size: .78rem; }
-.log-entries .log-private { font-style: italic; opacity: .85; }
-.timer-row { display: flex; align-items: center; justify-content: space-between; padding: .2rem .1rem; }
-.countdown { font-variant-numeric: tabular-nums; font-weight: 600; }
-.countdown-urgent { color: #e0705a; }
-
-/* Six players plus the log must fit a short screen: the rail scrolls and the log stays compact. */
-.game-sidebar { overflow-y: auto; }
-.log-entries { max-height: 5.5rem; }
-.event-scroll { min-height: 0; }
 .partner-prompt { max-width: 22rem; }
 
-.ck-panel, .sea-panel { padding: 0 16px 12px; display: grid; gap: 6px; }
-.ck-track { display: flex; gap: 6px; font-size: 16px; color: var(--text-2); }
+.ck-panel, .sea-panel { padding: 12px; display: grid; gap: 8px; }
+.ck-track { display: flex; gap: 8px; font-size: 16px; color: var(--text-2); }
 .ck-small { margin: 0; color: var(--text-3); font-size: 12px; }
 .ck-improve { display: grid; grid-template-columns: 72px 1fr auto; align-items: center; gap: 8px; font-size: 13px; }
 .ck-level { letter-spacing: 2px; color: var(--text-2); }
-.ck-hand, .ck-options, .gold-choices { display: flex; flex-wrap: wrap; gap: 6px; }
+.ck-hand, .ck-options, .gold-choices { display: flex; flex-wrap: wrap; gap: 8px; }
 .ck-prompt { display: grid; gap: 8px; max-width: 360px; }
 .event-die { filter: hue-rotate(200deg) saturate(1.4); }
 
-/* Chat and dice stats */
-.chat-panel { padding: 12px 16px; border-bottom: 1px solid var(--line); }
-.chat-title { color: var(--text-3); font-size: 12px; font-weight: 400; }
-.chat-messages { list-style: none; margin: 8px 0; padding: 0; max-height: 160px; overflow-y: auto; font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
-.chat-form { display: flex; gap: 6px; }
-.chat-form input { flex: 1; min-width: 0; }
-.dice-bars { display: flex; align-items: flex-end; gap: 3px; height: 72px; margin-top: 8px; }
+/* Dice roll chart (HUD popover) */
+.dice-bars { display: flex; align-items: flex-end; gap: 4px; height: 72px; margin-top: 8px; }
 .dice-bar { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 100%; gap: 2px; font-size: 10px; color: var(--text-3); }
-.dice-bar-fill { width: 100%; min-height: 2px; background: var(--brass); border-radius: 2px 2px 0 0; }
+.dice-bar-fill { width: 100%; min-height: 2px; background: var(--parchment); border-radius: 2px 2px 0 0; }
 .dice-stats-panel { width: min(320px, calc(100vw - 16px)); }
 .dice-stats-panel .dice-bars { height: 120px; margin-top: 16px; }
 .dice-stats-panel .dice-bar { font-size: 12px; }
 /* Unseen rolls since the chart was last opened */
-.hud-menu { position: relative; }
 .hud-dot { position: absolute; top: 4px; right: 4px; width: 8px; height: 8px; border-radius: 50%; background: #e0705a; box-shadow: 0 0 0 2px var(--bg-deep); }
-/* Road Building progress beside the dock's Free road button */
-.dock-status { flex: none; max-width: 112px; margin: 0 4px 0 0; color: var(--text); font-size: 12px; font-weight: 600; line-height: 1.3; }
 
-/* Table theme: players, bank, log and chat in the right column */
-.game-sidebar { background: var(--bg); box-shadow: -4px 0 16px rgb(0 0 0 / 25%); }
-.game-sidebar > .rail-header { order: 0; padding-top: 12px; }
-.game-sidebar > .player-list { order: 1; }
-.game-sidebar > .bank-panel { order: 2; }
-.game-sidebar > .timer-row { order: 4; }
-.game-sidebar > .event-scroll { order: 5; flex: 1 1 140px; min-height: 100px; overflow-y: auto; }
-.game-sidebar > .chat-panel { order: 6; margin-top: auto; background: rgb(0 0 0 / 14%); }
-.game-sidebar > :not(.rail-header, .player-list, .bank-panel, .timer-row, .event-scroll, .chat-panel) { order: 2; }
-.player-line { background: rgb(0 0 0 / 14%); }
-.game-dock { border-top: 2px solid var(--line-strong); }
-.command-button { background: var(--card); box-shadow: inset 0 0 0 1px var(--line-strong); }
-.command-primary { box-shadow: 0 2px 0 rgb(0 0 0 / 25%); }
-
-.game-sidebar { background: var(--bg-deep); }
-.player-line { background: rgb(0 0 0 / 20%); border-radius: 8px; }
 .lobby-screen { background: var(--bg); }
 .command-button, .btn-primary, .btn-secondary, .seat, .map-picker button { border-radius: 8px; }
 .btn-secondary { background: var(--card); color: var(--text); }
 .ready, .seat strong.ready { color: var(--positive); }
 
-/* Table layout conventions: log and chat on top of the right column, bank, then opponents with the viewer last */
-.game-sidebar > .event-scroll { order: 0; flex: 1 1 0; min-height: 72px; overflow-y: auto; }
-.game-sidebar > .chat-panel { order: 1; margin-top: 0; }
-.game-sidebar > .bank-panel { order: 2; }
-.game-sidebar > :not(.rail-header, .player-list, .bank-panel, .event-scroll, .chat-panel) { order: 4; }
-.game-sidebar > .rail-header { order: 5; }
-.game-sidebar > .player-list { order: 6; }
-.game-sidebar > .event-scroll .log-entries { max-height: none; }
-.player-line.self { order: 99; }
-.log-name { font-weight: 600; }
-.log-cards { display: inline-flex; gap: 1px; vertical-align: middle; }
-.log-cards img { width: 14px; height: 20px; object-fit: contain; }
-.player-avatar { position: relative; }
-.vp-badge {
-  position: absolute; left: 50%; bottom: -8px; translate: -50% 0; min-width: 18px; height: 16px; padding: 0 4px;
-  border-radius: 8px; background: var(--token); color: var(--token-ink); font: 700 11px/16px 'Figtree Variable', sans-serif; text-align: center;
-}
-
-/* Turn timer in the current player's row */
-.player-name .countdown { justify-self: start; padding: 0 6px; border-radius: 4px; background: rgb(0 0 0 / 12%); }
-
 /* Action bar: supply left on each piece, cost on hover */
-.command-button { position: relative; }
 .supply-badge {
   position: absolute; top: 2px; right: 2px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px;
   background: rgb(0 0 0 / 30%); font: 600 11px/18px 'Figtree Variable', sans-serif; font-style: normal; text-align: center;
@@ -630,8 +614,7 @@ svg.lucide { flex: none; width: 16px; height: 16px; stroke-width: 1.5; }
 .cost-tip img { width: 12px; height: 17px; object-fit: contain; }
 .command-button:hover .cost-tip, .command-button:focus-visible .cost-tip { display: flex; }
 
-/* Discard: pick from the hand, staged cards in the prompt, red hand bar */
-.hand-panel.discarding { background: rgb(200 40 40 / 35%); box-shadow: inset 0 0 0 2px rgb(229 72 77 / 80%); }
+/* Discard: pick from the hand, staged cards in the prompt, red hand tray */
 .discard-controls { display: grid; gap: 4px; max-width: 360px; }
 .discard-controls p { margin: 0; }
 .discard-hint { color: var(--text-2); }
@@ -641,7 +624,7 @@ svg.lucide { flex: none; width: 16px; height: 16px; stroke-width: 1.5; }
 /* Robber: choose whom to rob after placing it */
 .robber-victims { display: grid; gap: 8px; }
 .robber-victims p { margin: 0; font-weight: 600; }
-.robber-victim-list { display: grid; gap: 6px; }
+.robber-victim-list { display: grid; gap: 8px; }
 .robber-victim-list button { display: flex; align-items: center; gap: 8px; justify-content: flex-start; }
 .robber-victim-list small { margin-left: auto; color: var(--text-3); }
 .robber-victims .text-link { justify-self: start; border: 0; background: none; color: var(--text-2); padding: 0; }
@@ -649,36 +632,29 @@ svg.lucide { flex: none; width: 16px; height: 16px; stroke-width: 1.5; }
 /* Trade offers sit across the top of the board area */
 .trade-notification { right: auto; left: calc((100vw - var(--sidebar-width)) / 2); translate: -50% 0; width: min(420px, calc(100vw - var(--sidebar-width) - 24px)); }
 
-/* Top-left icon column */
-.hud-top { display: grid; gap: 6px; }
-.hud-menu svg.lucide { width: 22px; height: 22px; color: var(--text); }
 @media (max-width: 620px) {
   .trade-notification { left: 50%; width: min(420px, calc(100vw - 24px)); }
 }
 
-/* Wood table: every dark surface is walnut, so the chrome reads like a board game box, not a dark app */
-:root {
-  --bg-deep: #2b1d12; --bg: #352416; --card: #45301d; --raised: #563d25; --raised-hover: #64482c;
-  --line: rgb(243 214 160 / 12%); --line-strong: rgb(243 214 160 / 22%);
-  --text-2: #d6c4a6; --text-3: #b39d7d; --brass-ink: #2a1a0c;
-  --wood: url(/texture_wood.svg) 0 0 / 512px;
-  --wood-shade: linear-gradient(rgb(24 14 6 / 30%), rgb(24 14 6 / 30%));
-  --wood-light: linear-gradient(rgb(255 222 170 / 8%), rgb(255 222 170 / 8%));
-}
+/* Wood frame behind the menu, lobby and table */
 .menu-screen, .lobby-screen, .game-screen, .game-sidebar, .lobby-controls { background: var(--wood-shade), var(--wood); }
-.game-dock {
-  background: var(--wood);
-  border-top: 2px solid rgb(243 204 120 / 30%); box-shadow: inset 0 1px 0 rgb(255 240 210 / 8%);
+/* Popups and dialogs over the board are walnut panels */
+.table-menu, .trade-panel, .trade-notification, .pause-banner, .phase-popover, .game-error {
+  background: var(--panel); box-shadow: var(--panel-shadow), 0 16px 40px rgb(0 0 0 / 45%);
 }
-.table-menu, .trade-panel, .trade-notification, .pause-banner, .phase-popover, .game-error,
 .menu-subpanel, .menu-choice:not(.featured), .map-picker button, .lobby-requirement {
   background: var(--wood-light), var(--wood);
 }
 .menu-choice:not(.featured):hover, .map-picker button:hover:not(:disabled), .map-picker button.active {
   background: linear-gradient(rgb(255 222 170 / 14%), rgb(255 222 170 / 14%)), var(--wood);
 }
-.game-dock .command-button { background: var(--raised); box-shadow: inset 0 0 0 1px var(--line-strong), 0 2px 0 rgb(0 0 0 / 30%); }
-.game-dock .command-button:hover:not(:disabled) { background: var(--raised-hover); }
-.game-dock .command-button.selected { background: var(--raised-hover); box-shadow: inset 0 0 0 1px var(--brass); }
-.game-dock .command-primary { background: var(--brass); }
-.game-dock .command-primary:hover:not(:disabled) { background: var(--brass-hover); }
+
+/* Carved groove: a sunken dark track with a wooden thumb, shared by chat, the game log and expansion panels */
+.scroll::-webkit-scrollbar { width: 10px; height: 10px; }
+.scroll::-webkit-scrollbar-track { border-radius: 5px; background: #1a0f07; box-shadow: inset 0 1px 3px rgb(0 0 0 / 80%); }
+.scroll::-webkit-scrollbar-thumb { border: 2px solid #1a0f07; border-radius: 5px; background: linear-gradient(90deg, #a06c3c, #7a4c26); }
+.scroll::-webkit-scrollbar-thumb:hover { background: linear-gradient(90deg, #b47c48, #8a5a2e); }
+/* Chrome ignores the rules above once scrollbar-color is set, so only browsers without them get it. */
+@supports not selector(::-webkit-scrollbar) {
+  .scroll { scrollbar-color: #8d5c31 #1a0f07; }
+}

@@ -13,7 +13,7 @@ export function Chat({ snapshot, send }: { snapshot: Snapshot; send: (command: o
   const post = (value: string) => { if (value.trim()) send({ type: 'chat', text: value }); };
   return <div className="chat-panel">
     <strong className="chat-title">Chat</strong>
-    <ol className="chat-messages" aria-label="Chat">{messages.map(message => {
+    <ol className="chat-messages scroll" aria-label="Chat">{messages.map(message => {
       const seat = snapshot.seats.find(s => s.id === message.from);
       return <li key={message.id}><b style={{ color: seat?.color }}>{seat?.name ?? 'Player'}</b> {message.text}</li>;
     })}<li ref={end} aria-hidden/></ol>

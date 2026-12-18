@@ -37,7 +37,7 @@ function LogText({ game, text }: { game: VisibleGame; text: string }) {
 export function GameLog({ game, roomId }: { game: VisibleGame; roomId: string }) {
   const end = useRef<HTMLDivElement>(null);
   useEffect(() => { end.current?.scrollIntoView?.({ block: 'end' }); }, [game.log.length]);
-  return <div className="event-scroll"><strong>Game log</strong><p>{game.lastEvent}</p>
+  return <div className="event-scroll scroll"><strong className="panel-title">Game log</strong><p>{game.lastEvent}</p>
     <ol className="log-entries" aria-label="Game log">{game.log.slice(-60).map(entry =>
       <li key={entry.id} className={entry.to ? 'log-private' : ''}><LogText game={game} text={entry.text}/></li>)}</ol>
     <div ref={end}/><small>Room {roomId}</small></div>;
@@ -47,6 +47,7 @@ export function Sidebar({ snapshot, game, isHost, ctx, send, deadline, clockOffs
   const current = game.players[game.turn];
   return <aside className="game-sidebar">
     <GameLog game={game} roomId={snapshot.roomId}/>
+    {!snapshot.sandbox && <Chat snapshot={snapshot} send={send}/>}
     <div className="bank-panel" data-bank>
       <img className="bank-icon" src={GAME_ART.bank} alt="Bank"/>
       {game.cardTypes.map(card => <div className="bank-card" key={card.id} data-bank-resource={card.id}>
@@ -56,7 +57,8 @@ export function Sidebar({ snapshot, game, isHost, ctx, send, deadline, clockOffs
       <div className="bank-card" data-bank-development><img src={GAME_ART.developmentBack} alt="Development cards"/>
         <strong>{game.developmentRemaining}</strong></div>
     </div>
-    {clientModulesFor(game.expansions).map(module => <div key={module.id}>{module.sidebarPanels?.(ctx)}</div>)}
+    {clientModulesFor(game.expansions).map(module => <div key={module.id} className="module-panel scroll">{module.sidebarPanels?.(ctx)}</div>)}
+    <section className="players-panel" aria-label="Players">
     <div className="rail-header"><span className="section-kicker">Players</span><strong>{game.players.length}</strong></div>
     <div className="player-list">{game.players.map(player => {
       const isSelf = player.id === snapshot.viewerId;
@@ -87,6 +89,6 @@ export function Sidebar({ snapshot, game, isHost, ctx, send, deadline, clockOffs
       </button>}
     </div>;
     })}</div>
-    {!snapshot.sandbox && <Chat snapshot={snapshot} send={send}/>}
+    </section>
   </aside>;
 }
