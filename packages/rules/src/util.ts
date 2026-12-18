@@ -18,3 +18,16 @@ export function log(s: GameState, text: string, to?: string[]): void {
   s.log.push({ id: s.nextLogId++, text, ...(to ? { to } : {}) });
   if (!to) s.lastEvent = text;
 }
+/** Copy of plain data (objects, arrays, primitives): several times faster than structuredClone, which dominated game simulation. */
+function copy<T>(v: T): T {
+  if (typeof v !== 'object' || v === null) return v;
+  if (Array.isArray(v)) return v.map(copy) as T;
+  const out: Record<string, unknown> = {};
+  for (const k in v) out[k] = copy(v[k]);
+  return out as T;
+}
+/** Deep copy of a game, except the append-only log: its entries are never changed, so the copy shares them. */
+export function cloneState(s: GameState): GameState {
+  const { log: entries, ...rest } = s;
+  return { ...copy(rest), log: [...entries] } as GameState;
+}

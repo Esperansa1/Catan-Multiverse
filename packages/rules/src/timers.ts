@@ -3,7 +3,7 @@ import { applyAction } from './engine.js';
 import { legalActions } from './legal.js';
 import type { Action, GameState } from './model.js';
 import { pick, type Random } from './random.js';
-import { active } from './util.js';
+import { active, cloneState } from './util.js';
 
 const MAX_FORCED_STEPS = 80;
 const sameStep = (a: GameState, b: GameState) => a.turn === b.turn && a.phase === b.phase && a.setupStep === b.setupStep;
@@ -13,7 +13,7 @@ const sameStep = (a: GameState, b: GameState) => a.turn === b.turn && a.phase ==
  * `previous` keeps its old deadline. With timers off, no deadlines are set.
  */
 export function stampDeadlines(next: GameState, previous: GameState | undefined, now: number): GameState {
-  const s = structuredClone(next);
+  const s = cloneState(next);
   const { turnMs, decisionMs } = s.timers;
   if (!turnMs || s.phase === 'finished') s.deadline = undefined;
   else s.deadline = previous && sameStep(previous, s) && previous.deadline ? previous.deadline : now + turnMs;

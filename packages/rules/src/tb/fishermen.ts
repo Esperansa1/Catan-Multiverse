@@ -43,7 +43,7 @@ const touches = (s: GameState, v: string): boolean => {
   const f = fs(s); return s.board.hexes[f.lake]!.vertices.includes(v) || f.grounds.some(g => g.vertices.includes(v));
 };
 const freeRoadPossible = (s: GameState, id: string): boolean => {
-  const c = structuredClone(s); c.freeRoads = 1; return legalRoadEdges(c, id).length > 0;
+  return legalRoadEdges({ ...s, freeRoads: 1 }, id).length > 0;
 };
 
 export class FishermenModule extends BaseRuleModule {

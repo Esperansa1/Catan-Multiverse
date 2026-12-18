@@ -4,7 +4,7 @@ import { Action, GameState, Player, TimerSettings } from './model.js';
 import { amount, cardTypesFor, emptyHand, handCards, hasCards, isCardId, isResource, startingBank, sumHand, type CardId, type Hand } from './cards.js';
 import { DEVELOPMENT_COUNTS, DEVELOPMENT_LABELS, EXTENDED_DEVELOPMENT_COUNTS, GAME_RULES } from './constants.js';
 import { hooksFor } from './base.js';
-import { active, fail, isLand, isSetup, log, neighbor, ownerAt, ownsPiece, ownsVertex, pieceOwnerAt, player } from './util.js';
+import { active, cloneState, fail, isLand, isSetup, log, neighbor, ownerAt, ownsPiece, ownsVertex, pieceOwnerAt, player } from './util.js';
 
 const deckFor = (counts: typeof DEVELOPMENT_COUNTS) => Object.entries(counts).flatMap(([card, count]) => Array(count).fill(card)) as GameState['deck'];
 /** Keeps module stacks independent of the development deck shuffle that uses the same deck seed. */
@@ -168,7 +168,7 @@ export const bankCards = (s: GameState): CardId[] => cardTypesFor(s.expansions).
 const tradeable = (s: GameState, id: CardId) => bankCards(s).includes(id);
 
 export function applyAction(s: GameState, actorId: string, action: Action, random?: Random): GameState {
-  s = structuredClone(s);
+  s = cloneState(s);
   if (s.phase === 'finished') fail('Game is over');
   const p = player(s, actorId);
   const onTurn = p.id === active(s).id;
