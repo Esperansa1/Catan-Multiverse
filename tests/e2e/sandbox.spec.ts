@@ -56,6 +56,22 @@ test('one player can open and reset a sandbox table', async ({ page }) => {
   await expect(page.getByRole('button', { name: /Roll dice/ })).toBeEnabled();
   await page.keyboard.press('Space');
   await expect(page.getByRole('button', { name: 'Dice result' })).toBeDisabled();
+
+  // Dice roll chart: a HUD popover with a dot for unseen rolls; Esc or an outside click closes it.
+  const statsButton = page.getByRole('button', { name: 'Dice rolls' });
+  await expect(statsButton.locator('.hud-dot')).toBeVisible();
+  await statsButton.click();
+  const stats = page.getByRole('dialog', { name: 'Dice rolls' });
+  await expect(stats.locator('.dice-bar')).toHaveCount(11);
+  await expect(statsButton.locator('.hud-dot')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(stats).toHaveCount(0);
+  await statsButton.click();
+  await expect(stats).toBeVisible();
+  await page.locator('.board-stage').click({ position: { x: 5, y: 300 } });
+  await expect(stats).toHaveCount(0);
+  await expect(statsButton.locator('.hud-dot')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Table menu' }).first().click();
   await menu.getByRole('button', { name: 'Leave sandbox' }).click();
   await expect(page.getByRole('button', { name: /Sandbox/ })).toBeVisible();
 });

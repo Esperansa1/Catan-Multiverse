@@ -1,12 +1,17 @@
 import { useEffect, useRef, type CSSProperties } from 'react';
 import { amount, sumHand } from '@hex/rules';
 import { GAME_ART, cardAsset, cardLabel } from './constants';
-import { Chat, DiceStats } from './Chat';
+import { Chat } from './Chat';
+import { Countdown } from './Countdown';
 import { clientModulesFor } from './modules';
 import type { ModuleContext } from './modules';
 import type { SelfPlayer, Snapshot, VisibleGame } from './types';
 
-interface Props { snapshot: Snapshot; game: VisibleGame; isHost: boolean; ctx: ModuleContext; send: (command: object) => void }
+interface Props {
+  snapshot: Snapshot; game: VisibleGame; isHost: boolean; ctx: ModuleContext; send: (command: object) => void;
+  /** Soonest turn or decision deadline; shown in the current player's row. `alert` beeps for this viewer. */
+  deadline?: number; clockOffset: number; alert: boolean;
+}
 
 const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -38,11 +43,10 @@ export function GameLog({ game, roomId }: { game: VisibleGame; roomId: string })
     <div ref={end}/><small>Room {roomId}</small></div>;
 }
 
-export function Sidebar({ snapshot, game, isHost, ctx, send }: Props) {
+export function Sidebar({ snapshot, game, isHost, ctx, send, deadline, clockOffset, alert }: Props) {
   const current = game.players[game.turn];
   return <aside className="game-sidebar">
     <GameLog game={game} roomId={snapshot.roomId}/>
-    <DiceStats counts={snapshot.diceCounts ?? {}}/>
     <div className="bank-panel" data-bank>
       <img className="bank-icon" src={GAME_ART.bank} alt="Bank"/>
       {game.cardTypes.map(card => <div className="bank-card" key={card.id} data-bank-resource={card.id}>
@@ -62,7 +66,9 @@ export function Sidebar({ snapshot, game, isHost, ctx, send }: Props) {
       key={player.id} data-player-hand={player.id}>
       <span className="player-avatar" style={{ '--player-color': player.color } as CSSProperties}>{player.name[0]?.toUpperCase()}
         <b className="vp-badge" title="Victory points" aria-label={`${player.victoryPoints} victory points`}>{player.victoryPoints}</b></span>
-      <span className="player-name"><strong>{player.name}{isSelf && ' (you)'}</strong><small>{snapshot.sandbox && !isSelf ? 'Demo player' : !player.connected ? 'Offline' : player.id === current?.id ? 'Taking a turn' : 'At the table'}</small></span>
+      <span className="player-name"><strong>{player.name}{isSelf && ' (you)'}</strong><small>{player.id === current?.id && deadline !== undefined
+        ? <Countdown deadline={deadline} offset={clockOffset} label="Time left" alert={alert}/>
+        : snapshot.sandbox && !isSelf ? 'Demo player' : !player.connected ? 'Offline' : player.id === current?.id ? 'Taking a turn' : 'At the table'}</small></span>
       <span className="player-stat" title="Resource cards" aria-label={`${resources} resource cards`}>
         <img src={GAME_ART.resourceBack} alt=""/><strong>{resources}</strong></span>
       <span className="player-stat" title="Development cards" aria-label={`${developments} development cards`}>

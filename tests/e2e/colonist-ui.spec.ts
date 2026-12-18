@@ -39,11 +39,16 @@ test('chat and dice stats work across three players, with screenshots', async ({
   }
 
   await pages[0]!.getByRole('button', { name: /Roll dice/ }).click();
-  await expect(pages[0]!.locator('.dice-bar-count', { hasText: '1' }).first()).toBeVisible();
-  // Every player sees the same single roll in the histogram.
+  // Every player sees the same single roll in the histogram, behind the HUD chart button.
   for (const page of pages) {
+    const statsButton = page.getByRole('button', { name: 'Dice rolls' });
+    await expect(statsButton.locator('.hud-dot')).toBeVisible();
+    await statsButton.click();
+    await expect(page.locator('.dice-bar-count', { hasText: '1' }).first()).toBeVisible();
     const counts = await page.locator('.dice-bar-count').allTextContents();
     expect(counts.map(Number).reduce((a, b) => a + b, 0)).toBe(1);
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog', { name: 'Dice rolls' })).toHaveCount(0);
   }
 
   // In-game chat from another seat shows on the first player's sidebar.

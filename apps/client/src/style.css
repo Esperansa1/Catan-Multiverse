@@ -244,7 +244,7 @@ svg.lucide { flex: none; width: 16px; height: 16px; stroke-width: 1.5; }
 /* Legal spots bob like buoys so open choices read at a glance; units are board units (1 = hex radius). */
 .placement-marker { transform-box: fill-box; animation: marker-bob 1.4s ease-in-out infinite; }
 .placement-marker:hover, .placement-marker-selected { animation-play-state: paused; }
-.board-zoom { position: absolute; z-index: 4; left: 12px; bottom: 36px; display: grid; gap: 4px; }
+.board-zoom { position: absolute; z-index: 4; left: 12px; bottom: 12px; display: grid; gap: 4px; }
 .board-zoom button {
   display: grid; place-items: center; width: 32px; height: 32px; padding: 0;
   border: 1px solid var(--line); border-radius: 8px; background: rgb(43 29 18 / 72%); color: var(--text-2);
@@ -252,7 +252,7 @@ svg.lucide { flex: none; width: 16px; height: 16px; stroke-width: 1.5; }
 }
 .board-zoom button:hover { background: var(--bg-deep); color: var(--text); }
 .dice-display {
-  position: absolute; z-index: 4; right: 12px; bottom: 36px; display: flex; gap: 4px;
+  position: absolute; z-index: 4; right: 12px; bottom: 12px; display: flex; gap: 4px;
   padding: 4px; border: 2px solid transparent; border-radius: 12px; background: transparent;
   animation: dice-land 480ms var(--ease) both;
 }
@@ -260,13 +260,6 @@ svg.lucide { flex: none; width: 16px; height: 16px; stroke-width: 1.5; }
 .dice-display:disabled { cursor: default; opacity: 1; }
 .dice-rollable { border-color: var(--brass); background: rgb(43 29 18 / 40%); cursor: pointer; }
 .dice-rollable:hover { background: rgb(43 29 18 / 60%); }
-.board-footer {
-  position: absolute; z-index: 2; left: 12px; right: 12px; bottom: 8px;
-  display: flex; justify-content: space-between; gap: 12px;
-  color: rgb(239 233 222 / 80%); font-size: 12px; text-shadow: 0 1px 2px rgb(0 0 0 / 40%);
-}
-.board-footer span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.board-footer span:last-child { white-space: nowrap; }
 .pause-banner, .phase-popover, .game-error {
   position: absolute; z-index: 7; padding: 12px 16px; border: 1px solid var(--line-strong);
   border-radius: 12px; background: var(--card); color: var(--text); font-size: 13px;
@@ -308,7 +301,6 @@ svg.lucide { flex: none; width: 16px; height: 16px; stroke-width: 1.5; }
   display: flex; align-items: center; gap: 8px; min-height: 64px; padding: 8px;
   border: 1px solid transparent; border-radius: 12px;
 }
-.player-line.current { border-color: rgb(217 165 74 / 45%); background: var(--card); }
 .player-avatar {
   display: grid; place-items: center; flex: none; width: 32px; height: 32px;
   border: 2px solid var(--player-color); border-radius: 50%; background: var(--raised);
@@ -325,6 +317,13 @@ svg.lucide { flex: none; width: 16px; height: 16px; stroke-width: 1.5; }
 }
 .player-achievement img { width: 24px; height: 24px; object-fit: contain; }
 .player-achievement.awarded { opacity: 1; color: var(--brass); }
+/* Current player: a light parchment row with dark ink, no glow */
+.player-line.current { border-color: transparent; background: #e9d9b8; color: #2a1a0c; box-shadow: none; }
+.player-line.current .player-name small, .player-line.current .player-achievement { color: #5a4026; }
+.player-line.current .player-achievement { opacity: .55; }
+.player-line.current .player-achievement.awarded { opacity: 1; color: #7a4a0c; }
+.player-line.current .player-achievement img { filter: drop-shadow(0 1px 1px rgb(0 0 0 / 35%)); }
+.player-line.current .countdown-urgent { color: #b02a12; }
 
 /* Dock: hand on the left, commands on the right */
 .game-dock {
@@ -530,7 +529,6 @@ svg.lucide { flex: none; width: 16px; height: 16px; stroke-width: 1.5; }
   .player-avatar { width: 28px; height: 28px; font-size: 12px; }
   .player-stat, .player-achievement { width: 24px; }
   .player-name strong { font-size: 12px; }
-  .board-footer { font-size: 11px; }
   .trade-panel { position: fixed; bottom: 104px; width: calc(100vw - 16px); }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -560,7 +558,7 @@ svg.lucide { flex: none; width: 16px; height: 16px; stroke-width: 1.5; }
 .event-die { filter: hue-rotate(200deg) saturate(1.4); }
 
 /* Chat and dice stats */
-.chat-panel, .dice-stats { padding: 12px 16px; border-bottom: 1px solid var(--line); }
+.chat-panel { padding: 12px 16px; border-bottom: 1px solid var(--line); }
 .chat-title { color: var(--text-3); font-size: 12px; font-weight: 400; }
 .chat-messages { list-style: none; margin: 8px 0; padding: 0; max-height: 160px; overflow-y: auto; font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
 .chat-form { display: flex; gap: 6px; }
@@ -568,26 +566,31 @@ svg.lucide { flex: none; width: 16px; height: 16px; stroke-width: 1.5; }
 .dice-bars { display: flex; align-items: flex-end; gap: 3px; height: 72px; margin-top: 8px; }
 .dice-bar { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 100%; gap: 2px; font-size: 10px; color: var(--text-3); }
 .dice-bar-fill { width: 100%; min-height: 2px; background: var(--brass); border-radius: 2px 2px 0 0; }
+.dice-stats-panel { width: min(320px, calc(100vw - 16px)); }
+.dice-stats-panel .dice-bars { height: 120px; margin-top: 16px; }
+.dice-stats-panel .dice-bar { font-size: 12px; }
+/* Unseen rolls since the chart was last opened */
+.hud-menu { position: relative; }
+.hud-dot { position: absolute; top: 4px; right: 4px; width: 8px; height: 8px; border-radius: 50%; background: #e0705a; box-shadow: 0 0 0 2px var(--bg-deep); }
+/* Road Building progress beside the dock's Free road button */
+.dock-status { flex: none; max-width: 112px; margin: 0 4px 0 0; color: var(--text); font-size: 12px; font-weight: 600; line-height: 1.3; }
 
 /* Table theme: players, bank, log and chat in the right column */
 .game-sidebar { background: var(--bg); box-shadow: -4px 0 16px rgb(0 0 0 / 25%); }
 .game-sidebar > .rail-header { order: 0; padding-top: 12px; }
 .game-sidebar > .player-list { order: 1; }
 .game-sidebar > .bank-panel { order: 2; }
-.game-sidebar > .dice-stats { order: 3; }
 .game-sidebar > .timer-row { order: 4; }
 .game-sidebar > .event-scroll { order: 5; flex: 1 1 140px; min-height: 100px; overflow-y: auto; }
 .game-sidebar > .chat-panel { order: 6; margin-top: auto; background: rgb(0 0 0 / 14%); }
-.game-sidebar > :not(.rail-header, .player-list, .bank-panel, .dice-stats, .timer-row, .event-scroll, .chat-panel) { order: 2; }
+.game-sidebar > :not(.rail-header, .player-list, .bank-panel, .timer-row, .event-scroll, .chat-panel) { order: 2; }
 .player-line { background: rgb(0 0 0 / 14%); }
-.player-line.current { border-color: var(--brass); background: var(--card); box-shadow: 0 0 0 2px rgb(217 165 74 / 35%); }
 .game-dock { border-top: 2px solid var(--line-strong); }
 .command-button { background: var(--card); box-shadow: inset 0 0 0 1px var(--line-strong); }
 .command-primary { box-shadow: 0 2px 0 rgb(0 0 0 / 25%); }
 
 .game-sidebar { background: var(--bg-deep); }
 .player-line { background: rgb(0 0 0 / 20%); border-radius: 8px; }
-.player-line.current { background: var(--card); }
 .lobby-screen { background: var(--bg); }
 .command-button, .btn-primary, .btn-secondary, .seat, .map-picker button { border-radius: 8px; }
 .btn-secondary { background: var(--card); color: var(--text); }
@@ -595,11 +598,9 @@ svg.lucide { flex: none; width: 16px; height: 16px; stroke-width: 1.5; }
 
 /* Table layout conventions: log and chat on top of the right column, bank, then opponents with the viewer last */
 .game-sidebar > .event-scroll { order: 0; flex: 1 1 0; min-height: 72px; overflow-y: auto; }
-.game-sidebar .dice-bars { height: 44px; }
 .game-sidebar > .chat-panel { order: 1; margin-top: 0; }
 .game-sidebar > .bank-panel { order: 2; }
-.game-sidebar > .dice-stats { order: 3; }
-.game-sidebar > :not(.rail-header, .player-list, .bank-panel, .dice-stats, .event-scroll, .chat-panel) { order: 4; }
+.game-sidebar > :not(.rail-header, .player-list, .bank-panel, .event-scroll, .chat-panel) { order: 4; }
 .game-sidebar > .rail-header { order: 5; }
 .game-sidebar > .player-list { order: 6; }
 .game-sidebar > .event-scroll .log-entries { max-height: none; }
@@ -613,17 +614,8 @@ svg.lucide { flex: none; width: 16px; height: 16px; stroke-width: 1.5; }
   border-radius: 8px; background: var(--token); color: var(--token-ink); font: 700 11px/16px 'Figtree Variable', sans-serif; text-align: center;
 }
 
-/* Status box and turn timer above the action bar, dice above it */
-.status-box {
-  position: absolute; z-index: 4; right: 12px; bottom: 8px; display: flex; align-items: center; gap: 8px;
-  min-width: 240px; max-width: 46%; height: 40px; padding: 0 12px 0 4px; border-radius: 8px;
-  background: var(--card); box-shadow: 0 4px 12px rgb(0 0 0 / 30%); font-size: 14px;
-}
-.status-box .player-avatar { width: 30px; height: 30px; }
-.status-box strong { flex: 1; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.status-box .countdown { padding: 2px 8px; border-radius: 6px; background: rgb(0 0 0 / 20%); }
-.dice-display { bottom: 56px; }
-.board-footer { right: 280px; }
+/* Turn timer in the current player's row */
+.player-name .countdown { justify-self: start; padding: 0 6px; border-radius: 4px; background: rgb(0 0 0 / 12%); }
 
 /* Action bar: supply left on each piece, cost on hover */
 .command-button { position: relative; }
@@ -662,7 +654,6 @@ svg.lucide { flex: none; width: 16px; height: 16px; stroke-width: 1.5; }
 .hud-menu svg.lucide { width: 22px; height: 22px; color: var(--text); }
 @media (max-width: 620px) {
   .trade-notification { left: 50%; width: min(420px, calc(100vw - 24px)); }
-  .status-box { max-width: calc(100% - 24px); }
 }
 
 /* Wood table: every dark surface is walnut, so the chrome reads like a board game box, not a dark app */
@@ -680,13 +671,12 @@ svg.lucide { flex: none; width: 16px; height: 16px; stroke-width: 1.5; }
   border-top: 2px solid rgb(243 204 120 / 30%); box-shadow: inset 0 1px 0 rgb(255 240 210 / 8%);
 }
 .table-menu, .trade-panel, .trade-notification, .pause-banner, .phase-popover, .game-error,
-.menu-subpanel, .status-box, .menu-choice:not(.featured), .map-picker button, .lobby-requirement {
+.menu-subpanel, .menu-choice:not(.featured), .map-picker button, .lobby-requirement {
   background: var(--wood-light), var(--wood);
 }
 .menu-choice:not(.featured):hover, .map-picker button:hover:not(:disabled), .map-picker button.active {
   background: linear-gradient(rgb(255 222 170 / 14%), rgb(255 222 170 / 14%)), var(--wood);
 }
-.player-line.current { background: rgb(255 222 170 / 10%); }
 .game-dock .command-button { background: var(--raised); box-shadow: inset 0 0 0 1px var(--line-strong), 0 2px 0 rgb(0 0 0 / 30%); }
 .game-dock .command-button:hover:not(:disabled) { background: var(--raised-hover); }
 .game-dock .command-button.selected { background: var(--raised-hover); box-shadow: inset 0 0 0 1px var(--brass); }

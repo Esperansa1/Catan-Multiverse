@@ -31,19 +31,20 @@ test('Road Building places two free roads with no brick or lumber in hand', asyn
   await expect(freeRoad).toContainText('Free road');
   await expect(freeRoad).toHaveClass(/selected/);
   await expect(freeRoad).toContainText('2 left');
-  await expect(page.getByRole('status', { name: 'Status' })).toContainText('Place your free roads (1 of 2)');
+  await expect(page.getByRole('status', { name: 'Free roads' })).toContainText('Place your free roads (1 of 2)');
 
   for (const next of ['2 of 2', null]) {
     await page.locator('[data-legal-placement="road"]').first().click();
     const menu = page.getByRole('dialog', { name: 'Place road' });
     await expect(menu.locator('.placement-cost')).toHaveCount(0);
     await menu.getByRole('button', { name: 'Confirm road' }).click();
-    if (next) await expect(page.getByRole('status', { name: 'Status' })).toContainText(`Place your free roads (${next})`);
+    if (next) await expect(page.getByRole('status', { name: 'Free roads' })).toContainText(`Place your free roads (${next})`);
   }
 
   await expect(count(page, 'brick')).toHaveText('0');
   await expect(count(page, 'lumber')).toHaveText('0');
   await expect(page.locator('[data-legal-placement="road"]')).toHaveCount(0);
+  await expect(page.getByRole('status', { name: 'Free roads' })).toHaveCount(0);
   // A third road is paid again, and this hand cannot pay for it.
   await expect(roadButton(page)).toBeDisabled();
   await expect(roadButton(page)).toContainText('brick · lumber');

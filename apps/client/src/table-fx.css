@@ -1,8 +1,5 @@
 /* table-fx: owned by one change set; loaded after style.css so it can override. */
 
-/* Status box: text and countdown only, no avatar */
-.status-box { gap: 12px; padding: 0 8px 0 16px; }
-
 /* Dock commands: no hairline outlines; the selected one is lighter and raised */
 .command-button, .game-dock .command-button { box-shadow: 0 2px 0 rgb(0 0 0 / 30%); }
 .game-dock .command-button.selected {
@@ -41,7 +38,7 @@
 .volume-field { display: flex; flex: 1; min-width: 0; align-items: center; gap: 8px; color: var(--text-2); font-size: 13px; }
 .volume-field input { flex: 1; min-width: 0; width: 100%; accent-color: var(--brass); }
 .volume-field input:disabled { opacity: .45; }
-.status-box .countdown-urgent { animation: countdown-throb 1s ease-in-out infinite; }
+.player-name .countdown-urgent { animation: countdown-throb 1s ease-in-out infinite; }
 @keyframes countdown-throb { 50% { background: rgb(224 112 90 / 28%); } }
 
 /* Phase prompts share the board's lower-left corner as one stack instead of overlapping */
@@ -58,8 +55,8 @@
 .game-screen:has(.dock-actions > :nth-child(11)) .dock-actions { max-width: 100%; padding: 0 12px 8px; }
 
 /* Expansion panels shrink and scroll inside the sidebar, so every player row (yours last) stays on screen */
-.game-sidebar > :not(.rail-header, .player-list, .bank-panel, .dice-stats, .event-scroll, .chat-panel) {
+.game-sidebar > :not(.rail-header, .player-list, .bank-panel, .event-scroll, .chat-panel) {
   flex: 0 1 auto; min-height: 120px; overflow-y: auto;
 }
 .game-sidebar > .rail-header, .game-sidebar > .player-list, .game-sidebar > .bank-panel,
-.game-sidebar > .dice-stats, .game-sidebar > .chat-panel { flex-shrink: 0; }
+.game-sidebar > .chat-panel { flex-shrink: 0; }

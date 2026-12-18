@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
-import { ArrowUpRight, BookOpen, Check, Copy, LocateFixed, Maximize, Minus, Plus, Volume2, VolumeX, X } from 'lucide-react';
+import { ArrowUpRight, BookOpen, ChartColumn, Check, Copy, LocateFixed, Maximize, Minus, Plus, Volume2, VolumeX, X } from 'lucide-react';
 import { GAME_RULES, amount, emptyHand, sumHand, type Hand } from '@hex/rules';
 import { Board } from './Board';
-import { BUILD_ASSETS, COPY, DICE_ASSETS, GAME_ART, cardAsset, cardLabel, freeRoadStatus } from './constants';
-import { Countdown } from './Countdown';
+import { BUILD_ASSETS, COPY, DICE_ASSETS, GAME_ART, cardAsset, cardLabel } from './constants';
 import { Dock, SHORTCUTS, canBuild, freeRoadsNow, canBuyDevelopment, canEndTurn, canTrade, withShortcut, type ShortcutId } from './Dock';
 import { DevelopmentPicker, developmentReady, type DevelopmentChoice } from './DevelopmentPicker';
 import { clientModulesFor, type ModuleContext, type SpotChoice, type SpotKind } from './modules';
+import { DiceStats } from './Chat';
 import { PlacementMenu } from './PlacementMenu';
 import { Sidebar } from './Sidebar';
 import { playSound, setSoundEnabled, setSoundVolume, soundEnabled, soundVolume } from './sound';
@@ -20,19 +20,6 @@ const inviteUrl = (id: string) => `${location.origin}?room=${id}`;
 const RULES_URL = 'https://www.catan.com/sites/default/files/2021-06/catan_base_rules_2020_200707.pdf';
 const KNIGHT_COPY = { title: 'Play Knight', question: 'Play Knight and move the robber?', confirm: 'Play Knight', cancel: 'Cancel' } as const;
 const TYPING_TARGET = 'input:not([type="range"]), select, textarea, [contenteditable="true"]';
-
-/** The bottom status box: what the viewer should do now, or whose turn it is. */
-function statusText(game: VisibleGame, viewerId: string, isTurn: boolean, freeRoadTotal: number): string {
-  if (game.phase === 'finished') return `${game.players.find(player => player.id === game.winner)?.name} wins`;
-  const owed = game.pending.find(decision => decision.kind === 'discard' && decision.player === viewerId);
-  if (owed) return `${COPY.discardCards} (${owed.count})`;
-  if (game.offers.some(offer => offer.from !== viewerId && !offer.responses[viewerId])) return COPY.answerTrade;
-  if (game.phase === 'discard') return COPY.waitDiscard;
-  if (!isTurn) return `${game.players[game.turn]?.name}'s turn`;
-  if (freeRoadsNow(game, isTurn)) { const total = Math.max(freeRoadTotal, game.freeRoads); return freeRoadStatus(total - game.freeRoads + 1, total); }
-  if (game.phase === 'action') return COPY.yourTurn;
-  return (COPY as Record<string, string>)[game.phase] ?? COPY.yourTurn;
-}
 
 interface Props {
   snapshot: Snapshot; game: VisibleGame; error: string; flights: FlyingCard[]; clockOffset: number;
@@ -63,6 +50,10 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
   const toggleAudio = () => setAudioOn(value => { setSoundEnabled(!value); return !value; });
   const [tableInfoOpen, setTableInfoOpen] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
+  const [statsOpen, setStatsOpen] = useState(false);
+  const rollCount = Object.values(snapshot.diceCounts ?? {}).reduce((a, b) => a + b, 0);
+  const [rollsSeen, setRollsSeen] = useState(rollCount);
+  if (statsOpen && rollsSeen !== rollCount) setRollsSeen(rollCount);
   const [knightConfirm, setKnightConfirm] = useState(false);
   const [camera, setCamera] = useState({ x: 0, y: 0, zoom: 1 });
   const cameraRef = useRef(camera);
@@ -150,6 +141,14 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
       document.removeEventListener('pointerdown', dismissPointer);
     };
   }, [pending]);
+  useEffect(() => {
+    if (!statsOpen) return;
+    const dismissPointer = (event: PointerEvent) => {
+      if (!(event.target instanceof Element) || !event.target.closest('.dice-stats-panel, .dice-stats-toggle')) setStatsOpen(false);
+    };
+    document.addEventListener('pointerdown', dismissPointer);
+    return () => document.removeEventListener('pointerdown', dismissPointer);
+  }, [statsOpen]);
 
   const selectPlacement = (kind: PendingPlacement['kind'], id: string, choices?: SpotChoice[]) => {
     if (suppressBoardClick.current) return;
@@ -188,8 +187,9 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
   };
   const resetView = () => { const reset = { x: 0, y: 0, zoom: 1 }; applyCamera(reset); setCamera(reset); };
   const toggleTrade = () => { setDevelopmentChoice(null); setTradeOpen(value => !value); };
-  const toggleMenu = () => { setGuideOpen(false); setTableInfoOpen(value => !value); };
-  const toggleGuide = () => { setTableInfoOpen(false); setGuideOpen(value => !value); };
+  const toggleMenu = () => { setGuideOpen(false); setStatsOpen(false); setTableInfoOpen(value => !value); };
+  const toggleGuide = () => { setTableInfoOpen(false); setStatsOpen(false); setGuideOpen(value => !value); };
+  const toggleStats = () => { setTableInfoOpen(false); setGuideOpen(false); setStatsOpen(value => !value); };
   const pointerDown = (event: ReactPointerEvent<HTMLElement>) => {
     if (event.button !== 0) return;
     drag.current = { x: event.clientX, y: event.clientY, panX: cameraRef.current.x, panY: cameraRef.current.y, moved: false };
@@ -259,8 +259,8 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
       case 'cancel':
         if (pending) return false; // the placement menu closes itself on Escape
         if (knightConfirm) setKnightConfirm(false);
-        else if (guideOpen || tableInfoOpen || tradeOpen || developmentChoice) {
-          setGuideOpen(false); setTableInfoOpen(false); setTradeOpen(false); setDevelopmentChoice(null);
+        else if (guideOpen || tableInfoOpen || statsOpen || tradeOpen || developmentChoice) {
+          setGuideOpen(false); setTableInfoOpen(false); setStatsOpen(false); setTradeOpen(false); setDevelopmentChoice(null);
         } else if (mode && ['roll', 'action'].includes(game.phase)) setMode(null);
         else return false;
         return true;
@@ -312,6 +312,8 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
         title={withShortcut(audioOn ? 'Mute sound' : 'Unmute sound', 'mute')} onClick={toggleAudio}>{audioOn ? <Volume2/> : <VolumeX/>}</button>
       <button className="hud-menu" aria-label="Full screen" title="Full screen" onClick={() => document.fullscreenElement
         ? void document.exitFullscreen() : void document.documentElement.requestFullscreen?.()}><Maximize/></button>
+      <button className="hud-menu dice-stats-toggle" aria-label="Dice rolls" title="Dice rolls" aria-expanded={statsOpen}
+        onClick={toggleStats}><ChartColumn/>{rollCount > rollsSeen && <span className="hud-dot" aria-hidden/>}</button>
       <div className="hud-location"><small>{snapshot.sandbox ? 'SANDBOX MAP' : 'PLAYING ON'}</small><strong>{mapName}</strong></div>
       <div className="hud-turn"><small>THE CURRENT TURN</small><strong>{game.phase === 'finished'
         ? `${game.players.find(player => player.id === game.winner)?.name} wins`
@@ -387,16 +389,12 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
         <img src={DICE_ASSETS[dice[1]!]} alt=""/>
         {dice[2] !== undefined && <img className="event-die" src={DICE_ASSETS[dice[2]]} alt="Event die"/>}
       </button>
-      <div className="board-footer"><span>{game.lastEvent}</span></div>
-      <div className="status-box" role="status" aria-label="Status">
-        <strong>{statusText(game, snapshot.viewerId, isTurn, freeRoadTotal.current)}</strong>
-        {Number.isFinite(soonest) && <Countdown deadline={soonest} offset={clockOffset} label="Time left"
-          alert={isTurn || game.pending.some(decision => decision.player === snapshot.viewerId && decision.deadline !== undefined)}/>}
-      </div>
     </section>
-    <Sidebar snapshot={snapshot} game={game} isHost={isHost} ctx={ctx} send={send}/>
+    <Sidebar snapshot={snapshot} game={game} isHost={isHost} ctx={ctx} send={send} clockOffset={clockOffset}
+      deadline={Number.isFinite(soonest) ? soonest : undefined}
+      alert={isTurn || game.pending.some(decision => decision.player === snapshot.viewerId && decision.deadline !== undefined)}/>
     <Dock snapshot={snapshot} game={game} self={self} isTurn={isTurn} mode={mode} setMode={setMode}
-      tradeOpen={tradeOpen} toggleTrade={toggleTrade}
+      tradeOpen={tradeOpen} toggleTrade={toggleTrade} freeRoadTotal={freeRoadTotal.current}
       confirmKnight={() => { setDevelopmentChoice(null); setTradeOpen(false); setPending(null); setKnightConfirm(true); }}
       startTrade={startTrade} act={act} ctx={ctx}
       discard={game.phase === 'discard' && owedDiscard ? { staged: discard, stage: card => setDiscard(hand =>
@@ -437,6 +435,10 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
         <dt>{shortcut.keycaps.map(keycap => <kbd key={keycap}>{keycap}</kbd>)}</dt><dd>{shortcut.label}</dd>
       </div>)}</dl>
       <a className="text-link" href={RULES_URL} target="_blank" rel="noreferrer">Read the rules<ArrowUpRight/></a>
+    </div>}
+    {statsOpen && <div className="table-menu dice-stats-panel" role="dialog" aria-label="Dice rolls">
+      <button className="icon-button close-dialog" aria-label="Close dice rolls" onClick={() => setStatsOpen(false)}><X/></button>
+      <DiceStats counts={snapshot.diceCounts ?? {}}/>
     </div>}
     {game.phase === 'action' && tradeOpen && <TradePanel game={game} self={self} isTurn={isTurn} draft={draft}
       setDraft={update => setDraftState(update)} close={() => setTradeOpen(false)} act={act}/>}

@@ -20,8 +20,8 @@ test('table interactions: ghosts, selection pause, double-click, shortcuts, soun
     expect(response.headers()['content-type'], file).toContain('audio/ogg');
   }
 
-  // Status box carries no avatar; the stage is sea tiles.
-  await expect(page.locator('.status-box img')).toHaveCount(0);
+  // No status box or footer on the board; the stage is sea tiles.
+  await expect(page.locator('.status-box, .board-footer')).toHaveCount(0);
   expect(await page.$eval('.board-stage', element => getComputedStyle(element).backgroundImage)).toContain('texture_sea.svg');
 
   // R selects road mode; empty spots bob; hovering one shows a single ghost piece.
@@ -240,13 +240,17 @@ test('low-time warning ticks at 10 and 5 seconds only for the player who must ac
   }
   for (const page of pages) await page.getByRole('button', { name: 'Ready to sail' }).click();
   await pages[0]!.getByRole('button', { name: /Start game/ }).click();
-  await expect(pages[0]!.locator('.status-box [role="timer"]')).toBeVisible();
-  const seconds = async () => Number((await pages[0]!.locator('.status-box [role="timer"]').getAttribute('aria-label'))!.match(/(\d+) seconds/)![1]);
+  // The turn timer sits in the current player's row, for every viewer.
+  await expect(pages[1]!.locator('.player-line.current [role="timer"]')).toBeVisible();
+  await expect(pages[0]!.locator('[role="timer"]')).toHaveCount(1);
+  const timer = pages[0]!.locator('.player-line.current [role="timer"]');
+  await expect(timer).toBeVisible();
+  const seconds = async () => Number((await timer.getAttribute('aria-label'))!.match(/(\d+) seconds/)![1]);
   // Jump each page's clock to just before the 10-second mark, then the 5-second mark.
   for (const [mark, expected] of [[10, 2], [5, 4]] as const) {
     const jump = (await seconds() - mark + 0.5) * 1000;
     for (const page of pages) await page.clock.fastForward(jump);
-    await expect(pages[0]!.locator('.status-box .countdown-urgent')).toBeVisible();
+    await expect(pages[0]!.locator('.player-line.current .countdown-urgent')).toBeVisible();
     await expect.poll(() => warnings(pages[0]!)).toBe(expected);
   }
   await pages[0]!.screenshot({ path: 'test-results/countdown-urgent.png' });

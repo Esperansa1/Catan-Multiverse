@@ -24,17 +24,19 @@ test('table conventions: status box, log icons, supply, trade offer, robber vict
   for (const playerIndex of [0, 1, 2, 2, 1, 0]) {
     const page = pages[playerIndex]!;
     await expect(page.locator('.hud-turn strong')).toHaveText(`${names[playerIndex]}'s turn`);
-    await expect(page.getByRole('status', { name: 'Status' })).toContainText('Place a settlement');
+    await expect(page.locator('.player-line.current')).toContainText(names[playerIndex]!);
     await page.locator('[data-legal-placement="settlement"]').first().click();
     await page.getByRole('button', { name: 'Confirm settlement' }).click();
     await page.locator('[data-legal-placement="road"]').first().click();
     await page.getByRole('button', { name: 'Confirm road' }).click();
   }
 
-  // Status box and log: names in colour, starting resources as card icons, the viewer's panel last.
+  // Turn shown by the parchment player row and the rollable dice; log names in colour, starting resources as card icons, the viewer's panel last.
   const ada = pages[0]!;
-  await expect(ada.getByRole('status', { name: 'Status' })).toContainText('Roll the dice');
-  await expect(pages[1]!.getByRole('status', { name: 'Status' })).toContainText("Ada's turn");
+  await expect(ada.locator('.dice-rollable')).toBeVisible();
+  await expect(pages[1]!.locator('.player-line.current')).toContainText('Ada');
+  await expect(pages[1]!.locator('.dice-rollable')).toHaveCount(0);
+  await expect(ada.locator('.status-box, .board-footer')).toHaveCount(0);
   await expect(ada.locator('.log-entries .log-name').first()).toBeVisible();
   await expect(ada.locator('.log-entries .log-cards img').first()).toBeVisible();
   await expect(ada.locator('.player-line.self')).toHaveCount(1);
@@ -91,8 +93,8 @@ test('table conventions: status box, log icons, supply, trade offer, robber vict
       await trade.getByRole('button', { name: 'Request any resource' }).click();
       await trade.getByRole('button', { name: 'Offer to everyone' }).click();
       const other = pages.find(page => page !== offerer)!;
-      await expect(other.getByRole('status', { name: 'Status' })).toContainText('Answer the trade');
       const offerPanel = other.getByRole('status', { name: 'Trade offer' });
+      await expect(offerPanel).toBeVisible();
       const board = await other.locator('.board-stage').boundingBox();
       const panel = await offerPanel.boundingBox();
       expect(panel!.x + panel!.width).toBeLessThanOrEqual(board!.x + board!.width);

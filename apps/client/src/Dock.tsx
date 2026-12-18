@@ -1,5 +1,5 @@
 import { COST, DEVELOPMENT_LABELS, GAME_RULES, amount, hasCards, type Development, type Hand } from '@hex/rules';
-import { BUILD_ASSETS, BUILD_COST_LABELS, COPY, DEVELOPMENT_ASSETS, GAME_ART, cardAsset, cardLabel } from './constants';
+import { BUILD_ASSETS, BUILD_COST_LABELS, COPY, DEVELOPMENT_ASSETS, GAME_ART, cardAsset, cardLabel, freeRoadStatus } from './constants';
 import { clientModulesFor, type ModuleContext } from './modules';
 import type { BuildMode, Snapshot, VisibleGame, SelfPlayer } from './types';
 
@@ -7,6 +7,8 @@ interface Props {
   snapshot: Snapshot; game: VisibleGame; self?: SelfPlayer; isTurn: boolean;
   mode: BuildMode; setMode: (mode: BuildMode) => void;
   tradeOpen: boolean; toggleTrade: () => void; startTrade: (card: string) => void;
+  /** Free roads granted by the Road Building card being placed now, for "(1 of 2)". */
+  freeRoadTotal: number;
   chooseDevelopment: (card: 'monopoly' | 'yearPlenty') => void;
   /** Knight moves the robber, so it asks for confirmation before it is played. */
   confirmKnight: () => void;
@@ -51,13 +53,16 @@ export const canEndTurn = (game: VisibleGame, isTurn: boolean) => game.phase ===
 const CostTip = ({ cost }: { cost: Hand }) => <span className="cost-tip" aria-hidden>{Object.entries(cost).filter(([, n]) => n > 0)
   .flatMap(([card, n]) => Array.from({ length: n }, (_, i) => <img key={`${card}-${i}`} src={cardAsset(card)} alt=""/>))}</span>;
 
-export function Dock({ snapshot, game, self, isTurn, mode, setMode, tradeOpen, toggleTrade, startTrade, chooseDevelopment, confirmKnight, act, ctx, discard }: Props) {
+export function Dock({ snapshot, game, self, isTurn, mode, setMode, tradeOpen, toggleTrade, freeRoadTotal, startTrade, chooseDevelopment, confirmKnight, act, ctx, discard }: Props) {
   const supply = { road: GAME_RULES.maxRoads - (self?.roads.length ?? 0), settlement: GAME_RULES.maxSettlements - (self?.settlements.length ?? 0),
     city: GAME_RULES.maxCities - (self?.cities.length ?? 0) };
   const held = (card: string) => amount(self?.hand ?? {}, card) - amount(discard?.staged ?? {}, card);
+  const freeTotal = Math.max(freeRoadTotal, game.freeRoads);
   return <section className="game-dock">
     <div className="dock-actions">
       <>
+        {freeRoadsNow(game, isTurn) && <p className="dock-status" role="status" aria-label="Free roads">
+          {freeRoadStatus(freeTotal - game.freeRoads + 1, freeTotal)}</p>}
         <button className={`command-button ${tradeOpen ? 'selected' : ''}`}
           disabled={!canTrade(game, isTurn)} title={withShortcut('Trade', 'trade')}
           onClick={toggleTrade}><img src={GAME_ART.trade} alt=""/><strong>Trade</strong></button>
