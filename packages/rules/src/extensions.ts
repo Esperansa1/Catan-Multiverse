@@ -1,4 +1,4 @@
-import type { Action, Expansion, GameState, Phase, Player } from './model.js';
+import type { Action, Development, Expansion, GameState, Phase, Player } from './model.js';
 import type { Hand } from './cards.js';
 import type { Random } from './random.js';
 import { fail } from './util.js';
@@ -73,10 +73,14 @@ export interface RuleHooks {
   afterRoll?(state: GameState, dice: number[], random?: Random): void;
   /** Called when a Knight card is played. Return true when the module handled it, so no robber move follows. */
   onKnight?(state: GameState, playerId: string): boolean;
+  /** False while this development card may not be played. Any module may veto. */
+  developmentPlayable?(state: GameState, player: Player, card: Development): boolean;
   /** Cards a city collects from a producing hex of this terrain. Base: two of the hex's resource. */
   cityYield?(state: GameState, terrain: string): string[] | undefined;
   /** Hand size above which a player discards on a 7. Base: 7. */
   discardThreshold?(state: GameState, player: Player): number | undefined;
+  /** Settlement pieces on the board, counted against the supply. Base: every settlement corner. */
+  settlementPieces?(state: GameState, player: Player): number | undefined;
   /** Bank trade rate for giving this card; the lowest answer wins. */
   bankRate?(state: GameState, player: Player, give: string): number | undefined;
   /** False while the active player may not end the turn (too many progress cards). Any module may veto. */

@@ -69,7 +69,7 @@ export function legalActions(s: GameState, playerId: string): Action[] {
     }
     if (['roll', 'action'].includes(s.phase) && !s.playedDevelopmentThisTurn) {
       for (const card of PLAYABLE) {
-        if (p.development.filter(d => d === card).length <= p.newDevelopment.filter(d => d === card).length) continue;
+        if (p.development.filter(d => d === card).length <= p.newDevelopment.filter(d => d === card).length || !hooks.developmentPlayable(s, p, card)) continue;
         if (card === 'yearPlenty') {
           for (const a of RESOURCES) for (const b of RESOURCES) if (a <= b && amount(s.bank, a) > (a === b ? 1 : 0) && amount(s.bank, b) > 0)
             out.push({ type: 'playDevelopment', card, resources: [a, b] });

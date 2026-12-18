@@ -94,6 +94,8 @@ export function useRoom() {
   };
 
   const send = (command: object) => room?.send('command', command);
+  // Browser tests fast-forward a game through this; production builds drop it.
+  if (import.meta.env.DEV) (window as unknown as { hexSend?: typeof send }).hexSend = send;
   const act = (action: Action | object) => send({ type: 'action', action });
   const leave = () => { void room?.leave(); setRoom(undefined); setSnapshot(undefined); };
 

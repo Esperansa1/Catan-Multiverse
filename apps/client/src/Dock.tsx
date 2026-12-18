@@ -1,4 +1,4 @@
-import { COST, DEVELOPMENT_LABELS, GAME_RULES, amount, hasCards, type Development, type Hand } from '@hex/rules';
+import { COST, DEVELOPMENT_LABELS, GAME_RULES, amount, hasCards, hooksFor, type GameState, type Development, type Hand } from '@hex/rules';
 import { BUILD_ASSETS, BUILD_COST_LABELS, COPY, DEVELOPMENT_ASSETS, GAME_ART, cardAsset, cardLabel } from './constants';
 import { clientModulesFor, type ModuleContext } from './modules';
 import type { BuildMode, Snapshot, VisibleGame, SelfPlayer } from './types';
@@ -52,7 +52,7 @@ const CostTip = ({ cost }: { cost: Hand }) => <span className="cost-tip" aria-hi
   .flatMap(([card, n]) => Array.from({ length: n }, (_, i) => <img key={`${card}-${i}`} src={cardAsset(card)} alt=""/>))}</span>;
 
 export function Dock({ snapshot, game, self, isTurn, mode, setMode, tradeOpen, toggleTrade, startTrade, chooseDevelopment, confirmKnight, act, ctx, discard }: Props) {
-  const supply = { road: GAME_RULES.maxRoads - (self?.roads.length ?? 0), settlement: GAME_RULES.maxSettlements - (self?.settlements.length ?? 0),
+  const supply = { road: GAME_RULES.maxRoads - (self?.roads.length ?? 0), settlement: GAME_RULES.maxSettlements - (self ? hooksFor(game).settlementPieces(game as unknown as GameState, self) : 0),
     city: GAME_RULES.maxCities - (self?.cities.length ?? 0) };
   const held = (card: string) => amount(self?.hand ?? {}, card) - amount(discard?.staged ?? {}, card);
   return <section className="game-dock">

@@ -1,7 +1,7 @@
 import { COST, GAME_RULES, HOUSE_RULES } from './constants.js';
 import { sumHand, type Hand } from './cards.js';
 import { configuredModules, moduleRegistrations, type BuildKind, type RuleHooks, type RuleModule } from './extensions.js';
-import type { Action, GameState, Player } from './model.js';
+import type { Action, Development, GameState, Player } from './model.js';
 import type { Random } from './random.js';
 import { isLand, ownsVertex } from './util.js';
 
@@ -67,8 +67,10 @@ export interface Hooks {
   winCheck(s: GameState, current: Player): boolean | undefined;
   afterRoll(s: GameState, dice: number[], random?: Random): void;
   onKnight(s: GameState, playerId: string): boolean;
+  developmentPlayable(s: GameState, p: Player, card: Development): boolean;
   cityYield(s: GameState, terrain: string): string[] | undefined;
   discardThreshold(s: GameState, p: Player): number;
+  settlementPieces(s: GameState, p: Player): number;
   bankRate(s: GameState, p: Player, give: string): number | undefined;
   robberActive(s: GameState): boolean;
   canEndTurn(s: GameState): boolean;
@@ -143,8 +145,10 @@ function buildHooks(s: Pick<GameState, 'expansions' | 'scenarioId'>): Hooks {
     cityYield: (st, terrain) => { for (const m of [...modules].reverse()) { const r = m.cityYield?.(st, terrain); if (r) return r; } return undefined; },
     discardThreshold: (st, p) => { for (const m of [...modules].reverse()) { const r = m.discardThreshold?.(st, p); if (r !== undefined) return r; } return st.settings?.discardLimit ?? GAME_RULES.discardThreshold; },
     bankRate: (st, p, give) => { const rates = modules.map(m => m.bankRate?.(st, p, give)).filter((r): r is number => r !== undefined); return rates.length ? Math.min(...rates) : undefined; },
+    settlementPieces: lastAnswer((_st: GameState, p: Player) => p.settlements.length, pick('settlementPieces') as never) as Hooks['settlementPieces'],
     canEndTurn: st => modules.every(m => m.canEndTurn?.(st) !== false),
     robberActive: st => modules.every(m => m.robberActive?.(st) !== false),
+    developmentPlayable: (st, p, card) => modules.every(m => m.developmentPlayable?.(st, p, card) !== false),
     onKnight: (st, id) => modules.some(m => m.onKnight?.(st, id) === true),
     winCheck: (st, p) => { for (const m of [...modules].reverse()) { const r = m.winCheck?.(st, p); if (r !== undefined) return r; } return undefined; }
   };

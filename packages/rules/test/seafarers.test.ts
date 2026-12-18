@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SEAFARERS_SCENARIOS, applyAction, createGame, legalActions, pick, playerView, roadLength, seaState, seededRandom, type Action, type GameState, type Terrain } from '../src/index.js';
+import { SEAFARERS_SCENARIOS, applyAction, legalShipEdges, createGame, legalActions, pick, playerView, roadLength, seaState, seededRandom, type Action, type GameState, type Terrain } from '../src/index.js';
 import { expectCardsConserved, expectViewsHideSecrets, people } from './helpers.js';
 
 /** Hex and disc counts and ports from the component table next to each rulebook map. [gold, hills, forests, pastures, fields, mountains, deserts] */
@@ -124,6 +124,34 @@ describe('Seafarers rules', () => {
       for (const p of s.players) { expect(p.settlements).toHaveLength(1); expect(p.pieces.ships).toHaveLength(1); }
       expect(seaState(s).pirate).toBeTruthy();
     }
+  });
+  it('Pirate Islands: a Knight waits for a ship to convert, and another line makes a route detour instead of blocking it', () => {
+    const random = seededRandom(3); let s = game('pirateIslands', 3, 3);
+    while (s.phase.startsWith('setup')) { const id = s.players[s.turn]!.id; s = applyAction(s, id, pick(legalActions(s, id), random), random); }
+    s = { ...s, phase: 'action' };
+    const me = s.players[s.turn]!; const pirates = seaState(s).extra.pirates as { mainRegion: string; warships: Record<string, string[]> };
+    const western = (e: string) => !s.board.edges[e]!.hexes.some(h => seaState(s).regions[h] === pirates.mainRegion);
+    const knight: Action = { type: 'playDevelopment', card: 'knight' };
+    me.development = ['knight']; me.newDevelopment = [];
+    // No western ship yet: the card stays in hand.
+    expect(legalActions(s, me.id)).not.toContainEqual(knight);
+    expect(() => applyAction(s, me.id, knight, random)).toThrow();
+    // Grow the route around the main island until a western edge opens up.
+    for (let i = 0; i < 20 && !legalShipEdges(s, me).some(western); i++) me.pieces.ships = [...(me.pieces.ships ?? []), legalShipEdges(s, me)[0]!];
+    const first = legalShipEdges(s, me).filter(western);
+    expect(first.length).toBeGreaterThan(0);
+    me.pieces.ships = [...me.pieces.ships!, first[0]!];
+    const next = legalShipEdges(s, me).filter(western);
+    expect(next.length).toBeGreaterThan(0);
+    // Another player's ships on every shortest next step leave a longer, legal detour.
+    const other = s.players.find(p => p.id !== me.id)!;
+    other.pieces.ships = [...(other.pieces.ships ?? []), ...next];
+    const detour = legalShipEdges(s, me).filter(western);
+    expect(detour.length).toBeGreaterThan(0);
+    expect(detour.some(e => next.includes(e))).toBe(false);
+    expect(legalActions(s, me.id)).toContainEqual(knight);
+    const after = applyAction(s, me.id, knight, random);
+    expect((seaState(after).extra.pirates as typeof pirates).warships[me.id]).toEqual([first[0]]);
   });
   it('rejects ship moves that are not legal and counts the route across roads and ships', () => {
     let s = game('headingForNewShores', 3);

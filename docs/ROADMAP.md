@@ -176,6 +176,77 @@ Start with a rules spec from the linked 2025 Explorers & Pirates rulebook. Regis
 - Add 5–6 player versions of each expansion, using the Phase 1 machinery.
 - [x] **Done.** Left over: the 5–6 player extension books are not among the supplied rulebooks, so every 5–6 layout is our own scaling and no extension-specific rule (extra pieces, extra progress cards) is built. Offered for 5–6: Cities & Knights on the two grand maps (commodity stacks grow by half); Traders & Barbarians Fishermen, Rivers (longer rivers), Merchant Trains and the combined game on the grand board; all five Explorers & Pirates scenarios (a three-column home island); Seafarers New World (a larger generated island set). Not offered for 5–6 because they need a hand-built layout we have no source for: the other eight Seafarers scenarios and Barbarian Attack (its castle ring has one hex per number). Browser coverage is one 5-player Explorers & Pirates setup; the rest is covered by rules tests and random play (`phase6.test.ts`). The lobby shows every scenario, and a table that is too large for one is refused when the host picks it.
 
+# Next: from "works" to "great" (December 2026)
+
+Phases 0–6 built every module. The phases below are ranked by how much they improve real play. Each one keeps the standing constraints: one expansion per game, the server alone creates randomness, `playerView` is the only thing a client or bot sees, no rulebook prose or official logos, and the project stays private.
+
+## Phase 7: Prove every expansion end to end (M)
+
+Today the browser tests play only setup for Traders & Barbarians and Explorers & Pirates, and setup plus four rolled turns for Cities & Knights. `AGENTS.md` requires an expansion to be playable end to end before it is exposed.
+
+- **Tests:** a full browser game for every lobby scenario, played to a declared winner (`tests/e2e/full-game-*.spec.ts`). Three browsers join through the lobby, and the host fast-forwards with random legal moves through a test-only server command (`e2eAdvance`, enabled only by `HEX_E2E_HOOKS=1`, which only the Playwright web server sets). Every page renders each batch, and no page may throw.
+- **Rules:** the `zz-finish-<seed>` shards play 6 seeded games of every scenario and assert that each reaches a winner within 60,000 random steps, with no state where nobody can act.
+- **Fixes:** every bug these runs find is fixed in `packages/rules` with a unit test.
+- **Done when:** both of the above pass for every scenario.
+- [x] **Done (December 2026).** The 21 browser games pass, and every finish shard reaches a winner. Fixed: an Explorers & Pirates harbor settlement now returns its settlement piece to the supply (the full game could never reach 17 points; a new `settlementPieces` hook is shared by the base build check, E&P and the dock); founding a settlement from a ship no longer creates an extra settler. Fixed after checking the 2025 Seafarers book: in Pirate Islands, a Knight can be played only while there is a ship to turn into a warship (the book says Knights do nothing else), and the western line's shortest path goes around other players' ships and never back over itself, so another line can make it detour but not block it for good. Open: the full browser suite is flaky at default parallelism on this machine (it passes with `--workers=2`); the 21 three-browser games add load.
+
+## Phase 8: Bots (L). Reverses decision 2, needs the owner's OK
+
+A private group rarely has 3–6 people free at once. Bots let anyone play at any time, and they fill seats when someone leaves.
+
+- **Rules:** a `bots/` folder in `packages/rules`, with no React or Colyseus. A bot sees only `playerView(state, botId)`, never the full state. Add a test that a bot's input has no hidden fields.
+- **Levels:** *Easy* picks a random legal action, with sensible weights. *Normal* scores actions by expected production (pip count, resource diversity, harbors), keeps to a build goal, trades toward it, and robs the leader. Each expansion adds its own scoring through a small bot hook on `RuleModule`. The base hook ignores what it doesn't know, so every scenario still gets a playable bot.
+- **Server:** the host can add a bot to an open seat or to a seat freed after a disconnect. Bots act after a short, humanlike delay, answer trade offers, and honour turn timers. The sandbox demo players become Easy bots.
+- **Done when:** Normal beats Easy in more than 70% of 500 seeded 4-player base games, a bot finishes a game in every scenario, and a browser test plays one human against three bots to a winner.
+
+## Phase 9: Learn the game in the app (M)
+
+There are four expansions and many scenarios, and the app has no help.
+
+- **Client:** a rules drawer with a page in our own words for the base game and each scenario. The lobby links to it from each scenario tile.
+- **Disabled-action hints:** `legalActions` gains a reason for each common refusal ("needs 1 brick", "not connected to your road", "the pirate blocks this sea"). Disabled buttons and board spots show that reason.
+- **First game:** an optional guided Sandbox (place, roll, build, trade, robber) driven by prompts, with Easy bots from Phase 8.
+- **Done when:** every lobby scenario has a help page, and every disabled build, trade and play button has a reason in a test.
+
+## Phase 10: Art for the expansions (L). Asset request first
+
+Placeholder SVG shapes are the leftover most often repeated in Phases 2–5. As `AGENTS.md` says, ask for assets first. Don't invent them.
+
+- **Asset request:** one list taken from the "Left over" notes above, by expansion and in order of how often each piece is seen on screen:
+  - ships, the pirate, fog and gold tiles (Seafarers);
+  - knights at three levels in two states, walls, metropolises, the barbarian ship and track, progress card faces (Cities & Knights);
+  - rivers, bridges, wagons, fish, coins (Traders & Barbarians);
+  - cargo ships, crews, lairs, spice and fish hexes (Explorers & Pirates).
+- **Client:** swap the art in through the existing asset constants and CSS. Add animations for fog reveals, barbarian attacks and ship moves, using the flight and fade system from the table work.
+- **Done when:** no expansion piece is drawn as a plain shape, and `check:assets` lists every new file.
+- [ ] **In progress (December 2026).** The asset request is `docs/ASSET_REQUEST.md`. Waiting for the art.
+
+## Phase 11: The end of a game and the next one (M)
+
+- **End screen:** the winner, a points breakdown, each player's dice and resources, longest road and largest army over time, and the full action log.
+- **Rematch:** the same room, the same seats and settings, and a new seed, with one click from the host.
+- **Replay:** rebuild the game from the seed and action log, then step through it. Check first that the server's random source can be replayed from its seed, and that the seed is shown only once the game is over.
+- **Spectators** (decision 3 calls them a bonus): join with a link and see the public view only.
+- **Done when:** a browser test finishes a game, rematches, and replays the earlier game to the same final state.
+
+## Phase 12: Finish the rules leftovers (M)
+
+- Traders & Barbarians variants: Friendly Robber, Harbors, Event Cards, Catan for Two. Gold can be traded between players.
+- Explorers & Pirates: the 2-player variant, swapping pieces, removing a piece to make room, and enforced turn phases.
+- Seafarers: a starting card from gold during setup, and the scenarios not yet offered for 5–6 players, if a layout source can be found.
+- Cities & Knights: browser tests for knight actions and a sample of progress cards.
+- **Done when:** each item has rules tests, and each new lobby option has a browser test.
+
+## Phase 13: Survive a restart (S–M). Reverses decision 1, needs the owner's OK
+
+A 90-minute Cities & Knights game ends if the server restarts. A snapshot of each room's seed, settings and action log, written to a local file (no database), can rebuild a room on startup. Seat tokens stay valid.
+
+- **Done when:** a smoke test restarts the server in the middle of a game and every player reconnects to the same state.
+
+## Housekeeping (S)
+
+- `README.md` still says expansion mechanics are not implemented. Update it to describe what is playable now.
+
 ## Rules text
 
 - Write rules specs and in-app help in our own words. No rulebook text, as `AGENTS.md` asks.

@@ -121,7 +121,7 @@ export function createGame(names: { id: string; name: string; color: string }[],
 export function legalSettlementVertices(s: GameState, playerId: string): string[] {
   const p = player(s, playerId);
   const setup = s.phase === 'setupSettlement';
-  if (!setup && (s.phase !== 'action' || active(s).id !== p.id || p.settlements.length >= GAME_RULES.maxSettlements || !hasCards(p.hand, hooksFor(s).cost(s, p, 'settlement')))) return [];
+  if (!setup && (s.phase !== 'action' || active(s).id !== p.id || hooksFor(s).settlementPieces(s, p) >= GAME_RULES.maxSettlements || !hasCards(p.hand, hooksFor(s).cost(s, p, 'settlement')))) return [];
   if (setup && active(s).id !== p.id) return [];
   const hooks = hooksFor(s);
   const joined = (v: string) => s.board.vertices[v]!.edges.some(eid => p.roads.includes(eid) || hooks.routeEdges(s, p).includes(eid));
@@ -335,7 +335,8 @@ export function applyAction(s: GameState, actorId: string, action: Action, rando
     }
     case 'playDevelopment': {
       if (!onTurn || !['roll','action'].includes(s.phase) || s.playedDevelopmentThisTurn || action.card === 'victoryPoint'
-        || p.development.filter(d => d === action.card).length <= p.newDevelopment.filter(d => d === action.card).length) fail('Cannot play development card');
+        || p.development.filter(d => d === action.card).length <= p.newDevelopment.filter(d => d === action.card).length
+        || !hooks.developmentPlayable(s, p, action.card)) fail('Cannot play development card');
       if (action.card === 'yearPlenty' && (!action.resources || action.resources.length !== 2 || action.resources.some(r => !isResource(r)))) fail('Choose two resources');
       if (action.card === 'monopoly' && !isResource(action.resource)) fail('Choose a resource');
       p.development.splice(p.development.indexOf(action.card), 1); s.playedDevelopmentThisTurn = true;

@@ -39,7 +39,7 @@ export function GameLog({ game, roomId }: { game: VisibleGame; roomId: string })
   useEffect(() => { end.current?.scrollIntoView?.({ block: 'end' }); }, [game.log.length]);
   return <div className="event-scroll scroll"><strong className="panel-title">Game log</strong><p>{game.lastEvent}</p>
     <ol className="log-entries" aria-label="Game log">{game.log.slice(-60).map(entry =>
-      <li key={entry.id} className={entry.to ? 'log-private' : ''}><LogText game={game} text={entry.text}/></li>)}</ol>
+      <li key={entry.id} data-log-id={entry.id} className={entry.to ? 'log-private' : ''}><LogText game={game} text={entry.text}/></li>)}</ol>
     <div ref={end}/><small>Room {roomId}</small></div>;
 }
 

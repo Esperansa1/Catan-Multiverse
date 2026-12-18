@@ -29,21 +29,28 @@ const lineReaches = (s: GameState, p: Player, vertex: string): boolean => lineSh
 const warshipsOf = (s: GameState, p: Player): number => (state(s).warships[p.id] ?? []).length;
 
 const distances = new WeakMap<object, Map<string, Map<string, number>>>();
-/** Edges between sea corners, counted from a target corner; used to keep the western line on a shortest path. */
-function distanceTo(s: GameState, target: string): Map<string, number> {
-  let byTarget = distances.get(s.board); if (!byTarget) { byTarget = new Map(); distances.set(s.board, byTarget); }
-  const known = byTarget.get(target); if (known) return known;
+/** Cached distance maps per board; cleared when this many obstacle layouts pile up. */
+const DISTANCE_CACHE_LIMIT = 64;
+/**
+ * Edges between sea corners, counted from a target corner, going around the blocked edges.
+ * The western line must take the shortest path through free sea, so another line can make it detour but never block it.
+ */
+function distanceTo(s: GameState, target: string, blocked: ReadonlySet<string>): Map<string, number> {
+  let byKey = distances.get(s.board); if (!byKey) { byKey = new Map(); distances.set(s.board, byKey); }
+  const key = `${target}|${[...blocked].sort().join(',')}`;
+  const known = byKey.get(key); if (known) return known;
+  if (byKey.size >= DISTANCE_CACHE_LIMIT) byKey.clear();
   const dist = new Map([[target, 0]]); const queue = [target];
   for (let i = 0; i < queue.length; i++) {
     const v = queue[i]!;
     for (const id of s.board.vertices[v]!.edges) {
       const e = s.board.edges[id]!;
-      if (!e.hexes.some(h => s.board.hexes[h]!.terrain === 'sea')) continue;
+      if (blocked.has(id) || !e.hexes.some(h => s.board.hexes[h]!.terrain === 'sea')) continue;
       const w = e.a === v ? e.b : e.a;
       if (!dist.has(w)) { dist.set(w, dist.get(v)! + 1); queue.push(w); }
     }
   }
-  byTarget.set(target, dist);
+  byKey.set(key, dist);
   return dist;
 }
 function nextTarget(s: GameState, p: Player): string | undefined {
@@ -125,7 +132,11 @@ registerScenarioRules('pirateIslands', {
     log(s, `The pirate fleet sailed ${strength}.`);
     attack(s, strength, random);
   },
-  // A Knight card turns the line's first ordinary ship into a warship and does nothing else.
+  // A Knight card turns the line's first ordinary ship into a warship and does nothing else, so it waits until there is one.
+  developmentPlayable(s, p, card) {
+    const owned = state(s).warships[p.id] ?? [];
+    return card !== 'knight' || lineShips(s, p).some(e => !owned.includes(e));
+  },
   onKnight(s, playerId) {
     const p = player(s, playerId); const mine = state(s); const owned = mine.warships[p.id] ??= [];
     const ship = lineShips(s, p).find(e => !owned.includes(e));
@@ -140,7 +151,9 @@ registerScenarioRules('pirateIslands', {
     const line = mine.filter(e => !touchesMain(s, e));
     const fortress = state(s).fortresses[state(s).colors[p.id]!]!;
     if (lineReaches(s, p, fortress.vertex) && line.some(e => s.board.edges[e]!.a === fortress.vertex || s.board.edges[e]!.b === fortress.vertex)) return false;
-    const e = s.board.edges[edge]!; const dist = distanceTo(s, target);
+    // The line can neither cross another ship nor double back over itself, so measure the way on from its end without both.
+    const blocked = new Set([...s.players.filter(o => o.id !== p.id).flatMap(o => ships(o)), ...line]);
+    const e = s.board.edges[edge]!; const dist = distanceTo(s, target, blocked);
     const degree = (v: string) => line.filter(id => s.board.edges[id]!.a === v || s.board.edges[id]!.b === v).length;
     return [[e.a, e.b], [e.b, e.a]].some(([from, to]) => (line.length === 0 ? vertexTouchesMain(s, from!) : degree(from!) === 1 && !vertexTouchesMain(s, from!))
       && (dist.get(to!) ?? Infinity) < (dist.get(from!) ?? Infinity));

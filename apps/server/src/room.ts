@@ -6,6 +6,7 @@ import {
   stampDeadlines
 } from '@hex/rules';
 import { COLORS, GENERATED_NAMES, SERVER } from './config.js';
+import { E2E_HOOKS, advanceRandomly } from './e2e.js';
 import { createSandboxGame, prepareSandboxRobber, prepareSandboxRoll, refillSandbox, rerollWithoutRobber } from './sandbox.js';
 
 interface Seat { id: string; token: string; name: string; color: string; connected: boolean; ready: boolean }
@@ -227,6 +228,9 @@ export class GameRoom extends Room {
           if (message.newSeed === true) this.seed = randomInt(1, SERVER.maxMapSeed);
           this.game = createSandboxGame(this.seats[0]!, this.mapId, this.seed);
         } else throw new Error('Unknown sandbox command');
+      } else if (message.type === 'e2eAdvance' && E2E_HOOKS && this.game && id === this.hostId) {
+        this.game = stampDeadlines(advanceRandomly(this.game, Number(message.steps) || 0, serverRandom), this.game, Date.now());
+        this.schedule();
       } else if (message.type === 'replaceSeat' && this.game && id === this.hostId) {
         const seat = this.seats.find(s => s.id === message.playerId && !s.connected);
         if (!seat) throw new Error('Select a disconnected seat');

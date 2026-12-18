@@ -175,6 +175,8 @@ export class ExplorersPiratesModule extends BaseRuleModule {
   points(s: GameState, p: Player): number {
     return Object.keys(ep(s).harbors).filter(v => p.settlements.includes(v)).length + missionPoints(s, p);
   }
+  /** A harbor settlement replaces its settlement, which goes back to the supply. */
+  settlementPieces(s: GameState, p: Player): number { return p.settlements.filter(v => !ep(s).harbors[v]).length; }
   awards() { return { longestRoad: true, largestArmy: false }; }
   /** No cities and no development cards in this expansion. */
   cost(_s: GameState, _p: Player, item: BuildKind, base: Hand): Hand {
@@ -290,7 +292,8 @@ export class ExplorersPiratesModule extends BaseRuleModule {
       case 'settle': {
         const sh = ship(); const v = str(data.vertex);
         if (!sh.cargo.includes('settler') || !ends(s, sh.edge).includes(v) || !this.settleOk(s, p, v)) fail('Cannot settle there');
-        p.settlements.push(v); this.removeShip(s, sh); state.supply[actorId]!.settlers++; log(s, `${p.name} founded a settlement.`); break;
+        // removeShip returns the ship and the settler aboard to the supply.
+        p.settlements.push(v); this.removeShip(s, sh); log(s, `${p.name} founded a settlement.`); break;
       }
       case 'unloadCrew': {
         const sh = ship(); const hex = str(data.hex); const lair = state.lairs[hex]; touching(sh, hex);
@@ -391,7 +394,7 @@ export class ExplorersPiratesModule extends BaseRuleModule {
   }
   private settleOk(s: GameState, p: Player, v: string): boolean {
     const vertex = s.board.vertices[v]!;
-    return p.settlements.length < EP_RULES.maxSettlements && vertex.hexes.some(h => isLand(s.board.hexes[h]!.terrain)) && vertexOk(s, v, p.id) && !ownerAt(s, v)
+    return this.settlementPieces(s, p) < EP_RULES.maxSettlements && vertex.hexes.some(h => isLand(s.board.hexes[h]!.terrain)) && vertexOk(s, v, p.id) && !ownerAt(s, v)
       && vertex.edges.every(e => !ownerAt(s, neighbor(s, e, v)));
   }
 

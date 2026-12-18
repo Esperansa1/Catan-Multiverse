@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyAction, createGame, legalActions, pick, playerView, seededRandom, EP_RULES, type Action, type EpState, type GameState } from '../src/index.js';
+import { applyAction, hooksFor, createGame, legalActions, pick, playerView, seededRandom, EP_RULES, type Action, type EpState, type GameState } from '../src/index.js';
 import { expectCardsConserved, expectViewsHideSecrets, people } from './helpers.js';
 
 const MAX_STEPS = 500;
@@ -7,6 +7,16 @@ const SCENARIOS = ['landHo', 'pirateLairs', 'fishForCatan', 'spicesForCatan', 'e
 const game = (scenario: string, players: number, seed = 1) => createGame(people(players), `ep-${scenario}`, seed, ['explorersPirates'], scenario, seed);
 const actors = (s: GameState) => s.players.flatMap(p => legalActions(s, p.id).map(action => ({ id: p.id, action })));
 const label = (a: Action) => a.type === 'extension' ? a.command : a.type;
+
+/** Each player's settlers are in the supply, aboard a ship or waiting in a harbor settlement: never more than they own. */
+function expectSettlersConserved(s: GameState): void {
+  const e = s.moduleState.explorersPirates as EpState;
+  for (const p of s.players) {
+    const aboard = e.ships.filter(x => x.owner === p.id).flatMap(x => x.cargo).filter(c => c === 'settler').length;
+    const waiting = Object.entries(e.harbors).filter(([v]) => p.settlements.includes(v)).flatMap(([, pieces]) => pieces).filter(c => c === 'settler').length;
+    expect(e.supply[p.id]!.settlers + aboard + waiting, `${p.id} settlers`).toBe(EP_RULES.supply.settlers);
+  }
+}
 
 function play(scenario: string, players: number, seed: number, seen: Set<string>, steps = MAX_STEPS): GameState {
   const random = seededRandom(seed); let state = game(scenario, players, seed);
@@ -18,6 +28,7 @@ function play(scenario: string, players: number, seed: number, seen: Set<string>
     seen.add(label(choice.action));
     try { state = applyAction(state, choice.id, choice.action, random); } catch (e) { throw new Error(`${(e as Error).message}: ${JSON.stringify(choice.action)} phase ${state.phase} actor ${choice.id}`); }
     expectCardsConserved(state);
+    expectSettlersConserved(state);
     if (i % 50 === 0) expectViewsHideSecrets(state);
   }
   return state;
@@ -209,6 +220,22 @@ describe('Gold and scoring', () => {
     const bought = applyAction(s, 'p0', ext('goldBuy', { resource: 'ore' })); expect(bought.players[0]!.hand.ore).toBe(1); expect(bought.players[0]!.hand.gold).toBe(2);
     const twice = applyAction(bought, 'p0', ext('goldBuy', { resource: 'ore' })); expect(() => applyAction(twice, 'p0', ext('goldBuy', { resource: 'ore' }))).toThrow();
     expect(EP_RULES.trackVp).toHaveLength(EP_RULES.trackLength);
+  });
+  it('returns a settlement to the supply when it becomes a harbor settlement', () => {
+    const s = ready(); const p = s.players[0]!; const hooks = hooksFor(s);
+    const taken = new Set(s.players.flatMap(o => o.settlements));
+    const v = Object.keys(s.board.vertices).find(x => !taken.has(x) && Object.values(s.board.vertices[x]!.edges).some(e => seaEdge(s, e))
+      && s.board.vertices[x]!.hexes.some(h => s.board.hexes[h]!.terrain !== 'sea'))!;
+    p.settlements.push(v);
+    const before = hooks.settlementPieces(s, p);
+    expect(before).toBe(p.settlements.filter(x => !st(s).harbors[x]).length);
+    p.hand = { ...p.hand, grain: 2, ore: 2 };
+    const t = applyAction(s, 'p0', ext('buildHarbor', { vertex: v }));
+    expect(hooks.settlementPieces(t, t.players[0]!)).toBe(before - 1);
+    // With 5 corners, one a harbor, a sixth corner is still allowed: the supply holds 5 settlements plus 4 harbors.
+    t.players[0]!.settlements.push(...Object.keys(t.board.vertices).filter(x => !t.players.some(o => o.settlements.includes(x))).slice(0, 5 - t.players[0]!.settlements.length));
+    expect(t.players[0]!.settlements).toHaveLength(5);
+    expect(hooks.settlementPieces(t, t.players[0]!)).toBeLessThan(EP_RULES.maxSettlements);
   });
   it('has no cities or development cards', () => {
     const s = ready(); s.players[0]!.hand = { ...s.players[0]!.hand, ore: 5, grain: 5, wool: 5 };

@@ -1,0 +1,26 @@
+import { applyAction, legalActions, pick, type GameState, type Random } from '@hex/rules';
+
+/**
+ * Browser-test support only. Set by the Playwright web server, never by Docker or a normal start, so live rooms
+ * never accept the command that uses it.
+ */
+export const E2E_HOOKS = process.env.HEX_E2E_HOOKS === '1';
+/** Most moves one fast-forward command may play, so a single message cannot keep the room busy. */
+export const E2E_MAX_STEPS = 2000;
+/** Moves that rarely help a game end; random play skips them most of the time. */
+const IDLE = new Set(['endTurn', 'respondTrade', 'offerTrade', 'cancelTrade', 'bankTrade']);
+
+/**
+ * Play up to `steps` random legal moves for whoever may act, as the random-play rules tests do. The server's own
+ * random source picks the moves, so dice, draws and steals stay server-side. Stops when the game ends.
+ */
+export function advanceRandomly(game: GameState, steps: number, random: Random): GameState {
+  for (let i = 0; i < Math.min(steps, E2E_MAX_STEPS) && game.phase !== 'finished'; i++) {
+    const options = game.players.flatMap(p => legalActions(game, p.id).map(action => ({ id: p.id, action })));
+    if (!options.length) throw new Error(`No legal action in phase ${game.phase}`);
+    const productive = options.filter(o => !IDLE.has(o.action.type));
+    const choice = pick(productive.length && random.int(5) ? productive : options, random);
+    game = applyAction(game, choice.id, choice.action, random);
+  }
+  return game;
+}

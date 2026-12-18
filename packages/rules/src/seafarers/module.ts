@@ -191,6 +191,7 @@ export interface ScenarioRules {
   beforeAction?(s: GameState, actorId: string, action: Action, random?: Random): void;
   afterRoll?(s: GameState, dice: number[], random?: Random): void;
   onKnight?(s: GameState, playerId: string): boolean;
+  developmentPlayable?(s: GameState, p: Player, card: Development): boolean;
   /** What the pirate may take from a player: 'card' and/or 'cloth'. Default: a card when they hold any. */
   stealOptions?(s: GameState, victim: Player): string[];
   stealCloth?(s: GameState, thief: Player, victim: Player): void;
@@ -299,6 +300,7 @@ class SeafarersModule extends BaseRuleModule {
   }
   afterRoll(s: GameState, dice: number[], random?: Random): void { extrasFor(s).afterRoll?.(s, dice, random); }
   onKnight(s: GameState, playerId: string): boolean { return extrasFor(s).onKnight?.(s, playerId) === true; }
+  developmentPlayable(s: GameState, p: Player, card: Development): boolean { return extrasFor(s).developmentPlayable?.(s, p, card) !== false; }
 
   afterAction(s: GameState, actorId: string, action: Action, random?: Random): void {
     const sea = seaState(s);
