@@ -56,3 +56,10 @@
 .game-screen:has(.dock-actions > :nth-child(11)) .game-dock { flex-wrap: wrap; gap: 0; }
 .game-screen:has(.dock-actions > :nth-child(11)) .hand-panel { flex-basis: 100%; }
 .game-screen:has(.dock-actions > :nth-child(11)) .dock-actions { max-width: 100%; padding: 0 12px 8px; }
+
+/* Expansion panels shrink and scroll inside the sidebar, so every player row (yours last) stays on screen */
+.game-sidebar > :not(.rail-header, .player-list, .bank-panel, .dice-stats, .event-scroll, .chat-panel) {
+  flex: 0 1 auto; min-height: 120px; overflow-y: auto;
+}
+.game-sidebar > .rail-header, .game-sidebar > .player-list, .game-sidebar > .bank-panel,
+.game-sidebar > .dice-stats, .game-sidebar > .chat-panel { flex-shrink: 0; }
