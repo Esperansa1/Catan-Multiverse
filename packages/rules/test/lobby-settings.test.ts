@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   BASE_NUMBERS, BASE_TILES, DEFAULT_SETTINGS, EXTENDED_NUMBERS, EXTENDED_TILES, GameState, MAPS, applyAction, createBoard, createGame,
-  legalActions, legalRoadEdges, legalSettlementVertices, parseSettings, playerView, seededRandom, timersForTurn
+  hooksFor, legalActions, legalRoadEdges, legalSettlementVertices, parseSettings, playerView, seededRandom, timersForTurn
 } from '../src/index.js';
 import { expectViewsHideSecrets, people } from './helpers.js';
 
@@ -68,6 +68,16 @@ describe('host settings', () => {
     s = applyAction(s, p.id, { type: 'buyDevelopment', card: 'victoryPoint' });
     expect(s.winner).toBe(p.id);
     expect(s.phase).toBe('finished');
+  });
+  it('scenario win checks use the chosen points to win', () => {
+    for (const [map, scenario] of [['tb-fishermen', 'fishermen'], ['tb-traders', 'tradersBarbarians']] as const) {
+      const s = createGame(people(3), map, 1, ['tradersBarbarians'], scenario, 1, undefined, { targetScore: 4 });
+      const p = s.players[0]!;
+      p.victoryPoints = 3;
+      expect(hooksFor(s).winCheck(s, p), scenario).toBe(false);
+      p.victoryPoints = 4;
+      expect(hooksFor(s).winCheck(s, p), scenario).toBe(true);
+    }
   });
   it('applies the chosen discard limit on a 7', () => {
     const rollSeven = (limit: number, cards: number) => {

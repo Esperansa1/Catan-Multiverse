@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ArrowRight, Check, ChevronLeft, ChevronRight, Copy, Pencil, Plus } from 'lucide-react';
-import { GAME_RULES, SETTING_LIMITS, TURN_TIMER_SECONDS, timersForTurn, type LobbySettings } from '@hex/rules';
+import { GAME_RULES, HOUSE_RULES as HOUSE_RULE_LIMITS, SETTING_LIMITS, TURN_TIMER_SECONDS, timersForTurn, type LobbySettings } from '@hex/rules';
 import { Chat } from './Chat';
 import { COPY, HOUSE_RULE_ASSETS, MODE_ASSETS } from './constants';
 import { MapPreview } from './MapPreview';
@@ -14,7 +14,7 @@ const BASE_MODES = [
   { id: 'base56', name: 'Base 5–6', players: GAME_RULES.pairedFromPlayers }
 ] as const;
 const HOUSE_RULES = [
-  { id: 'friendlyRobber', name: 'Friendly robber', detail: 'The robber skips hexes next to anyone with 2 points or fewer' },
+  { id: 'friendlyRobber', name: 'Friendly robber', detail: `The robber skips hexes next to anyone with ${HOUSE_RULE_LIMITS.friendlyRobberMaxPoints} points or fewer` },
   { id: 'balancedDice', name: 'Balanced dice', detail: 'Rolls come from a shuffled deck of all 36 dice results' },
   { id: 'hideBank', name: 'Hide bank cards', detail: 'Players see only whether a bank pile is empty' }
 ] as const;
@@ -109,7 +109,7 @@ export function Lobby({ snapshot, isHost, error, send }: Props) {
                 <MapPreview mapId={m.id} players={active ? snapshot.maxPlayers : Math.max(...m.supportedPlayers)}/>
                 <strong>{m.name}</strong><small>{range(m.supportedPlayers)}</small>
               </button>)}</div>
-            <p className="lobby-note">Terrain and numbers are dealt fresh at the start of every game.</p>
+            <p className="lobby-note">{map?.fixedSeed === undefined ? 'Terrain and numbers are dealt fresh at the start of every game.' : 'This scenario uses the layout from its rulebook.'}</p>
           </div>
 
           <div className="lobby-section">

@@ -88,7 +88,7 @@ export class TradersBarbariansModule extends BaseRuleModule {
     const w = ts(s).wagons[p.id]!; return w.delivered * TRADERS_RULES.deliveryPoints + (w.level >= TRADERS_RULES.levels.length - 1 ? TRADERS_RULES.fullBonus : 0);
   }
   /** Victory point cards stay hidden but count toward the win. */
-  winCheck(s: GameState, p: Player): boolean { return p.victoryPoints + vpCards(s, p) >= TRADERS_RULES.target; }
+  winCheck(s: GameState, p: Player): boolean { return p.victoryPoints + vpCards(s, p) >= s.targetScore; }
   afterRoll(s: GameState, dice: number[]): void { ts(s).moveDue = dice.reduce((a, b) => a + b, 0) === TRADERS_RULES.badRoll; }
 
   beforeAction(s: GameState, _actorId: string, action: Action): void {

@@ -5,7 +5,7 @@ import { active, fail, log, ownsVertex, player } from '../util.js';
 import { cornerOf, regionOfVertex, registerScenarioRules, seaState, SEAFARERS, ships } from './module.js';
 
 /** Quantities of The Pirate Islands. */
-export const PIRATE_RULES = { lairs: 3, retreatLoss: 2, tieLoss: 1, winPoints: 10, attackDie: 6 } as const;
+export const PIRATE_RULES = { lairs: 3, retreatLoss: 2, tieLoss: 1, attackDie: 6 } as const;
 /** Seat order of the piece colors; the white pieces are left out with 3 players. */
 const COLOR_ORDER = ['red', 'white', 'blue', 'orange'] as const;
 type PirateColor = typeof COLOR_ORDER[number];
@@ -163,7 +163,7 @@ registerScenarioRules('pirateIslands', {
   },
   winCheck(s, current) {
     const mine = state(s); const color = mine.colors[current.id];
-    return Boolean(color && mine.fortresses[color]?.owner === current.id) && current.victoryPoints >= PIRATE_RULES.winPoints;
+    return Boolean(color && mine.fortresses[color]?.owner === current.id) && current.victoryPoints >= s.targetScore;
   },
   // With no robber, a 7 lets the roller take a card from any other player.
   legalActions(s, playerId) {

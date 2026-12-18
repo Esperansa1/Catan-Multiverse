@@ -63,7 +63,7 @@ export class FishermenModule extends BaseRuleModule {
     s.board.robber = '';
   }
   targetScore(): number { return FISH_RULES.target; }
-  winCheck(s: GameState, p: Player): boolean { return p.victoryPoints >= FISH_RULES.target + (fs(s).boot === p.id ? FISH_RULES.bootExtra : 0); }
+  winCheck(s: GameState, p: Player): boolean { return p.victoryPoints >= s.targetScore + (fs(s).boot === p.id ? FISH_RULES.bootExtra : 0); }
   afterRoll(s: GameState, dice: number[]): void {
     const total = dice.reduce((a, b) => a + b, 0); const found = sources(s, total);
     if (!found.length) return;
