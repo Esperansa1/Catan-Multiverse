@@ -23,15 +23,19 @@ export function TradePanel({ game, self, isTurn, draft, setDraft, close, act }: 
     const requested = cards.filter(card => amount(receive, card));
     if (offered.length !== 1 || requested.length !== 1) return null;
     const from = offered[0]!, to = requested[0]!;
-    const rate = bankRates[from];
-    return rate && from !== to && amount(give, from) === rate && amount(receive, to) === 1 && amount(game.bank, to) > 0
-      ? { give: from, receive: to, rate } : null;
+    const rate = bankRates[from], count = amount(receive, to);
+    // Each bank trade swaps one card, so 8 for 2 at 4:1 is sent as two trades.
+    return rate && from !== to && amount(give, from) === rate * count && amount(game.bank, to) >= count
+      ? { give: from, receive: to, rate, count } : null;
   })();
   const canOffer = isTurn && sumHand(give) > 0 && hasCards(self?.hand ?? {}, give) && (receiveAny || sumHand(receive) > 0);
   const reset = () => setDraft(() => ({ give: emptyHand(game.expansions), receive: emptyHand(game.expansions), receiveAny: false }));
   const submit = (target: 'bank' | 'players') => {
     if (!canOffer || (target === 'bank' && !bankTrade)) return;
-    if (target === 'bank' && bankTrade) act({ type: 'bankTrade', ...bankTrade });
+    if (target === 'bank' && bankTrade) {
+      const { count, ...trade } = bankTrade;
+      for (let i = 0; i < count; i++) act({ type: 'bankTrade', ...trade });
+    }
     else act({ type: 'offerTrade', give, receive, receiveAny });
     close();
     reset();
@@ -74,7 +78,8 @@ export function TradePanel({ game, self, isTurn, draft, setDraft, close, act }: 
     </div>
     <div className="trade-panel-actions">
       <button className="btn-secondary trade-clear" onClick={reset}>Clear</button>
-      {bankTrade && <button className="btn-secondary bank-submit" disabled={!canOffer} onClick={() => submit('bank')}>Trade with bank</button>}
+      <button className="btn-secondary bank-submit" disabled={!bankTrade || !canOffer} onClick={() => submit('bank')}
+        title={bankTrade ? undefined : 'Give one resource at its bank rate (see Bank rates) and ask for a different one, e.g. 4 Brick for 1 Ore'}>Trade with bank</button>
       <button className="btn-primary" disabled={!canOffer} onClick={() => submit('players')}>Offer to everyone</button>
     </div>
   </div>;
