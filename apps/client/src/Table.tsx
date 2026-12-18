@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as R
 import { ArrowUpRight, BookOpen, ChartColumn, Check, Copy, LocateFixed, Maximize, Minus, Plus, Volume2, VolumeX, X } from 'lucide-react';
 import { GAME_RULES, amount, emptyHand, sumHand, type Hand } from '@hex/rules';
 import { Board } from './Board';
-import { BUILD_ASSETS, COPY, DICE_ASSETS, GAME_ART, cardAsset, cardLabel } from './constants';
+import { BUILD_ASSETS, COPY, DICE_ASSETS, GAME_ART, cardAsset, cardLabel, freeRoadStatus } from './constants';
 import { Dock, SHORTCUTS, canBuild, freeRoadsNow, canBuyDevelopment, canEndTurn, canTrade, withShortcut, type ShortcutId } from './Dock';
 import { DevelopmentPicker, developmentReady, type DevelopmentChoice } from './DevelopmentPicker';
 import { clientModulesFor, type ModuleContext, type SpotChoice, type SpotKind } from './modules';
@@ -53,7 +53,8 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
   const [statsOpen, setStatsOpen] = useState(false);
   const rollCount = Object.values(snapshot.diceCounts ?? {}).reduce((a, b) => a + b, 0);
   const [rollsSeen, setRollsSeen] = useState(rollCount);
-  if (statsOpen && rollsSeen !== rollCount) setRollsSeen(rollCount);
+  // Opening the chart marks every roll seen; a table reset clears the counts.
+  if ((statsOpen && rollsSeen !== rollCount) || rollCount < rollsSeen) setRollsSeen(rollCount);
   const [knightConfirm, setKnightConfirm] = useState(false);
   const [camera, setCamera] = useState({ x: 0, y: 0, zoom: 1 });
   const cameraRef = useRef(camera);
@@ -332,6 +333,8 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
       {game.partnerOf !== undefined && isTurn && game.phase === 'action' && <div className="phase-popover partner-prompt" role="status">
         <p>You are the paired player this turn. Build or trade with the bank, then end your turn. There is no roll and no player trading.</p>
       </div>}
+      {freeRoadsNow(game, isTurn) && <div className="phase-popover" role="status" aria-label="Free roads">
+        {freeRoadStatus(Math.max(freeRoadTotal.current, game.freeRoads) - game.freeRoads + 1, Math.max(freeRoadTotal.current, game.freeRoads))}</div>}
       {game.phase === 'robber' && isTurn && robberHex && <div className="phase-popover robber-victims" role="dialog" aria-label="Choose a player to rob">
         <p>Choose a player to rob</p>
         <div className="robber-victim-list">{robberCandidates(robberHex).map(player =>
@@ -394,7 +397,7 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
       deadline={Number.isFinite(soonest) ? soonest : undefined}
       alert={isTurn || game.pending.some(decision => decision.player === snapshot.viewerId && decision.deadline !== undefined)}/>
     <Dock snapshot={snapshot} game={game} self={self} isTurn={isTurn} mode={mode} setMode={setMode}
-      tradeOpen={tradeOpen} toggleTrade={toggleTrade} freeRoadTotal={freeRoadTotal.current}
+      tradeOpen={tradeOpen} toggleTrade={toggleTrade}
       confirmKnight={() => { setDevelopmentChoice(null); setTradeOpen(false); setPending(null); setKnightConfirm(true); }}
       startTrade={startTrade} act={act} ctx={ctx}
       discard={game.phase === 'discard' && owedDiscard ? { staged: discard, stage: card => setDiscard(hand =>

@@ -68,7 +68,7 @@ export function Sidebar({ snapshot, game, isHost, ctx, send, deadline, clockOffs
       key={player.id} data-player-hand={player.id}>
       <span className="player-avatar" style={{ '--player-color': player.color } as CSSProperties}>{player.name[0]?.toUpperCase()}
         <b className="vp-badge" title="Victory points" aria-label={`${player.victoryPoints} victory points`}>{player.victoryPoints}</b></span>
-      <span className="player-name"><strong>{player.name}{isSelf && ' (you)'}</strong><small>{player.id === current?.id && deadline !== undefined
+      <span className="player-name"><strong>{player.name}{isSelf && ' (you)'}</strong><small>{player.id === current?.id && deadline !== undefined && player.connected
         ? <Countdown deadline={deadline} offset={clockOffset} label="Time left" alert={alert}/>
         : snapshot.sandbox && !isSelf ? 'Demo player' : !player.connected ? 'Offline' : player.id === current?.id ? 'Taking a turn' : 'At the table'}</small></span>
       <span className="player-stat" title="Resource cards" aria-label={`${resources} resource cards`}>
