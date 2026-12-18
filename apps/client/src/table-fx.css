@@ -33,3 +33,13 @@
   box-shadow: 0 2px 0 rgb(0 0 0 / 35%); color: var(--text); font: 600 12px/18px 'Figtree Variable', sans-serif; text-align: center;
 }
 .guide-panel > .text-link { margin-top: 16px; }
+
+/* Sound settings in the table menu: mute toggle and a brass volume slider */
+.sound-settings { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
+.sound-settings .sound-toggle { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.sound-settings svg.lucide { width: 18px; height: 18px; }
+.volume-field { display: flex; flex: 1; min-width: 0; align-items: center; gap: 8px; color: var(--text-2); font-size: 13px; }
+.volume-field input { flex: 1; min-width: 0; width: 100%; accent-color: var(--brass); }
+.volume-field input:disabled { opacity: .45; }
+.status-box .countdown-urgent { animation: countdown-throb 1s ease-in-out infinite; }
+@keyframes countdown-throb { 50% { background: rgb(224 112 90 / 28%); } }

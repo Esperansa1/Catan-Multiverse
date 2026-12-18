@@ -31,6 +31,7 @@ export const SHORTCUTS = [
   { id: 'zoomOut', keys: ['-', '_'], keycaps: ['-'], label: 'Zoom out' },
   { id: 'resetView', keys: ['0'], keycaps: ['0'], label: 'Reset board view' },
   { id: 'menu', keys: ['m'], keycaps: ['M'], label: 'Table menu' },
+  { id: 'mute', keys: ['v'], keycaps: ['V'], label: 'Mute or unmute sound' },
   { id: 'guide', keys: ['h', '?'], keycaps: ['H', '?'], label: 'Guide' }
 ] as const;
 export type ShortcutId = typeof SHORTCUTS[number]['id'];

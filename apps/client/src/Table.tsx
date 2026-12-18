@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
-import { ArrowUpRight, BookOpen, Check, Copy, LocateFixed, Maximize, Minus, Plus, X } from 'lucide-react';
+import { ArrowUpRight, BookOpen, Check, Copy, LocateFixed, Maximize, Minus, Plus, Volume2, VolumeX, X } from 'lucide-react';
 import { GAME_RULES, amount, emptyHand, sumHand, type Hand } from '@hex/rules';
 import { Board } from './Board';
 import { COPY, DICE_ASSETS, GAME_ART, cardAsset, cardLabel } from './constants';
@@ -9,7 +9,7 @@ import { DevelopmentPicker, developmentReady, type DevelopmentChoice } from './D
 import { clientModulesFor, type ModuleContext } from './modules';
 import { PlacementMenu } from './PlacementMenu';
 import { Sidebar } from './Sidebar';
-import { playSound, setSoundEnabled, soundEnabled } from './sound';
+import { playSound, setSoundEnabled, setSoundVolume, soundEnabled, soundVolume } from './sound';
 import { TradeOffer, TradePanel, type TradeDraft } from './TradePanel';
 import { center } from './useRoom';
 import type { BuildMode, FlyingCard, PendingPlacement, SelfPlayer, Snapshot, VisibleGame } from './types';
@@ -19,7 +19,7 @@ const DICE_IDLE: readonly number[] = [1, GAME_RULES.diceSides];
 const inviteUrl = (id: string) => `${location.origin}?room=${id}`;
 const RULES_URL = 'https://www.catan.com/sites/default/files/2021-06/catan_base_rules_2020_200707.pdf';
 const KNIGHT_COPY = { title: 'Play Knight', question: 'Play Knight and move the robber?', confirm: 'Play Knight', cancel: 'Cancel' } as const;
-const TYPING_TARGET = 'input, select, textarea, [contenteditable="true"]';
+const TYPING_TARGET = 'input:not([type="range"]), select, textarea, [contenteditable="true"]';
 
 /** The bottom status box: what the viewer should do now, or whose turn it is. */
 function statusText(game: VisibleGame, viewerId: string, isTurn: boolean): string {
@@ -58,6 +58,8 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
   const [developmentChoice, setDevelopmentChoice] = useState<DevelopmentChoice | null>(null);
   const [developmentPick, setDevelopmentPick] = useState<string[]>([]);
   const [audioOn, setAudioOn] = useState(soundEnabled());
+  const [volume, setVolume] = useState(soundVolume());
+  const toggleAudio = () => setAudioOn(value => { setSoundEnabled(!value); return !value; });
   const [tableInfoOpen, setTableInfoOpen] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
   const [knightConfirm, setKnightConfirm] = useState(false);
@@ -250,6 +252,7 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
       case 'zoomOut': changeZoom(1 / CAMERA.zoomStep); return true;
       case 'resetView': resetView(); return true;
       case 'menu': toggleMenu(); return true;
+      case 'mute': toggleAudio(); return true;
       case 'guide': toggleGuide(); return true;
     }
   };
@@ -265,6 +268,8 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
         <img src={GAME_ART.settings} alt=""/>
       </button>
       <button className="hud-menu" aria-label="Guide" title={withShortcut('Guide', 'guide')} aria-expanded={guideOpen} onClick={toggleGuide}><BookOpen/></button>
+      <button className="hud-menu" aria-label={audioOn ? 'Mute sound' : 'Unmute sound'} aria-pressed={!audioOn}
+        title={withShortcut(audioOn ? 'Mute sound' : 'Unmute sound', 'mute')} onClick={toggleAudio}>{audioOn ? <Volume2/> : <VolumeX/>}</button>
       <button className="hud-menu" aria-label="Full screen" title="Full screen" onClick={() => document.fullscreenElement
         ? void document.exitFullscreen() : void document.documentElement.requestFullscreen?.()}><Maximize/></button>
       <div className="hud-location"><small>{snapshot.sandbox ? 'SANDBOX MAP' : 'PLAYING ON'}</small><strong>{mapName}</strong></div>
@@ -341,7 +346,8 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
       <div className="board-footer"><span>{game.lastEvent}</span></div>
       <div className="status-box" role="status" aria-label="Status">
         <strong>{statusText(game, snapshot.viewerId, isTurn)}</strong>
-        {Number.isFinite(soonest) && <Countdown deadline={soonest} offset={clockOffset} label="Time left"/>}
+        {Number.isFinite(soonest) && <Countdown deadline={soonest} offset={clockOffset} label="Time left"
+          alert={isTurn || game.pending.some(decision => decision.player === snapshot.viewerId && decision.deadline !== undefined)}/>}
       </div>
     </section>
     <Sidebar snapshot={snapshot} game={game} isHost={isHost} ctx={ctx} send={send}/>
@@ -357,9 +363,14 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
       <button className="icon-button close-dialog" aria-label="Close table menu" onClick={() => setTableInfoOpen(false)}><X/></button>
       <span className="section-kicker">Table menu</span><h2>{mapName}</h2>
       <p>{snapshot.sandbox ? 'Explore builds, cards, trades, and maps at your own pace.' : `Room ${snapshot.roomId} · First to ${game.targetScore} points`}</p>
-      <button className="btn-secondary menu-action sound-toggle" onClick={() => {
-        setAudioOn(value => { setSoundEnabled(!value); return !value; });
-      }}>Sound: {audioOn ? 'On' : 'Off'}</button>
+      <div className="sound-settings">
+        <button className="btn-secondary sound-toggle" aria-pressed={!audioOn} onClick={toggleAudio}>
+          {audioOn ? <Volume2/> : <VolumeX/>}{audioOn ? 'Sound on' : 'Muted'}</button>
+        <label className="volume-field">Volume<input type="range" min={0} max={100} step={5} value={Math.round(volume * 100)}
+          disabled={!audioOn} aria-valuetext={`${Math.round(volume * 100)}%`}
+          onChange={event => { const next = Number(event.target.value) / 100; setSoundVolume(next); setVolume(next); }}
+          onPointerUp={() => playSound('cardLand')}/></label>
+      </div>
       {snapshot.sandbox ? <div className="sandbox-tools">
         <button className="btn-secondary" onClick={() => send({ type: 'sandbox', command: 'refill' })}>Refill resources</button>
         <button className="btn-secondary" onClick={() => { setPending(null); setMode(null); send({ type: 'sandbox', command: 'roll' }); }}>Next roll</button>

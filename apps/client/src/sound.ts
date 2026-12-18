@@ -1,4 +1,4 @@
-export type SoundCue = 'tap' | 'turn' | 'dice' | 'build' | 'settlement' | 'city' | 'trade' | 'robber' | 'robbed' | 'card' | 'error';
+export type SoundCue = 'tap' | 'turn' | 'dice' | 'build' | 'settlement' | 'city' | 'trade' | 'robber' | 'robbed' | 'card' | 'cardLand' | 'warning' | 'error';
 
 const SOUND_SETTINGS = {
   volume: 0.11, noteSeconds: 0.12, stepSeconds: 0.075, fadeSeconds: 0.18,
@@ -11,22 +11,32 @@ const SOUND_ROOT = `${import.meta.env.BASE_URL.replace(/\/$/, '')}/sounds`;
 const RECORDED: Partial<Record<SoundCue, { file: string; repeats: number; gapSeconds: number }>> = {
   dice: { file: `${SOUND_ROOT}/dice-roll.ogg`, repeats: 1, gapSeconds: 0 },
   settlement: { file: `${SOUND_ROOT}/knock-settlement.ogg`, repeats: 1, gapSeconds: 0 },
-  city: { file: `${SOUND_ROOT}/knock-city.ogg`, repeats: 2, gapSeconds: 0.12 }
+  city: { file: `${SOUND_ROOT}/knock-city.ogg`, repeats: 2, gapSeconds: 0.12 },
+  cardLand: { file: `${SOUND_ROOT}/card-land.ogg`, repeats: 1, gapSeconds: 0 }
 };
 /** Synthesized fallbacks; settlement and city are low triangle thumps when their files are unavailable. */
 const NOTES: Record<Exclude<SoundCue, 'dice'>, readonly number[]> = {
   tap: [440], turn: [523, 659, 784], build: [330, 440], settlement: [196], city: [165, 147], trade: [587, 784],
-  robber: [311, 220], robbed: [247, 196], card: [523, 698], error: [220, 196]
+  robber: [311, 220], robbed: [247, 196], card: [523, 698], cardLand: [880], warning: [988, 988], error: [220, 196]
 };
 const TRIANGLE_CUES: ReadonlySet<SoundCue> = new Set(['robber', 'robbed', 'settlement', 'city']);
 let context: AudioContext | undefined;
-let enabled = localStorage.getItem('hex-harbor:sound') !== 'off';
+const STORAGE_KEYS = { enabled: 'hex-harbor:sound', volume: 'hex-harbor:volume' } as const;
+let enabled = localStorage.getItem(STORAGE_KEYS.enabled) !== 'off';
+const storedVolume = Number(localStorage.getItem(STORAGE_KEYS.volume) ?? 1);
+/** Master volume from 0 to 1, applied on top of each cue's own level. */
+let volume = Number.isFinite(storedVolume) ? Math.min(1, Math.max(0, storedVolume)) : 1;
 const samples = new Map<string, Promise<AudioBuffer | undefined>>();
 
 export function soundEnabled(): boolean { return enabled; }
 export function setSoundEnabled(value: boolean): void {
   enabled = value;
-  localStorage.setItem('hex-harbor:sound', value ? 'on' : 'off');
+  localStorage.setItem(STORAGE_KEYS.enabled, value ? 'on' : 'off');
+}
+export function soundVolume(): number { return volume; }
+export function setSoundVolume(value: number): void {
+  volume = Math.min(1, Math.max(0, value));
+  localStorage.setItem(STORAGE_KEYS.volume, String(volume));
 }
 
 function audioContext(): AudioContext {
@@ -64,7 +74,7 @@ function playSynthesized(audio: AudioContext, cue: SoundCue): void {
     const source = audio.createBufferSource();
     const gain = audio.createGain();
     source.buffer = buffer;
-    gain.gain.value = SOUND_SETTINGS.volume * SOUND_SETTINGS.diceVolumeFactor;
+    gain.gain.value = SOUND_SETTINGS.volume * SOUND_SETTINGS.diceVolumeFactor * volume;
     source.connect(gain).connect(audio.destination);
     source.start();
     return;
@@ -76,7 +86,7 @@ function playSynthesized(audio: AudioContext, cue: SoundCue): void {
     oscillator.type = TRIANGLE_CUES.has(cue) ? 'triangle' : 'sine';
     oscillator.frequency.setValueAtTime(frequency, start);
     gain.gain.setValueAtTime(0, start);
-    gain.gain.linearRampToValueAtTime(SOUND_SETTINGS.volume, start + SOUND_SETTINGS.attackSeconds);
+    gain.gain.linearRampToValueAtTime(SOUND_SETTINGS.volume * volume, start + SOUND_SETTINGS.attackSeconds);
     gain.gain.exponentialRampToValueAtTime(SOUND_SETTINGS.silenceGain, start + SOUND_SETTINGS.fadeSeconds);
     oscillator.connect(gain).connect(audio.destination);
     oscillator.start(start);
@@ -85,7 +95,7 @@ function playSynthesized(audio: AudioContext, cue: SoundCue): void {
 }
 
 export function playSound(cue: SoundCue): void {
-  if (!enabled) return;
+  if (!enabled || volume === 0) return;
   try {
     const audio = audioContext();
     const recorded = RECORDED[cue];
@@ -94,11 +104,12 @@ export function playSound(cue: SoundCue): void {
       if (!enabled) return;
       if (!buffer) { playSynthesized(audio, cue); return; }
       const gain = audio.createGain();
-      gain.gain.value = SOUND_SETTINGS.recordedVolume;
+      gain.gain.value = SOUND_SETTINGS.recordedVolume * volume;
       gain.connect(audio.destination);
       for (let index = 0; index < recorded.repeats; index++) {
         const source = audio.createBufferSource();
         source.buffer = buffer;
+        source.playbackRate.value = 0.95 + Math.random() * 0.1;
         source.connect(gain);
         source.start(audio.currentTime + index * recorded.gapSeconds);
       }

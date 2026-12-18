@@ -17,10 +17,10 @@ test('one player can open and reset a sandbox table', async ({ page }) => {
 
   await page.getByRole('button', { name: 'Table menu' }).first().click();
   const menu = page.getByRole('dialog', { name: 'Table menu' });
-  await menu.getByRole('button', { name: 'Sound: On' }).click();
-  await expect(menu.getByRole('button', { name: 'Sound: Off' })).toBeVisible();
+  await menu.getByRole('button', { name: 'Sound on' }).click();
+  await expect(menu.getByRole('button', { name: 'Muted' })).toBeVisible();
   expect(await page.evaluate(() => localStorage.getItem('hex-harbor:sound'))).toBe('off');
-  await menu.getByRole('button', { name: 'Sound: Off' }).click();
+  await menu.getByRole('button', { name: 'Muted' }).click();
   await menu.getByRole('button', { name: 'Refill resources' }).click();
   await expect(page.locator('.resource-grid .resource strong').first()).toHaveText('4');
   await menu.getByRole('button', { name: 'Reset table' }).click();

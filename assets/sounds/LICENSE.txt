@@ -1,0 +1,7 @@
+Sound effects by Kenney (www.kenney.nl), licensed CC0 1.0 (public domain):
+https://creativecommons.org/publicdomain/zero/1.0/
+
+dice-roll.ogg         Casino Audio 1.1, Audio/dice-throw-1.ogg
+card-land.ogg         Casino Audio 1.1, Audio/card-place-1.ogg
+knock-settlement.ogg  Impact Sounds,    Audio/impactWood_light_002.ogg
+knock-city.ogg        Impact Sounds,    Audio/impactWood_heavy_000.ogg

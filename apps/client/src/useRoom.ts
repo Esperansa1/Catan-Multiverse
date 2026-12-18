@@ -6,8 +6,17 @@ import { playSound, type SoundCue } from './sound';
 import type { ConnectionMode, FlyingCard, ResourceMotion, SelfPlayer, Snapshot } from './types';
 
 export const STORAGE = { name: 'hex-harbor:name', token: (id: string) => `hex-harbor:${id}` };
-const FLIGHT = { durationMs: 1050, staggerMs: 110, maxCardsPerEvent: 8 } as const;
+/** `landingFraction`: share of the flight after which the card reaches its slot (the rest is the fade). */
+const FLIGHT = { durationMs: 1050, staggerMs: 110, maxCardsPerEvent: 8, landingFraction: .7 } as const;
 const client = new Client(SERVER_URL);
+const TURN_TITLE_PREFIX = 'Your turn · ';
+/** Marks a background tab's title until the player looks at it again. */
+function alertTurnInTitle() {
+  if (document.title.startsWith(TURN_TITLE_PREFIX)) return;
+  const original = document.title;
+  document.title = TURN_TITLE_PREFIX + original;
+  document.addEventListener('visibilitychange', () => { document.title = original; }, { once: true });
+}
 const center = (rect: DOMRect) => ({ x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 });
 /** Where flights start and land; hex groups hold the number token, so their box sits on the tile. */
 const FLIGHT_TARGETS = {
@@ -52,6 +61,9 @@ export function useRoom() {
       }
     }
     if (!created.length) return;
+    // A card lands in the viewer's own hand with a soft card sound, timed to the end of its flight.
+    for (const card of created) if (card.destination.startsWith('[data-self') || card.destination.startsWith(FLIGHT_TARGETS.selfDevelopmentArea))
+      window.setTimeout(() => playSound('cardLand'), card.delay + FLIGHT.durationMs * FLIGHT.landingFraction);
     setFlights(current => [...current, ...created]);
     const ids = new Set(created.map(card => card.id));
     window.setTimeout(() => setFlights(current => current.filter(card => !ids.has(card.id))),
@@ -105,7 +117,10 @@ export function useRoom() {
       joined.onMessage('snapshot', (data: Snapshot) => {
         viewerIdRef.current = data.viewerId;
         const turnOwner = data.game?.players[data.game.turn]?.id;
-        if (turnOwner === data.viewerId && turnOwnerRef.current !== data.viewerId) playSound('turn');
+        if (turnOwner === data.viewerId && turnOwnerRef.current !== data.viewerId) {
+          playSound('turn');
+          if (document.hidden) alertTurnInTitle();
+        }
         turnOwnerRef.current = turnOwner;
         setClockOffset(data.serverNow - Date.now());
         setSnapshot(data);
