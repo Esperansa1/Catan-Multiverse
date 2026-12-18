@@ -16,16 +16,19 @@ function actors(s: GameState): { id: string; action: Action }[] {
 }
 function assertRules(s: GameState): void {
   expectCardsConserved(s);
+  // Plain checks, one assertion: this runs after every action.
+  const problems: string[] = [];
   for (const p of s.players) {
-    expect(p.settlements.length).toBeLessThanOrEqual(GAME_RULES.maxSettlements);
-    expect(p.cities.length).toBeLessThanOrEqual(GAME_RULES.maxCities);
-    expect(p.roads.length).toBeLessThanOrEqual(GAME_RULES.maxRoads);
-    expect(new Set([...p.settlements, ...p.cities]).size).toBe(p.settlements.length + p.cities.length);
+    if (p.settlements.length > GAME_RULES.maxSettlements) problems.push(`${p.id} settlements`);
+    if (p.cities.length > GAME_RULES.maxCities) problems.push(`${p.id} cities`);
+    if (p.roads.length > GAME_RULES.maxRoads) problems.push(`${p.id} roads`);
+    if (new Set([...p.settlements, ...p.cities]).size !== p.settlements.length + p.cities.length) problems.push(`${p.id} doubled building`);
   }
   const used = s.players.flatMap(p => [...p.settlements, ...p.cities]);
-  expect(new Set(used).size).toBe(used.length);
+  if (new Set(used).size !== used.length) problems.push('shared corner');
   const roads = s.players.flatMap(p => p.roads);
-  expect(new Set(roads).size).toBe(roads.length);
+  if (new Set(roads).size !== roads.length) problems.push('shared road');
+  if (problems.length) expect(problems).toEqual([]);
 }
 
 describe('random play through legalActions', { timeout: 120_000 }, () => {

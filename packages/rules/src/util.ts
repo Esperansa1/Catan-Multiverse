@@ -1,4 +1,4 @@
-import type { GameState, Player } from './model.js';
+import type { Board, GameState, Player } from './model.js';
 
 /** Land that can be built on or robbed: not sea, not unexplored fog. */
 export const isLand = (terrain: string): boolean => terrain !== 'sea' && terrain !== 'fog';
@@ -28,6 +28,16 @@ function copy<T>(v: T): T {
 }
 /** Deep copy of a game, except the append-only log: its entries are never changed, so the copy shares them. */
 export function cloneState(s: GameState): GameState {
-  const { log: entries, ...rest } = s;
-  return { ...copy(rest), log: [...entries] } as GameState;
+  const { log: entries, board, ...rest } = s;
+  return { ...copy(rest), board: copyBoard(board), log: [...entries] } as GameState;
+}
+/**
+ * Hex terrain and numbers, ports and the robber change during play; the layout never does.
+ * So edges, the frame and the neighbour lists are shared between copies.
+ */
+function copyBoard(b: Board): Board {
+  const hexes: Board['hexes'] = {}, vertices: Board['vertices'] = {};
+  for (const id in b.hexes) hexes[id] = { ...b.hexes[id]! };
+  for (const id in b.vertices) vertices[id] = { ...b.vertices[id]! };
+  return { ...b, hexes, vertices };
 }
