@@ -38,22 +38,35 @@ export function roadLength(s: GameState, p: Player): number {
   const hooks = hooksFor(s);
   const roads = new Set([...p.roads, ...hooks.roadLikeEdges(s, p)]), routes = new Set(hooks.routeEdges(s, p));
   const kindOf = (id: string) => roads.has(id) ? 'road' : routes.has(id) ? 'route' : undefined;
+  // Corner lookups once per call: the search below visits corners many times.
+  const pieceAt = (q: Player) => [...q.settlements, ...q.cities, ...(q.pieces.knights ?? [])];
+  const own = new Set(pieceAt(p)), blocked = new Set(s.players.flatMap(q => q === p ? [] : pieceAt(q)).filter(v => !own.has(v)));
+  const lengths = new Map([...roads, ...routes].map(id => [id, hooks.edgeLength(s, p, id)]));
+  // The result depends only on the board layout and these inputs; most actions change none of them.
+  const key = [s.mapId, s.seed, s.scenarioId, s.players.length, [...roads], [...routes], [...lengths.values()], [...own], [...blocked]].join('|');
+  const known = ROAD_LENGTHS.get(key);
+  if (known !== undefined) return known;
   const dfs = (vertexId: string, used: Set<string>, arrived: string | undefined): number => {
-    if (pieceOwnerAt(s, vertexId) && !ownsPiece(p, vertexId)) return 0;
+    if (blocked.has(vertexId)) return 0;
     let longest = 0;
     for (const edgeId of s.board.vertices[vertexId]!.edges) {
       const kind = kindOf(edgeId);
-      if (!kind || used.has(edgeId) || (arrived && kind !== arrived && !ownsPiece(p, vertexId))) continue;
+      if (!kind || used.has(edgeId) || (arrived && kind !== arrived && !own.has(vertexId))) continue;
       used.add(edgeId);
-      longest = Math.max(longest, hooks.edgeLength(s, p, edgeId) + dfs(neighbor(s, edgeId, vertexId), used, kind));
+      longest = Math.max(longest, lengths.get(edgeId)! + dfs(neighbor(s, edgeId, vertexId), used, kind));
       used.delete(edgeId);
     }
     return longest;
   };
-  return Math.max(0, ...[...roads, ...routes].flatMap(id => {
-    const e = s.board.edges[id]!; return [dfs(e.a, new Set([id]), kindOf(id)), dfs(e.b, new Set([id]), kindOf(id))].map(n => n + hooks.edgeLength(s, p, id));
+  const result = Math.max(0, ...[...roads, ...routes].flatMap(id => {
+    const e = s.board.edges[id]!; return [dfs(e.a, new Set([id]), kindOf(id)), dfs(e.b, new Set([id]), kindOf(id))].map(n => n + lengths.get(id)!);
   }));
+  if (ROAD_LENGTHS.size >= ROAD_LENGTH_CACHE_SIZE) ROAD_LENGTHS.clear();
+  ROAD_LENGTHS.set(key, result);
+  return result;
 }
+const ROAD_LENGTH_CACHE_SIZE = 10_000;
+const ROAD_LENGTHS = new Map<string, number>();
 function updateAwards(s: GameState): void {
   const { longestRoad, largestArmy } = hooksFor(s).awards(s);
   if (!largestArmy) s.largestArmy = undefined;
