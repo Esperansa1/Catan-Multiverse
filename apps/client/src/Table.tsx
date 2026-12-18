@@ -79,6 +79,11 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
     else setMode(null);
   }, [game.phase, game.setupStep]);
   useEffect(() => { setPending(null); setSelection(null); setRobberHex(null); }, [game.phase, game.setupStep, game.turn]);
+  // A build mode ends once nothing more of that piece can be placed (e.g. the last road was just paid for).
+  useEffect(() => {
+    const build = (['road', 'settlement', 'city'] as const).find(piece => piece === mode);
+    if (build && game.phase === 'action' && !canBuild(game, isTurn, build)) setMode(null);
+  }, [game, mode, isTurn]);
   useEffect(() => { if (!owedDiscard) setDiscard(emptyHand(game.expansions)); }, [owedDiscard?.id]);
   useEffect(() => {
     if (!isTurn || !['roll', 'action'].includes(game.phase) || game.playedDevelopmentThisTurn) {
@@ -285,6 +290,8 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
       onPointerUp={pointerUp} onPointerCancel={pointerUp}
       onWheel={event => { event.preventDefault(); changeZoom(event.deltaY < 0 ? CAMERA.zoomStep : 1 / CAMERA.zoomStep); }}>
       {paused && <div className="pause-banner">Game paused while a player is disconnected. {isHost && 'Choose their seat to allow a replacement.'}</div>}
+      {/* Prompts stack in one column so a module prompt never covers the robber or discard choices. */}
+      <div className="phase-popovers">
       {game.partnerOf !== undefined && isTurn && game.phase === 'action' && <div className="phase-popover partner-prompt" role="status">
         <p>You are the paired player this turn. Build or trade with the bank, then end your turn. There is no roll and no player trading.</p>
       </div>}
@@ -314,7 +321,8 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
           <button className="btn-secondary" onClick={() => setKnightConfirm(false)}>{KNIGHT_COPY.cancel}</button>
         </div>
       </div>}
-      {modules.map(module => <div key={module.id}>{module.prompts?.(ctx)}</div>)}
+      {modules.map(module => <div key={module.id} className="module-prompts">{module.prompts?.(ctx)}</div>)}
+      </div>
       {error && <div className="game-error" role="alert">{error}</div>}
       <div ref={cameraElement} className="board-camera" style={{ '--pan-x': `${camera.x}px`,
         '--pan-y': `${camera.y}px`, '--zoom': camera.zoom } as CSSProperties}>

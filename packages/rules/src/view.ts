@@ -40,6 +40,8 @@ export function playerView(s: GameState, viewerId: string) {
       settlements: targets('placeSettlement', 'vertex'),
       roads: targets('placeRoad', 'edge'),
       cities: targets('upgradeCity', 'vertex'),
+      /** Hexes the robber may move to now; one entry per hex even when several victims are possible. */
+      robberHexes: [...new Set(targets('moveRobber', 'hex'))],
       /** Module commands the viewer may send now (ships, pirate, gold, scenario actions). */
       extensions: actions.filter(a => a.type === 'extension')
     }

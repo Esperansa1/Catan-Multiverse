@@ -43,3 +43,16 @@
 .volume-field input:disabled { opacity: .45; }
 .status-box .countdown-urgent { animation: countdown-throb 1s ease-in-out infinite; }
 @keyframes countdown-throb { 50% { background: rgb(224 112 90 / 28%); } }
+
+/* Phase prompts share the board's lower-left corner as one stack instead of overlapping */
+.phase-popovers { position: absolute; z-index: 7; left: 12px; bottom: 112px; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; max-height: calc(100% - 200px); overflow-y: auto; pointer-events: none; }
+.phase-popovers > *, .module-prompts > * { pointer-events: auto; }
+.module-prompts { display: flex; flex-direction: column; gap: 8px; }
+.module-prompts:empty { display: none; }
+.phase-popovers .phase-popover { position: static; }
+
+/* A crowded dock (expansion commands) gets two rows: the hand on top, commands below */
+.game-screen:has(.dock-actions > :nth-child(11)) { grid-template-rows: minmax(0, 1fr) auto; }
+.game-screen:has(.dock-actions > :nth-child(11)) .game-dock { flex-wrap: wrap; gap: 0; }
+.game-screen:has(.dock-actions > :nth-child(11)) .hand-panel { flex-basis: 100%; }
+.game-screen:has(.dock-actions > :nth-child(11)) .dock-actions { max-width: 100%; padding: 0 12px 8px; }

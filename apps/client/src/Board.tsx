@@ -9,7 +9,7 @@ type PlacementKind = 'settlement' | 'road' | 'city' | 'robber';
 interface Props {
   board: BoardModel;
   players: VisiblePlayer[];
-  legal: { settlements: string[]; roads: string[]; cities: string[] };
+  legal: { settlements: string[]; roads: string[]; cities: string[]; robberHexes: string[] };
   mode: string | null;
   selected?: { kind: PlacementKind; id: string } | null;
   viewerId?: string;
@@ -92,7 +92,7 @@ export function Board({ board, players, legal, mode, selected, viewerId, onVerte
         strokeWidth={TILE_BORDER.goldWidth} strokeLinejoin="round"/>
     </g>)}
     {Object.values(board.hexes).map(hex => {
-      const clickable = mode === 'robber' && board.robber !== hex.id;
+      const clickable = mode === 'robber' && legal.robberHexes.includes(hex.id);
       const hot = hex.number === 6 || hex.number === 8;
       const dotCount = NUMBER_DOTS[hex.number ?? 0] ?? 0;
       return <g key={hex.id} data-hex-id={hex.id}>
