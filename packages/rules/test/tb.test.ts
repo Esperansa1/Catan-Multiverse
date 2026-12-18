@@ -1,28 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { applyAction, createGame, legalActions, pick, playerView, roadLength, seededRandom, FISH_RULES, RIVER_RULES, CARAVAN_RULES, BARB_RULES, TRADERS_RULES, type Action, type GameState } from '../src/index.js';
-import { expectCardsConserved, expectViewsHideSecrets, people } from './helpers.js';
+import { applyAction, legalActions, pick, playerView, roadLength, seededRandom, FISH_RULES, RIVER_RULES, CARAVAN_RULES, BARB_RULES, TRADERS_RULES, type Action, type GameState } from '../src/index.js';
+import { expectCardsConserved, expectViewsHideSecrets } from './helpers.js';
+import { game } from './tb-play.js';
 
-const MAX_STEPS = 2500;
-const MAP: Record<string, string> = { fishermen: 'tb-fishermen', rivers: 'tb-rivers', caravans: 'tb-caravans', barbarianAttack: 'tb-barbarians', tradersBarbarians: 'tb-traders' };
-const game = (scenario: string, players: number, seed = 1) => createGame(people(players), MAP[scenario]!, seed, ['tradersBarbarians'], scenario, seed);
-const actors = (s: GameState) => s.players.flatMap(p => legalActions(s, p.id).map(action => ({ id: p.id, action })));
-const label = (a: Action) => a.type === 'extension' ? (a.command === 'fish' ? `fish:${(a.payload as { kind: string }).kind}` : a.command) : a.type;
 const ext = (command: string, payload: unknown): Action => ({ type: 'extension', module: 'tradersBarbarians', command, payload });
-
-function play(scenario: string, players: number, seed: number, seen: Set<string>, steps = MAX_STEPS): GameState {
-  const random = seededRandom(seed); let state = game(scenario, players, seed);
-  for (let i = 0; i < steps && state.phase !== 'finished'; i++) {
-    const options = actors(state);
-    expect(options.length, `no legal action in phase ${state.phase} (pending ${state.pending.map(d => d.kind)})`).toBeGreaterThan(0);
-    const productive = options.filter(o => !['endTurn', 'respondTrade', 'offerTrade', 'bankTrade'].includes(o.action.type));
-    const choice = pick(productive.length && random.int(5) ? productive : options, random);
-    seen.add(label(choice.action));
-    try { state = applyAction(state, choice.id, choice.action, random); } catch (e) { throw new Error(`${(e as Error).message}: ${JSON.stringify(choice.action)} phase ${state.phase} turn ${state.turn} actor ${choice.id}`); }
-    expectCardsConserved(state);
-    if (i % 50 === 0) expectViewsHideSecrets(state);
-  }
-  return state;
-}
 /** A game after setup, ready to roll. */
 function ready(scenario: string, players = 3, seed = 5): GameState {
   const random = seededRandom(seed); let s = game(scenario, players, seed);
@@ -30,32 +11,6 @@ function ready(scenario: string, players = 3, seed = 5): GameState {
   return s;
 }
 const view = (s: GameState, id: string) => playerView(s, id).moduleState.tradersBarbarians as Record<string, any>;
-
-describe('Traders & Barbarians random play', { timeout: 300_000 }, () => {
-  const seen: Record<string, Set<string>> = {};
-  for (const scenario of Object.keys(MAP)) for (const players of [3, 4]) for (const seed of [1, 2, 3]) it(`${scenario}: ${players} players, seed ${seed}`, () => {
-    const end = play(scenario, players, seed * 17 + players, seen[scenario] ??= new Set());
-    expectViewsHideSecrets(end);
-  });
-  it('rivers used bridges and gold', () => {
-    for (const c of ['bridge', 'buyGold', 'spendGold']) expect(seen.rivers!.has(c), c).toBe(true);
-  });
-  it('caravans held voting rounds and placed wagons', () => {
-    for (const c of ['bid', 'pass']) expect(seen.caravans!.has(c), c).toBe(true);
-  });
-  it('barbarian attack used cards, knights and gold', () => {
-    for (const c of ['buyCard', 'placeKnight']) expect(seen.barbarianAttack!.has(c), c).toBe(true);
-    console.log([...seen.barbarianAttack!].sort().join(' '));
-  });
-  it('traders used wagons and cards', () => {
-    for (const c of ['moveWagon', 'buyCard']) expect(seen.tradersBarbarians!.has(c), c).toBe(true);
-    console.log([...seen.tradersBarbarians!].sort().join(' '));
-  });
-  it('fishermen used fish actions', () => {
-    const used = [...seen.fishermen!].filter(l => l.startsWith('fish:'));
-    expect(used.length).toBeGreaterThan(0); console.log([...seen.fishermen!].sort().join(' '));
-  });
-});
 
 describe('Fishing on Catan', () => {
   it('starts with a lake, six grounds, the robber off the board and a hidden stack of 30 tokens', () => {

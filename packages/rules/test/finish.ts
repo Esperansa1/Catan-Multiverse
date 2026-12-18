@@ -9,8 +9,9 @@ const CASES: [string, string, number, string[], string | undefined][] = [
   ['T&B combined 3p', 'tb-traders', 3, ['tradersBarbarians'], 'tradersBarbarians'],
   ['E&P landHo 3p', 'ep-landHo', 3, ['explorersPirates'], 'landHo']
 ];
-for (const [name, map, n, exp, sc] of CASES) it(name, () => {
-  for (const seed of [1, 2, 3, 4, 5, 6]) {
+/** Play every case to the end for one seed. Each seed has its own zz-finish-<seed>.test.ts so the seeds run in parallel. */
+export function finishGames(seed: number): void {
+  for (const [name, map, n, exp, sc] of CASES) it(name, () => {
     const random = seededRandom(seed * 31); let s: GameState = createGame(people(n), map, seed, exp as any, sc as any, seed); let steps = 0;
     for (; steps < 60000 && s.phase !== 'finished'; steps++) {
       const o = s.players.flatMap(p => legalActions(s, p.id).map(action => ({ id: p.id, action })));
@@ -19,5 +20,5 @@ for (const [name, map, n, exp, sc] of CASES) it(name, () => {
       s = applyAction(s, c.id, c.action, random);
     }
     console.log(`RESULT ${name} seed ${seed}: ${s.phase}${s.phase === 'finished' ? ` winner ${s.winner} turn ${s.turn}` : ''} after ${steps} steps, target ${s.targetScore}`);
-  }
-}, 600_000);
+  }, 600_000);
+}
