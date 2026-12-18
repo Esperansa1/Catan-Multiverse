@@ -1,6 +1,6 @@
 import type { GameState } from './model.js';
 import { cardTypesFor, sumHand } from './cards.js';
-import { bankCards, bankRate, roadLength } from './engine.js';
+import { bankCards, bankRate, legalCityVertices, legalRoadEdges, legalSettlementVertices, roadLength } from './engine.js';
 import { legalActions } from './legal.js';
 import { hooksFor } from './base.js';
 
@@ -10,6 +10,19 @@ export const PUBLIC_STATE_FIELDS = [
   'winner', 'lastEvent', 'mapId', 'seed', 'targetScore', 'expansions', 'scenarioId', 'playedDevelopmentThisTurn',
   'freeRoads', 'afterRobberPhase', 'pairedTurns', 'partnerOf', 'timers', 'deadline'
 ] as const satisfies readonly (keyof GameState)[];
+
+/** More of each card than any cost needs, so the placement rules can be asked about geometry alone. */
+const AFFORD_ANY = 99;
+/**
+ * Spots where the viewer could build on their action phase if they had the cards. The table offers these when an
+ * empty spot is clicked and shows the missing cards; the server still checks the cost on the real action.
+ */
+function buildableSpots(s: GameState, viewerId: string) {
+  if (s.phase !== 'action' || s.players[s.turn]?.id !== viewerId) return { settlements: [], roads: [], cities: [] };
+  const rich = { ...s, players: s.players.map(p => p.id !== viewerId ? p
+    : { ...p, hand: Object.fromEntries(cardTypesFor(s.expansions).map(({ id }) => [id, AFFORD_ANY])) }) };
+  return { settlements: legalSettlementVertices(rich, viewerId), roads: legalRoadEdges(rich, viewerId), cities: legalCityVertices(rich, viewerId) };
+}
 
 export function playerView(s: GameState, viewerId: string) {
   const hooks = hooksFor(s);
@@ -40,6 +53,8 @@ export function playerView(s: GameState, viewerId: string) {
       settlements: targets('placeSettlement', 'vertex'),
       roads: targets('placeRoad', 'edge'),
       cities: targets('upgradeCity', 'vertex'),
+      /** Where the viewer could build this action phase with enough cards (cost ignored). */
+      buildable: buildableSpots(s, viewerId),
       /** Hexes the robber may move to now; one entry per hex even when several victims are possible. */
       robberHexes: [...new Set(targets('moveRobber', 'hex'))],
       /** Module commands the viewer may send now (ships, pirate, gold, scenario actions). */

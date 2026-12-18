@@ -1,7 +1,7 @@
 import type { Action, Board } from '@hex/rules';
 import { SEA_RULES } from '@hex/rules';
 import { BUILD_ASSETS, cardLabel, costLabel } from './constants';
-import { registerClientModule, type ModuleContext } from './modules';
+import { registerClientModule, spotCommands, type ModuleContext } from './modules';
 
 /** Client side of Seafarers: ships, pirate, gold choice and scenario commands. Art is plain SVG shapes. */
 const SHIP = { width: .2, outline: .06, marker: .24, pirate: .3, token: .13 } as const;
@@ -95,6 +95,7 @@ registerClientModule({
   boardLayers: ctx => <SeaLayer ctx={ctx}/>,
   prompts: ctx => <SeaPrompt ctx={ctx}/>,
   sidebarPanels: ctx => <SeaPanel ctx={ctx}/>,
+  suggestAt: (ctx, kind, id) => kind === 'edge' ? spotCommands(ctx, id, { buildShip: { label: 'Ship', icon: BUILD_ASSETS.road } }) : [],
   buildButtons: ctx => {
     const active = ctx.isTurn && ctx.game.phase === 'action';
     const canBuild = commands(ctx, 'buildShip').length > 0, canMove = commands(ctx, 'moveShip').length > 0;

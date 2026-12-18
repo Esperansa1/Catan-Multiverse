@@ -6,7 +6,7 @@ import { active, fail, log, player } from '../util.js';
 import { CARDS, wallsOf } from './progress.js';
 import {
   CK, CK_RULES, PROGRESS, TRACKS, act, canAct, ck, commodities, defence, freshTurn, gain, hand, isVpCard, knightCount, knightsOf, level, metropolisCities,
-  move, pay, pending, reach, recruitSpots, relocate, resources, startRelocation, syncKnights, totalVictoryPoints, trackOf, type CkState, type Track
+  move, pay, pending, progressLabel, reach, recruitSpots, relocate, resources, startRelocation, syncKnights, totalVictoryPoints, trackOf, type CkState, type Track
 } from './state.js';
 
 for (const id of ['paper', 'cloth', 'coin']) registerCardType({ id, kind: 'commodity', bank: CK_RULES.commodityBank, module: CK });
@@ -214,7 +214,7 @@ export class CitiesKnightsModule extends BaseRuleModule {
         const { card: _card, ...params } = data; void _card;
         if (!has(def!.options(s, p), params)) fail('Illegal play of this card');
         cards.splice(cards.indexOf(card), 1); state.decks[trackOf(card)].push(card);
-        def!.apply(s, p, params, random); log(s, `${p.name} played ${card}.`);
+        def!.apply(s, p, params, random); log(s, `${p.name} played ${progressLabel(card)}.`);
         for (const x of s.players) if (x !== p) x.victoryPoints = totalVictoryPoints(s, x); // sums for Wedding and Sabotage stay current
         enforceHandLimit(s); break;
       }

@@ -2,11 +2,11 @@ import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as R
 import { ArrowUpRight, BookOpen, Check, Copy, LocateFixed, Maximize, Minus, Plus, Volume2, VolumeX, X } from 'lucide-react';
 import { GAME_RULES, amount, emptyHand, sumHand, type Hand } from '@hex/rules';
 import { Board } from './Board';
-import { COPY, DICE_ASSETS, GAME_ART, cardAsset, cardLabel } from './constants';
+import { BUILD_ASSETS, COPY, DICE_ASSETS, GAME_ART, cardAsset, cardLabel, freeRoadStatus } from './constants';
 import { Countdown } from './Countdown';
-import { Dock, SHORTCUTS, canBuild, canBuyDevelopment, canEndTurn, canTrade, withShortcut, type ShortcutId } from './Dock';
+import { Dock, SHORTCUTS, canBuild, freeRoadsNow, canBuyDevelopment, canEndTurn, canTrade, withShortcut, type ShortcutId } from './Dock';
 import { DevelopmentPicker, developmentReady, type DevelopmentChoice } from './DevelopmentPicker';
-import { clientModulesFor, type ModuleContext } from './modules';
+import { clientModulesFor, type ModuleContext, type SpotChoice, type SpotKind } from './modules';
 import { PlacementMenu } from './PlacementMenu';
 import { Sidebar } from './Sidebar';
 import { playSound, setSoundEnabled, setSoundVolume, soundEnabled, soundVolume } from './sound';
@@ -22,13 +22,14 @@ const KNIGHT_COPY = { title: 'Play Knight', question: 'Play Knight and move the 
 const TYPING_TARGET = 'input:not([type="range"]), select, textarea, [contenteditable="true"]';
 
 /** The bottom status box: what the viewer should do now, or whose turn it is. */
-function statusText(game: VisibleGame, viewerId: string, isTurn: boolean): string {
+function statusText(game: VisibleGame, viewerId: string, isTurn: boolean, freeRoadTotal: number): string {
   if (game.phase === 'finished') return `${game.players.find(player => player.id === game.winner)?.name} wins`;
   const owed = game.pending.find(decision => decision.kind === 'discard' && decision.player === viewerId);
   if (owed) return `${COPY.discardCards} (${owed.count})`;
   if (game.offers.some(offer => offer.from !== viewerId && !offer.responses[viewerId])) return COPY.answerTrade;
   if (game.phase === 'discard') return COPY.waitDiscard;
   if (!isTurn) return `${game.players[game.turn]?.name}'s turn`;
+  if (freeRoadsNow(game, isTurn)) { const total = Math.max(freeRoadTotal, game.freeRoads); return freeRoadStatus(total - game.freeRoads + 1, total); }
   if (game.phase === 'action') return COPY.yourTurn;
   return (COPY as Record<string, string>)[game.phase] ?? COPY.yourTurn;
 }
@@ -76,13 +77,22 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
     if (game.phase === 'setupSettlement') setMode('settlement');
     else if (game.phase === 'setupRoad') setMode('road');
     else if (game.phase === 'robber') setMode('robber');
-    else setMode(null);
+    else setMode(freeRoadsNow(game, isTurn) ? 'road' : null);
   }, [game.phase, game.setupStep]);
   useEffect(() => { setPending(null); setSelection(null); setRobberHex(null); }, [game.phase, game.setupStep, game.turn]);
+  // Road Building: placing starts at once, and ends with the last free road.
+  const freeRoadTotal = useRef(0);
+  const lastFreeRoads = useRef(game.freeRoads);
+  useEffect(() => {
+    const before = lastFreeRoads.current;
+    lastFreeRoads.current = game.freeRoads;
+    if (game.freeRoads > before) { freeRoadTotal.current = game.freeRoads; if (freeRoadsNow(game, isTurn)) setMode('road'); }
+    else if (before > 0 && game.freeRoads === 0 && mode === 'road') setMode(null);
+  }, [game.freeRoads]);
   // A build mode ends once nothing more of that piece can be placed (e.g. the last road was just paid for).
   useEffect(() => {
     const build = (['road', 'settlement', 'city'] as const).find(piece => piece === mode);
-    if (build && game.phase === 'action' && !canBuild(game, isTurn, build)) setMode(null);
+    if (build && ['roll', 'action'].includes(game.phase) && !canBuild(game, isTurn, build)) setMode(null);
   }, [game, mode, isTurn]);
   useEffect(() => { if (!owedDiscard) setDiscard(emptyHand(game.expansions)); }, [owedDiscard?.id]);
   useEffect(() => {
@@ -141,15 +151,16 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
     };
   }, [pending]);
 
-  const selectPlacement = (kind: PendingPlacement['kind'], id: string) => {
+  const selectPlacement = (kind: PendingPlacement['kind'], id: string, choices?: SpotChoice[]) => {
     if (suppressBoardClick.current) return;
     const attribute = kind === 'road' ? 'data-edge-id' : kind === 'robber' ? 'data-hex-id' : 'data-vertex-id';
     const element = document.querySelector(`[${attribute}="${id}"] [data-legal-placement]`)
+      ?? document.querySelector(`[${attribute}="${id}"] [data-suggest-spot]`)
       ?? document.querySelector(`[${attribute}="${id}"] image`);
     const rect = element?.getBoundingClientRect();
     if (!rect) return;
     const spot = center(rect);
-    setPending({ kind, id, x: spot.x, y: spot.y });
+    setPending({ kind, id, x: spot.x, y: spot.y, ...(choices ? { choices } : {}) });
   };
   const place = ({ kind, id }: Pick<PendingPlacement, 'kind' | 'id'>) => {
     if (kind === 'settlement') act({ type: 'placeSettlement', vertex: id });
@@ -243,7 +254,7 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
         if (!canBuild(game, isTurn, id)) return false;
         setMode(mode === id ? null : id); return true;
       case 'confirm':
-        if (!pending || !pendingAllowed) return false;
+        if (!pending || pending.choices || !pendingAllowed) return false;
         confirmPlacement(); return true;
       case 'cancel':
         if (pending) return false; // the placement menu closes itself on Escape
@@ -265,6 +276,30 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
   const diceTotal = (game.dice ?? []).slice(0, GAME_RULES.baseDiceCount).reduce((a, b) => a + b, 0);
   const mapName = snapshot.maps.find(map => map.id === game.mapId)?.name;
   const modules = clientModulesFor(game.expansions);
+  // Outside a build mode, a click on an empty spot offers every piece that fits there.
+  const suggesting = !mode && isTurn && game.phase === 'action';
+  const spotChoices = (kind: SpotKind, id: string): SpotChoice[] => {
+    const { buildable } = game.legal;
+    const base = (piece: 'settlement' | 'road' | 'city', label: string, legal: string[]): SpotChoice =>
+      ({ id: piece, label, icon: BUILD_ASSETS[piece], allowed: legal.includes(id), confirm: () => place({ kind: piece, id }) });
+    const pieces = kind === 'edge'
+      ? buildable.roads.includes(id) ? [base('road', 'Road', game.legal.roads)] : []
+      : [...buildable.settlements.includes(id) ? [base('settlement', 'Settlement', game.legal.settlements)] : [],
+        ...buildable.cities.includes(id) ? [base('city', 'City', game.legal.cities)] : []];
+    return [...pieces, ...modules.flatMap(module => module.suggestAt?.(ctx, kind, id) ?? [])];
+  };
+  const suggest = suggesting ? {
+    vertices: new Set(Object.keys(game.board.vertices).filter(id => spotChoices('vertex', id).length)),
+    edges: new Set(Object.keys(game.board.edges).filter(id => spotChoices('edge', id).length))
+  } : undefined;
+  const suggestAt = (kind: SpotKind, id: string) => {
+    const choices = spotChoices(kind, id);
+    const only = choices.length === 1 ? choices[0]!.id : undefined;
+    // One base piece keeps the usual menu with its cost; anything else gets one button per piece.
+    if (only === 'settlement' || only === 'road' || only === 'city') selectPlacement(only, id);
+    else if (choices.length) selectPlacement(kind === 'edge' ? 'road' : 'settlement', id,
+      choices.map(choice => ({ ...choice, confirm: () => { choice.confirm(); setPending(null); } })));
+  };
   const soonest = Math.min(game.deadline ?? Infinity, ...game.pending.map(decision => decision.deadline ?? Infinity));
 
   return <main className="game-screen" onContextMenu={event => event.preventDefault()} onDragStart={event => event.preventDefault()}>
@@ -333,6 +368,7 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
           onHex={id => selectPlacement('robber', id)}
           onPlace={(kind, id) => place({ kind, id })}
           onOwnedSettlement={id => selectPlacement('city', id)}
+          suggest={suggest} onSuggest={suggestAt}
           layers={modules.map(module => <g key={module.id}>{module.boardLayers?.(ctx)}</g>)}/>
       </div>
       <div className="board-zoom" onPointerDown={event => event.stopPropagation()}>
@@ -353,7 +389,7 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
       </button>
       <div className="board-footer"><span>{game.lastEvent}</span></div>
       <div className="status-box" role="status" aria-label="Status">
-        <strong>{statusText(game, snapshot.viewerId, isTurn)}</strong>
+        <strong>{statusText(game, snapshot.viewerId, isTurn, freeRoadTotal.current)}</strong>
         {Number.isFinite(soonest) && <Countdown deadline={soonest} offset={clockOffset} label="Time left"
           alert={isTurn || game.pending.some(decision => decision.player === snapshot.viewerId && decision.deadline !== undefined)}/>}
       </div>

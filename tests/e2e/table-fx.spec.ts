@@ -89,7 +89,7 @@ test('table interactions: ghosts, selection pause, double-click, shortcuts, soun
   await expect.poll(() => flights(page)).toContain(`/card_${receive}.svg`);
 
   // Buying a card flies its face into the hand; a Knight asks before any robber spot appears.
-  const knight = page.locator('.development-cards button[title="knight"]:not([disabled])').first();
+  const knight = page.locator('.development-cards button[title="Knight"]:not([disabled])').first();
   for (let attempt = 0; attempt < 12 && !(await knight.count()); attempt++) {
     await page.keyboard.press('m');
     await menu.getByRole('button', { name: 'Refill resources' }).click();

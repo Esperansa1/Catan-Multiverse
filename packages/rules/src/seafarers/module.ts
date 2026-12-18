@@ -1,4 +1,5 @@
 import { amount, RESOURCES, sumHand, type Hand } from '../cards.js';
+import { DEVELOPMENT_LABELS } from '../constants.js';
 import { finishSetupPiece } from '../engine.js';
 import { BaseRuleModule } from '../extensions.js';
 import type { Action, Development, GameState, Player, Terrain } from '../model.js';
@@ -148,7 +149,7 @@ function takeTokens(s: GameState, p: Player, edge: string): void {
   if (!hit) return;
   sea.tokens = sea.tokens.filter(t => t !== hit);
   if (hit.kind === 'vp') { sea.vpTokens[p.id] = (sea.vpTokens[p.id] ?? 0) + 1; log(s, `${p.name} took a victory point token.`); }
-  else if (hit.kind === 'development') { p.development.push(hit.card!); p.newDevelopment.push(hit.card!); log(s, `${p.name} took a development card.`); log(s, `You drew a ${hit.card} card.`, [p.id]); }
+  else if (hit.kind === 'development') { p.development.push(hit.card!); p.newDevelopment.push(hit.card!); log(s, `${p.name} took a development card.`); log(s, `You drew a ${DEVELOPMENT_LABELS[hit.card!]} card.`, [p.id]); }
   else { (sea.heldPorts[p.id] ??= []).push(hit.port ?? 'any'); placePorts(s, p); }
 }
 /** Reveal every fog space at the ends of an edge the player just built on. */

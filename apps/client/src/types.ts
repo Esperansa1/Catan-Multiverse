@@ -1,3 +1,4 @@
+import type { SpotChoice } from './modules';
 import type { EXPANSIONS, GameState, MAPS, TimerSettings, playerView } from '@hex/rules';
 
 export interface Seat { id: string; name: string; color: string; connected: boolean; ready: boolean }
@@ -26,4 +27,6 @@ export interface FlyingCard {
 }
 export interface PendingPlacement {
   kind: 'settlement' | 'road' | 'city' | 'robber'; id: string; x: number; y: number;
+  /** Set when a clicked spot offers more than one piece, or a module's piece: one button each. */
+  choices?: SpotChoice[];
 }

@@ -23,16 +23,22 @@ export const CK_RULES = {
   hidden: ['decks', 'progress'] as const
 } as const;
 
-/** Progress cards by track, with copies of each. `vp` cards are played into the player area when drawn. */
-export const PROGRESS: Record<Track, { id: string; copies: number; vp?: boolean }[]> = {
-  science: [{ id: 'alchemy', copies: 2 }, { id: 'crane', copies: 2 }, { id: 'engineering', copies: 1 }, { id: 'invention', copies: 2 },
-    { id: 'irrigation', copies: 2 }, { id: 'medicine', copies: 2 }, { id: 'mining', copies: 2 }, { id: 'printing', copies: 1, vp: true },
-    { id: 'roadBuilding', copies: 2 }, { id: 'smithing', copies: 2 }],
-  trade: [{ id: 'commercialHarbor', copies: 2 }, { id: 'guildDues', copies: 2 }, { id: 'merchant', copies: 6 }, { id: 'merchantFleet', copies: 2 },
-    { id: 'resourceMonopoly', copies: 4 }, { id: 'tradeMonopoly', copies: 2 }],
-  politics: [{ id: 'diplomacy', copies: 2 }, { id: 'espionage', copies: 3 }, { id: 'encouragement', copies: 2 }, { id: 'intrigue', copies: 2 },
-    { id: 'taxation', copies: 2 }, { id: 'constitution', copies: 1, vp: true }, { id: 'treason', copies: 2 }, { id: 'wedding', copies: 2 }, { id: 'sabotage', copies: 2 }]
+/** Progress cards by track, with copies of each and the name shown to players. `vp` cards are played into the player area when drawn. */
+export const PROGRESS: Record<Track, { id: string; label: string; copies: number; vp?: boolean }[]> = {
+  science: [{ id: 'alchemy', label: 'Alchemy', copies: 2 }, { id: 'crane', label: 'Crane', copies: 2 }, { id: 'engineering', label: 'Engineering', copies: 1 },
+    { id: 'invention', label: 'Invention', copies: 2 }, { id: 'irrigation', label: 'Irrigation', copies: 2 }, { id: 'medicine', label: 'Medicine', copies: 2 },
+    { id: 'mining', label: 'Mining', copies: 2 }, { id: 'printing', label: 'Printing', copies: 1, vp: true },
+    { id: 'roadBuilding', label: 'Road Building', copies: 2 }, { id: 'smithing', label: 'Smithing', copies: 2 }],
+  trade: [{ id: 'commercialHarbor', label: 'Commercial Harbor', copies: 2 }, { id: 'guildDues', label: 'Guild Dues', copies: 2 },
+    { id: 'merchant', label: 'Merchant', copies: 6 }, { id: 'merchantFleet', label: 'Merchant Fleet', copies: 2 },
+    { id: 'resourceMonopoly', label: 'Resource Monopoly', copies: 4 }, { id: 'tradeMonopoly', label: 'Trade Monopoly', copies: 2 }],
+  politics: [{ id: 'diplomacy', label: 'Diplomacy', copies: 2 }, { id: 'espionage', label: 'Espionage', copies: 3 },
+    { id: 'encouragement', label: 'Encouragement', copies: 2 }, { id: 'intrigue', label: 'Intrigue', copies: 2 }, { id: 'taxation', label: 'Taxation', copies: 2 },
+    { id: 'constitution', label: 'Constitution', copies: 1, vp: true }, { id: 'treason', label: 'Treason', copies: 2 }, { id: 'wedding', label: 'Wedding', copies: 2 },
+    { id: 'sabotage', label: 'Sabotage', copies: 2 }]
 };
+/** The player-facing name of a progress card. */
+export const progressLabel = (card: string): string => TRACKS.flatMap(t => PROGRESS[t]).find(c => c.id === card)?.label ?? card;
 export const trackOf = (card: string): Track => TRACKS.find(t => PROGRESS[t].some(c => c.id === card))!;
 export const isVpCard = (card: string): boolean => TRACKS.some(t => PROGRESS[t].some(c => c.id === card && c.vp));
 

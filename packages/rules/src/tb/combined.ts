@@ -2,6 +2,7 @@ import { amount, handCards, hasCards, sumHand } from '../cards.js';
 import { hooksFor } from '../base.js';
 import { baseBlueprint, registerMapDefinition, rng, shuffle, type MapBlueprint } from '../board.js';
 import { BASE_NUMBERS } from '../constants.js';
+import { roadBuildingRoads } from '../engine.js';
 import { BaseRuleModule } from '../extensions.js';
 import { seededRandom, type Random } from '../random.js';
 import type { Action, GameState, Player, Terrain } from '../model.js';
@@ -133,7 +134,7 @@ export class TradersBarbariansModule extends BaseRuleModule {
         const card = str(data.card); const hold = st.cards[actorId]!; if (card === 'victoryPoint' || !hold.includes(card)) fail('Cannot play that card');
         hold.splice(hold.indexOf(card), 1); st.discard.push(card);
         if (card === 'knight') pend(s, 'tbMoveBarb', actorId);
-        else if (card === 'roadBuilding') s.freeRoads = Math.min(2, 15 - p.roads.length);
+        else if (card === 'roadBuilding') s.freeRoads = roadBuildingRoads(p);
         else { st.turn.swift = true; st.turn.mp = level.mp; st.turn.ended = false; }
         log(s, `${p.name} played a card.`); return;
       }

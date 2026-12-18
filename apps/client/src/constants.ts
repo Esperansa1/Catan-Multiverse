@@ -7,8 +7,11 @@ export const COPY = {
   ready: 'Ready to sail', waiting: 'Waiting for the crew',
   setupSettlement: 'Place a settlement', setupRoad: 'Place a road', roll: 'Roll the dice',
   discard: 'Discard half your cards', robber: 'Move the robber', action: 'Trade and build', finished: 'Game over',
-  yourTurn: 'Your turn', answerTrade: 'Answer the trade', discardCards: 'Discard cards', waitDiscard: 'Waiting for discards'
+  yourTurn: 'Your turn', answerTrade: 'Answer the trade', discardCards: 'Discard cards', waitDiscard: 'Waiting for discards',
+  freeRoad: 'Free road', freeRoadsLeft: 'left'
 } as const;
+/** Status line while Road Building roads are being placed, e.g. "Place your free roads (1 of 2)". */
+export const freeRoadStatus = (next: number, total: number) => `Place your free ${total === 1 ? 'road' : 'roads'} (${next} of ${total})`;
 export const SERVER_URL = import.meta.env.VITE_SERVER_URL || `${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.hostname}:2567`;
 export const RESOURCE_LABELS = { brick: 'Brick', lumber: 'Lumber', wool: 'Wool', grain: 'Grain', ore: 'Ore' } as const;
 const ASSET_ROOT = import.meta.env.BASE_URL.replace(/\/$/, '');

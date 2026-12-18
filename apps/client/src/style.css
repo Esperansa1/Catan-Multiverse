@@ -378,6 +378,11 @@ svg.lucide { flex: none; width: 16px; height: 16px; stroke-width: 1.5; }
 }
 .placement-confirm:hover:not(:disabled) { background: var(--raised); }
 .placement-confirm img { width: 36px; height: 36px; object-fit: contain; }
+.placement-choices { display: flex; gap: 8px; justify-content: center; }
+.placement-choices .placement-confirm { width: auto; height: auto; min-width: 64px; gap: 2px; padding: 6px 8px; margin: 0; font-size: 12px; }
+.placement-choices .placement-confirm:disabled { opacity: .5; }
+/* Invisible click target on an empty spot that offers a piece outside a build mode. */
+.suggest-spot { fill: transparent; cursor: pointer; }
 
 /* Panels over the board */
 .table-menu, .trade-panel, .trade-notification {

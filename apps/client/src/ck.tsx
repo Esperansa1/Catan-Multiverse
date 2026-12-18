@@ -1,7 +1,7 @@
 import type { Action } from '@hex/rules';
 import { CK_RULES, PROGRESS, TRACKS, type CkState, type Track } from '@hex/rules';
 import { DEVELOPMENT_ASSETS, GAME_ART, cardLabel, costLabel } from './constants';
-import { registerClientModule, type ModuleContext } from './modules';
+import { registerClientModule, spotCommands, type ModuleContext } from './modules';
 
 /** Client side of Cities & Knights. Art is plain SVG shapes and data-URI card faces. */
 const card = (text: string, color: string) => `data:image/svg+xml,${encodeURIComponent(
@@ -127,6 +127,9 @@ function CkPanel({ ctx }: { ctx: ModuleContext }) {
 registerClientModule({
   id: 'citiesKnights', cardArt: CARD_ART,
   boardLayers: ctx => <CkLayer ctx={ctx}/>, prompts: ctx => <CkPrompt ctx={ctx}/>, sidebarPanels: ctx => <CkPanel ctx={ctx}/>,
+  suggestAt: (ctx, kind, id) => kind === 'vertex' && !mine(ctx) ? spotCommands(ctx, id, {
+    recruitKnight: { label: 'Knight', icon: DEVELOPMENT_ASSETS.knight }, buildWall: { label: 'Wall', icon: GAME_ART.longestRoad }
+  }) : [],
   buildButtons: ctx => {
     const options = all(ctx); const has = (c: string) => options.some(o => o.action.command === c);
     const button = (id: string, text: string, cost?: string) => ({ id, label: text, icon: DEVELOPMENT_ASSETS.knight, ...(cost ? { cost } : {}), disabled: !ctx.isTurn || !has(id), onClick: () => begin(ctx, id) });

@@ -16,6 +16,9 @@ export interface ModuleContext {
   selection: string | null;
   setSelection: (id: string | null) => void;
 }
+/** One piece a clicked empty spot could take; the placement menu shows one button per choice. */
+export interface SpotChoice { id: string; label: string; icon: string; allowed: boolean; confirm: () => void }
+export type SpotKind = 'vertex' | 'edge';
 export interface BuildButton { id: string; label: string; icon: string; cost?: string; disabled: boolean; onClick: () => void }
 export interface PlayerPieces { owner: Player | SelfPlayer; pieceArt: number }
 /**
@@ -30,6 +33,16 @@ export interface ClientModule {
   /** Prompts for a decision the viewer must make (kind comes from `pending`). */
   prompts?: (ctx: ModuleContext) => ReactNode;
   cardArt?: Record<string, { label: string; asset: string }>;
+  /** Pieces this module can put on a corner or edge the viewer clicked outside any build mode. */
+  suggestAt?: (ctx: ModuleContext, kind: SpotKind, id: string) => SpotChoice[];
+}
+
+/** Legal module commands whose only argument is the clicked spot, offered as one choice each. */
+export function spotCommands(ctx: ModuleContext, id: string, pieces: Record<string, { label: string; icon: string }>): SpotChoice[] {
+  return (ctx.game.legal.extensions as Extract<Action, { type: 'extension' }>[]).flatMap(action => {
+    const piece = pieces[action.command]; const args = Object.values((action.payload ?? {}) as Record<string, unknown>);
+    return piece && args.length === 1 && args[0] === id ? [{ id: action.command, ...piece, allowed: true, confirm: () => ctx.act(action) }] : [];
+  });
 }
 
 const clientModules = new Map<string, ClientModule>();

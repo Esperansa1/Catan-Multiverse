@@ -19,6 +19,9 @@ interface Props {
   onOwnedSettlement?: (id: string) => void;
   /** Double-click on a legal spot places the piece directly. */
   onPlace?: (kind: PlacementKind, id: string) => void;
+  /** Corners and edges that offer a piece when clicked outside a build mode. */
+  suggest?: { vertices: ReadonlySet<string>; edges: ReadonlySet<string> };
+  onSuggest?: (kind: 'vertex' | 'edge', id: string) => void;
   /** SVG layers added by expansion modules, drawn above the base pieces. */
   layers?: ReactNode;
 }
@@ -46,7 +49,7 @@ const NUMBER_TOKEN = {
   numberSize: .42, dotsY: .57, dotRadius: .027, dotSpacing: .105
 } as const;
 
-export function Board({ board, players, legal, mode, selected, viewerId, onVertex, onEdge, onHex, onOwnedSettlement, onPlace, layers }: Props) {
+export function Board({ board, players, legal, mode, selected, viewerId, onVertex, onEdge, onHex, onOwnedSettlement, onPlace, suggest, onSuggest, layers }: Props) {
   const [hovered, setHovered] = useState<{ kind: PlacementKind; id: string } | null>(null);
   // A spot shows its ghost piece while hovered or selected.
   const previewing = (kind: PlacementKind, id: string) =>
@@ -126,6 +129,7 @@ export function Board({ board, players, legal, mode, selected, viewerId, onVerte
       const start = board.vertices[edge.a]!, end = board.vertices[edge.b]!;
       const owner = roadAt(edge.id);
       const isLegal = mode === 'road' && legal.roads.includes(edge.id);
+      const suggested = !mode && !!suggest?.edges.has(edge.id);
       const isSelected = selected?.kind === 'road' && selected.id === edge.id;
       const midpoint = { x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 };
       const angle = Math.atan2(end.y - start.y, end.x - start.x) * 180 / Math.PI - 90;
@@ -140,7 +144,9 @@ export function Board({ board, players, legal, mode, selected, viewerId, onVerte
         {isLegal && <circle className={`placement-marker ${isSelected ? 'placement-marker-selected' : ''}`}
           data-legal-placement="road" cx={midpoint.x} cy={midpoint.y} r=".23"
           onClick={() => onEdge(edge.id)} {...spotEvents('road', edge.id)}/>}
-        {isLegal && previewing('road', edge.id) && <g className="placement-ghost" pointerEvents="none"
+        {suggested && <circle className="suggest-spot" data-suggest-spot="edge" cx={midpoint.x} cy={midpoint.y} r=".23"
+          onClick={() => onSuggest?.('edge', edge.id)}/>}
+        {(isLegal || suggested) && previewing('road', edge.id) && <g className="placement-ghost" pointerEvents="none"
           transform={`translate(${midpoint.x} ${midpoint.y}) rotate(${angle})`}>
           <image href={viewerArt.road}
             x={-PIECE_SIZE.roadWidth / 2} y={-PIECE_SIZE.roadLength / 2}
@@ -160,13 +166,15 @@ export function Board({ board, players, legal, mode, selected, viewerId, onVerte
       const kind: PlacementKind = mode === 'city' ? 'city' : 'settlement';
       const ownedSettlement = owner?.id === viewerId && !isCity;
       const isSelected = selected?.id === vertex.id;
+      const suggested = !mode && !!suggest?.vertices.has(vertex.id);
       const size = isCity ? PIECE_SIZE.city : PIECE_SIZE.settlement;
       const ghostSize = kind === 'city' ? PIECE_SIZE.city : PIECE_SIZE.settlement;
       return <g key={vertex.id} data-vertex-id={vertex.id} data-owner-id={owner?.id}
         onClick={() => {
-          if (ownedSettlement && !isLegal) onOwnedSettlement?.(vertex.id);
+          if (suggested && owner) onSuggest?.('vertex', vertex.id);
+          else if (ownedSettlement && !isLegal) onOwnedSettlement?.(vertex.id);
         }}
-        className={ownedSettlement ? 'clickable' : ''}>
+        className={ownedSettlement || (suggested && owner) ? 'clickable' : ''}>
         {vertex.port && !owner && <image href={PORT_ASSETS[vertex.port]}
           x={vertex.x - PIECE_SIZE.port / 2} y={vertex.y - PIECE_SIZE.port / 2}
           width={PIECE_SIZE.port} height={PIECE_SIZE.port}/>}
@@ -185,7 +193,9 @@ export function Board({ board, players, legal, mode, selected, viewerId, onVerte
         {isLegal && !citySpot && <circle className={`placement-marker ${isSelected ? 'placement-marker-selected' : ''}`}
           data-legal-placement={mode ?? undefined} cx={vertex.x} cy={vertex.y} r=".26"
           onClick={event => { event.stopPropagation(); onVertex(vertex.id); }} {...spotEvents(kind, vertex.id)}/>}
-        {isLegal && previewing(kind, vertex.id) && <image className="placement-ghost" pointerEvents="none"
+        {suggested && !owner && <circle className="suggest-spot" data-suggest-spot="vertex" cx={vertex.x} cy={vertex.y} r=".26"
+          onClick={event => { event.stopPropagation(); onSuggest?.('vertex', vertex.id); }}/>}
+        {(isLegal || (suggested && !owner)) && previewing(kind, vertex.id) && <image className="placement-ghost" pointerEvents="none"
           href={kind === 'city' ? viewerArt.city : viewerArt.settlement}
           x={vertex.x - ghostSize / 2} y={vertex.y - ghostSize / 2} width={ghostSize} height={ghostSize}/>}
       </g>;

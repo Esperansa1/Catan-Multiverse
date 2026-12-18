@@ -1,5 +1,5 @@
-import { COST, GAME_RULES, amount, hasCards, type Hand } from '@hex/rules';
-import { BUILD_ASSETS, BUILD_COST_LABELS, DEVELOPMENT_ASSETS, GAME_ART, cardAsset, cardLabel } from './constants';
+import { COST, DEVELOPMENT_LABELS, GAME_RULES, amount, hasCards, type Development, type Hand } from '@hex/rules';
+import { BUILD_ASSETS, BUILD_COST_LABELS, COPY, DEVELOPMENT_ASSETS, GAME_ART, cardAsset, cardLabel } from './constants';
 import { clientModulesFor, type ModuleContext } from './modules';
 import type { BuildMode, Snapshot, VisibleGame, SelfPlayer } from './types';
 
@@ -14,7 +14,6 @@ interface Props {
   /** Set while the viewer owes a discard: hand clicks stage cards instead of starting a trade. */
   discard?: { staged: Hand; stage: (card: string) => void };
 }
-const developmentName = (card: string) => card.replace(/([A-Z])/g, ' $1');
 
 /** Keyboard shortcuts, shared by the table's key handler, the guide panel and button titles. */
 export const SHORTCUTS = [
@@ -43,8 +42,10 @@ type Build = 'road' | 'settlement' | 'city';
 export const canTrade = (game: VisibleGame, isTurn: boolean) => game.phase === 'action' && isTurn && game.partnerOf === undefined;
 export const canBuyDevelopment = (game: VisibleGame, isTurn: boolean, self?: SelfPlayer) =>
   game.phase === 'action' && isTurn && !!game.developmentRemaining && hasCards(self?.hand ?? {}, COST.development);
+/** Road Building roads may be placed before the roll too. */
+export const freeRoadsNow = (game: VisibleGame, isTurn: boolean) => isTurn && game.freeRoads > 0 && ['roll', 'action'].includes(game.phase);
 export const canBuild = (game: VisibleGame, isTurn: boolean, build: Build) =>
-  game.phase === 'action' && isTurn && game.legal[build === 'road' ? 'roads' : build === 'city' ? 'cities' : 'settlements'].length > 0;
+  (game.phase === 'action' || (build === 'road' && freeRoadsNow(game, isTurn))) && isTurn && game.legal[build === 'road' ? 'roads' : build === 'city' ? 'cities' : 'settlements'].length > 0;
 export const canEndTurn = (game: VisibleGame, isTurn: boolean) => game.phase === 'action' && isTurn;
 /** Cost shown above a build button on hover. */
 const CostTip = ({ cost }: { cost: Hand }) => <span className="cost-tip" aria-hidden>{Object.entries(cost).filter(([, n]) => n > 0)
@@ -56,11 +57,6 @@ export function Dock({ snapshot, game, self, isTurn, mode, setMode, tradeOpen, t
   const held = (card: string) => amount(self?.hand ?? {}, card) - amount(discard?.staged ?? {}, card);
   return <section className="game-dock">
     <div className="dock-actions">
-      {game.phase === 'roll' && isTurn && <>
-        {game.freeRoads > 0 && <button className={`command-button ${mode === 'road' ? 'selected' : ''}`}
-          onClick={() => setMode(mode === 'road' ? null : 'road')}>
-          <img src={BUILD_ASSETS.road} alt=""/><strong>Free road</strong><small>{game.freeRoads} left</small></button>}
-      </>}
       <>
         <button className={`command-button ${tradeOpen ? 'selected' : ''}`}
           disabled={!canTrade(game, isTurn)} title={withShortcut('Trade', 'trade')}
@@ -68,15 +64,19 @@ export function Dock({ snapshot, game, self, isTurn, mode, setMode, tradeOpen, t
         <button className="command-button" disabled={!canBuyDevelopment(game, isTurn, self)}
           title={withShortcut('Development', 'development')} onClick={() => act({ type: 'buyDevelopment' })}>
           <img src={GAME_ART.developmentBack} alt=""/><strong>Development</strong><CostTip cost={COST.development}/></button>
-        {(['road', 'settlement', 'city'] as const).map(build => <button key={build}
-          className={`command-button ${mode === build ? 'selected' : ''}`}
-          disabled={!canBuild(game, isTurn, build)} title={withShortcut(build[0]!.toUpperCase() + build.slice(1), build)}
-          onClick={() => setMode(mode === build ? null : build)}>
-          <img src={BUILD_ASSETS[build]} alt=""/><strong>{build[0]!.toUpperCase() + build.slice(1)}</strong>
-          <small>{BUILD_COST_LABELS[build]}</small>
-          <em className="supply-badge" title={`${supply[build]} left in your supply`} aria-hidden>{supply[build]}</em>
-          <CostTip cost={COST[build]}/>
-        </button>)}
+        {(['road', 'settlement', 'city'] as const).map(build => {
+          const free = build === 'road' && freeRoadsNow(game, isTurn);
+          const label = free ? COPY.freeRoad : build[0]!.toUpperCase() + build.slice(1);
+          return <button key={build}
+            className={`command-button ${mode === build ? 'selected' : ''}`}
+            disabled={!canBuild(game, isTurn, build)} title={withShortcut(label, build)}
+            onClick={() => setMode(mode === build ? null : build)}>
+            <img src={BUILD_ASSETS[build]} alt=""/><strong>{label}</strong>
+            <small>{free ? `${game.freeRoads} ${COPY.freeRoadsLeft}` : BUILD_COST_LABELS[build]}</small>
+            <em className="supply-badge" title={`${supply[build]} left in your supply`} aria-hidden>{supply[build]}</em>
+            {!free && <CostTip cost={COST[build]}/>}
+          </button>;
+        })}
         {clientModulesFor(game.expansions).flatMap(module => module.buildButtons?.(ctx) ?? []).map(button =>
           <button key={button.id} className="command-button" disabled={button.disabled} onClick={button.onClick}>
             <img src={button.icon} alt=""/><strong>{button.label}</strong>{button.cost && <small>{button.cost}</small>}</button>)}
@@ -94,7 +94,7 @@ export function Dock({ snapshot, game, self, isTurn, mode, setMode, tradeOpen, t
         <img src={cardAsset(card.id)} alt={cardLabel(card.id)}/>
         <strong>{held(card.id)}</strong></button>)}</div>
       <div className="development-cards">{self?.development?.map((card, index) => <button
-        key={`${card}-${index}`} title={developmentName(card)}
+        key={`${card}-${index}`} title={DEVELOPMENT_LABELS[card as Development] ?? card}
         disabled={!isTurn || !['roll', 'action'].includes(game.phase) || card === 'victoryPoint' ||
           self.development!.filter(item => item === card).length <=
           self.newDevelopment!.filter(item => item === card).length || game.playedDevelopmentThisTurn}
@@ -103,7 +103,7 @@ export function Dock({ snapshot, game, self, isTurn, mode, setMode, tradeOpen, t
           else if (card === 'knight') confirmKnight();
           else act({ type: 'playDevelopment', card });
         }}>
-        <img src={DEVELOPMENT_ASSETS[card]} alt={developmentName(card)}/>
+        <img src={DEVELOPMENT_ASSETS[card]} alt={DEVELOPMENT_LABELS[card as Development] ?? card}/>
       </button>)}</div>
     </div>
   </section>;

@@ -20,6 +20,10 @@ export const BASE_TILES: Terrain[] = [
 ];
 export const BASE_NUMBERS = [5,2,6,3,8,10,9,12,11,4,8,10,9,4,5,6,3,11] as const;
 export const BASE_HARBORS: (Resource | 'any')[] = ['any','grain','any','ore','any','wool','any','brick','lumber'];
+/** Names shown to players in the log and on the table. */
+export const DEVELOPMENT_LABELS: Record<Development, string> = {
+  knight: 'Knight', roadBuilding: 'Road Building', yearPlenty: 'Year of Plenty', monopoly: 'Monopoly', victoryPoint: 'Victory Point'
+};
 export const DEVELOPMENT_COUNTS: Record<Development, number> = {
   knight: 14, roadBuilding: 2, yearPlenty: 2, monopoly: 2, victoryPoint: 5
 };

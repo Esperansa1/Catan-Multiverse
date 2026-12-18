@@ -2,7 +2,7 @@ import { createBoard, MAPS } from './board.js';
 import { rng, seededRandom, shuffle, type Random } from './random.js';
 import { Action, GameState, Player, TimerSettings } from './model.js';
 import { amount, cardTypesFor, emptyHand, handCards, hasCards, isCardId, isResource, startingBank, sumHand, type CardId, type Hand } from './cards.js';
-import { DEVELOPMENT_COUNTS, EXTENDED_DEVELOPMENT_COUNTS, GAME_RULES } from './constants.js';
+import { DEVELOPMENT_COUNTS, DEVELOPMENT_LABELS, EXTENDED_DEVELOPMENT_COUNTS, GAME_RULES } from './constants.js';
 import { hooksFor } from './base.js';
 import { active, fail, isLand, isSetup, log, neighbor, ownerAt, ownsPiece, ownsVertex, pieceOwnerAt, player } from './util.js';
 
@@ -113,6 +113,8 @@ export function legalSettlementVertices(s: GameState, playerId: string): string[
     && hooks.vertexAllowed(s, v.id, playerId)
     && (setup || joined(v.id))).map(v => v.id);
 }
+/** Free roads a Road Building card grants: the card's count, capped by the roads left in the supply. */
+export const roadBuildingRoads = (p: Player): number => Math.min(GAME_RULES.freeRoadsCard, GAME_RULES.maxRoads - p.roads.length);
 export function legalRoadEdges(s: GameState, playerId: string): string[] {
   const p = player(s, playerId);
   const setup = s.phase === 'setupRoad';
@@ -308,7 +310,7 @@ export function applyAction(s: GameState, actorId: string, action: Action, rando
       const drawn = s.deck.shift()!;
       p.development.push(drawn); p.newDevelopment.push(drawn);
       log(s, `${p.name} bought a development card.`);
-      log(s, `You drew a ${drawn} card.`, [p.id]); break;
+      log(s, `You drew a ${DEVELOPMENT_LABELS[drawn]} card.`, [p.id]); break;
     }
     case 'playDevelopment': {
       if (!onTurn || !['roll','action'].includes(s.phase) || s.playedDevelopmentThisTurn || action.card === 'victoryPoint'
@@ -317,7 +319,7 @@ export function applyAction(s: GameState, actorId: string, action: Action, rando
       if (action.card === 'monopoly' && !isResource(action.resource)) fail('Choose a resource');
       p.development.splice(p.development.indexOf(action.card), 1); s.playedDevelopmentThisTurn = true;
       if (action.card === 'knight') { p.playedKnights++; if (!hooks.onKnight(s, p.id)) { s.afterRobberPhase = s.phase as 'roll' | 'action'; s.phase = 'robber'; } }
-      if (action.card === 'roadBuilding') s.freeRoads = Math.min(GAME_RULES.freeRoadsCard, GAME_RULES.maxRoads - p.roads.length);
+      if (action.card === 'roadBuilding') s.freeRoads = roadBuildingRoads(p);
       if (action.card === 'yearPlenty') {
         for (const r of action.resources!) { if (amount(s.bank, r) < 1) fail('Bank lacks resource'); s.bank[r] = amount(s.bank, r) - 1; p.hand[r] = amount(p.hand, r) + 1; }
       }
@@ -325,7 +327,7 @@ export function applyAction(s: GameState, actorId: string, action: Action, rando
         const r = action.resource!;
         for (const other of s.players) if (other.id !== p.id) { p.hand[r] = amount(p.hand, r) + amount(other.hand, r); other.hand[r] = 0; }
       }
-      log(s, `${p.name} played a ${action.card} card.`); break;
+      log(s, `${p.name} played a ${DEVELOPMENT_LABELS[action.card]} card.`); break;
     }
     case 'endTurn': {
       if (!onTurn || s.phase !== 'action' || !hooks.canEndTurn(s)) fail('Cannot end turn');
