@@ -21,6 +21,8 @@ export interface ResourceMotion {
 export interface FlyingCard {
   id: number; resource?: string; x: number; y: number; dx: number; dy: number;
   destination: string; delay: number;
+  /** Image shown instead of a resource card, e.g. a development card. */
+  asset?: string;
 }
 export interface PendingPlacement {
   kind: 'settlement' | 'road' | 'city' | 'robber'; id: string; x: number; y: number;

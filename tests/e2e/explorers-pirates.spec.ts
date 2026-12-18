@@ -30,13 +30,15 @@ for (const { scenario, count } of CASES) test(`${count} players finish setup in 
       for (const page of pages) {
         if (await page.locator('.dice-rollable').count()) { roller = page; break; }
         if (await page.locator('[data-legal-placement="settlement"]').count()) {
-          await page.locator('[data-legal-placement="settlement"]').first().click();
-          await page.getByRole('button', { name: 'Confirm settlement' }).click();
+          await page.locator('[data-legal-placement="settlement"]').first().click({ timeout: 3000 }).catch(() => undefined);
+          // A late snapshot can close the menu; the loop then picks the spot again.
+          await page.getByRole('button', { name: 'Confirm settlement' }).click({ timeout: 3000 }).catch(() => undefined);
         } else if (await page.locator('[data-legal-placement="ep"]').count()) {
-          await page.locator('[data-legal-placement="ep"]').first().click();
+          await page.locator('[data-legal-placement="ep"]').first().click({ timeout: 3000 }).catch(() => undefined);
         } else if (await page.locator('[data-legal-placement="road"]').count()) {
-          await page.locator('[data-legal-placement="road"]').first().click();
-          await page.getByRole('button', { name: 'Confirm road' }).click();
+          await page.locator('[data-legal-placement="road"]').first().click({ timeout: 3000 }).catch(() => undefined);
+          // A late snapshot can close the menu; the loop then picks the spot again.
+          await page.getByRole('button', { name: 'Confirm road' }).click({ timeout: 3000 }).catch(() => undefined);
         } else continue;
         break;
       }

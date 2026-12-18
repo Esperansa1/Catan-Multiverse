@@ -57,8 +57,11 @@ test('four players set up and play turns of Cities & Knights', async ({ browser 
         await roller.waitForTimeout(100);
       }
       await roller.getByRole('button', { name: /End turn/ }).click();
-      roller = pages.find(async () => true)!;
-      for (const page of pages) if (await page.locator('.dice-rollable').count()) { roller = page; break; }
+      // The next player's snapshot arrives asynchronously: wait until some seat can roll.
+      await expect.poll(async () => {
+        for (const page of pages) if (await page.locator('.dice-rollable').count()) { roller = page; return true; }
+        return false;
+      }).toBe(true);
     }
     await roller.screenshot({ path: 'test-results/cities-knights.png', fullPage: true });
   } finally {

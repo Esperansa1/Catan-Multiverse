@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Board as BoardModel, Player } from '@hex/rules';
 import { GAME_ART, PLAYER_PIECE_ASSETS, PORT_ASSETS, TERRAIN, TERRAIN_ASSETS } from './constants';
 
@@ -17,6 +17,8 @@ interface Props {
   onEdge: (id: string) => void;
   onHex: (id: string) => void;
   onOwnedSettlement?: (id: string) => void;
+  /** Double-click on a legal spot places the piece directly. */
+  onPlace?: (kind: PlacementKind, id: string) => void;
   /** SVG layers added by expansion modules, drawn above the base pieces. */
   layers?: ReactNode;
 }
@@ -24,6 +26,10 @@ const HEX_WIDTH = Math.sqrt(3);
 const HEX_HEIGHT = 2;
 const TILE_BORDER = { outer: '#7b5928', gold: '#f3cc78', outerWidth: .07, goldWidth: .035 } as const;
 const PIECE_SIZE = { settlement: .56, city: .64, robber: .52, roadLength: .96, roadWidth: .28, port: .34 } as const;
+/** Robber art sits up and to the right of the hex centre, clear of the number token. */
+const ROBBER_OFFSET = { x: .13, y: -.6 } as const;
+/** Ring drawn around a bobbing settlement that is the selected city spot. */
+const CITY_SPOT_RING = .36;
 const point = (x: number, y: number) => `${x},${y}`;
 // Sea inside the map draws like the surrounding frame water, without a land tile border.
 const isSea = (hex: { terrain: string }) => hex.terrain === 'sea';
@@ -40,7 +46,19 @@ const NUMBER_TOKEN = {
   numberSize: .42, dotsY: .57, dotRadius: .027, dotSpacing: .105
 } as const;
 
-export function Board({ board, players, legal, mode, selected, viewerId, onVertex, onEdge, onHex, onOwnedSettlement, layers }: Props) {
+export function Board({ board, players, legal, mode, selected, viewerId, onVertex, onEdge, onHex, onOwnedSettlement, onPlace, layers }: Props) {
+  const [hovered, setHovered] = useState<{ kind: PlacementKind; id: string } | null>(null);
+  // A spot shows its ghost piece while hovered or selected.
+  const previewing = (kind: PlacementKind, id: string) =>
+    (hovered?.kind === kind && hovered.id === id) || (selected?.kind === kind && selected.id === id);
+  const spotEvents = (kind: PlacementKind, id: string) => ({
+    onPointerEnter: () => setHovered({ kind, id }),
+    onPointerLeave: () => setHovered(current => current?.id === id ? null : current),
+    onDoubleClick: () => onPlace?.(kind, id)
+  });
+  const viewerIndex = players.findIndex(player => player.id === viewerId);
+  const viewerArt = PLAYER_PIECE_ASSETS[viewerIndex] ?? PLAYER_PIECE_ASSETS[0]!;
+  const robberHex = board.robber ? board.hexes[board.robber] : undefined;
   const buildingAt = (id: string) => players.find(player => player.settlements.includes(id) || player.cities.includes(id));
   const roadAt = (id: string) => players.find(player => player.roads.includes(id));
   const pieceArt = (owner: VisiblePlayer) => PLAYER_PIECE_ASSETS[players.indexOf(owner)] ?? PLAYER_PIECE_ASSETS[0]!;
@@ -49,7 +67,7 @@ export function Board({ board, players, legal, mode, selected, viewerId, onVerte
   const maxX = Math.max(...corners.map(vertex => vertex.x)) + 2.2;
   const minY = Math.min(...corners.map(vertex => vertex.y)) - 1.9;
   const maxY = Math.max(...corners.map(vertex => vertex.y)) + 1.9;
-  return <svg className="board" viewBox={`${minX} ${minY} ${maxX - minX} ${maxY - minY}`}
+  return <svg className={`board ${selected ? 'board-has-selection' : ''}`} viewBox={`${minX} ${minY} ${maxX - minX} ${maxY - minY}`}
     aria-label="Game board" role="img">
     <defs>
       <pattern id="sea-lines" width=".42" height=".42" patternUnits="userSpaceOnUse">
@@ -91,13 +109,19 @@ export function Board({ board, players, legal, mode, selected, viewerId, onVerte
             cy={hex.y + NUMBER_TOKEN.dotsY} r={NUMBER_TOKEN.dotRadius}
             fill={hot ? '#c8192c' : '#173c26'}/>)}
         </g>}
-        {board.robber === hex.id && <image className="board-robber" pointerEvents="none" href={GAME_ART.robber}
-          x={hex.x + .13} y={hex.y - .6} width={PIECE_SIZE.robber} height={PIECE_SIZE.robber}/>}
         {clickable && <circle className={`placement-marker ${selected?.kind === 'robber' && selected.id === hex.id ? 'placement-marker-selected' : ''}`}
           data-legal-placement="robber" cx={hex.x} cy={hex.y} r=".3"
-          onClick={() => onHex(hex.id)}/>}
+          onClick={() => onHex(hex.id)} {...spotEvents('robber', hex.id)}/>}
+        {clickable && previewing('robber', hex.id) && <image className="placement-ghost" pointerEvents="none"
+          href={GAME_ART.robber} x={hex.x + ROBBER_OFFSET.x} y={hex.y + ROBBER_OFFSET.y}
+          width={PIECE_SIZE.robber} height={PIECE_SIZE.robber}/>}
       </g>;
     })}
+    {/* Drawn once and moved by a CSS transform so it slides between hexes. */}
+    {robberHex && <g className="board-robber-slide" pointerEvents="none"
+      style={{ transform: `translate(${robberHex.x + ROBBER_OFFSET.x}px, ${robberHex.y + ROBBER_OFFSET.y}px)` }}>
+      <image className="board-robber" href={GAME_ART.robber} width={PIECE_SIZE.robber} height={PIECE_SIZE.robber}/>
+    </g>}
     {Object.values(board.edges).map(edge => {
       const start = board.vertices[edge.a]!, end = board.vertices[edge.b]!;
       const owner = roadAt(edge.id);
@@ -115,7 +139,14 @@ export function Board({ board, players, legal, mode, selected, viewerId, onVerte
         </g>}
         {isLegal && <circle className={`placement-marker ${isSelected ? 'placement-marker-selected' : ''}`}
           data-legal-placement="road" cx={midpoint.x} cy={midpoint.y} r=".23"
-          onClick={() => onEdge(edge.id)}/>}
+          onClick={() => onEdge(edge.id)} {...spotEvents('road', edge.id)}/>}
+        {isLegal && previewing('road', edge.id) && <g className="placement-ghost" pointerEvents="none"
+          transform={`translate(${midpoint.x} ${midpoint.y}) rotate(${angle})`}>
+          <image href={viewerArt.road}
+            x={-PIECE_SIZE.roadWidth / 2} y={-PIECE_SIZE.roadLength / 2}
+            width={PIECE_SIZE.roadWidth} height={PIECE_SIZE.roadLength}
+            preserveAspectRatio="none"/>
+        </g>}
       </g>;
     })}
     {Object.values(board.vertices).map(vertex => {
@@ -124,9 +155,13 @@ export function Board({ board, players, legal, mode, selected, viewerId, onVerte
       const isLegal = mode === 'settlement'
         ? legal.settlements.includes(vertex.id)
         : mode === 'city' && legal.cities.includes(vertex.id);
+      // A city spot is the settlement itself, so it bobs instead of drawing a circle.
+      const citySpot = isLegal && mode === 'city' && !!owner;
+      const kind: PlacementKind = mode === 'city' ? 'city' : 'settlement';
       const ownedSettlement = owner?.id === viewerId && !isCity;
       const isSelected = selected?.id === vertex.id;
       const size = isCity ? PIECE_SIZE.city : PIECE_SIZE.settlement;
+      const ghostSize = kind === 'city' ? PIECE_SIZE.city : PIECE_SIZE.settlement;
       return <g key={vertex.id} data-vertex-id={vertex.id} data-owner-id={owner?.id}
         onClick={() => {
           if (ownedSettlement && !isLegal) onOwnedSettlement?.(vertex.id);
@@ -135,13 +170,24 @@ export function Board({ board, players, legal, mode, selected, viewerId, onVerte
         {vertex.port && !owner && <image href={PORT_ASSETS[vertex.port]}
           x={vertex.x - PIECE_SIZE.port / 2} y={vertex.y - PIECE_SIZE.port / 2}
           width={PIECE_SIZE.port} height={PIECE_SIZE.port}/>}
-        {owner && <image className="board-piece"
+        {citySpot && isSelected && <circle className="placement-ring" pointerEvents="none"
+          cx={vertex.x} cy={vertex.y} r={CITY_SPOT_RING}/>}
+        {/* The wrapper stays mounted so toggling the city spot never replays the piece fade-in. */}
+        {owner && <g className={citySpot ? `placement-marker-piece ${isSelected ? 'placement-marker-selected' : ''}` : undefined}
+          data-legal-placement={citySpot ? 'city' : undefined}
+          onClick={citySpot ? event => { event.stopPropagation(); onVertex(vertex.id); } : undefined}
+          {...(citySpot ? spotEvents('city', vertex.id) : {})}>
+          <image className="board-piece"
             href={isCity ? pieceArt(owner).city : pieceArt(owner).settlement}
             x={vertex.x - size / 2} y={vertex.y - size / 2}
-            width={size} height={size}/>}
-        {isLegal && <circle className={`placement-marker ${isSelected ? 'placement-marker-selected' : ''}`}
+            width={size} height={size}/>
+        </g>}
+        {isLegal && !citySpot && <circle className={`placement-marker ${isSelected ? 'placement-marker-selected' : ''}`}
           data-legal-placement={mode ?? undefined} cx={vertex.x} cy={vertex.y} r=".26"
-          onClick={event => { event.stopPropagation(); onVertex(vertex.id); }}/>}
+          onClick={event => { event.stopPropagation(); onVertex(vertex.id); }} {...spotEvents(kind, vertex.id)}/>}
+        {isLegal && previewing(kind, vertex.id) && <image className="placement-ghost" pointerEvents="none"
+          href={kind === 'city' ? viewerArt.city : viewerArt.settlement}
+          x={vertex.x - ghostSize / 2} y={vertex.y - ghostSize / 2} width={ghostSize} height={ghostSize}/>}
       </g>;
     })}
     {layers}

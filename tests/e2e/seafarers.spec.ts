@@ -30,11 +30,13 @@ test(`three players set up and roll in Seafarers: ${scenario}`, async ({ browser
       for (const page of pages) {
         if (await page.locator('.dice-rollable').count()) { roller = page; break; }
         if (await page.locator('[data-legal-placement="settlement"]').count()) {
-          await page.locator('[data-legal-placement="settlement"]').first().click();
-          await page.getByRole('button', { name: 'Confirm settlement' }).click();
+          // A late snapshot can replace the spots or close the menu; the loop then tries again.
+          await page.locator('[data-legal-placement="settlement"]').first().click({ timeout: 3000 }).catch(() => undefined);
+          await page.getByRole('button', { name: 'Confirm settlement' }).click({ timeout: 3000 }).catch(() => undefined);
         } else if (await page.locator('[data-legal-placement="road"]').count()) {
-          await page.locator('[data-legal-placement="road"]').first().click();
-          await page.getByRole('button', { name: 'Confirm road' }).click();
+          // A late snapshot can replace the spots or close the menu; the loop then tries again.
+          await page.locator('[data-legal-placement="road"]').first().click({ timeout: 3000 }).catch(() => undefined);
+          await page.getByRole('button', { name: 'Confirm road' }).click({ timeout: 3000 }).catch(() => undefined);
         } else if (await page.locator('[data-legal-placement="ship"]').count()) {
           await page.locator('[data-legal-placement="ship"]').first().click();
         } else if (await page.getByRole('button', { name: /^Ship/ }).isEnabled()) {

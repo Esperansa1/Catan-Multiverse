@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 103.923 180" width="103.923" height="180" preserveAspectRatio="none">
+  <defs>
+    <pattern id="waves" width="25.9808" height="25.7143" patternUnits="userSpaceOnUse">
+      <path d="M 1.2 12 Q 7.2 7.2 12.6 12 T 24 12" fill="none" stroke="#b7e4ee" stroke-width=".8" opacity=".31"/>
+    </pattern>
+  </defs>
+  <g fill="#0875ad" stroke="#3c9cba" stroke-width="2.1">
+    <polygon points="0.000,-60.000 51.962,-30.000 51.962,30.000 0.000,60.000 -51.962,30.000 -51.962,-30.000"/>
+    <polygon points="103.923,-60.000 155.885,-30.000 155.885,30.000 103.923,60.000 51.962,30.000 51.962,-30.000"/>
+    <polygon points="51.962,30.000 103.923,60.000 103.923,120.000 51.962,150.000 -0.000,120.000 0.000,60.000"/>
+    <polygon points="0.000,120.000 51.962,150.000 51.962,210.000 0.000,240.000 -51.962,210.000 -51.962,150.000"/>
+    <polygon points="103.923,120.000 155.885,150.000 155.885,210.000 103.923,240.000 51.962,210.000 51.962,150.000"/>
+  </g>
+  <rect width="103.923" height="180" fill="url(#waves)"/>
+</svg>

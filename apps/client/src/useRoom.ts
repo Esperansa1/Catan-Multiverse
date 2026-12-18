@@ -1,14 +1,29 @@
 import { useRef, useState } from 'react';
 import { Client, Room } from '@colyseus/sdk';
 import type { Action } from '@hex/rules';
-import { SERVER_URL } from './constants';
+import { DEVELOPMENT_ASSETS, GAME_ART, SERVER_URL } from './constants';
 import { playSound, type SoundCue } from './sound';
-import type { ConnectionMode, FlyingCard, ResourceMotion, Snapshot } from './types';
+import type { ConnectionMode, FlyingCard, ResourceMotion, SelfPlayer, Snapshot } from './types';
 
 export const STORAGE = { name: 'hex-harbor:name', token: (id: string) => `hex-harbor:${id}` };
 const FLIGHT = { durationMs: 1050, staggerMs: 110, maxCardsPerEvent: 8 } as const;
 const client = new Client(SERVER_URL);
 const center = (rect: DOMRect) => ({ x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 });
+/** Where flights start and land; hex groups hold the number token, so their box sits on the tile. */
+const FLIGHT_TARGETS = {
+  hex: (id: string) => `[data-hex-id="${id}"]`,
+  playerHand: (id: string) => `[data-player-hand="${id}"]`,
+  bankCard: (card: string) => `[data-bank-resource="${card}"]`,
+  bank: '[data-bank]',
+  bankDevelopment: '[data-bank-development]',
+  selfCard: (card: string) => `[data-self-resource="${card}"]`,
+  selfDevelopment: '.development-cards > :last-child',
+  selfDevelopmentArea: '.development-cards'
+} as const;
+/** One batch of identical cards travelling from a source element to a destination selector. */
+interface FlightRequest { source: Element | null; destination: string; count: number; resource?: string; assets?: string[] }
+const developmentCounts = (snapshot: Snapshot) => new Map((snapshot.game?.players ?? []).map(player => [player.id,
+  player.id === snapshot.viewerId ? (player as SelfPlayer).development?.length ?? 0 : player.developmentCount ?? 0]));
 
 /** The connection to a room: the live snapshot, errors, and the card flights the server asks for. */
 export function useRoom() {
@@ -20,6 +35,51 @@ export function useRoom() {
   const viewerIdRef = useRef('');
   const turnOwnerRef = useRef<string | undefined>(undefined);
   const nextFlightId = useRef(0);
+  const developmentRef = useRef<Map<string, number>>(undefined);
+
+  /** Turns requests into sprites on the next frame, after the hand that receives them has rendered. */
+  const launch = (requests: () => FlightRequest[]) => requestAnimationFrame(() => {
+    const created: FlyingCard[] = [];
+    for (const request of requests()) {
+      const destination = document.querySelector(request.destination);
+      if (!request.source || !destination) continue;
+      const from = center(request.source.getBoundingClientRect());
+      const to = center(destination.getBoundingClientRect());
+      for (let index = 0; index < Math.min(request.count, FLIGHT.maxCardsPerEvent); index++) {
+        created.push({ id: nextFlightId.current++, resource: request.resource, asset: request.assets?.[index],
+          x: from.x, y: from.y, dx: to.x - from.x, dy: to.y - from.y,
+          destination: request.destination, delay: index * FLIGHT.staggerMs });
+      }
+    }
+    if (!created.length) return;
+    setFlights(current => [...current, ...created]);
+    const ids = new Set(created.map(card => card.id));
+    window.setTimeout(() => setFlights(current => current.filter(card => !ids.has(card.id))),
+      FLIGHT.durationMs + FLIGHT.staggerMs * FLIGHT.maxCardsPerEvent);
+  });
+
+  /** Development cards are hidden, so their flights come from the viewer's own snapshot, not the server. */
+  const flyBoughtDevelopments = (data: Snapshot) => {
+    const previous = developmentRef.current;
+    const counts = developmentCounts(data);
+    developmentRef.current = data.game ? counts : undefined;
+    if (!previous) return;
+    const requests: FlightRequest[] = [];
+    for (const [playerId, count] of counts) {
+      const gained = count - (previous.get(playerId) ?? count);
+      if (gained <= 0) continue;
+      const isViewer = playerId === data.viewerId;
+      const cards = isViewer ? (data.game!.players.find(player => player.id === playerId) as SelfPlayer).development.slice(-gained) : [];
+      requests.push({ source: null, count: gained,
+        destination: isViewer ? FLIGHT_TARGETS.selfDevelopment : FLIGHT_TARGETS.playerHand(playerId),
+        assets: isViewer ? cards.map(card => DEVELOPMENT_ASSETS[card] ?? GAME_ART.developmentBack)
+          : Array.from({ length: gained }, () => GAME_ART.developmentBack) });
+    }
+    if (requests.length) launch(() => requests.map(request => ({ ...request,
+      source: document.querySelector(FLIGHT_TARGETS.bankDevelopment),
+      destination: document.querySelector(request.destination) ? request.destination
+        : request.destination === FLIGHT_TARGETS.selfDevelopment ? FLIGHT_TARGETS.selfDevelopmentArea : request.destination })));
+  };
 
   const send = (command: object) => room?.send('command', command);
   const act = (action: Action | object) => send({ type: 'action', action });
@@ -27,6 +87,7 @@ export function useRoom() {
 
   async function connect(connectionMode: ConnectionMode, name: string, roomCode: string) {
     setError('');
+    developmentRef.current = undefined;
     try {
       const cleanName = name.trim() || 'Player';
       localStorage.setItem(STORAGE.name, cleanName);
@@ -48,41 +109,21 @@ export function useRoom() {
         turnOwnerRef.current = turnOwner;
         setClockOffset(data.serverNow - Date.now());
         setSnapshot(data);
+        flyBoughtDevelopments(data);
       });
-      joined.onMessage('resourceMotion', (motions: ResourceMotion[]) => {
-        requestAnimationFrame(() => {
-          const created: FlyingCard[] = [];
-          for (const motion of motions) {
-            const source = motion.sourceHex
-              ? document.querySelector(`[data-hex-id="${motion.sourceHex}"] > polygon`)
-              : motion.sourcePlayer
-                ? document.querySelector(`[data-player-hand="${motion.sourcePlayer}"]`)
-                : document.querySelector(`[data-bank-resource="${motion.resource}"]`)
-                  ?? document.querySelector('[data-bank]');
-            const destinationSelector = motion.toPlayer === viewerIdRef.current && motion.resource
-              ? `[data-self-resource="${motion.resource}"]`
-              : `[data-player-hand="${motion.toPlayer}"]`;
-            const destination = document.querySelector(destinationSelector);
-            if (!source || !destination) continue;
-            const from = center(source.getBoundingClientRect());
-            const to = center(destination.getBoundingClientRect());
-            for (let index = 0; index < Math.min(motion.count, FLIGHT.maxCardsPerEvent); index++) {
-              created.push({ id: nextFlightId.current++, resource: motion.resource,
-                x: from.x, y: from.y, dx: to.x - from.x, dy: to.y - from.y,
-                destination: destinationSelector, delay: index * FLIGHT.staggerMs });
-            }
-          }
-          if (!created.length) return;
-          setFlights(current => [...current, ...created]);
-          const ids = new Set(created.map(card => card.id));
-          window.setTimeout(() => setFlights(current => current.filter(card => !ids.has(card.id))),
-            FLIGHT.durationMs + FLIGHT.staggerMs * FLIGHT.maxCardsPerEvent);
-        });
-      });
+      joined.onMessage('resourceMotion', (motions: ResourceMotion[]) => launch(() => motions.map(motion => ({
+        source: document.querySelector(motion.sourceHex ? FLIGHT_TARGETS.hex(motion.sourceHex)
+          : motion.sourcePlayer ? FLIGHT_TARGETS.playerHand(motion.sourcePlayer)
+            : motion.resource ? FLIGHT_TARGETS.bankCard(motion.resource) : FLIGHT_TARGETS.bank)
+          ?? (motion.sourceHex || motion.sourcePlayer ? null : document.querySelector(FLIGHT_TARGETS.bank)),
+        destination: motion.toPlayer === viewerIdRef.current && motion.resource
+          ? FLIGHT_TARGETS.selfCard(motion.resource) : FLIGHT_TARGETS.playerHand(motion.toPlayer),
+        count: motion.count, resource: motion.resource
+      }))));
       joined.onMessage('error', (data: { message: string }) => setError(data.message));
       joined.onMessage('gameCue', (data: { action: Action['type']; actorId: string; victimId?: string }) => {
         const cues: Partial<Record<Action['type'], SoundCue>> = {
-          roll: 'dice', placeRoad: 'build', placeSettlement: 'build', upgradeCity: 'build',
+          roll: 'dice', placeRoad: 'build', placeSettlement: 'settlement', upgradeCity: 'city',
           offerTrade: 'trade', respondTrade: 'trade', acceptTrade: 'trade', bankTrade: 'trade',
           moveRobber: 'robber', buyDevelopment: 'card', playDevelopment: 'card'
         };

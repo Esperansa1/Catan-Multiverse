@@ -8,16 +8,48 @@ interface Props {
   mode: BuildMode; setMode: (mode: BuildMode) => void;
   tradeOpen: boolean; toggleTrade: () => void; startTrade: (card: string) => void;
   chooseDevelopment: (card: 'monopoly' | 'yearPlenty') => void;
+  /** Knight moves the robber, so it asks for confirmation before it is played. */
+  confirmKnight: () => void;
   act: (action: object) => void; ctx: ModuleContext;
   /** Set while the viewer owes a discard: hand clicks stage cards instead of starting a trade. */
   discard?: { staged: Hand; stage: (card: string) => void };
 }
 const developmentName = (card: string) => card.replace(/([A-Z])/g, ' $1');
+
+/** Keyboard shortcuts, shared by the table's key handler, the guide panel and button titles. */
+export const SHORTCUTS = [
+  { id: 'roll', keys: [' '], keycaps: ['Space'], label: 'Roll dice' },
+  { id: 'endTurn', keys: ['e'], keycaps: ['E'], label: 'End turn' },
+  { id: 'trade', keys: ['t'], keycaps: ['T'], label: 'Open or close trade' },
+  { id: 'development', keys: ['d'], keycaps: ['D'], label: 'Buy a development card' },
+  { id: 'road', keys: ['r'], keycaps: ['R'], label: 'Build a road' },
+  { id: 'settlement', keys: ['s'], keycaps: ['S'], label: 'Build a settlement' },
+  { id: 'city', keys: ['c'], keycaps: ['C'], label: 'Upgrade to a city' },
+  { id: 'confirm', keys: ['Enter'], keycaps: ['Enter'], label: 'Confirm the selected spot' },
+  { id: 'cancel', keys: ['Escape'], keycaps: ['Esc'], label: 'Cancel or close' },
+  { id: 'zoomIn', keys: ['+', '='], keycaps: ['+'], label: 'Zoom in' },
+  { id: 'zoomOut', keys: ['-', '_'], keycaps: ['-'], label: 'Zoom out' },
+  { id: 'resetView', keys: ['0'], keycaps: ['0'], label: 'Reset board view' },
+  { id: 'menu', keys: ['m'], keycaps: ['M'], label: 'Table menu' },
+  { id: 'guide', keys: ['h', '?'], keycaps: ['H', '?'], label: 'Guide' }
+] as const;
+export type ShortcutId = typeof SHORTCUTS[number]['id'];
+/** Button title with its shortcut, e.g. "Road (R)". */
+export const withShortcut = (label: string, id: ShortcutId) => `${label} (${SHORTCUTS.find(item => item.id === id)!.keycaps[0]})`;
+
+type Build = 'road' | 'settlement' | 'city';
+/** When each dock command is usable; the key handler applies the same rules. */
+export const canTrade = (game: VisibleGame, isTurn: boolean) => game.phase === 'action' && isTurn && game.partnerOf === undefined;
+export const canBuyDevelopment = (game: VisibleGame, isTurn: boolean, self?: SelfPlayer) =>
+  game.phase === 'action' && isTurn && !!game.developmentRemaining && hasCards(self?.hand ?? {}, COST.development);
+export const canBuild = (game: VisibleGame, isTurn: boolean, build: Build) =>
+  game.phase === 'action' && isTurn && game.legal[build === 'road' ? 'roads' : build === 'city' ? 'cities' : 'settlements'].length > 0;
+export const canEndTurn = (game: VisibleGame, isTurn: boolean) => game.phase === 'action' && isTurn;
 /** Cost shown above a build button on hover. */
 const CostTip = ({ cost }: { cost: Hand }) => <span className="cost-tip" aria-hidden>{Object.entries(cost).filter(([, n]) => n > 0)
   .flatMap(([card, n]) => Array.from({ length: n }, (_, i) => <img key={`${card}-${i}`} src={cardAsset(card)} alt=""/>))}</span>;
 
-export function Dock({ snapshot, game, self, isTurn, mode, setMode, tradeOpen, toggleTrade, startTrade, chooseDevelopment, act, ctx, discard }: Props) {
+export function Dock({ snapshot, game, self, isTurn, mode, setMode, tradeOpen, toggleTrade, startTrade, chooseDevelopment, confirmKnight, act, ctx, discard }: Props) {
   const supply = { road: GAME_RULES.maxRoads - (self?.roads.length ?? 0), settlement: GAME_RULES.maxSettlements - (self?.settlements.length ?? 0),
     city: GAME_RULES.maxCities - (self?.cities.length ?? 0) };
   const held = (card: string) => amount(self?.hand ?? {}, card) - amount(discard?.staged ?? {}, card);
@@ -30,15 +62,14 @@ export function Dock({ snapshot, game, self, isTurn, mode, setMode, tradeOpen, t
       </>}
       <>
         <button className={`command-button ${tradeOpen ? 'selected' : ''}`}
-          disabled={game.phase !== 'action' || !isTurn || game.partnerOf !== undefined}
+          disabled={!canTrade(game, isTurn)} title={withShortcut('Trade', 'trade')}
           onClick={toggleTrade}><img src={GAME_ART.trade} alt=""/><strong>Trade</strong></button>
-        <button className="command-button" disabled={game.phase !== 'action' || !isTurn || !game.developmentRemaining ||
-          !hasCards(self?.hand ?? {}, COST.development)}
-          onClick={() => act({ type: 'buyDevelopment' })}>
+        <button className="command-button" disabled={!canBuyDevelopment(game, isTurn, self)}
+          title={withShortcut('Development', 'development')} onClick={() => act({ type: 'buyDevelopment' })}>
           <img src={GAME_ART.developmentBack} alt=""/><strong>Development</strong><CostTip cost={COST.development}/></button>
         {(['road', 'settlement', 'city'] as const).map(build => <button key={build}
           className={`command-button ${mode === build ? 'selected' : ''}`}
-          disabled={game.phase !== 'action' || !isTurn || !game.legal[build === 'road' ? 'roads' : build === 'city' ? 'cities' : 'settlements'].length}
+          disabled={!canBuild(game, isTurn, build)} title={withShortcut(build[0]!.toUpperCase() + build.slice(1), build)}
           onClick={() => setMode(mode === build ? null : build)}>
           <img src={BUILD_ASSETS[build]} alt=""/><strong>{build[0]!.toUpperCase() + build.slice(1)}</strong>
           <small>{BUILD_COST_LABELS[build]}</small>
@@ -48,7 +79,8 @@ export function Dock({ snapshot, game, self, isTurn, mode, setMode, tradeOpen, t
         {clientModulesFor(game.expansions).flatMap(module => module.buildButtons?.(ctx) ?? []).map(button =>
           <button key={button.id} className="command-button" disabled={button.disabled} onClick={button.onClick}>
             <img src={button.icon} alt=""/><strong>{button.label}</strong>{button.cost && <small>{button.cost}</small>}</button>)}
-        <button className="command-button command-primary" disabled={game.phase !== 'action' || !isTurn}
+        <button className="command-button command-primary" disabled={!canEndTurn(game, isTurn)}
+          title={withShortcut(snapshot.sandbox ? 'Next turn' : 'End turn', 'endTurn')}
           onClick={() => act({ type: 'endTurn' })}>
           <img src={GAME_ART.endTurn} alt=""/><strong>{snapshot.sandbox ? 'Next turn' : 'End turn'}</strong></button>
       </>
@@ -67,6 +99,7 @@ export function Dock({ snapshot, game, self, isTurn, mode, setMode, tradeOpen, t
           self.newDevelopment!.filter(item => item === card).length || game.playedDevelopmentThisTurn}
         onClick={() => {
           if (card === 'monopoly' || card === 'yearPlenty') chooseDevelopment(card);
+          else if (card === 'knight') confirmKnight();
           else act({ type: 'playDevelopment', card });
         }}>
         <img src={DEVELOPMENT_ASSETS[card]} alt={developmentName(card)}/>

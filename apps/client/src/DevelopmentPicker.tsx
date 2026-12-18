@@ -27,7 +27,6 @@ export function DevelopmentPicker({ game, choice, picks, setPicks, close, play }
           disabled={!available || (choice === 'yearPlenty' && picks.length >= PICK_COUNT.yearPlenty)}
           onClick={() => setPicks(current => choice === 'monopoly' ? [resource] : [...current, resource])}>
           <img src={cardAsset(resource)} alt=""/>
-          {choice === 'yearPlenty' && <span>{amount(game.bank, resource)} in bank</span>}
         </button>;
       })}</div>
       <div className="development-picker-selection" aria-label="Selected resources">

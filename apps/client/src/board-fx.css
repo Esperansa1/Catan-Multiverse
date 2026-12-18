@@ -1,0 +1,29 @@
+/* board-fx: owned by one change set; loaded after style.css so it can override. */
+:root {
+  --robber-slide: 600ms cubic-bezier(.2, .7, .2, 1);
+  /* Sea tile width in px; close to an on-board hex at the default zoom. */
+  --sea-tile: 118px;
+}
+
+/* Open water around the map reads as more sea tiles. Tile is sqrt(3):3 (pointy-top hex repeat). */
+.board-stage {
+  background: url(/texture_sea.svg) center / var(--sea-tile) calc(var(--sea-tile) * 1.7320508) repeat, var(--sea);
+}
+
+/* City spot: the viewer's settlement bobs and is the click target. */
+.placement-marker-piece {
+  transform-box: fill-box; cursor: pointer;
+  animation: marker-bob 1.4s ease-in-out infinite;
+}
+.placement-ring { fill: rgb(255 253 242 / 35%); stroke: var(--brass); stroke-width: .05; }
+
+/* Translucent preview of the piece at a hovered or selected spot. */
+.placement-ghost { opacity: .7; }
+
+/* While a placement is selected, the whole board holds still. */
+.board-has-selection .placement-marker,
+.board-has-selection .placement-marker-piece,
+.board:has(.placement-marker-selected) .placement-marker,
+.board:has(.placement-marker-selected) .placement-marker-piece { animation: none; }
+
+.board-robber-slide { transition: transform var(--robber-slide); }

@@ -12,6 +12,8 @@ import type { ConnectionMode } from './types';
 import '@fontsource-variable/figtree';
 import '@fontsource-variable/fraunces';
 import './style.css';
+import './board-fx.css';
+import './table-fx.css';
 
 const queryRoom = () => new URLSearchParams(location.search).get('room');
 

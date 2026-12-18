@@ -4,7 +4,7 @@ import { GAME_RULES, amount, emptyHand, sumHand, type Hand } from '@hex/rules';
 import { Board } from './Board';
 import { COPY, DICE_ASSETS, GAME_ART, cardAsset, cardLabel } from './constants';
 import { Countdown } from './Countdown';
-import { Dock } from './Dock';
+import { Dock, SHORTCUTS, canBuild, canBuyDevelopment, canEndTurn, canTrade, withShortcut, type ShortcutId } from './Dock';
 import { DevelopmentPicker, developmentReady, type DevelopmentChoice } from './DevelopmentPicker';
 import { clientModulesFor, type ModuleContext } from './modules';
 import { PlacementMenu } from './PlacementMenu';
@@ -18,6 +18,8 @@ const CAMERA = { minZoom: .65, maxZoom: 2.5, zoomStep: 1.18, dragThreshold: 5 } 
 const DICE_IDLE: readonly number[] = [1, GAME_RULES.diceSides];
 const inviteUrl = (id: string) => `${location.origin}?room=${id}`;
 const RULES_URL = 'https://www.catan.com/sites/default/files/2021-06/catan_base_rules_2020_200707.pdf';
+const KNIGHT_COPY = { title: 'Play Knight', question: 'Play Knight and move the robber?', confirm: 'Play Knight', cancel: 'Cancel' } as const;
+const TYPING_TARGET = 'input, select, textarea, [contenteditable="true"]';
 
 /** The bottom status box: what the viewer should do now, or whose turn it is. */
 function statusText(game: VisibleGame, viewerId: string, isTurn: boolean): string {
@@ -57,6 +59,8 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
   const [developmentPick, setDevelopmentPick] = useState<string[]>([]);
   const [audioOn, setAudioOn] = useState(soundEnabled());
   const [tableInfoOpen, setTableInfoOpen] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
+  const [knightConfirm, setKnightConfirm] = useState(false);
   const [camera, setCamera] = useState({ x: 0, y: 0, zoom: 1 });
   const cameraRef = useRef(camera);
   const cameraElement = useRef<HTMLDivElement>(null);
@@ -78,6 +82,7 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
     if (!isTurn || !['roll', 'action'].includes(game.phase) || game.playedDevelopmentThisTurn) {
       setDevelopmentChoice(null);
       setDevelopmentPick([]);
+      setKnightConfirm(false);
     }
   }, [isTurn, game.phase, game.playedDevelopmentThisTurn]);
   useEffect(() => {
@@ -88,15 +93,15 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
     return () => document.removeEventListener('click', soundOnClick);
   }, []);
   useEffect(() => {
-    if (game.phase !== 'roll' || !isTurn || paused) return;
-    const rollWithSpace = (event: KeyboardEvent) => {
-      const target = event.target as HTMLElement;
-      if (event.code !== 'Space' || event.repeat || target.closest('input, select, textarea, [contenteditable="true"]')) return;
-      event.preventDefault();
-      act({ type: 'roll' });
+    const onShortcut = (event: KeyboardEvent) => {
+      if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
+      if (event.target instanceof Element && event.target.closest(TYPING_TARGET)) return;
+      const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+      const shortcut = SHORTCUTS.find(item => (item.keys as readonly string[]).includes(key));
+      if (shortcut && runShortcut(shortcut.id)) event.preventDefault();
     };
-    window.addEventListener('keydown', rollWithSpace);
-    return () => window.removeEventListener('keydown', rollWithSpace);
+    window.addEventListener('keydown', onShortcut);
+    return () => window.removeEventListener('keydown', onShortcut);
   });
   useEffect(() => {
     if (!flights.length) return;
@@ -133,15 +138,13 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
     if (suppressBoardClick.current) return;
     const attribute = kind === 'road' ? 'data-edge-id' : kind === 'robber' ? 'data-hex-id' : 'data-vertex-id';
     const element = document.querySelector(`[${attribute}="${id}"] [data-legal-placement]`)
-      ?? document.querySelector(`[${attribute}="${id}"] > image`);
+      ?? document.querySelector(`[${attribute}="${id}"] image`);
     const rect = element?.getBoundingClientRect();
     if (!rect) return;
     const spot = center(rect);
     setPending({ kind, id, x: spot.x, y: spot.y });
   };
-  const confirmPlacement = () => {
-    if (!pending) return;
-    const { kind, id } = pending;
+  const place = ({ kind, id }: Pick<PendingPlacement, 'kind' | 'id'>) => {
     if (kind === 'settlement') act({ type: 'placeSettlement', vertex: id });
     if (kind === 'road') act({ type: 'placeRoad', edge: id });
     if (kind === 'city') act({ type: 'upgradeCity', vertex: id });
@@ -153,6 +156,7 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
     }
     setPending(null);
   };
+  const confirmPlacement = () => { if (pending) place(pending); };
   const applyCamera = (next: typeof camera) => {
     cameraRef.current = next;
     cameraElement.current?.style.setProperty('--pan-x', `${next.x}px`);
@@ -164,6 +168,10 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
     applyCamera(next);
     setCamera(next);
   };
+  const resetView = () => { const reset = { x: 0, y: 0, zoom: 1 }; applyCamera(reset); setCamera(reset); };
+  const toggleTrade = () => { setDevelopmentChoice(null); setTradeOpen(value => !value); };
+  const toggleMenu = () => { setGuideOpen(false); setTableInfoOpen(value => !value); };
+  const toggleGuide = () => { setTableInfoOpen(false); setGuideOpen(value => !value); };
   const pointerDown = (event: ReactPointerEvent<HTMLElement>) => {
     if (event.button !== 0) return;
     drag.current = { x: event.clientX, y: event.clientY, panX: cameraRef.current.x, panY: cameraRef.current.y, moved: false };
@@ -209,6 +217,42 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
     : pending?.kind === 'settlement' ? game.legal.settlements.includes(pending.id)
       : pending?.kind === 'road' ? game.legal.roads.includes(pending.id)
         : pending?.kind === 'city' ? game.legal.cities.includes(pending.id) : false;
+  /** Runs a keyboard shortcut if it is legal right now; returns whether it did anything. */
+  const runShortcut = (id: ShortcutId): boolean => {
+    switch (id) {
+      case 'roll':
+        if (game.phase !== 'roll' || !isTurn || paused) return false;
+        act({ type: 'roll' }); return true;
+      case 'endTurn':
+        if (!canEndTurn(game, isTurn)) return false;
+        act({ type: 'endTurn' }); return true;
+      case 'trade':
+        if (!canTrade(game, isTurn)) return false;
+        toggleTrade(); return true;
+      case 'development':
+        if (!canBuyDevelopment(game, isTurn, self)) return false;
+        act({ type: 'buyDevelopment' }); return true;
+      case 'road': case 'settlement': case 'city':
+        if (!canBuild(game, isTurn, id)) return false;
+        setMode(mode === id ? null : id); return true;
+      case 'confirm':
+        if (!pending || !pendingAllowed) return false;
+        confirmPlacement(); return true;
+      case 'cancel':
+        if (pending) return false; // the placement menu closes itself on Escape
+        if (knightConfirm) setKnightConfirm(false);
+        else if (guideOpen || tableInfoOpen || tradeOpen || developmentChoice) {
+          setGuideOpen(false); setTableInfoOpen(false); setTradeOpen(false); setDevelopmentChoice(null);
+        } else if (mode && ['roll', 'action'].includes(game.phase)) setMode(null);
+        else return false;
+        return true;
+      case 'zoomIn': changeZoom(CAMERA.zoomStep); return true;
+      case 'zoomOut': changeZoom(1 / CAMERA.zoomStep); return true;
+      case 'resetView': resetView(); return true;
+      case 'menu': toggleMenu(); return true;
+      case 'guide': toggleGuide(); return true;
+    }
+  };
   const dice = game.dice ?? DICE_IDLE;
   const diceTotal = (game.dice ?? []).slice(0, GAME_RULES.baseDiceCount).reduce((a, b) => a + b, 0);
   const mapName = snapshot.maps.find(map => map.id === game.mapId)?.name;
@@ -217,10 +261,10 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
 
   return <main className="game-screen" onContextMenu={event => event.preventDefault()} onDragStart={event => event.preventDefault()}>
     <header className="hud-top">
-      <button className="hud-menu" aria-label="Table menu" onClick={() => setTableInfoOpen(value => !value)}>
+      <button className="hud-menu" aria-label="Table menu" title={withShortcut('Table menu', 'menu')} onClick={toggleMenu}>
         <img src={GAME_ART.settings} alt=""/>
       </button>
-      <a className="hud-menu" href={RULES_URL} target="_blank" rel="noreferrer" aria-label="Rulebook" title="Rulebook"><BookOpen/></a>
+      <button className="hud-menu" aria-label="Guide" title={withShortcut('Guide', 'guide')} aria-expanded={guideOpen} onClick={toggleGuide}><BookOpen/></button>
       <button className="hud-menu" aria-label="Full screen" title="Full screen" onClick={() => document.fullscreenElement
         ? void document.exitFullscreen() : void document.documentElement.requestFullscreen?.()}><Maximize/></button>
       <div className="hud-location"><small>{snapshot.sandbox ? 'SANDBOX MAP' : 'PLAYING ON'}</small><strong>{mapName}</strong></div>
@@ -258,6 +302,13 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
         <button className="btn-primary discard-confirm" aria-label="Confirm discard" disabled={sumHand(discard) !== owedDiscard.count}
           onClick={() => act({ type: 'discard', cards: discard })}><Check/></button>
       </div>}
+      {knightConfirm && <div className="phase-popover knight-confirm" role="dialog" aria-label={KNIGHT_COPY.title}>
+        <p>{KNIGHT_COPY.question}</p>
+        <div className="knight-confirm-actions">
+          <button className="btn-primary" autoFocus onClick={() => { setKnightConfirm(false); act({ type: 'playDevelopment', card: 'knight' }); }}>{KNIGHT_COPY.confirm}</button>
+          <button className="btn-secondary" onClick={() => setKnightConfirm(false)}>{KNIGHT_COPY.cancel}</button>
+        </div>
+      </div>}
       {modules.map(module => <div key={module.id}>{module.prompts?.(ctx)}</div>)}
       {error && <div className="game-error" role="alert">{error}</div>}
       <div ref={cameraElement} className="board-camera" style={{ '--pan-x': `${camera.x}px`,
@@ -267,18 +318,19 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
           onVertex={id => selectPlacement(mode === 'city' ? 'city' : 'settlement', id)}
           onEdge={id => selectPlacement('road', id)}
           onHex={id => selectPlacement('robber', id)}
+          onPlace={(kind, id) => place({ kind, id })}
           onOwnedSettlement={id => selectPlacement('city', id)}
           layers={modules.map(module => <g key={module.id}>{module.boardLayers?.(ctx)}</g>)}/>
       </div>
       <div className="board-zoom" onPointerDown={event => event.stopPropagation()}>
-        <button aria-label="Zoom in" onClick={() => changeZoom(CAMERA.zoomStep)}><Plus/></button>
-        <button aria-label="Zoom out" onClick={() => changeZoom(1 / CAMERA.zoomStep)}><Minus/></button>
-        <button aria-label="Reset board view" onClick={() => { const reset = { x: 0, y: 0, zoom: 1 }; applyCamera(reset); setCamera(reset); }}><LocateFixed/></button>
+        <button aria-label="Zoom in" title={withShortcut('Zoom in', 'zoomIn')} onClick={() => changeZoom(CAMERA.zoomStep)}><Plus/></button>
+        <button aria-label="Zoom out" title={withShortcut('Zoom out', 'zoomOut')} onClick={() => changeZoom(1 / CAMERA.zoomStep)}><Minus/></button>
+        <button aria-label="Reset board view" title={withShortcut('Reset board view', 'resetView')} onClick={resetView}><LocateFixed/></button>
       </div>
       <button className={`dice-display ${game.phase === 'roll' && isTurn && !paused ? 'dice-rollable' : ''}`}
         key={`${game.dice?.join('-') ?? 'idle'}-${game.lastEvent}`}
         aria-label={game.phase === 'roll' && isTurn ? 'Roll dice' : 'Dice result'}
-        title={game.phase === 'roll' && isTurn ? 'Roll dice (Space)' : undefined}
+        title={game.phase === 'roll' && isTurn ? withShortcut('Roll dice', 'roll') : undefined}
         disabled={game.phase !== 'roll' || !isTurn || paused}
         onPointerDown={event => event.stopPropagation()}
         onClick={() => act({ type: 'roll' })}>
@@ -288,14 +340,14 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
       </button>
       <div className="board-footer"><span>{game.lastEvent}</span></div>
       <div className="status-box" role="status" aria-label="Status">
-        <span className="player-avatar" style={{ '--player-color': game.players[game.turn]?.color } as CSSProperties}>{game.players[game.turn]?.name[0]?.toUpperCase()}</span>
         <strong>{statusText(game, snapshot.viewerId, isTurn)}</strong>
         {Number.isFinite(soonest) && <Countdown deadline={soonest} offset={clockOffset} label="Time left"/>}
       </div>
     </section>
     <Sidebar snapshot={snapshot} game={game} isHost={isHost} ctx={ctx} send={send}/>
     <Dock snapshot={snapshot} game={game} self={self} isTurn={isTurn} mode={mode} setMode={setMode}
-      tradeOpen={tradeOpen} toggleTrade={() => { setDevelopmentChoice(null); setTradeOpen(value => !value); }}
+      tradeOpen={tradeOpen} toggleTrade={toggleTrade}
+      confirmKnight={() => { setDevelopmentChoice(null); setTradeOpen(false); setPending(null); setKnightConfirm(true); }}
       startTrade={startTrade} act={act} ctx={ctx}
       discard={game.phase === 'discard' && owedDiscard ? { staged: discard, stage: card => setDiscard(hand =>
         sumHand(hand) < (owedDiscard.count ?? 0) ? { ...hand, [card]: amount(hand, card) + 1 } : hand) } : undefined}
@@ -323,6 +375,14 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
       </div> : <button className="btn-secondary menu-action" onClick={() => navigator.clipboard.writeText(inviteUrl(snapshot.roomId))}>Copy invite link<Copy/></button>}
       <a className="text-link" href={RULES_URL} target="_blank" rel="noreferrer">Read the rules<ArrowUpRight/></a>
     </div>}
+    {guideOpen && <div className="table-menu guide-panel" role="dialog" aria-label="Guide">
+      <button className="icon-button close-dialog" aria-label="Close guide" onClick={() => setGuideOpen(false)}><X/></button>
+      <span className="section-kicker">Guide</span><h2>Keyboard shortcuts</h2>
+      <dl className="shortcut-list">{SHORTCUTS.map(shortcut => <div key={shortcut.id}>
+        <dt>{shortcut.keycaps.map(keycap => <kbd key={keycap}>{keycap}</kbd>)}</dt><dd>{shortcut.label}</dd>
+      </div>)}</dl>
+      <a className="text-link" href={RULES_URL} target="_blank" rel="noreferrer">Read the rules<ArrowUpRight/></a>
+    </div>}
     {game.phase === 'action' && tradeOpen && <TradePanel game={game} self={self} isTurn={isTurn} draft={draft}
       setDraft={update => setDraftState(update)} close={() => setTradeOpen(false)} act={act}/>}
     <TradeOffer snapshot={snapshot} game={game} self={self} act={act}/>
@@ -330,7 +390,7 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
       setPicks={setDevelopmentPick} close={() => setDevelopmentChoice(null)} play={playChosenDevelopment}/>}
     {flights.map(card => <div className="resource-flight" key={card.id} data-flight-id={card.id}
       style={{ left: card.x, top: card.y, '--flight-x': `${card.dx}px`, '--flight-y': `${card.dy}px`, animationDelay: `${card.delay}ms` } as CSSProperties}>
-      <img src={card.resource ? cardAsset(card.resource) : GAME_ART.resourceBack} alt=""/>
+      <img src={card.asset ?? (card.resource ? cardAsset(card.resource) : GAME_ART.resourceBack)} alt=""/>
     </div>)}
   </main>;
 }

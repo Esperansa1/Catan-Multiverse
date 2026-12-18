@@ -52,6 +52,9 @@ function resourceMotions(before: GameState, after: GameState, action: Action, ac
       }
     }
   }
+  const acceptedOffer = action.type === 'acceptTrade'
+    ? { from: actorId, partnerId: action.partnerId }
+    : autoAcceptedTradePartner ? { from: actorId, partnerId: autoAcceptedTradePartner } : undefined;
   if (action.type === 'moveRobber' && action.victim) {
     const resource = cardIds.find(candidate => remaining.get(actorId)?.[candidate]);
     if (resource) {
@@ -59,9 +62,20 @@ function resourceMotions(before: GameState, after: GameState, action: Action, ac
       motions.push({ toPlayer: actorId, sourcePlayer: action.victim, count: 1 });
     }
   }
-  const acceptedOffer = action.type === 'acceptTrade'
-    ? { from: actorId, partnerId: action.partnerId }
-    : autoAcceptedTradePartner ? { from: actorId, partnerId: autoAcceptedTradePartner } : undefined;
+  // Cards taken from other players (monopolies, steals) fly from each victim. Only a card the action
+  // names publicly (the monopoly resource) is shown; any other taken card stays face down.
+  const named = action.type === 'playDevelopment' ? action.resource
+    : action.type === 'extension' ? (action.payload as { resource?: unknown } | undefined)?.resource : undefined;
+  if (!acceptedOffer) for (const [playerId, budget] of remaining) for (const resource of cardIds) {
+    for (const victim of after.players) {
+      if (victim.id === playerId || !budget[resource]) continue;
+      const lost = amount(before.players.find(candidate => candidate.id === victim.id)!.hand, resource) - amount(victim.hand, resource);
+      const count = Math.min(lost, budget[resource]!);
+      if (count <= 0) continue;
+      budget[resource]! -= count;
+      motions.push({ toPlayer: playerId, resource: resource === named ? resource : undefined, count, sourcePlayer: victim.id });
+    }
+  }
   for (const [playerId, budget] of remaining) for (const resource of cardIds) {
     if ((budget[resource] ?? 0) > 0) motions.push({ toPlayer: playerId,
       resource: acceptedOffer ? undefined : resource,

@@ -49,7 +49,7 @@ export function Sidebar({ snapshot, game, isHost, ctx, send }: Props) {
         <img src={cardAsset(card.id)} alt={cardLabel(card.id)}/>
         <strong>{amount(game.bank, card.id)}</strong>
       </div>)}
-      <div className="bank-card"><img src={GAME_ART.developmentBack} alt="Development cards"/>
+      <div className="bank-card" data-bank-development><img src={GAME_ART.developmentBack} alt="Development cards"/>
         <strong>{game.developmentRemaining}</strong></div>
     </div>
     {clientModulesFor(game.expansions).map(module => <div key={module.id}>{module.sidebarPanels?.(ctx)}</div>)}
