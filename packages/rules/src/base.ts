@@ -1,6 +1,6 @@
 import { COST, GAME_RULES } from './constants.js';
 import { sumHand, type Hand } from './cards.js';
-import { configuredModules, type BuildKind, type RuleHooks, type RuleModule } from './extensions.js';
+import { configuredModules, moduleRegistrations, type BuildKind, type RuleHooks, type RuleModule } from './extensions.js';
 import type { Action, GameState, Player } from './model.js';
 import type { Random } from './random.js';
 import { ownsVertex } from './util.js';
@@ -77,8 +77,10 @@ const pairedTurns: RuleHooks = {
 // Modules are registered once at load, so a game's hooks depend only on its expansions and scenario.
 // Keyed by scenario, then the one expansion (configuredModules rejects more), to avoid building a key per call.
 const hooksByGame = new Map<string, Map<string, Hooks>>();
+let cachedRegistrations = 0;
 export function hooksFor(s: Pick<GameState, 'expansions' | 'scenarioId'>): Hooks {
   if (s.expansions.length > 1) return buildHooks(s);
+  if (cachedRegistrations !== moduleRegistrations()) { hooksByGame.clear(); cachedRegistrations = moduleRegistrations(); }
   let byExpansion = hooksByGame.get(s.scenarioId);
   if (!byExpansion) hooksByGame.set(s.scenarioId, byExpansion = new Map());
   const expansion = s.expansions[0] ?? '';

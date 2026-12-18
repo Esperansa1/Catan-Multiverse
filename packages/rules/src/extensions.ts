@@ -116,8 +116,11 @@ const modules = new Map<Expansion, RuleModule[]>();
 export function registerRuleModule(module: RuleModule): void {
   const same = modules.get(module.id) ?? [];
   if (same.some(m => m.scenarios.some(sc => module.scenarios.includes(sc)))) throw new Error(`Rule module already registered: ${module.id}`);
-  modules.set(module.id, [...same, module]);
+  modules.set(module.id, [...same, module]); registrations++;
 }
+let registrations = 0;
+/** Changes whenever a module is registered, so anything cached from the registry knows to rebuild. */
+export const moduleRegistrations = (): number => registrations;
 /** The expansion modules of a game. A game uses at most one expansion. */
 export function configuredModules(expansions: Expansion[], scenarioId: string): RuleModule[] {
   if (expansions.length > 1) throw new Error('A game uses at most one expansion');
