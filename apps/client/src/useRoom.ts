@@ -101,8 +101,9 @@ export function useRoom() {
     setError('');
     developmentRef.current = undefined;
     try {
-      const cleanName = name.trim() || 'Player';
-      localStorage.setItem(STORAGE.name, cleanName);
+      // A blank name is sent as is: the server gives the player a generated one.
+      const cleanName = name.trim();
+      if (cleanName) localStorage.setItem(STORAGE.name, cleanName);
       const id = roomCode.trim();
       const joined = connectionMode === 'create' || connectionMode === 'sandbox'
         ? await client.create('game', { name: cleanName, sandbox: connectionMode === 'sandbox' })

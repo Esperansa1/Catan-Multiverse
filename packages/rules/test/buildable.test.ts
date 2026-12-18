@@ -14,7 +14,7 @@ function finishSetup(state: GameState) {
 
 describe('buildable spots in the player view', () => {
   it('lists spots the viewer could build on with enough cards, for the viewer only', () => {
-    const s = finishSetup(createGame(people(3), 'beginner', 4));
+    const s = finishSetup(createGame(people(3), 'classic', 4));
     s.phase = 'action';
     const me = s.players[s.turn]!, other = s.players.find(p => p.id !== me.id)!;
     for (const id of Object.keys(me.hand)) { s.bank[id] = (s.bank[id] ?? 0) + (me.hand[id] ?? 0); me.hand[id] = 0; }
@@ -33,7 +33,7 @@ describe('buildable spots in the player view', () => {
   });
 
   it('is empty outside the action phase', () => {
-    const s = finishSetup(createGame(people(3), 'beginner', 4));
+    const s = finishSetup(createGame(people(3), 'classic', 4));
     expect(s.phase).toBe('roll');
     expect(playerView(s, s.players[s.turn]!.id).legal.buildable).toEqual({ settlements: [], roads: [], cities: [] });
   });

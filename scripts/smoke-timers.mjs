@@ -20,7 +20,7 @@ try {
     room.send('command', { type: 'hello' });
   }
   host.send('command', { type: 'hello' });
-  host.send('command', { type: 'configure', mapId: 'beginner', seed: 7, timers: TIMER });
+  host.send('command', { type: 'configure', mapId: 'classic', seed: 7, timers: TIMER });
   await new Promise(r => setTimeout(r, 500)); // configure clears ready, so let it land first
   for (const room of rooms) room.send('command', { type: 'ready', value: true });
   await waitFor(host, d => d.seats.length === 3 && d.seats.every(s => s.ready));

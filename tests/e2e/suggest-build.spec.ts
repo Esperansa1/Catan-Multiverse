@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { chooseMode } from './lobby';
 
 const edgeSpots = (page: Page) => page.locator('[data-suggest-spot="edge"]');
 const cornerSpots = (page: Page) => page.locator('[data-suggest-spot="vertex"]');
@@ -63,14 +64,13 @@ test('Seafarers: an empty spot suggests a build once the turn starts', async ({ 
     await pages[0]!.getByRole('button', { name: /Host a game/ }).click();
     await pages[0]!.getByLabel('Your name').fill(names[0]!);
     await pages[0]!.getByRole('button', { name: /Create a private table/ }).click();
-    await pages[0]!.getByLabel('Expansion').selectOption('seafarers:headingForNewShores');
-    await expect(pages[0]!.locator('.map-picker button.active')).toBeVisible();
+    await chooseMode(pages[0]!, 'seafarers', 'headingForNewShores');
     const url = pages[0]!.url();
     for (let i = 1; i < 3; i++) {
       await pages[i]!.goto(url);
       await pages[i]!.getByLabel('Your name').fill(names[i]!);
       await pages[i]!.getByRole('button', { name: /Join a table/ }).click();
-      await expect(pages[i]!.getByRole('heading', { name: /Gather around/ })).toBeVisible();
+      await expect(pages[i]!.getByRole('heading', { name: 'Game mode' })).toBeVisible();
     }
     for (const page of pages) await page.getByRole('button', { name: 'Ready to sail' }).click();
     await pages[0]!.getByRole('button', { name: /Start game/ }).click();

@@ -18,7 +18,7 @@ function finishSetup(state: GameState) {
 
 describe('server-owned randomness', () => {
   it('ignores client dice when the server supplies a random source, and needs dice without one', () => {
-    const state = finishSetup(createGame(people(3), 'beginner', 1));
+    const state = finishSetup(createGame(people(3), 'classic', 1));
     const rolled = applyAction(state, 'p0', { type: 'roll', dice: [1, 1] }, seededRandom(5));
     const again = applyAction(state, 'p0', { type: 'roll' }, seededRandom(5));
     expect(rolled.dice).toEqual(again.dice);
@@ -28,14 +28,14 @@ describe('server-owned randomness', () => {
   it('replays the same game from the same seed', () => {
     const play = () => {
       const random = seededRandom(11);
-      let s = finishSetup(createGame(people(3), 'beginner', 1));
+      let s = finishSetup(createGame(people(3), 'classic', 1));
       s = applyAction(s, 'p0', { type: 'roll' }, random);
       return s;
     };
     expect(play()).toEqual(play());
   });
   it('queues a pending discard for every player over the limit when a seven is rolled', () => {
-    let s = finishSetup(createGame(people(3), 'beginner', 1));
+    let s = finishSetup(createGame(people(3), 'classic', 1));
     s.players[1]!.hand.brick! += 8; s.bank.brick! -= 8;
     const owed = Math.floor(sumHand(s.players[1]!.hand) / 2);
     s = applyAction(s, 'p0', { type: 'roll', dice: [3, 4] });
@@ -81,10 +81,10 @@ describe('rule module hooks and one expansion per game', () => {
 
   it('rejects more than one expansion', () => {
     expect(() => configuredModules(['explorersPirates', 'seafarers'], 'hooked')).toThrow('at most one expansion');
-    expect(() => createGame(people(3), 'beginner', 1, ['explorersPirates', 'seafarers'], 'hooked')).toThrow();
+    expect(() => createGame(people(3), 'classic', 1, ['explorersPirates', 'seafarers'], 'hooked')).toThrow();
   });
   it('lets a module define dice, scoring and target score', () => {
-    let s = finishSetup(createGame(people(3), 'beginner', 1, ['explorersPirates'], 'hooked'));
+    let s = finishSetup(createGame(people(3), 'classic', 1, ['explorersPirates'], 'hooked'));
     expect(s.targetScore).toBe(4);
     s = { ...s, phase: 'roll', turn: 0 };
     expect(applyAction(s, 'p0', { type: 'roll' }, seededRandom(1)).dice).toEqual([2, 2, 3]);
@@ -93,7 +93,7 @@ describe('rule module hooks and one expansion per game', () => {
   it('adds module card types to hands and the bank only for that expansion', () => {
     expect(cardIdsFor([])).not.toContain('fish');
     expect(startingBank(['explorersPirates']).fish).toBe(3);
-    const s = createGame(people(3), 'beginner', 1, ['explorersPirates'], 'hooked');
+    const s = createGame(people(3), 'classic', 1, ['explorersPirates'], 'hooked');
     expect(s.players[0]!.hand.fish).toBe(0);
     expect(emptyHand().fish).toBeUndefined();
     expectCardsConserved(s);
@@ -109,7 +109,7 @@ describe('rule module hooks and one expansion per game', () => {
 
 describe('views and the action log', () => {
   it('hides hands, the deck and private log lines from the other players', () => {
-    let s = finishSetup(createGame(people(3), 'beginner', 1));
+    let s = finishSetup(createGame(people(3), 'classic', 1));
     s = applyAction(s, 'p0', { type: 'roll', dice: [1, 1] });
     s.players[0]!.hand.wool = 1; s.players[0]!.hand.grain = 1; s.players[0]!.hand.ore = 1;
     s.bank.wool--; s.bank.grain--; s.bank.ore--;
@@ -120,7 +120,7 @@ describe('views and the action log', () => {
     expect(playerView(s, 'p1').log.some(e => e.text.startsWith('You drew'))).toBe(false);
   });
   it('logs starting resources and every player\'s production gains publicly, after the roll line', () => {
-    let s = finishSetup(createGame(people(3), 'beginner', 1));
+    let s = finishSetup(createGame(people(3), 'classic', 28601, [], 'base', 1));
     const starting = s.log.filter(e => e.text.includes('received starting resources'));
     expect(starting).toHaveLength(3);
     expect(starting.every(e => !e.to && /: \d+ \w+(, \d+ \w+)*\.$/.test(e.text))).toBe(true);
@@ -128,7 +128,7 @@ describe('views and the action log', () => {
       && h.vertices.some(v => s.players.some(p => p.settlements.includes(v)))))!;
     const before = s.players.map(p => sumHand(p.hand));
     const from = s.log.length;
-    s = applyAction(s, 'p0', { type: 'roll', dice: [1, total - 1] });
+    s = applyAction(s, 'p0', { type: 'roll', dice: [Math.ceil(total / 2), Math.floor(total / 2)] });
     const lines = s.log.slice(from).map(e => e.text);
     expect(lines[0]).toBe(`${s.players[0]!.name} rolled ${total}.`);
     const gainers = s.players.filter((p, i) => sumHand(p.hand) > before[i]!);
@@ -137,22 +137,22 @@ describe('views and the action log', () => {
     expect(s.log.slice(from).every(e => !e.to)).toBe(true);
   });
   it('derives the legal placement lists from legalActions', () => {
-    const s = createGame(people(3), 'beginner', 1);
+    const s = createGame(people(3), 'classic', 1);
     const view = playerView(s, 'p0');
     expect(view.legal.settlements).toEqual(legalActions(s, 'p0').flatMap(a => a.type === 'placeSettlement' ? [a.vertex] : []));
     expect(playerView(s, 'p1').legal.settlements).toEqual([]);
   });
   it('keeps the sea frame in the state', () => {
-    const s = createGame(people(3), 'beginner', 1);
+    const s = createGame(people(3), 'classic', 1);
     expect(s.board.frame).toHaveLength(18);
     expect(s.board.frame.every(c => !s.board.hexes[`h:${c.q},${c.r}`])).toBe(true);
   });
 });
 
 describe('turn timers', () => {
-  const timed = () => finishSetup(createGame(people(3), 'beginner', 1, [], 'base', 1, { turnMs: 1000, decisionMs: 500 }));
+  const timed = () => finishSetup(createGame(people(3), 'classic', 1, [], 'base', 1, { turnMs: 1000, decisionMs: 500 }));
   it('stamps deadlines only when timers are on and keeps one for an unchanged step', () => {
-    const off = stampDeadlines(createGame(people(3), 'beginner', 1), undefined, 100);
+    const off = stampDeadlines(createGame(people(3), 'classic', 1), undefined, 100);
     expect(off.deadline).toBeUndefined();
     const s = stampDeadlines(timed(), undefined, 100);
     expect(s.deadline).toBe(1100);
@@ -184,7 +184,7 @@ describe('turn timers', () => {
     expectCardsConserved(next);
   });
   it('places a random legal piece when a setup step expires', () => {
-    let s = stampDeadlines(createGame(people(3), 'beginner', 1, [], 'base', 1, { turnMs: 1000, decisionMs: 500 }), undefined, 0);
+    let s = stampDeadlines(createGame(people(3), 'classic', 1, [], 'base', 1, { turnMs: 1000, decisionMs: 500 }), undefined, 0);
     s = resolveExpiry(s, 2000, seededRandom(1));
     expect(s.players[0]!.settlements).toHaveLength(1);
     expect(s.players[0]!.roads).toHaveLength(1);

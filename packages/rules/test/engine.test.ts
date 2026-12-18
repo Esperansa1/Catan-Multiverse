@@ -7,7 +7,7 @@ const people = [
   { id: 'c', name: 'Cam', color: '#00f' }
 ];
 const run = (state: GameState, actor: string, action: Action) => applyAction(state, actor, action);
-function finishSetup(state = createGame(people, 'beginner', 1)) {
+function finishSetup(state = createGame(people, 'classic', 1)) {
   while (state.phase.startsWith('setup')) {
     const id = state.players[state.turn]!.id;
     if (state.phase === 'setupSettlement') state = run(state, id, { type: 'placeSettlement', vertex: legalSettlementVertices(state, id)[0]! });
@@ -18,16 +18,15 @@ function finishSetup(state = createGame(people, 'beginner', 1)) {
 
 describe('base board and game', () => {
   it('constructs valid shared hex, vertex, and edge geometry', () => {
-    const board = createBoard('beginner', 1);
+    const board = createBoard('classic', 1);
     expect(Object.keys(board.hexes)).toHaveLength(19);
     expect(Object.keys(board.vertices)).toHaveLength(54);
     expect(Object.keys(board.edges)).toHaveLength(72);
     expect(Object.values(board.hexes).filter(h => h.terrain === 'desert')).toHaveLength(1);
     expect(Object.values(board.hexes).filter(h => h.number !== null)).toHaveLength(18);
-    expect(createBoard('beginner', 999)).toEqual(board);
-    expect(createBoard('random', 1)).toEqual(createBoard('random', 1));
-    expect(createBoard('random', 1)).not.toEqual(createBoard('random', 2));
-    expect(MAPS.length).toBeGreaterThanOrEqual(5);
+    expect(createBoard('classic', 1)).toEqual(createBoard('classic', 1));
+    expect(createBoard('classic', 1)).not.toEqual(createBoard('classic', 2));
+    expect(MAPS.length).toBeGreaterThanOrEqual(2);
     for (const map of MAPS) {
       const b = createBoard(map.id, 9183);
       const red = Object.values(b.hexes).filter(h => h.number === 6 || h.number === 8);
@@ -53,7 +52,7 @@ describe('base board and game', () => {
   });
 
   it('rejects invalid placement without mutating the previous state', () => {
-    const state = createGame(people, 'beginner', 1);
+    const state = createGame(people, 'classic', 1);
     const before = structuredClone(state);
     expect(() => run(state, 'b', { type: 'placeSettlement', vertex: Object.keys(state.board.vertices)[0]! })).toThrow();
     expect(state).toEqual(before);
@@ -128,7 +127,7 @@ describe('base board and game', () => {
       projectState(state: GameState) { return { visits: (state.moduleState[this.id] as { visits: number }).visits }; }
     }
     registerRuleModule(new TestModule());
-    let state = createGame(people, 'beginner', 1, ['tradersBarbarians'], 'testVoyage');
+    let state = createGame(people, 'classic', 1, ['tradersBarbarians'], 'testVoyage');
     state = applyAction(state, 'a', { type: 'extension', module: 'tradersBarbarians', command: 'visit', payload: null });
     expect(state.moduleState.tradersBarbarians).toEqual({ visits: 1, secret: 'hidden' });
     expect(playerView(state, 'b').moduleState.tradersBarbarians).toEqual({ visits: 1 });

@@ -36,6 +36,8 @@ export interface PendingDecision {
 /** `to` limits who may see an entry; without it the whole table sees it. */
 export interface LogEntry { id: number; text: string; to?: string[] }
 export interface TimerSettings { turnMs: number; decisionMs: number }
+/** Host choices fixed at Start. The three flags are optional house rules, all off by default. */
+export interface GameSettings { discardLimit: number; friendlyRobber: boolean; balancedDice: boolean; hideBank: boolean }
 export interface GameState {
   board: Board; players: Player[]; phase: Phase; turn: number; setupStep: number; setupVertex?: string;
   dice?: number[]; pending: PendingDecision[]; nextPendingId: number; robberVictims: string[];
@@ -48,6 +50,9 @@ export interface GameState {
   /** 5–6 players: a second player takes a shortened turn after the first. */
   pairedTurns: boolean; partnerOf?: number;
   timers: TimerSettings; deadline?: number;
+  settings: GameSettings;
+  /** Balanced dice: the 36 outcomes left in the shuffled deck, as indexes. Server only, never in a player view. */
+  diceDeck?: number[];
   moduleState: Record<string, unknown>;
 }
 export type Action =

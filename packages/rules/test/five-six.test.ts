@@ -13,7 +13,7 @@ function finishSetup(state: GameState) {
 }
 
 describe('the 5–6 player board', () => {
-  it.each(['grandIsland', 'grandRandom'])('%s has 30 land hexes, 28 tokens, 2 deserts and 11 harbors', id => {
+  it.each(['grandIsland'])('%s has 30 land hexes, 28 tokens, 2 deserts and 11 harbors', id => {
     const board = createBoard(id, 77);
     const hexes = Object.values(board.hexes);
     expect(hexes).toHaveLength(30);
@@ -43,12 +43,12 @@ describe('5–6 player games', () => {
     expectCardsConserved(s);
   });
   it('rejects a 5-player game on a small map and a 4-player game on a big one', () => {
-    expect(() => createGame(people(5), 'beginner', 1)).toThrow();
+    expect(() => createGame(people(5), 'classic', 1)).toThrow();
     expect(() => createGame(people(4), 'grandIsland', 1)).toThrow();
     expect(() => createGame(people(7), 'grandIsland', 1)).toThrow();
   });
   it('keeps three- and four-player games on the base bank and deck', () => {
-    const s = createGame(people(4), 'beginner', 1);
+    const s = createGame(people(4), 'classic', 1);
     expect(s.pairedTurns).toBe(false);
     expect(s.deck).toHaveLength(25);
     expect(s.bank.brick).toBe(19);

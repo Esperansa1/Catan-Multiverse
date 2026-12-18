@@ -1,5 +1,7 @@
 import { COST, Development, Hand, Terrain } from '@hex/rules';
+import { amount } from '@hex/rules';
 import { clientCardArt } from './modules';
+import type { VisibleGame } from './types';
 
 export const COPY = {
   title: 'Hex Harbor', subtitle: 'An island of possibilities',
@@ -81,3 +83,16 @@ export const TERRAIN = {
   ore: { label: 'Mountains', color: '#8b9699' }, desert: { label: 'Desert', color: '#d9c49a' },
   sea: { label: 'Sea', color: '#0875ad' }, gold: { label: 'Gold', color: '#e0b43a' }, fog: { label: 'Fog', color: '#aeb8bd' }
 } as const;
+/** With the hide-bank house rule a pile shows only 1 (has cards) or 0; the server then decides whether it has enough. */
+export const bankHas = (game: VisibleGame, id: string, count = 1) =>
+  game.settings.hideBank ? amount(game.bank, id) > 0 : amount(game.bank, id) >= count;
+export const bankLabel = (game: VisibleGame, id: string) =>
+  game.settings.hideBank ? (amount(game.bank, id) > 0 ? '?' : '0') : String(amount(game.bank, id));
+/** Pictures for the lobby's game mode tiles. */
+export const MODE_ASSETS: Record<string, string> = {
+  base: `${ASSET_ROOT}/base.svg`, base56: `${ASSET_ROOT}/56player.svg`,
+  seafarers: `${ASSET_ROOT}/seafarers.svg`, citiesKnights: `${ASSET_ROOT}/cities_and_knights.svg`,
+  tradersBarbarians: `${ASSET_ROOT}/traders_barbarians.svg`, explorersPirates: `${ASSET_ROOT}/explorers_pirates.svg`
+};
+/** Icons for the house-rule toggle tiles. */
+export const HOUSE_RULE_ASSETS = { friendlyRobber: `${ASSET_ROOT}/icon_robber.svg`, balancedDice: `${ASSET_ROOT}/dice_5.svg`, hideBank: `${ASSET_ROOT}/bank.svg` } as const;

@@ -182,7 +182,7 @@ export class ExplorersPiratesModule extends BaseRuleModule {
   }
   bankRate(): number { return EP_RULES.tradeRate; }
   robberHexAllowed(): boolean { return false; }
-  discardThreshold(_s: GameState, p: Player): number { return 7 + gold(p); }
+  discardThreshold(s: GameState, p: Player): number { return s.settings.discardLimit + gold(p); }
   vertexAllowed(s: GameState, v: string, playerId: string): boolean {
     if (!vertexOk(s, v, playerId)) return false;
     if (s.phase !== 'setupSettlement') return true;

@@ -10,13 +10,13 @@ test('chat and dice stats work across three players, with screenshots', async ({
   await pages[0]!.getByRole('button', { name: /Host a game/ }).click();
   await pages[0]!.getByLabel('Your name').fill(names[0]!);
   await pages[0]!.getByRole('button', { name: /Create a private table/ }).click();
-  await expect(pages[0]!.getByRole('heading', { name: /Gather around/ })).toBeVisible();
+  await expect(pages[0]!.getByRole('heading', { name: 'Game mode' })).toBeVisible();
   const url = pages[0]!.url();
   for (let i = 1; i < 3; i++) {
     await pages[i]!.goto(url);
     await pages[i]!.getByLabel('Your name').fill(names[i]!);
     await pages[i]!.getByRole('button', { name: /Join a table/ }).click();
-    await expect(pages[i]!.getByRole('heading', { name: /Gather around/ })).toBeVisible();
+    await expect(pages[i]!.getByRole('heading', { name: 'Game mode' })).toBeVisible();
   }
 
   // Lobby chat: Bea says hello, Ada and Cam both see it.
