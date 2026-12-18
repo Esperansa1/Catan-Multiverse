@@ -74,7 +74,19 @@ const pairedTurns: RuleHooks = {
   canTradeWithPlayers: s => s.partnerOf === undefined
 };
 
+// Modules are registered once at load, so a game's hooks depend only on its expansions and scenario.
+// Keyed by scenario, then the one expansion (configuredModules rejects more), to avoid building a key per call.
+const hooksByGame = new Map<string, Map<string, Hooks>>();
 export function hooksFor(s: Pick<GameState, 'expansions' | 'scenarioId'>): Hooks {
+  if (s.expansions.length > 1) return buildHooks(s);
+  let byExpansion = hooksByGame.get(s.scenarioId);
+  if (!byExpansion) hooksByGame.set(s.scenarioId, byExpansion = new Map());
+  const expansion = s.expansions[0] ?? '';
+  let hooks = byExpansion.get(expansion);
+  if (!hooks) byExpansion.set(expansion, hooks = buildHooks(s));
+  return hooks;
+}
+function buildHooks(s: Pick<GameState, 'expansions' | 'scenarioId'>): Hooks {
   const modules = configuredModules(s.expansions, s.scenarioId);
   const pick = <K extends keyof RuleHooks>(key: K) =>
     modules.filter(m => typeof m[key] === 'function').map(m => (m[key] as (...a: never[]) => unknown).bind(m));

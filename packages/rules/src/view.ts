@@ -1,6 +1,6 @@
 import type { GameState } from './model.js';
 import { cardTypesFor, sumHand } from './cards.js';
-import { bankCards, bankRate, legalCityVertices, legalRoadEdges, legalSettlementVertices, roadLength } from './engine.js';
+import { bankCards, bankRater, legalCityVertices, legalRoadEdges, legalSettlementVertices, roadLength } from './engine.js';
 import { legalActions } from './legal.js';
 import { hooksFor } from './base.js';
 
@@ -28,6 +28,7 @@ export function playerView(s: GameState, viewerId: string) {
   const hooks = hooksFor(s);
   const shared = Object.fromEntries(PUBLIC_STATE_FIELDS.map(key => [key, s[key]])) as Pick<GameState, typeof PUBLIC_STATE_FIELDS[number]>;
   const actions = legalActions(s, viewerId);
+  const rateFor = bankRater(s, s.players.find(p => p.id === viewerId) ?? s.players[0]!);
   const targets = <T extends string>(type: T, key: string) =>
     actions.flatMap(a => a.type === type ? [(a as unknown as Record<string, string>)[key]!] : []);
   return {
@@ -35,7 +36,7 @@ export function playerView(s: GameState, viewerId: string) {
     cardTypes: cardTypesFor(s.expansions).map(({ id, kind }) => ({ id, kind })),
     developmentRemaining: s.deck.length,
     /** What the viewer pays the bank for one card of each type. */
-    bankRates: Object.fromEntries(bankCards(s).map(id => [id, bankRate(s, s.players.find(p => p.id === viewerId) ?? s.players[0]!, id)])) as Record<string, number>,
+    bankRates: Object.fromEntries(bankCards(s).map(id => [id, rateFor(id)])) as Record<string, number>,
     roadLengths: Object.fromEntries(s.players.map(p => [p.id, roadLength(s, p)])),
     moduleState: Object.fromEntries(hooks.modules.map(module => [module.id, module.projectState(s, viewerId)])),
     log: s.log.filter(entry => !entry.to || entry.to.includes(viewerId)),

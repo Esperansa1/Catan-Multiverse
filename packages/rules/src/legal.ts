@@ -1,5 +1,5 @@
 import { amount, cardTypesFor, handCards, hasCards, isResource, RESOURCES, sumHand, type Hand } from './cards.js';
-import { bankCards, bankRate, legalCityVertices, legalRoadEdges, legalSettlementVertices } from './engine.js';
+import { bankCards, bankRater, legalCityVertices, legalRoadEdges, legalSettlementVertices } from './engine.js';
 import { hooksFor } from './base.js';
 import type { Action, Development, GameState } from './model.js';
 import { active, isLand, player } from './util.js';
@@ -45,9 +45,9 @@ export function legalActions(s: GameState, playerId: string): Action[] {
       }
     }
     if (s.phase === 'action') {
-      const tradeCards = bankCards(s);
+      const tradeCards = bankCards(s), rateFor = bankRater(s, p);
       for (const give of tradeCards) {
-        const rate = bankRate(s, p, give);
+        const rate = rateFor(give);
         if (amount(p.hand, give) >= rate) for (const receive of tradeCards)
           if (receive !== give && amount(s.bank, receive) > 0) out.push({ type: 'bankTrade', give, receive, rate });
       }

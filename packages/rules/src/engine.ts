@@ -170,12 +170,16 @@ function production(s: GameState, total: number): void {
 /** Players who must discard after a robber roll, with the number of cards each owes. */
 export const pendingDiscards = (s: GameState): Record<string, number> =>
   Object.fromEntries(s.pending.filter(d => d.kind === 'discard').map(d => [d.player, d.count ?? 0]));
-export const bankRate = (s: GameState, p: Player, give: CardId): number => {
+/** What the player pays the bank for one card, by card given; finds the player's ports once for many lookups. */
+export const bankRater = (s: GameState, p: Player): (give: CardId) => number => {
   const hooks = hooksFor(s);
   const ports = [...p.settlements, ...p.cities].filter(v => hooks.portActive(s, v)).map(v => s.board.vertices[v]?.port);
-  const base = ports.includes(give as never) ? GAME_RULES.resourcePortRate : ports.includes('any') ? GAME_RULES.genericPortRate : GAME_RULES.defaultTradeRate;
-  return Math.min(base, hooks.bankRate(s, p, give) ?? base);
+  return give => {
+    const base = ports.includes(give as never) ? GAME_RULES.resourcePortRate : ports.includes('any') ? GAME_RULES.genericPortRate : GAME_RULES.defaultTradeRate;
+    return Math.min(base, hooks.bankRate(s, p, give) ?? base);
+  };
 };
+export const bankRate = (s: GameState, p: Player, give: CardId): number => bankRater(s, p)(give);
 /** Cards the bank trades: resources and commodities, never tokens. */
 export const bankCards = (s: GameState): CardId[] => cardTypesFor(s.expansions).filter(t => t.kind !== 'token').map(t => t.id);
 const tradeable = (s: GameState, id: CardId) => bankCards(s).includes(id);

@@ -29,8 +29,13 @@ export function registerCardType(type: CardType): void {
 for (const id of RESOURCES) registerCardType({ id, kind: 'resource', bank: BASE_BANK_PER_RESOURCE, terrain: id });
 
 /** Card types in play for a game: base cards plus those of its expansions. */
-export function cardTypesFor(expansions: readonly string[]): CardType[] {
-  return [...cardTypes.values()].filter(type => !type.module || expansions.includes(type.module));
+// Called many times per action; the answer only changes when a card type is registered.
+const typesByExpansions = new Map<string, readonly CardType[]>();
+export function cardTypesFor(expansions: readonly string[]): readonly CardType[] {
+  const key = `${cardTypes.size}|${expansions.join()}`;
+  let types = typesByExpansions.get(key);
+  if (!types) typesByExpansions.set(key, types = Object.freeze([...cardTypes.values()].filter(type => !type.module || expansions.includes(type.module))));
+  return types;
 }
 export const cardIdsFor = (expansions: readonly string[]): CardId[] => cardTypesFor(expansions).map(type => type.id);
 export const isCardId = (id: unknown): id is CardId => typeof id === 'string' && cardTypes.has(id);
