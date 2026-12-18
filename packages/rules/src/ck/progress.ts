@@ -3,7 +3,7 @@ import type { GameState, Player } from '../model.js';
 import type { Random } from '../random.js';
 import { handCards } from '../cards.js';
 import { GAME_RULES } from '../constants.js';
-import { fail, log, ownsVertex } from '../util.js';
+import { editHex, fail, log, ownsVertex } from '../util.js';
 import {
   CK_RULES, ck, commodities, gain, knightCount, knightsOf, move, pay, pending, recruitSpots, resources, startRelocation, syncKnights, act, reach, level
 } from './state.js';
@@ -64,7 +64,7 @@ export const CARDS: Record<string, Card> = {
     apply(s, _p, payload) {
       const a = s.board.hexes[payload.hex as string], b = s.board.hexes[payload.hex2 as string];
       if (!a || !b || a === b || a.number === null || b.number === null || CK_RULES.noNumberSwap.includes(a.number) || CK_RULES.noNumberSwap.includes(b.number)) fail('Cannot swap these discs');
-      [a.number, b.number] = [b.number, a.number];
+      const [na, nb] = [a.number, b.number]; editHex(s, a.id).number = nb; editHex(s, b.id).number = na;
     }
   },
   irrigation: harvest('grain'),

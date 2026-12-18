@@ -4,7 +4,7 @@ import { finishSetupPiece } from '../engine.js';
 import { BaseRuleModule } from '../extensions.js';
 import type { Action, Development, GameState, Player, Terrain } from '../model.js';
 import { shuffle, type Random } from '../random.js';
-import { active, fail, isLand, isSetup, log, ownerAt, ownsVertex, player } from '../util.js';
+import { active, editHex, editVertex, fail, isLand, isSetup, log, ownerAt, ownsVertex, player } from '../util.js';
 import { scenarioConfig, scenarioMapBlueprint, SEAFARERS_SCENARIOS, type EdgeTokenKind, type PortType, type ScenarioConfig, type ScenarioMapInfo } from './scenarios.js';
 
 /** Quantities of the Seafarers rules, kept in one place. */
@@ -138,7 +138,7 @@ function placePorts(s: GameState, p: Player): void {
       && !s.board.vertices[e.a]!.port && !s.board.vertices[e.b]!.port);
     if (!spot) break;
     const type = held.shift()!;
-    s.board.vertices[spot.a]!.port = type; s.board.vertices[spot.b]!.port = type;
+    editVertex(s, spot.a).port = type; editVertex(s, spot.b).port = type;
     log(s, `${p.name} placed a ${type === 'any' ? '3:1' : `2:1 ${type}`} port.`);
   }
   sea.heldPorts[p.id] = held;
@@ -158,8 +158,8 @@ function revealFog(s: GameState, p: Player, edge: string): void {
   if (!sea.fog) return;
   const e = s.board.edges[edge]!;
   for (const v of [e.a, e.b]) for (const id of s.board.vertices[v]!.hexes) {
-    const hex = s.board.hexes[id]!;
-    if (hex.terrain !== 'fog') continue;
+    if (s.board.hexes[id]!.terrain !== 'fog') continue;
+    const hex = editHex(s, id);
     const terrain = sea.fog.terrain.shift();
     if (!terrain) { hex.terrain = 'sea'; continue; }
     hex.terrain = terrain;

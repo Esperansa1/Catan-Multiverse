@@ -3,7 +3,7 @@ import { BaseRuleModule, type BuildKind } from '../extensions.js';
 import { finishSetupPiece } from '../engine.js';
 import type { Action, GameState, Player } from '../model.js';
 import type { Random } from '../random.js';
-import { active, fail, isLand, log, neighbor, ownerAt, player } from '../util.js';
+import { active, editHex, fail, isLand, log, neighbor, ownerAt, player } from '../util.js';
 import { shuffled } from '../tb/common.js';
 import {
   EP, EP_RULES, MISSIONS, SCENARIO_FEATURES, act, advance, canPay, cardsOf, ep, fits, freshTurn, give, gold, missionPoints, optional, pay, str,
@@ -48,7 +48,7 @@ const setupRound = (s: GameState): number => s.setupStep < s.players.length ? 1 
 function explore(s: GameState, p: Player, hexId: string): void {
   const state = ep(s); const tile = state.hidden[hexId]; if (!tile) return;
   delete state.hidden[hexId];
-  const hex = s.board.hexes[hexId]!; hex.terrain = tile.terrain; hex.number = tile.number;
+  const hex = editHex(s, hexId); hex.terrain = tile.terrain; hex.number = tile.number;
   if (tile.shoal !== undefined) { state.shoals[hexId] = tile.shoal; log(s, `${p.name} found a fish shoal (${tile.shoal}).`); }
   else if (tile.farm) { state.farms[hexId] = { ability: tile.farm.ability, bonus: tile.farm.bonus, crews: [], sacks: s.players.map(x => x.id) }; log(s, `${p.name} found a spice farm.`); }
   else if (tile.lair !== undefined) { state.lairs[hexId] = { crews: {}, captured: false, resolved: false }; state.lairNumbers[hexId] = tile.lair; log(s, `${p.name} found a gold field guarded by pirates.`); }
@@ -132,7 +132,7 @@ function resolveLairs(s: GameState, random?: Random): void {
       if (!random) break;
     }
     advance(s, 'lairs', hero.id); lair.crews[hero.id] = Math.max(0, (lair.crews[hero.id] ?? 0) - 1); state.supply[hero.id]!.crews++;
-    lair.resolved = true; hexOf(s, hex).number = state.lairNumbers[hex] ?? null;
+    lair.resolved = true; editHex(s, hex).number = state.lairNumbers[hex] ?? null;
     log(s, `${me.name}'s turn ended: the lair was cleared, ${hero.name} is the hero.`);
   }
 }

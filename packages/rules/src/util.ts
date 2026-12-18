@@ -1,4 +1,4 @@
-import type { Board, GameState, Player } from './model.js';
+import type { Board, GameState, Hex, Player, Vertex } from './model.js';
 
 /** Land that can be built on or robbed: not sea, not unexplored fog. */
 export const isLand = (terrain: string): boolean => terrain !== 'sea' && terrain !== 'fog';
@@ -32,12 +32,15 @@ export function cloneState(s: GameState): GameState {
   return { ...copy(rest), board: copyBoard(board), log: [...entries] } as GameState;
 }
 /**
- * Hex terrain and numbers, ports and the robber change during play; the layout never does.
- * So edges, the frame and the neighbour lists are shared between copies.
+ * Copies of a game share the board's hexes and corners: they change rarely (fog revealed, numbers swapped,
+ * ports placed), so code that changes one takes its own copy first with editHex or editVertex.
  */
 function copyBoard(b: Board): Board {
-  const hexes: Board['hexes'] = {}, vertices: Board['vertices'] = {};
-  for (const id in b.hexes) hexes[id] = { ...b.hexes[id]! };
-  for (const id in b.vertices) vertices[id] = { ...b.vertices[id]! };
-  return { ...b, hexes, vertices };
+  return { ...b };
+}
+export function editHex(s: GameState, id: string): Hex {
+  const hex = { ...(s.board.hexes[id] ?? fail('Unknown hex')) }; s.board.hexes = { ...s.board.hexes, [id]: hex }; return hex;
+}
+export function editVertex(s: GameState, id: string): Vertex {
+  const vertex = { ...(s.board.vertices[id] ?? fail('Unknown corner')) }; s.board.vertices = { ...s.board.vertices, [id]: vertex }; return vertex;
 }
