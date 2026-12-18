@@ -8,7 +8,11 @@
 @keyframes dice-pulse { 0%, 100% { scale: 1; } 50% { scale: 1.12; } }
 
 /* Knight confirmation */
-.knight-confirm { display: grid; gap: 12px; }
+/* Fixed above the clicked card (the dock clips overflow); x is clamped so it stays on screen. */
+.knight-confirm {
+  position: fixed; display: grid; gap: 12px; width: max-content; max-width: calc(100vw - 16px);
+  left: clamp(8px, calc(var(--anchor-x) - 130px), calc(100vw - 268px)); bottom: calc(100vh - var(--anchor-top) + 10px); top: auto;
+}
 .knight-confirm p { margin: 0; }
 .knight-confirm-actions { display: flex; gap: 8px; }
 

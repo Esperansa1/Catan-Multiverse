@@ -55,7 +55,8 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
   const [rollsSeen, setRollsSeen] = useState(rollCount);
   // Opening the chart marks every roll seen; a table reset clears the counts.
   if ((statsOpen && rollsSeen !== rollCount) || rollCount < rollsSeen) setRollsSeen(rollCount);
-  const [knightConfirm, setKnightConfirm] = useState(false);
+  /** Viewport spot (card centre, card top) the Knight confirmation hangs above. */
+  const [knightConfirm, setKnightConfirm] = useState<{ x: number; top: number } | null>(null);
   const [camera, setCamera] = useState({ x: 0, y: 0, zoom: 1 });
   const cameraRef = useRef(camera);
   const cameraElement = useRef<HTMLDivElement>(null);
@@ -91,7 +92,7 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
     if (!isTurn || !['roll', 'action'].includes(game.phase) || game.playedDevelopmentThisTurn) {
       setDevelopmentChoice(null);
       setDevelopmentPick([]);
-      setKnightConfirm(false);
+      setKnightConfirm(null);
     }
   }, [isTurn, game.phase, game.playedDevelopmentThisTurn]);
   useEffect(() => {
@@ -259,7 +260,7 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
         confirmPlacement(); return true;
       case 'cancel':
         if (pending) return false; // the placement menu closes itself on Escape
-        if (knightConfirm) setKnightConfirm(false);
+        if (knightConfirm) setKnightConfirm(null);
         else if (guideOpen || tableInfoOpen || statsOpen || tradeOpen || developmentChoice) {
           setGuideOpen(false); setTableInfoOpen(false); setStatsOpen(false); setTradeOpen(false); setDevelopmentChoice(null);
         } else if (mode && ['roll', 'action'].includes(game.phase)) setMode(null);
@@ -354,13 +355,6 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
         <button className="btn-primary discard-confirm" aria-label="Confirm discard" disabled={sumHand(discard) !== owedDiscard.count}
           onClick={() => act({ type: 'discard', cards: discard })}><Check/></button>
       </div>}
-      {knightConfirm && <div className="phase-popover knight-confirm" role="dialog" aria-label={KNIGHT_COPY.title}>
-        <p>{KNIGHT_COPY.question}</p>
-        <div className="knight-confirm-actions">
-          <button className="btn-primary" autoFocus onClick={() => { setKnightConfirm(false); act({ type: 'playDevelopment', card: 'knight' }); }}>{KNIGHT_COPY.confirm}</button>
-          <button className="btn-secondary" onClick={() => setKnightConfirm(false)}>{KNIGHT_COPY.cancel}</button>
-        </div>
-      </div>}
       {modules.map(module => <div key={module.id} className="module-prompts">{module.prompts?.(ctx)}</div>)}
       </div>
       {error && <div className="game-error" role="alert">{error}</div>}
@@ -398,11 +392,20 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
       alert={isTurn || game.pending.some(decision => decision.player === snapshot.viewerId && decision.deadline !== undefined)}/>
     <Dock snapshot={snapshot} game={game} self={self} isTurn={isTurn} mode={mode} setMode={setMode}
       tradeOpen={tradeOpen} toggleTrade={toggleTrade}
-      confirmKnight={() => { setDevelopmentChoice(null); setTradeOpen(false); setPending(null); setKnightConfirm(true); }}
+      confirmKnight={card => { const box = card.getBoundingClientRect();
+        setDevelopmentChoice(null); setTradeOpen(false); setPending(null); setKnightConfirm({ x: box.left + box.width / 2, top: box.top }); }}
       startTrade={startTrade} act={act} ctx={ctx}
       discard={game.phase === 'discard' && owedDiscard ? { staged: discard, stage: card => setDiscard(hand =>
         sumHand(hand) < (owedDiscard.count ?? 0) ? { ...hand, [card]: amount(hand, card) + 1 } : hand) } : undefined}
       chooseDevelopment={card => { setDevelopmentChoice(card); setDevelopmentPick([]); setTradeOpen(false); setPending(null); }}/>
+    {knightConfirm && <div className="phase-popover knight-confirm" role="dialog" aria-label={KNIGHT_COPY.title}
+      style={{ '--anchor-x': `${knightConfirm.x}px`, '--anchor-top': `${knightConfirm.top}px` } as CSSProperties}>
+      <p>{KNIGHT_COPY.question}</p>
+      <div className="knight-confirm-actions">
+        <button className="btn-primary" autoFocus onClick={() => { setKnightConfirm(null); act({ type: 'playDevelopment', card: 'knight' }); }}>{KNIGHT_COPY.confirm}</button>
+        <button className="btn-secondary" onClick={() => setKnightConfirm(null)}>{KNIGHT_COPY.cancel}</button>
+      </div>
+    </div>}
     {pending && <PlacementMenu pending={pending} game={game} self={self} allowed={pendingAllowed} confirm={confirmPlacement}/>}
     {tableInfoOpen && <div className="table-menu" role="dialog" aria-label="Table menu">
       <button className="icon-button close-dialog" aria-label="Close table menu" onClick={() => setTableInfoOpen(false)}><X/></button>

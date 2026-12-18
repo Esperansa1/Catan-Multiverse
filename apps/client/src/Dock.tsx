@@ -9,7 +9,7 @@ interface Props {
   tradeOpen: boolean; toggleTrade: () => void; startTrade: (card: string) => void;
   chooseDevelopment: (card: 'monopoly' | 'yearPlenty') => void;
   /** Knight moves the robber, so it asks for confirmation before it is played. */
-  confirmKnight: () => void;
+  confirmKnight: (card: HTMLElement) => void;
   act: (action: object) => void; ctx: ModuleContext;
   /** Set while the viewer owes a discard: hand clicks stage cards instead of starting a trade. */
   discard?: { staged: Hand; stage: (card: string) => void };
@@ -98,9 +98,9 @@ export function Dock({ snapshot, game, self, isTurn, mode, setMode, tradeOpen, t
         disabled={!isTurn || !['roll', 'action'].includes(game.phase) || card === 'victoryPoint' ||
           self.development!.filter(item => item === card).length <=
           self.newDevelopment!.filter(item => item === card).length || game.playedDevelopmentThisTurn}
-        onClick={() => {
+        onClick={event => {
           if (card === 'monopoly' || card === 'yearPlenty') chooseDevelopment(card);
-          else if (card === 'knight') confirmKnight();
+          else if (card === 'knight') confirmKnight(event.currentTarget);
           else act({ type: 'playDevelopment', card });
         }}>
         <img src={DEVELOPMENT_ASSETS[card]} alt={DEVELOPMENT_LABELS[card as Development] ?? card}/>
