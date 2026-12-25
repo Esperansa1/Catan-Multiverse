@@ -70,13 +70,6 @@ for (const scene of SCENES) test(`scene: ${scene.name}`, async () => {
   art.forEach(name => seen.add(name));
 });
 
-test('the scenes together show every asset and every seat colour', () => {
-  const kind = (name: string) => name.replace(SEAT_SUFFIX, '');
-  const kinds = new Set([...seen].map(kind));
-  expect([...new Set(names.map(kind))].filter(name => !kinds.has(name)), 'assets no scene shows').toEqual([]);
-  expect(SEATS.filter(seat => ![...seen].some(name => name.endsWith(`_${seat}`))), 'seat colours no scene shows').toEqual([]);
-});
-
 const citiesKnights = () => SCENES.find(scene => scene.name === 'cities-knights-trade')!.build(IDS().slice(0, 4));
 const menu = () => page.getByRole('dialog', { name: 'Choose an action' });
 
@@ -94,6 +87,7 @@ test('clicking a knight, a city or a progress card offers its options', async ()
   await picture('click-city');
   await menu().getByRole('button', { name: 'Science level 2' }).click();
   await expect(page.getByLabel(/^Ada.*: Science level 2$/)).toBeVisible();
+  await expect(page.locator('[data-climb-news]'), 'an ordinary level makes no fuss').toHaveCount(0);
   await page.locator(`[data-anchor="${resting}"]`).click();
   await menu().getByRole('button', { name: 'Activate' }).click();
   await page.locator(`[data-anchor="${resting}"]`).click();
@@ -124,6 +118,7 @@ test('the barbarians land, then a tied defender picks one of three cards', async
   const choice = page.getByRole('dialog', { name: 'Choose a progress card' });
   await expect(page.locator('[data-voyage-step="0"]')).toBeVisible();
   await expect(choice.getByRole('button')).toHaveText([/Trade.*left/, /Politics.*left/, /Science.*left/]);
+  for (const src of await choice.locator('img').evaluateAll(nodes => nodes.map(node => node.getAttribute('src')!))) seen.add(src.replace(/^\/exp\/|\.svg$/g, ''));
   await page.waitForTimeout(900); // the cards are dealt
   await picture('choose-progress-card');
   const cards = await page.locator('.module-cards button').count();
@@ -133,7 +128,7 @@ test('the barbarians land, then a tied defender picks one of three cards', async
   await page.emulateMedia({ reducedMotion: 'reduce' });
 });
 
-test('improving a city climbs its ladder and shows what the level is worth', async () => {
+test('improving a city moves its marker one stone and tells what the level is worth', async () => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   const state = citiesKnights(); state.players[0]!.hand.coin = 5;
   await load(state, 'before the climb');
@@ -153,10 +148,10 @@ test('improving a city climbs its ladder and shows what the level is worth', asy
   await expect(page.locator('svg.board image[href="/exp/wall_red.svg"]')).toHaveCount(1);
   await expect(news).toContainText('Politics level 3'); await expect(news).toContainText('Knights can be promoted');
   await page.waitForTimeout(500); await picture('climb-2-arrived');
-  expect((await marker.boundingBox())!.y).toBeLessThan(from.y);
+  expect((await marker.boundingBox())!.x).toBeGreaterThan(from.x);
   await expect(news).toHaveCount(0);
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  // Each ladder's level 3 has its own sentence; all of them fit the banner.
+  // Each row's level 3 has its own sentence; all of them fit the banner.
   for (const track of TRACKS) {
     const next = citiesKnights(); ck(next).tracks[owner]![track] = 2; next.players[0]!.hand[CK_RULES.trackCommodity[track]] = 5;
     await load(next, `${track} before level 3`); await openCity();
@@ -214,14 +209,21 @@ test('the barbarian route fits a six-player island and a narrow window', async (
       const stage = (await page.locator('.board-stage').boundingBox())!;
       const boxes = await page.locator('.voyage-ship, .voyage-sign').evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().toJSON()));
       expect(boxes).toHaveLength(2);
-      // The ladders stand clear of the dice, the sign, the defenders and the harbours.
+      // The stones lie clear of the dice, the sign, the defenders and the harbours.
       const hits = await page.evaluate(() => { const box = (q: string) => [...document.querySelectorAll(q)].map(n => n.getBoundingClientRect());
-        return box('[data-ladder]').flatMap(a => box('.dice-display, .voyage-sign, .voyage-points, [data-harbor], .board-zoom').filter(b => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom)).length; });
-      expect(hits, 'things a ladder overlaps').toBe(0);
-      boxes.push(...await page.locator('[data-ladder]').evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().toJSON())));
+        return box('[data-track]').flatMap(a => box('.dice-display, .voyage-sign, .voyage-points, [data-harbor], .board-zoom').filter(b => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom)).length; });
+      expect(hits, 'things the stones overlap').toBe(0);
+      boxes.push(...await page.locator('[data-track]').evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().toJSON())));
       for (const box of boxes) { expect(box.top).toBeGreaterThanOrEqual(stage.y); expect(box.left).toBeGreaterThanOrEqual(stage.x); expect(box.right).toBeLessThanOrEqual(stage.x + stage.width); }
     }).toPass({ timeout: 5000 });
     await picture(name);
   }
   await page.setViewportSize(size);
+});
+
+test('together the pictures show every asset and every seat colour', () => {
+  const kind = (name: string) => name.replace(SEAT_SUFFIX, '');
+  const kinds = new Set([...seen].map(kind));
+  expect([...new Set(names.map(kind))].filter(name => !kinds.has(name)), 'assets no picture shows').toEqual([]);
+  expect(SEATS.filter(seat => ![...seen].some(name => name.endsWith(`_${seat}`))), 'seat colours no picture shows').toEqual([]);
 });

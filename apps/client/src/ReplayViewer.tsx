@@ -56,7 +56,6 @@ export function ReplayViewer({ record, snapshot, close }: Props) {
     </header>
     <div className="replay-board">{view && ctx && <Board board={view.board} players={view.players} legal={NO_LEGAL} mode={null}
       viewerId={snapshot.viewerId} onVertex={ignore} onEdge={ignore} onHex={ignore}
-      room={Math.max(0, ...clientModulesFor(view.expansions).map(module => module.boardRoom ?? 0))}
       tileArt={Object.assign({}, ...clientModulesFor(view.expansions).map(module => module.tileArt?.(ctx)))}
       layers={clientModulesFor(view.expansions).map(module => <g key={module.id}>{module.boardLayers?.(ctx)}</g>)}/>}</div>
     <p className="replay-event">{view?.lastEvent || ' '}</p>

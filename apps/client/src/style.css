@@ -717,22 +717,19 @@ label.setting-row { grid-template-columns: minmax(150px, 1fr) minmax(0, 2fr); }
 .voyage-clash .voyage-tower { animation: voyage-shake 180ms linear 10; }
 .voyage-burst { fill: #ffd84a; stroke: #b3261e; stroke-width: .06; stroke-linejoin: round; animation: voyage-burst 520ms ease-out 4 both; transform-box: fill-box; transform-origin: center; }
 .voyage-banner { animation: voyage-banner 420ms var(--ease) both; transform-box: fill-box; transform-origin: center; }
-/* City improvement ladders; units are board units */
-.ladders text, .climb-banner text { fill: #fffdf2; font-weight: 800; font-family: 'Figtree Variable', sans-serif; }
-.ladders [data-ladder] text { stroke: #3a1f05; stroke-width: .045; paint-order: stroke; stroke-linejoin: round; }
-.climber { transition: transform 1.1s cubic-bezier(.5, 0, .25, 1.15); }
-.climber-you { fill: #ffe066; stroke: #6b4005; stroke-width: .025; stroke-linejoin: round; animation: marker-bob 1.4s ease-in-out infinite; transform-box: fill-box; }
-.climber-hop { animation: climber-hop 275ms ease-in-out 4; }
-.climber-burst { fill: #ffe066; stroke: #fffdf2; stroke-width: .04; animation: climber-burst 900ms 1s ease-out both; }
-.ladder-flash { fill: #fffdf2; animation: ladder-flash 1.1s .9s ease-out both; }
-.ladder-prize { transform-box: fill-box; transform-origin: 50% 100%; }
-.ladder-prize-won { animation: ladder-prize 700ms 1.1s cubic-bezier(.3, 1.6, .5, 1) backwards; }
-.climb-banner { animation: voyage-banner 420ms .9s var(--ease) both; transform-box: fill-box; transform-origin: center; }
+/* City improvement stones; units are board units */
+.stone-side { fill: #0b4f7c; opacity: .6; }
+.stone-top { fill: #8fb6c9; opacity: .55; }
+.stone-reached .stone-side { fill: #1d1207; opacity: .8; }
+.stone-reached .stone-top { opacity: 1; }
+.stone:hover .stone-top { filter: brightness(1.15); }
+.stone-glow { fill: #fffdf2; pointer-events: none; animation: stone-glow 900ms 500ms ease-out both; }
+.climber { stroke: #1d1207; stroke-width: .022; pointer-events: none; transition: transform 800ms var(--ease), opacity 300ms var(--ease); }
+.climber-you { stroke: #fff; stroke-width: .036; }
+.climb-banner { animation: fade-in 420ms 600ms var(--ease) both; }
+.climb-banner text { fill: #fffdf2; font-weight: 800; font-family: 'Figtree Variable', sans-serif; }
 .climb-banner .climb-reward { fill: #ffe9a8; font-weight: 700; }
-@keyframes climber-hop { 0%, 100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-.07px) rotate(-7deg); } }
-@keyframes climber-burst { 0% { scale: .2; opacity: 0; } 30% { opacity: .95; } 100% { scale: 1.5; opacity: 0; } }
-@keyframes ladder-flash { 0% { opacity: 0; } 25% { opacity: .95; } 100% { opacity: 0; } }
-@keyframes ladder-prize { from { scale: 0; } }
+@keyframes stone-glow { 0%, 100% { opacity: 0; } 35% { opacity: .7; } }
 @keyframes voyage-rock { 0%, 100% { transform: translateY(0) rotate(-2.5deg); } 50% { transform: translateY(-.05px) rotate(2.5deg); } }
 @keyframes voyage-ripple { 0%, 100% { scale: .92; opacity: .2; } 50% { scale: 1.1; opacity: .5; } }
 @keyframes voyage-ram { 0%, 100% { transform: translateX(0) rotate(0); } 45% { transform: translateX(.3px) rotate(7deg); } }

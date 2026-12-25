@@ -397,7 +397,6 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
           onPlace={(kind, id) => place({ kind, id })}
           onOwnedSettlement={id => selectPlacement('city', id)}
           suggest={suggest} onSuggest={(_kind, id) => openMenu(id)}
-          room={Math.max(0, ...modules.map(module => module.boardRoom ?? 0))}
           tileArt={Object.assign({}, ...modules.map(module => module.tileArt?.(ctx)))}
           layers={<>{modules.map(module => <g key={module.id}>{module.boardLayers?.(ctx)}</g>)}
             {!mode && <ActionAnchors ctx={ctx} menus={menus} onOpen={openMenu}/>}<ActionTargets ctx={ctx}/></>}/>

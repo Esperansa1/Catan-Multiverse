@@ -25,8 +25,6 @@ interface Props {
   onSuggest?: (kind: 'vertex' | 'edge', id: string) => void;
   /** SVG layers added by expansion modules, drawn above the base pieces. */
   layers?: ReactNode;
-  /** Extra sea to the right of the island, in board units. */
-  room?: number;
   /** Art of expansion hexes by hex id, drawn under the number tokens and pieces. */
   tileArt?: Record<string, string>;
 }
@@ -77,7 +75,7 @@ const NUMBER_TOKEN = {
   numberSize: .42, dotsY: .57, dotRadius: .027, dotSpacing: .105
 } as const;
 
-export function Board({ board, players, legal, mode, selected, viewerId, onVertex, onEdge, onHex, onOwnedSettlement, onPlace, suggest, onSuggest, layers, room = 0, tileArt = {} }: Props) {
+export function Board({ board, players, legal, mode, selected, viewerId, onVertex, onEdge, onHex, onOwnedSettlement, onPlace, suggest, onSuggest, layers, tileArt = {} }: Props) {
   const [hovered, setHovered] = useState<{ kind: PlacementKind; id: string } | null>(null);
   // A spot shows its ghost piece while hovered or selected.
   const previewing = (kind: PlacementKind, id: string) =>
@@ -96,7 +94,7 @@ export function Board({ board, players, legal, mode, selected, viewerId, onVerte
   const pieceArt = (owner: VisiblePlayer) => PLAYER_PIECE_ASSETS[players.indexOf(owner)] ?? PLAYER_PIECE_ASSETS[0]!;
   const corners = Object.values(board.vertices);
   const minX = Math.min(...corners.map(vertex => vertex.x)) - 2.2;
-  const maxX = Math.max(...corners.map(vertex => vertex.x)) + 2.2 + room;
+  const maxX = Math.max(...corners.map(vertex => vertex.x)) + 2.2;
   const minY = Math.min(...corners.map(vertex => vertex.y)) - 1.9;
   const maxY = Math.max(...corners.map(vertex => vertex.y)) + 1.9;
   return <svg className={`board ${selected ? 'board-has-selection' : ''}`} viewBox={`${minX} ${minY} ${maxX - minX} ${maxY - minY}`}

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 // The client reads its server address from the page it runs on.
 vi.stubGlobal('location', new URL('http://localhost'));
-const { climbBetween } = await import('../src/ladders');
+const { climbBetween } = await import('../src/stones');
 
 type Standing = Parameters<typeof climbBetween>[0];
 const at = (a: number, b: number, owner?: string, permanent = false): Standing => ({

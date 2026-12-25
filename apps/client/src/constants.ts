@@ -52,7 +52,6 @@ export const DEVELOPMENT_ASSETS: Record<Development, string> = {
 };
 export const GAME_ART = {
   robber: `${ASSET_ROOT}/icon_robber.svg`,
-  lock: `${ASSET_ROOT}/icon_lock_on.svg`,
   developmentBack: `${ASSET_ROOT}/card_devcardback.svg`,
   resourceBack: `${ASSET_ROOT}/card_rescardback.svg`,
   bank: `${ASSET_ROOT}/bank.svg`,

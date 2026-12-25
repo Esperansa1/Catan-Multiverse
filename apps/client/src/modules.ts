@@ -35,8 +35,6 @@ export interface PlayerPieces { owner: Player | SelfPlayer; pieceArt: number }
 export interface ClientModule {
   id: string;
   boardLayers?: (ctx: ModuleContext) => ReactNode;
-  /** Extra sea to the right of the island, in board units, for what the layers draw there. */
-  boardRoom?: number;
   /** Tile art by hex id, for hexes the expansion gives their own look. */
   tileArt?: (ctx: ModuleContext) => Record<string, string>;
   purchases?: Purchase[];

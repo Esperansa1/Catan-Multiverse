@@ -5,7 +5,7 @@ import type { ActionSpec, Slot } from './actions';
 import { DICE_ASSETS, GAME_ART } from './constants';
 import { registerClientModule, type ModuleContext } from './modules';
 import { BoardImage, Piece, SCALE, art, seatOf } from './art';
-import { LADDER_ROOM, Ladders, TRACK_LABEL } from './ladders';
+import { Stones, TRACK_LABEL } from './stones';
 
 /** Client side of Cities & Knights: the pieces, the barbarian voyage, and what each piece offers when clicked. */
 const CARD_ART = { paper: { label: 'Paper', asset: art('card_paper') }, cloth: { label: 'Cloth', asset: art('card_cloth') }, coin: { label: 'Coin', asset: art('card_coin') } };
@@ -101,7 +101,7 @@ function CkLayer({ ctx }: { ctx: ModuleContext }) {
       <Piece x={c.x} y={c.y + OFFSET.knight} name={`knight_level${k.level}`} size={SCALE.knight} seat={seatOf(game.players, k.owner)} opacity={k.active ? 1 : .55}/></g>; })}
     {view.merchant && game.board.hexes[view.merchant.hex] && <Piece x={game.board.hexes[view.merchant.hex]!.x + OFFSET.merchant.x} y={game.board.hexes[view.merchant.hex]!.y + OFFSET.merchant.y}
       name="merchant" size={SCALE.merchant} seat={seatOf(game.players, view.merchant.owner)}/>}
-    <Ladders game={game} view={view} viewerId={ctx.viewerId}/>
+    <Stones game={game} view={view} viewerId={ctx.viewerId}/>
     <Voyage ctx={ctx}/>
   </g>;
 }
@@ -179,7 +179,7 @@ const actions: ActionSpec = {
 
 registerClientModule({
   id: 'citiesKnights', cardArt: CARD_ART, actions, noDevelopment: true,
-  boardLayers: ctx => <CkLayer ctx={ctx}/>, boardRoom: LADDER_ROOM,
+  boardLayers: ctx => <CkLayer ctx={ctx}/>,
   hand: ctx => state(ctx).progress.map(id => ({ at: `card:${id}`, label: progressLabel(id), asset: art(`progress_${trackOfCard(id)}`), named: true })),
   purchases: [{ command: 'recruitKnight', label: 'Knight', icon: ctx => knightArt(ctx, 1), cost: CK_RULES.knightCost }]
 });
