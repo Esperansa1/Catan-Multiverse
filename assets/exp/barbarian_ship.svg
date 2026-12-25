@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128"
+     stroke-linejoin="round" stroke-linecap="round">
+  <defs>
+    <g id="barbarian_ship-shield">
+      <ellipse rx="8" ry="9.5" fill="#BABABA" stroke="#152637" stroke-width="2.5"/>
+      <ellipse rx="5.5" ry="7" fill="#414955"/>
+      <path fill="#7A7F87" d="M-5.5 0A5.5 7 0 0 1 5-3L-5 3Z"/>
+      <ellipse rx="2.4" ry="2.8" fill="#F0EEF1"/>
+    </g>
+    <g id="barbarian_ship-oar">
+      <path fill="#AF6E20" stroke="#152637" stroke-width="2.6"
+            d="M-2-1 2 1-8 18-8 22-13 29-20 25-15 17-11 15Z"/>
+      <path fill="#DD952F" d="M-14 18-10 16-15 26-18 24Z"/>
+    </g>
+  </defs>
+
+  <!-- Curled stern, near planking and the darker forward face. -->
+  <path fill="#48505B" stroke="#152637" stroke-width="4"
+        d="M112 70Q109 102 82 110Q48 108 26 98C15 92 5 71 5 56
+           C5 40 24 41 23 53C22 61 13 59 16 53Q12 53 15 62L37 58Z"/>
+  <path fill="#222C39" d="M88 84 111 70Q107 101 82 109Q45 107 27 96
+                          Q55 103 81 103Z"/>
+  <path fill="#808893" d="M8 60C4 44 21 43 21 52Q11 43 8 60Z"/>
+
+  <!-- Gunwale, recessed inner wall and open deck. -->
+  <path fill="#808893" stroke="#152637" stroke-width="3"
+        d="M13 63 35 57Q76 60 111 71L88 86Q43 84 13 63Z"/>
+  <path fill="#222C39" d="M21 64 36 60Q71 63 104 72L87 82Q49 80 21 64Z"/>
+  <path fill="#AF6E20" d="M30 68 40 65Q76 69 98 76L87 82Q54 80 30 68Z"/>
+  <path fill="#DD952F" d="M30 68 40 65 78 71 67 76Z"/>
+
+  <!-- Mast and wind-filled cloth, angled along the rail. -->
+  <path fill="#7A7A7A" stroke="#152637" stroke-width="3.5" d="M52 5H60V72L52 71Z"/>
+  <g transform="matrix(1 .16 0 .89 23 10)">
+    <path fill="#AA1937" d="M0 0H65Q85 25 65 49Q32 59 0 49Q20 25 0 0Z"/>
+    <path fill="#F0EEF1" d="M13 0H26Q46 26 26 53.8Q19 53.5 13 52.2Q33 26 13 0Z
+                            M39 0H52Q72 26 52 52.2Q45 53.5 39 53.8Q59 26 39 0Z"/>
+    <path fill="#223948" opacity=".32"
+          d="M65 0Q85 25 65 49Q32 59 0 49L5 42Q36 48 60 40Q75 27 65 0Z"/>
+    <path fill="#661631" d="M65 0Q85 25 65 49L59 51Q77 28 65 0Z"/>
+    <path fill="none" stroke="#152637" stroke-width="4"
+          d="M0 0H65Q85 25 65 49Q32 59 0 49Q20 25 0 0Z"/>
+  </g>
+
+  <!-- The stem rises from the bow ridge into the carved head. -->
+  <path fill="#48505B" stroke="#152637" stroke-width="3.5"
+        d="M84 107L89 84C104 73 94 58 103 46L99 35 110 41
+           Q115 41 117 48L123 50V59L113 57 119 63 110 63
+           C115 84 101 102 84 107Z"/>
+  <path fill="#222C39" d="M86 104L91 87Q106 77 105 58L112 55 121 57 113 57 117 62 108 61
+                         Q115 92 86 104Z"/>
+  <path fill="#808893" d="M91 85C105 72 96 56 105 46L103 40 110 44
+                          C99 54 109 75 91 85Z"/>
+  <path fill="#F0EEF1" d="M106 47 114 50Q108 54 106 47Z"/>
+
+  <use href="#barbarian_ship-oar" x="23" y="78"/>
+  <use href="#barbarian_ship-oar" x="40" y="85"/>
+  <use href="#barbarian_ship-oar" x="58" y="90"/>
+  <use href="#barbarian_ship-oar" x="76" y="94"/>
+  <use href="#barbarian_ship-shield" x="27" y="81"/>
+  <use href="#barbarian_ship-shield" x="45" y="88"/>
+  <use href="#barbarian_ship-shield" x="63" y="92"/>
+  <use href="#barbarian_ship-shield" x="81" y="94"/>
+</svg>

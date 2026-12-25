@@ -31,11 +31,11 @@ export const BUILD_ASSETS = {
 } as const;
 export const PLAYER_PIECE_ASSETS = [
   { road: `${ASSET_ROOT}/road_red.svg`, settlement: `${ASSET_ROOT}/settlement_red.svg`, city: `${ASSET_ROOT}/city_red.svg` },
-  { road: `${ASSET_ROOT}/road_green.svg`, settlement: `${ASSET_ROOT}/settlement_green.svg`, city: `${ASSET_ROOT}/city_gold.svg` },
+  { road: `${ASSET_ROOT}/road_green.svg`, settlement: `${ASSET_ROOT}/settlement_green.svg`, city: `${ASSET_ROOT}/city_green.svg` },
   { road: `${ASSET_ROOT}/road_orange.svg`, settlement: `${ASSET_ROOT}/settlement_orange.svg`, city: `${ASSET_ROOT}/city_orange.svg` },
-  { road: `${ASSET_ROOT}/road_blue.svg`, settlement: `${ASSET_ROOT}/settlement_blue.svg`, city: `${ASSET_ROOT}/city_gold.svg` },
-  { road: `${ASSET_ROOT}/road_purple.svg`, settlement: `${ASSET_ROOT}/settlement_purple.svg`, city: `${ASSET_ROOT}/city_gold.svg` },
-  { road: `${ASSET_ROOT}/road_teal.svg`, settlement: `${ASSET_ROOT}/settlement_teal.svg`, city: `${ASSET_ROOT}/city_gold.svg` }
+  { road: `${ASSET_ROOT}/road_blue.svg`, settlement: `${ASSET_ROOT}/settlement_blue.svg`, city: `${ASSET_ROOT}/city_blue.svg` },
+  { road: `${ASSET_ROOT}/road_purple.svg`, settlement: `${ASSET_ROOT}/settlement_purple.svg`, city: `${ASSET_ROOT}/city_purple.svg` },
+  { road: `${ASSET_ROOT}/road_teal.svg`, settlement: `${ASSET_ROOT}/settlement_teal.svg`, city: `${ASSET_ROOT}/city_teal.svg` }
 ] as const;
 export const PORT_ASSETS = {
   any: `${ASSET_ROOT}/port.svg`,
@@ -52,6 +52,7 @@ export const DEVELOPMENT_ASSETS: Record<Development, string> = {
 };
 export const GAME_ART = {
   robber: `${ASSET_ROOT}/icon_robber.svg`,
+  lock: `${ASSET_ROOT}/icon_lock_on.svg`,
   developmentBack: `${ASSET_ROOT}/card_devcardback.svg`,
   resourceBack: `${ASSET_ROOT}/card_rescardback.svg`,
   bank: `${ASSET_ROOT}/bank.svg`,
@@ -71,7 +72,9 @@ export const TERRAIN_ASSETS: Partial<Record<Terrain, string>> = {
   wool: '/generated_tile_wool.svg',
   grain: '/generated_tile_grain.svg',
   ore: '/generated_tile_ore.svg',
-  desert: '/tile_desert.svg'
+  desert: '/tile_desert.svg',
+  gold: '/exp/tile_gold.svg',
+  fog: '/exp/tile_fog.svg'
 };
 export const cardLabel = (id: string): string => (RESOURCE_LABELS as Record<string, string>)[id] ?? clientCardArt(id)?.label ?? id;
 export const cardAsset = (id: string): string => (RESOURCE_ASSETS as Record<string, string>)[id] ?? clientCardArt(id)?.asset ?? GAME_ART.resourceBack;

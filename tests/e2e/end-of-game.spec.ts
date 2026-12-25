@@ -79,6 +79,7 @@ test('a finished game shows results, replays to its end, rematches, and replays 
     await host.getByRole('button', { name: 'Watch the replay' }).click();
     const replay = host.getByRole('dialog', { name: 'Replay' });
     await expect(replay.locator('.replay-status')).toHaveText(winner, { timeout: 60_000 });
+    await expect(replay.locator('.replay-board'), 'the sea stays off the replay controls').toHaveCSS('overflow', 'hidden');
     await replay.getByRole('button', { name: 'First step' }).click();
     await expect(replay.locator('.replay-status')).toHaveText(/'s turn$/);
     await expect(replay.locator('.replay-step')).toHaveText(/^Step 0 of /);

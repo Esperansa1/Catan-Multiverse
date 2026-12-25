@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="346" height="400" viewBox="0 0 346 400">
+  <defs>
+    <linearGradient id="tile_quarry-rim" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFEB9B"/>
+      <stop offset=".48" stop-color="#E2AE58"/>
+      <stop offset="1" stop-color="#AE7534"/>
+    </linearGradient>
+    <radialGradient id="tile_quarry-ground">
+      <stop offset="0" stop-color="#E3C68E"/>
+      <stop offset="1" stop-color="#C19A57"/>
+    </radialGradient>
+  </defs>
+  <path d="M173 0 346 100v200L173 400 0 300V100Z" fill="url(#tile_quarry-rim)"/>
+  <path d="M173 17 331 109v182L173 383 15 291V109Z" fill="#845929"/>
+  <path d="M173 30 319 115v170L173 370 27 285V115Z" fill="url(#tile_quarry-ground)"/>
+  <path d="M173 17 331 109v182L173 383 15 291V109Z" fill="none" stroke="#FFE3A0" stroke-width="5"/>
+  <path d="M116 99 164 75 230 94V148L182 174 116 154Z" fill="#D9E4EB" stroke="#344D61" stroke-width="7" stroke-linejoin="round"/>
+  <path d="M120 100 164 79 225 95 182 118Z" fill="#FFFFFF"/>
+  <path d="M182 118 227 95V146L182 170Z" fill="#91A8BD"/>
+  <path d="M119 100 182 118 227 95M182 118v52" fill="none" stroke="#5D748B" stroke-width="4" stroke-linejoin="round"/>
+  <g fill="#F2D697" opacity=".68">
+    <path d="m61 179 13-6 12 8-14 4Z"/>
+    <path d="m265 155 10-5 12 6-11 5Z"/>
+    <path d="m248 191 8-5 9 6-9 3Z"/>
+  </g>
+</svg>

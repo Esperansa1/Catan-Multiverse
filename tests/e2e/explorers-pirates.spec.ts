@@ -34,8 +34,8 @@ for (const { scenario, count } of CASES) test(`${count} players finish setup in 
           await page.locator('[data-legal-placement="settlement"]').first().click({ timeout: 3000 }).catch(() => undefined);
           // A late snapshot can close the menu; the loop then picks the spot again.
           await page.getByRole('button', { name: 'Confirm settlement' }).click({ timeout: 3000 }).catch(() => undefined);
-        } else if (await page.locator('[data-legal-placement="ep"]').count()) {
-          await page.locator('[data-legal-placement="ep"]').first().click({ timeout: 3000 }).catch(() => undefined);
+        } else if (await page.locator('[data-legal-placement="action"]').count()) {
+          await page.locator('[data-legal-placement="action"]').first().click({ timeout: 3000 }).catch(() => undefined);
         } else if (await page.locator('[data-legal-placement="road"]').count()) {
           await page.locator('[data-legal-placement="road"]').first().click({ timeout: 3000 }).catch(() => undefined);
           // A late snapshot can close the menu; the loop then picks the spot again.

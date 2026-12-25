@@ -258,6 +258,9 @@ export class GameRoom extends Room {
           this.recorder ? this.recorder.apply(game, { kind: 'action', actor, action, now })
             : stampDeadlines(applyAction(game, actor, action, serverRandom), game, now));
         this.schedule();
+      } else if (message.type === 'e2eState' && E2E_HOOKS && this.sandbox && id === this.hostId) {
+        // Sandbox tables only, so a loaded state never reaches a recorded game.
+        this.game = message.state as GameState;
       } else if (message.type === 'replaceSeat' && this.game && id === this.hostId) {
         const seat = this.seats.find(s => s.id === message.playerId && !s.connected);
         if (!seat) throw new Error('Select a disconnected seat');

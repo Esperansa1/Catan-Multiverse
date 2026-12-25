@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="346" height="400" viewBox="0 0 346 400">
+  <defs>
+    <linearGradient id="tile_castle_market-rim" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFEB9B"/>
+      <stop offset=".48" stop-color="#E2AE58"/>
+      <stop offset="1" stop-color="#AE7534"/>
+    </linearGradient>
+    <radialGradient id="tile_castle_market-ground">
+      <stop offset="0" stop-color="#E3C68E"/>
+      <stop offset="1" stop-color="#C19A57"/>
+    </radialGradient>
+  </defs>
+  <path d="M173 0 346 100v200L173 400 0 300V100Z" fill="url(#tile_castle_market-rim)"/>
+  <path d="M173 17 331 109v182L173 383 15 291V109Z" fill="#845929"/>
+  <path d="M173 30 319 115v170L173 370 27 285V115Z" fill="url(#tile_castle_market-ground)"/>
+  <path d="M173 17 331 109v182L173 383 15 291V109Z" fill="none" stroke="#FFE3A0" stroke-width="5"/>
+  <g stroke="#603913" stroke-width="6" stroke-linejoin="round">
+    <path fill="#DD952F" d="M126 107h13v46h-13ZM207 107h13v46h-13Z"/>
+    <path fill="#DD952F" d="M124 144h98v28h-98Z"/>
+    <path fill="#AF6E20" d="M117 137h112v12H117Z"/>
+    <path fill="#F34C27" d="M108 107 129 76h88l21 31v6q-13 20-26 0-13 20-26 0-13 20-26 0-13 20-26 0-13 20-26 0Z"/>
+  </g>
+  <path fill="#FFF5D8" d="M134 107 147 79h17l-4 28v2q-13 20-26 0ZM186 107l-4-28h17l13 28v2q-13 20-26 0Z"/>
+  <path fill="#AD2530" d="M111 107h23v2q-12 19-23 3ZM160 107h26v2q-13 20-26 0ZM212 107h23v5q-11 16-23-3Z"/>
+  <path fill="#E5C9AB" d="M134 107h26v2q-13 20-26 0ZM186 107h26v2q-13 20-26 0Z"/>
+  <g fill="#F2D697" opacity=".68">
+    <path d="m61 179 13-6 12 8-14 4Z"/>
+    <path d="m265 155 10-5 12 6-11 5Z"/>
+    <path d="m248 191 8-5 9 6-9 3Z"/>
+  </g>
+</svg>

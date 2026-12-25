@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 200 200" fill="none">
+<rect x="6" y="6" width="188" height="188" rx="23.5" fill="url(#event_die_politics-paint0_linear)"/>
+<rect x="6" y="6" width="188" height="188" rx="23.5" fill="url(#event_die_politics-paint1_radial)" fill-opacity="0.7"/>
+<rect x="9.91667" y="9.91667" width="180.167" height="180.167" rx="19.5833" stroke="black" stroke-opacity="0.1" stroke-width="7.83333"/>
+<rect x="7.95833" y="7.95833" width="184.083" height="184.083" rx="21.5417" stroke="black" stroke-width="3.91667"/>
+<g filter="url(#event_die_politics-filter0_f)">
+<path d="M25.5833 23.4663L172.645 21.6667L174.417 154.833L160.242 37.8627L48.6171 34.2636L25.5833 23.4663Z" fill="#FEFBF7" fill-opacity="0.5"/>
+</g>
+<g filter="url(#event_die_politics-filter1_f)">
+<path d="M158.75 180.609L19.4286 182.25L17.75 60.8333L31.1786 167.483L136.929 170.765L158.75 180.609Z" fill="#FEFBF7" fill-opacity="0.6"/>
+</g>
+<g stroke-linejoin="round">
+  <path fill="#377DE2" stroke="#123868" stroke-width="7" d="M35 160v-13l6-5V98a59 59 0 0 1 118 0v44l6 5v13h-40v-13l4-5V98a29 29 0 0 0-58 0v44l4 5v13Z"/>
+  <path fill="#7FB2F0" d="M45 95a55 55 0 0 1 108-11Q111 22 60 95Zm0 9h12v37H45Z"/>
+  <path fill="#2E66C4" d="M144 80q11 11 11 22v42l6 6v6h-13Z"/>
+  <path fill="#7FB2F0" stroke="#123868" stroke-width="5" d="M83 38h34l-6 35H89ZM36 92h40v14H36Zm88 0h40v14h-40Z"/>
+  <path stroke="#123868" stroke-width="5" d="M41 144h30m58 0h30"/>
+</g>
+<defs>
+<filter id="event_die_politics-filter0_f" x="17.1233" y="13.2067" width="165.753" height="150.087" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+<feFlood flood-opacity="0" result="BackgroundImageFix"/>
+<feBlend mode="normal" in="SourceGraphic" in2="BackgroundImageFix" result="shape"/>
+<feGaussianBlur stdDeviation="4.23" result="effect1_foregroundBlur_2453_5392"/>
+</filter>
+<filter id="event_die_politics-filter1_f" x="9.29" y="52.3733" width="157.92" height="138.337" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+<feFlood flood-opacity="0" result="BackgroundImageFix"/>
+<feBlend mode="normal" in="SourceGraphic" in2="BackgroundImageFix" result="shape"/>
+<feGaussianBlur stdDeviation="4.23" result="effect1_foregroundBlur_2453_5392"/>
+</filter>
+<linearGradient id="event_die_politics-paint0_linear" x1="194" y1="111.75" x2="6" y2="111.75" gradientUnits="userSpaceOnUse">
+<stop stop-color="#AEADB3"/>
+<stop offset="0.0808152" stop-color="#F0EFEC"/>
+<stop offset="0.89305" stop-color="#F0EEF1"/>
+<stop offset="1" stop-color="#D6D3D0"/>
+</linearGradient>
+<radialGradient id="event_die_politics-paint1_radial" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(100.001 100.001) scale(94.0007)">
+<stop offset="0.2973" stop-color="#F6FFFF"/>
+<stop offset="1" stop-color="#CCEFFE"/>
+</radialGradient>
+</defs>
+</svg>

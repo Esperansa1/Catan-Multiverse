@@ -76,6 +76,8 @@ test('three players join a private room and complete initial placement', async (
     await pages[0]!.screenshot({ path: 'test-results/game-table.png', fullPage: true });
     await pages[0]!.getByRole('button', { name: /Roll dice/ }).click();
     await expect(pages[0]!.locator('.hud-dice')).toContainText(/\d \+ \d = \d+/);
+    // A 7 opens the robber a moment after the dice show; any other roll opens trading.
+    await expect(pages[0]!.locator('[data-legal-placement="robber"]').or(pages[0]!.getByRole('button', { name: 'Trade', exact: true, disabled: false })).first()).toBeVisible();
     if (await pages[0]!.locator('[data-legal-placement="robber"]').count()) {
       await pages[0]!.locator('[data-legal-placement="robber"]').first().click();
       await pages[0]!.getByRole('button', { name: 'Confirm robber' }).click();

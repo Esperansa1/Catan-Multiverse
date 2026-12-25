@@ -48,6 +48,7 @@ function barbarians(s: GameState): void {
   const state = ck(s); const cityCount = s.players.reduce((n, p) => n + p.cities.length, 0);
   const strengths = s.players.map(p => ({ p, d: defence(s, p.id) }));
   const total = strengths.reduce((n, x) => n + x.d, 0);
+  state.lastAttack = { number: (state.lastAttack?.number ?? 0) + 1, barbarians: cityCount, knights: total };
   if (!state.attacked) { state.attacked = true; s.board.robber = state.desert; log(s, 'The robber is now in play.'); }
   if (cityCount > total) {
     log(s, `The barbarians won (${cityCount} against ${total}).`);

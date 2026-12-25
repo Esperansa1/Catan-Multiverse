@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="knight_level1-armour" x2="0.85" y2="0.65">
+      <stop offset="0.15" stop-color="#FF963B"/>
+      <stop offset="0.7" stop-color="#F98622"/>
+      <stop offset="1" stop-color="#F27202"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Breastplate, shoulder and greaves -->
+  <path fill="#000000" d="M25 86Q25 49 51 49H81Q107 49 107 86L94 104Q101 110 100 121L96 125H70L66 111L62 125H36L32 121Q31 110 38 104L35 93Z"/>
+  <path fill="#753802" d="M29 83Q29 53 51 53H81Q103 53 103 83L90 102L66 106L42 102L39 89Z"/>
+  <path fill="url(#knight_level1-armour)" d="M41 71L51 55H82L92 94L66 102L43 97Z"/>
+  <path fill="#FF963B" d="M30 72Q34 53 50 53L57 62Q52 75 30 72Z"/>
+  <path fill="#F27202" d="M30 72Q47 73 57 62Q53 79 29 77Z"/>
+  <path fill="#7A7A7A" d="M36 119Q36 110 43 105L62 109L59 121H38ZM73 121L70 109L89 105Q96 110 96 119L94 121Z"/>
+  <path fill="#BABABA" d="M36 118Q37 109 43 105L58 108L53 116ZM72 116L70 109L86 106L83 116Z"/>
+
+  <!-- Closed helm -->
+  <path fill="#000000" d="M38 32Q38 9 66 9Q94 9 94 32L91 54L66 68L41 54Z"/>
+  <path fill="#BABABA" d="M42 32Q42 13 66 13Q90 13 90 32L87 51L66 63L45 51Z"/>
+  <path fill="#7A7A7A" d="M66 13Q90 13 90 32L87 51L66 63V41L80 36Q80 18 66 13Z"/>
+  <path fill="#F0EEF1" d="M45 43L66 46V51L46 47Z"/>
+  <path fill="#223948" d="M42 35L66 39L90 35L88 44L66 48L44 44Z"/>
+
+  <!-- Sword and gauntlet -->
+  <path fill="#000000" d="M19 9L31 26L29 65H37V77H26V99Q30 111 19 112Q8 111 12 99V77H2V65H9L7 26Z"/>
+  <path fill="#F0EEF1" d="M19 16L27 28L25 65H13L11 28Z"/>
+  <path fill="#7A7A7A" d="M19 16L27 28L25 65H19Z"/>
+  <path fill="#BABABA" d="M6 69H33V73H6ZM15 102H23Q24 108 19 108Q14 108 15 102Z"/>
+  <path fill="#000000" d="M14 76H33L42 84L36 100H15Q7 100 7 92V84Q7 76 14 76Z"/>
+  <path fill="#BABABA" d="M15 80H31L37 85L33 96H15Q11 96 11 92V84Q11 80 15 80Z"/>
+  <path fill="#7A7A7A" d="M26 80H31L37 85L33 96H15Q11 96 11 91H24Z"/>
+
+  <!-- Heater shield -->
+  <path fill="#000000" d="M57 55Q91 45 125 55V78Q125 107 91 125Q57 107 57 78Z"/>
+  <path fill="#F0EEF1" d="M61 58Q91 50 121 58V78Q121 104 91 120Q61 104 61 78Z"/>
+  <path fill="#BFC3C7" d="M121 78Q121 104 91 120L87 113Z"/>
+  <path fill="#FF963B" d="M67 63Q91 57 115 63V78Q115 100 91 113Q67 100 67 78Z"/>
+  <path fill="#F98622" d="M91 60Q103 60 115 63V78Q115 100 91 113Z"/>
+  <path fill="#F0EEF1" d="M73 86L91 75L109 86L105 94L91 85L77 94Z"/>
+</svg>

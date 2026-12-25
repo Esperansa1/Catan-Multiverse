@@ -1,9 +1,10 @@
+import { useLayoutEffect, useRef } from 'react';
 import { COST, amount } from '@hex/rules';
 import { BUILD_ASSETS, GAME_ART, cardAsset, cardLabel } from './constants';
 import type { PendingPlacement, VisibleGame, SelfPlayer } from './types';
 
 /** Keeps the choice menu on screen near the window edges. */
-const MENU_EDGE = 80, MENU_TOP = 90;
+const MENU_EDGE = 8, MENU_GAP = 12;
 
 interface Props {
   pending: PendingPlacement; game: VisibleGame; self?: SelfPlayer;
@@ -11,12 +12,7 @@ interface Props {
 }
 
 export function PlacementMenu({ pending, game, self, allowed, confirm }: Props) {
-  if (pending.choices) return <div className="placement-menu" role="dialog" aria-label="Choose a piece"
-    style={{ left: Math.max(MENU_EDGE, Math.min(window.innerWidth - MENU_EDGE, pending.x)), top: Math.max(MENU_TOP, pending.y - 12) }}>
-    <div className="placement-choices">{pending.choices.map(choice =>
-      <button key={choice.id} className="placement-confirm" disabled={!choice.allowed} aria-label={`Build ${choice.label}`} onClick={choice.confirm}>
-        <img src={choice.icon} alt=""/><span>{choice.label}</span></button>)}</div>
-  </div>;
+  if (pending.choices) return <ChoiceMenu pending={pending} self={self}/>;
   const free = pending.kind === 'road' && game.freeRoads > 0;
   const cost = pending.kind !== 'robber' && !free && !game.phase.startsWith('setup') ? COST[pending.kind] : null;
   const costCards = cost ? Object.keys(cost).filter(card => amount(cost, card) > 0) : [];
@@ -36,5 +32,25 @@ export function PlacementMenu({ pending, game, self, allowed, confirm }: Props) 
       <img src={pending.kind === 'robber' ? GAME_ART.robber : BUILD_ASSETS[pending.kind]} alt=""/>
     </button>
     {missing.length > 0 && <span className="sr-only">Need {missing.map(cardLabel).join(', ')}</span>}
+  </div>;
+}
+
+/** Everything the clicked piece or spot can do. Options that are not open now stay listed, greyed out, with their cost or the reason. */
+function ChoiceMenu({ pending, self }: { pending: PendingPlacement; self?: SelfPlayer }) {
+  const menu = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const element = menu.current!; const { width, height } = element.getBoundingClientRect();
+    const above = pending.y - height - MENU_GAP;
+    element.style.left = `${Math.max(MENU_EDGE, Math.min(window.innerWidth - width - MENU_EDGE, pending.x - width / 2))}px`;
+    element.style.top = `${above >= MENU_EDGE ? above : Math.min(window.innerHeight - height - MENU_EDGE, (pending.bottom ?? pending.y) + MENU_GAP)}px`;
+  }, [pending]);
+  const choices = pending.choices!;
+  return <div ref={menu} className="placement-menu choice-menu" role="dialog" aria-label="Choose an action" data-count={choices.length}>
+    {choices.map(choice => <button key={choice.id} disabled={!choice.allowed} aria-label={choice.label} onClick={choice.confirm}>
+      <span className="choice-icon">{typeof choice.icon === 'string' ? <img src={choice.icon} alt=""/> : choice.icon}</span>
+      <span className="choice-label">{choice.label}</span>
+      {choice.note ? <small>{choice.note}</small> : choice.cost && <span className="choice-cost">{Object.entries(choice.cost).flatMap(([card, n]) => Array.from({ length: n }, (_, i) =>
+        <img key={`${card}${i}`} className={amount(self?.hand ?? {}, card) > i ? '' : 'missing'} src={cardAsset(card)} alt={cardLabel(card)}/>))}</span>}
+    </button>)}
   </div>;
 }

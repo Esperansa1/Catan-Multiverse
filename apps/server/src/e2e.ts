@@ -7,6 +7,8 @@ import { legalActions, pick, type Action, type GameState, type Random } from '@h
 export const E2E_HOOKS = process.env.HEX_E2E_HOOKS === '1';
 /** Most moves one fast-forward command may play, so a single message cannot keep the room busy. */
 export const E2E_MAX_STEPS = 2000;
+/** Largest message in bytes, so a test can load a whole game state. The normal limit stays at the transport's default. */
+export const E2E_MAX_PAYLOAD = 1024 * 1024;
 /** Moves that rarely help a game end; random play skips them most of the time. */
 const IDLE = new Set(['endTurn', 'respondTrade', 'offerTrade', 'cancelTrade', 'bankTrade']);
 

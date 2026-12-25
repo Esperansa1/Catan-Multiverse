@@ -287,7 +287,7 @@ label.setting-row { grid-template-columns: minmax(150px, 1fr) minmax(0, 2fr); }
 .hud-menu svg.lucide { width: 22px; height: 22px; }
 .board-stage {
   grid-column: 1; grid-row: 1; position: relative; min-height: 0; overflow: hidden;
-  background: var(--sea); cursor: grab; touch-action: none;
+  background: #0875ad; cursor: grab; touch-action: none;
 }
 .board-stage:active { cursor: grabbing; }
 .board-camera {
@@ -474,9 +474,33 @@ label.setting-row { grid-template-columns: minmax(150px, 1fr) minmax(0, 2fr); }
 }
 .placement-confirm:hover:not(:disabled) { background: var(--raised); }
 .placement-confirm img { width: 36px; height: 36px; object-fit: contain; }
-.placement-choices { display: flex; gap: 8px; justify-content: center; }
-.placement-choices .placement-confirm { width: auto; height: auto; min-width: 64px; gap: 2px; padding: 6px 8px; margin: 0; font-size: 12px; }
-.placement-choices .placement-confirm:disabled { opacity: .5; }
+/* What a clicked piece can do: one tile per option, closed options greyed out with the reason */
+.choice-menu {
+  transform: none; display: grid; grid-template-columns: repeat(3, 96px); gap: 6px; padding: 8px; max-width: calc(100vw - 16px);
+  border: 1px solid var(--line-strong); border-radius: 12px; background: var(--panel); box-shadow: var(--panel-shadow), 0 16px 40px rgb(0 0 0 / 45%);
+  animation: rise-in var(--enter) var(--ease) both;
+}
+.choice-menu[data-count="1"] { grid-template-columns: 112px; }
+.choice-menu[data-count="2"], .choice-menu[data-count="4"] { grid-template-columns: repeat(2, 104px); }
+.choice-menu button {
+  display: grid; justify-items: center; align-content: start; gap: 4px; min-height: 96px; padding: 8px 4px; border: 2px solid transparent; border-radius: 8px;
+  background: var(--raised); color: var(--text); font-size: 12px; line-height: 1.25; text-align: center; transition: border-color var(--fast) var(--ease);
+}
+.choice-menu button:hover:not(:disabled), .choice-menu button:focus-visible { border-color: var(--brass); }
+.choice-menu button:disabled { background: transparent; color: var(--text-2); cursor: default; opacity: 1; }
+.choice-menu button:disabled .choice-icon { filter: grayscale(1); opacity: .5; }
+.choice-icon { display: grid; place-items: center; width: 40px; height: 40px; }
+.choice-icon img { width: 40px; height: 40px; object-fit: contain; }
+.choice-icon svg { width: 28px; height: 28px; color: var(--brass); }
+.choice-menu small { font-size: 11px; color: var(--text-2); }
+.choice-cost { display: flex; gap: 2px; }
+.choice-cost img { width: 16px; height: 22px; object-fit: contain; }
+.choice-cost .missing { filter: grayscale(1); opacity: .4; }
+/* Pieces with something to do now carry a slow gold ring. */
+.action-anchor { fill: transparent; cursor: pointer; outline: none; }
+.action-anchor-cue { stroke: var(--brass); stroke-width: .045; stroke-dasharray: .16 .1; animation: anchor-turn 9s linear infinite; transform-box: fill-box; transform-origin: center; }
+.action-anchor:hover, .action-anchor:focus-visible { fill: rgb(255 253 242 / 22%); stroke: var(--token); stroke-width: .05; }
+@keyframes anchor-turn { to { transform: rotate(360deg); } }
 /* Invisible click target on an empty spot that offers a piece outside a build mode. */
 .suggest-spot { fill: transparent; cursor: pointer; }
 
@@ -497,7 +521,7 @@ label.setting-row { grid-template-columns: minmax(150px, 1fr) minmax(0, 2fr); }
 .trade-panel {
   position: absolute; z-index: 8; left: 8px; bottom: 104px;
   width: min(540px, calc(100% - var(--sidebar-width) - 16px));
-  max-height: min(520px, calc(100svh - 128px)); overflow-y: auto;
+  max-height: min(640px, calc(100svh - 128px)); overflow-y: auto;
 }
 .trade-panel-head { display: flex; justify-content: space-between; align-items: center; padding: 12px 12px 4px 16px; }
 .trade-panel-head strong { font-size: 14px; font-weight: 500; }
@@ -528,7 +552,7 @@ label.setting-row { grid-template-columns: minmax(150px, 1fr) minmax(0, 2fr); }
 .bank-rates > strong { flex: none; width: 72px; color: var(--text-3); font-size: 12px; font-weight: 400; }
 .bank-rates > div { flex: 1; min-width: 0; display: grid; justify-items: center; gap: 2px; color: var(--text-2); font-size: 12px; font-variant-numeric: tabular-nums; }
 .bank-rates img { width: 20px; height: 28px; object-fit: contain; }
-.trade-panel-actions { display: flex; gap: 8px; padding: 12px; }
+.trade-panel-actions { position: sticky; bottom: 0; display: flex; gap: 8px; padding: 12px; background: rgb(24 13 5); }
 .trade-panel-actions > button { flex: 1; min-width: 0; }
 .development-picker { z-index: 9; }
 .development-picker-body { padding: 12px; }
@@ -627,13 +651,94 @@ label.setting-row { grid-template-columns: minmax(150px, 1fr) minmax(0, 2fr); }
 .partner-prompt { max-width: 22rem; }
 
 .ck-panel, .sea-panel { padding: 12px; display: grid; gap: 8px; }
-.ck-track { display: flex; gap: 8px; font-size: 16px; color: var(--text-2); }
 .ck-small { margin: 0; color: var(--text-3); font-size: 12px; }
-.ck-improve { display: grid; grid-template-columns: 72px 1fr auto; align-items: center; gap: 8px; font-size: 13px; }
-.ck-level { letter-spacing: 2px; color: var(--text-2); }
-.ck-hand, .ck-options, .gold-choices { display: flex; flex-wrap: wrap; gap: 8px; }
-.ck-prompt { display: grid; gap: 8px; max-width: 360px; }
+.action-options { display: flex; flex-wrap: wrap; gap: 8px; }
+.action-prompt { display: grid; gap: 8px; max-width: 360px; }
+.action-prompt p { margin: 0; }
 .event-die { filter: hue-rotate(200deg) saturate(1.4); }
+
+/* Cards of an expansion in the hand; ones that share a picture carry their name */
+.module-cards button { display: grid; }
+.module-cards button > * { grid-area: 1 / 1; }
+.module-cards span {
+  align-self: end; margin: 0 2px 3px; padding: 1px 0; border-radius: 2px; background: rgb(30 18 8 / 82%); color: #fff; font-size: 8.5px; line-height: 1.15; text-align: center; overflow-wrap: anywhere;
+}
+.trade-extra { display: flex; align-items: center; gap: 6px; padding: 6px 12px 0; font-size: 13px; }
+.trade-extra > span { display: flex; align-items: center; gap: 6px; min-width: 168px; color: var(--text-2); }
+.trade-extra svg { width: 18px; height: 18px; color: var(--brass); }
+.trade-extra button { width: 32px; height: 44px; padding: 0; border: 0; background: none; transition: transform var(--fast) var(--ease); }
+.trade-extra button:hover { transform: translateY(-3px); }
+.trade-extra button img { width: 100%; height: 100%; object-fit: contain; }
+
+/* A choice between cards: they are dealt face up or face down in the middle of the table */
+.card-choice {
+  position: absolute; z-index: 8; left: 50%; top: 50%; translate: -50% -50%; display: grid; justify-items: center; gap: 12px; width: max-content; max-width: min(92%, 820px);
+  max-height: 96%; overflow: auto; padding: 24px 40px 28px; border-radius: 24px; color: var(--text); text-align: center;
+  background: radial-gradient(closest-side, rgb(20 11 4 / 97%) 70%, rgb(20 11 4 / 92%)); box-shadow: 0 0 0 1px var(--line-strong), 0 24px 60px rgb(0 0 0 / 55%);
+}
+.card-choice h2 { margin: 0; font-size: 24px; font-weight: 600; }
+.card-choice p { max-width: 44ch; margin: 0; color: var(--text-2); font-size: 14px; line-height: 1.45; }
+.card-choice-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 20px; padding: 12px 8px 4px; }
+.card-choice-row button {
+  display: grid; justify-items: center; gap: 6px; padding: 0; border: 0; background: none; color: var(--text); font-size: 14px;
+  rotate: var(--tilt); transition: translate var(--fast) var(--ease), rotate var(--fast) var(--ease); animation: card-deal 420ms var(--deal) var(--ease) both;
+}
+.card-choice-row button:hover, .card-choice-row button:focus-visible { translate: 0 -12px; rotate: 0deg; outline: none; }
+.card-choice-row button:hover img, .card-choice-row button:focus-visible img { filter: drop-shadow(0 0 0 var(--brass)) drop-shadow(0 14px 14px rgb(0 0 0 / 55%)); }
+.card-choice-row small { color: var(--text-3); font-size: 12px; }
+.card-choice-art { position: relative; display: flex; }
+.card-choice-art img { width: 84px; height: 118px; object-fit: contain; filter: drop-shadow(0 6px 8px rgb(0 0 0 / 50%)); }
+.card-choice-art img + img { margin-left: -44px; }
+.card-choice-art em { position: absolute; left: 6px; right: 6px; bottom: 10px; padding: 3px 2px; border-radius: 4px; background: rgb(30 18 8 / 86%); color: #fff; font: 600 12px/1.2 'Figtree Variable', sans-serif; }
+.card-choice-deck .card-choice-art img { width: 150px; height: 210px; }
+/* The deck choice follows a landing, so it waits until the fight on the board has been seen. */
+.card-choice-deck { animation: choice-wait 300ms 3.2s var(--ease) both; }
+.card-choice-deck .card-choice-row button { animation-delay: calc(3.3s + var(--deal)); }
+@keyframes choice-wait { from { opacity: 0; visibility: hidden; } }
+@keyframes card-deal { from { opacity: 0; transform: translateY(60px) scale(.7); } }
+
+/* The barbarian voyage; units are board units (1 = hex radius) */
+.voyage text { fill: #fff7e0; font-weight: 800; font-family: 'Figtree Variable', sans-serif; }
+.voyage-route { fill: none; stroke: #d8f0f6; stroke-width: .045; stroke-dasharray: .1 .13; stroke-linecap: round; opacity: .65; }
+.voyage-buoy path { fill: #8a5a24; stroke: #2b1a0a; stroke-width: .025; }
+.voyage-buoy ellipse { fill: #e2a650; stroke: #2b1a0a; stroke-width: .025; }
+.voyage-buoy .voyage-buoy-ripple { fill: none; stroke: #d8f0f6; opacity: .5; animation: voyage-ripple 2.6s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+.voyage-buoy-passed path { fill: #7a1626; }
+.voyage-buoy-passed ellipse { fill: #c93347; }
+.voyage-ship { transition: transform 1.3s cubic-bezier(.45, .05, .3, 1); animation: fade-in 500ms both; }
+.voyage-sail .voyage-ship { transition-duration: .9s; }
+.voyage-hull { animation: voyage-rock 3.4s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 85%; }
+.voyage-wake ellipse { fill: #d8f0f6; opacity: .28; animation: voyage-ripple 2.2s ease-in-out infinite; transform-box: fill-box; transform-origin: 100% 50%; }
+.voyage-foam { fill: none; stroke: #f1fbfd; stroke-width: .06; stroke-linecap: round; opacity: .85; }
+.voyage-sign text { fill: #fff1cf; }
+.voyage-points { stroke: #10253a; stroke-width: .05; paint-order: stroke; }
+.voyage-sign .voyage-ahead { fill: #ffe066; }
+.voyage-clash .voyage-hull { animation: voyage-ram 360ms ease-in-out 6; }
+.voyage-clash .voyage-tower { animation: voyage-shake 180ms linear 10; }
+.voyage-burst { fill: #ffd84a; stroke: #b3261e; stroke-width: .06; stroke-linejoin: round; animation: voyage-burst 520ms ease-out 4 both; transform-box: fill-box; transform-origin: center; }
+.voyage-banner { animation: voyage-banner 420ms var(--ease) both; transform-box: fill-box; transform-origin: center; }
+/* City improvement ladders; units are board units */
+.ladders text, .climb-banner text { fill: #fffdf2; font-weight: 800; font-family: 'Figtree Variable', sans-serif; }
+.ladders [data-ladder] text { stroke: #3a1f05; stroke-width: .045; paint-order: stroke; stroke-linejoin: round; }
+.climber { transition: transform 1.1s cubic-bezier(.5, 0, .25, 1.15); }
+.climber-you { fill: #ffe066; stroke: #6b4005; stroke-width: .025; stroke-linejoin: round; animation: marker-bob 1.4s ease-in-out infinite; transform-box: fill-box; }
+.climber-hop { animation: climber-hop 275ms ease-in-out 4; }
+.climber-burst { fill: #ffe066; stroke: #fffdf2; stroke-width: .04; animation: climber-burst 900ms 1s ease-out both; }
+.ladder-flash { fill: #fffdf2; animation: ladder-flash 1.1s .9s ease-out both; }
+.ladder-prize { transform-box: fill-box; transform-origin: 50% 100%; }
+.ladder-prize-won { animation: ladder-prize 700ms 1.1s cubic-bezier(.3, 1.6, .5, 1) backwards; }
+.climb-banner { animation: voyage-banner 420ms .9s var(--ease) both; transform-box: fill-box; transform-origin: center; }
+.climb-banner .climb-reward { fill: #ffe9a8; font-weight: 700; }
+@keyframes climber-hop { 0%, 100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-.07px) rotate(-7deg); } }
+@keyframes climber-burst { 0% { scale: .2; opacity: 0; } 30% { opacity: .95; } 100% { scale: 1.5; opacity: 0; } }
+@keyframes ladder-flash { 0% { opacity: 0; } 25% { opacity: .95; } 100% { opacity: 0; } }
+@keyframes ladder-prize { from { scale: 0; } }
+@keyframes voyage-rock { 0%, 100% { transform: translateY(0) rotate(-2.5deg); } 50% { transform: translateY(-.05px) rotate(2.5deg); } }
+@keyframes voyage-ripple { 0%, 100% { scale: .92; opacity: .2; } 50% { scale: 1.1; opacity: .5; } }
+@keyframes voyage-ram { 0%, 100% { transform: translateX(0) rotate(0); } 45% { transform: translateX(.3px) rotate(7deg); } }
+@keyframes voyage-shake { 0%, 100% { translate: 0; } 25% { translate: -.04px 0; } 75% { translate: .04px 0; } }
+@keyframes voyage-burst { 0% { scale: .2; opacity: 0; } 40% { scale: 1.1; opacity: 1; } 100% { scale: 1.3; opacity: 0; } }
+@keyframes voyage-banner { from { scale: .5; opacity: 0; } }
 
 /* Dice roll chart (HUD popover) */
 .dice-bars { display: flex; align-items: flex-end; gap: 4px; height: 72px; margin-top: 8px; }
@@ -739,8 +844,12 @@ label.setting-row { grid-template-columns: minmax(150px, 1fr) minmax(0, 2fr); }
 }
 .replay-head, .replay-controls { display: flex; align-items: center; gap: 12px; padding: 10px 16px; background: var(--panel); }
 .replay-head .replay-status { flex: 1; font-size: 16px; font-weight: 600; }
-.replay-board { position: relative; min-height: 0; }
+/* The sea reaches far past the board; clipped here so it stays off the title and the step buttons. */
+.replay-board { position: relative; min-height: 0; overflow: hidden; }
 .replay-board .board { position: absolute; inset: 2%; width: 96%; height: 96%; overflow: visible; }
 .replay-event { margin: 0; padding: 6px 16px; min-height: 1.5em; background: rgb(0 0 0 / 35%); font-size: 13px; color: var(--text-2); }
 .replay-controls input[type="range"] { flex: 1; accent-color: var(--brass); }
 .replay-step { color: var(--text-3); font-size: 12px; white-space: nowrap; }
+
+/* Expansion art in the side panels. */
+.ck-track-icon { width: 18px; height: 18px; vertical-align: -4px; margin-right: 6px; }

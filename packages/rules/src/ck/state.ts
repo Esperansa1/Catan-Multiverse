@@ -8,7 +8,7 @@ export const TRACKS: readonly Track[] = ['trade', 'politics', 'science'];
 
 /** Quantities and data of Cities & Knights, kept in one place. */
 export const CK_RULES = {
-  targetScore: 13, barbarianSteps: 7, maxLevel: 5, abilityLevel: 3, metropolisLevels: [4, 5] as readonly number[],
+  targetScore: 13, barbarianSteps: 7, maxLevel: 5, abilityLevel: 3, metropolisLevels: [4, 5] as readonly number[], metropolisPoints: 2,
   progressHandLimit: 4, wallsMax: 3, wallCost: { brick: 2 } as Hand, wallHandBonus: 2,
   knightCost: { wool: 1, ore: 1 } as Hand, activateCost: { grain: 1 } as Hand, promoteCost: { wool: 1, ore: 1 } as Hand,
   knightsPerLevel: 2, medicineCost: { grain: 1, ore: 2 } as Hand, commodityBank: 12,
@@ -58,6 +58,8 @@ export interface CkState {
   /** private */ progress: Record<string, string[]>;
   turn: TurnFlags;
   upgradeNext: boolean;
+  /** The latest landing, with both strengths, so clients can show it after the ship has gone back to the start. */
+  lastAttack?: { number: number; barbarians: number; knights: number };
 }
 export const freshTurn = (): TurnFlags => ({ activated: [], promoted: [], freePromotes: 0, crane: false, before: {} });
 export const ck = (s: Pick<GameState, 'moduleState'>): CkState => s.moduleState[CK] as CkState;
@@ -118,7 +120,7 @@ export function relocate(s: GameState, from: string, to: string): void {
 }
 export function totalVictoryPoints(s: GameState, p: Player): number {
   const state = ck(s);
-  return Object.values(state.metro).filter(m => m?.owner === p.id).length * 2 + (state.defender[p.id] ?? 0) + (state.vp[p.id] ?? 0) + (state.merchant?.owner === p.id ? 1 : 0);
+  return Object.values(state.metro).filter(m => m?.owner === p.id).length * CK_RULES.metropolisPoints + (state.defender[p.id] ?? 0) + (state.vp[p.id] ?? 0) + (state.merchant?.owner === p.id ? 1 : 0);
 }
 export { fail, log, ownsPiece, ownsVertex, player };
 

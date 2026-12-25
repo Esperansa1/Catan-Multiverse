@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="292" height="407" viewBox="0 0 292 407">
+  <defs>
+    <radialGradient id="card_coin-field" r="58%">
+      <stop stop-color="#D6E4EE"/>
+      <stop offset="1" stop-color="#8FA9BC"/>
+    </radialGradient>
+  </defs>
+  <rect width="292" height="407" rx="17" fill="#414042"/>
+  <rect x="10" y="10" width="272" height="387" rx="7" fill="#E6F4FF"/>
+  <rect x="20" y="20" width="252" height="367" fill="url(#card_coin-field)"/>
+  <g transform="translate(146 203.5) scale(1.12) translate(-100 -100)" stroke-linejoin="round">
+    <g transform="translate(0 121)">
+      <path fill="#EC9821" stroke="#85400D" stroke-width="6" d="M27 0v30a73 27 0 0 0 146 0V0Z"/>
+      <path fill="#FFC941" d="M44 14v30q9 5 22 7V20Z"/>
+      <path fill="#C66C12" d="M135 14v36q34-8 35-20V0Z"/>
+      <ellipse rx="73" ry="27" cx="100" fill="#FFE15A" stroke="#85400D" stroke-width="6"/>
+    </g>
+    <g transform="translate(0 88)">
+      <path fill="#EC9821" stroke="#85400D" stroke-width="6" d="M27 0v30a73 27 0 0 0 146 0V0Z"/>
+      <path fill="#FFC941" d="M44 14v30q9 5 22 7V20Z"/>
+      <path fill="#C66C12" d="M135 14v36q34-8 35-20V0Z"/>
+      <ellipse rx="73" ry="27" cx="100" fill="#FFE15A" stroke="#85400D" stroke-width="6"/>
+    </g>
+    <g transform="translate(0 55)">
+      <path fill="#EC9821" stroke="#85400D" stroke-width="6" d="M27 0v30a73 27 0 0 0 146 0V0Z"/>
+      <path fill="#FFC941" d="M44 14v30q9 5 22 7V20Z"/>
+      <path fill="#C66C12" d="M135 14v36q34-8 35-20V0Z"/>
+      <ellipse rx="73" ry="27" cx="100" fill="#FFE15A" stroke="#85400D" stroke-width="6"/>
+    </g>
+    <ellipse cx="100" cy="55" rx="50" ry="14" fill="#FFBF25" stroke="#CA7211" stroke-width="4"/>
+    <path fill="#FFF7AC" d="M34 55q12-24 80-23L83 39Q55 41 34 55Z"/>
+  </g>
+</svg>

@@ -37,8 +37,8 @@ test(`three players set up and roll in Seafarers: ${scenario}`, async ({ browser
           // A late snapshot can replace the spots or close the menu; the loop then tries again.
           await page.locator('[data-legal-placement="road"]').first().click({ timeout: 3000 }).catch(() => undefined);
           await page.getByRole('button', { name: 'Confirm road' }).click({ timeout: 3000 }).catch(() => undefined);
-        } else if (await page.locator('[data-legal-placement="ship"]').count()) {
-          await page.locator('[data-legal-placement="ship"]').first().click();
+        } else if (await page.locator('[data-legal-placement="action"]').count()) {
+          await page.locator('[data-legal-placement="action"]').first().click();
         } else if (await page.getByRole('button', { name: /^Ship/ }).isEnabled()) {
           await page.getByRole('button', { name: /^Ship/ }).click();
         } else continue;

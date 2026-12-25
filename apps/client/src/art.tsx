@@ -1,0 +1,45 @@
+/** Expansion art (SVGs in assets/exp): one lookup, plus how a tile or a standing piece is drawn on the board. */
+const ROOT = '/exp';
+export const art = (name: string) => `${ROOT}/${name}.svg`;
+
+/** Player pieces come in one file per seat colour, in the seat order of PLAYER_PIECE_ASSETS; unowned ones are grey. */
+const SEAT_COLORS = ['red', 'green', 'orange', 'blue', 'purple', 'teal'] as const;
+export const seatOf = (players: readonly { id: string }[], id?: string): string =>
+  SEAT_COLORS[players.findIndex(p => p.id === id)] ?? 'grey';
+
+/** Board hex size in board units (pointy-top, unit radius). */
+const HEX = { width: Math.sqrt(3), height: 2 } as const;
+
+/** Event die faces: 1–3 is the barbarian ship, then one face per improvement track. */
+const EVENT_FACES: Record<number, string> = { 1: 'ship', 2: 'ship', 3: 'ship', 4: 'trade', 5: 'politics', 6: 'science' };
+export const eventDieArt = (value: number) => art(`event_die_${EVENT_FACES[value] ?? 'ship'}`);
+
+/**
+ * Canvas size of every expansion piece in board units (a hex side is 1), kept together so they stay in proportion.
+ * The yardstick is the settlement, .44 tall as drawn: figures stand a little taller, vehicles about as wide as a city.
+ */
+export const SCALE = {
+  knight: .64, tbKnight: .66, barbarian: .64, merchant: .62, metropolis: .8, wall: .56, bridge: .62,
+  wagon: .62, ship: .7, epShip: .82, pirateShip: .84, harborSettlement: .6, lair: .74, flag: .52,
+  cargo: .36, load: .36, want: .42, fishGround: .62
+} as const;
+
+/** A flat tile (or a transparent overlay such as a river) drawn over a whole hex. */
+export function HexArt({ x, y, name }: { x: number; y: number; name: string }) {
+  return <image href={art(name)} x={x - HEX.width / 2} y={y - HEX.height / 2} width={HEX.width} height={HEX.height}
+    preserveAspectRatio="none" pointerEvents="none"/>;
+}
+
+/**
+ * An image centred on (x, y) at any size in board units. Chrome rounds the size of an SVG file inside `<image>` to whole
+ * units, so one under half a unit draws nothing: draw it one unit wide and scale the group instead.
+ */
+export function BoardImage({ x, y, href, size, opacity }: { x: number; y: number; href: string; size: number; opacity?: number }) {
+  return <g transform={`translate(${x} ${y}) scale(${size})`} pointerEvents="none">
+    <image href={href} x="-.5" y="-.5" width="1" height="1" opacity={opacity}/></g>;
+}
+
+/** A piece standing at (x, y). A seat colour picks the owner's copy of a player piece. */
+export function Piece({ name, seat, ...at }: { x: number; y: number; name: string; size: number; seat?: string; opacity?: number }) {
+  return <BoardImage {...at} href={art(seat ? `${name}_${seat}` : name)}/>;
+}

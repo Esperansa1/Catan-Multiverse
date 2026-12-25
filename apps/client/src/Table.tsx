@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
 import { ArrowUpRight, BookOpen, ChartColumn, Check, Copy, LocateFixed, Maximize, Minus, Plus, Volume2, VolumeX, X } from 'lucide-react';
-import { GAME_RULES, amount, emptyHand, sumHand, type GameRecord, type Hand } from '@hex/rules';
+import { COST, GAME_RULES, amount, emptyHand, sumHand, type GameRecord, type Hand } from '@hex/rules';
+import { ActionAnchors, ActionPrompt, ActionTargets, DEVELOPMENT, TRADE, begin, cancelPick, menusFor, pickIsStale } from './actions';
 import { Board } from './Board';
+import { eventDieArt } from './art';
 import { BUILD_ASSETS, COPY, DICE_ASSETS, GAME_ART, cardAsset, cardLabel, freeRoadStatus } from './constants';
 import { Dock, SHORTCUTS, canBuild, freeRoadsNow, canBuyDevelopment, canEndTurn, canTrade, withShortcut, type ShortcutId } from './Dock';
 import { DevelopmentPicker, developmentReady, type DevelopmentChoice } from './DevelopmentPicker';
@@ -40,6 +42,9 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
   const [mode, setMode] = useState<BuildMode>(null);
   const [selection, setSelection] = useState<string | null>(null);
   const ctx: ModuleContext = { snapshot, game, viewerId: snapshot.viewerId, self, isTurn, act, mode, setMode, selection, setSelection };
+
+  const menus = menusFor(ctx);
+  useEffect(() => { if (pickIsStale(ctx)) cancelPick(ctx); });
 
   const [pending, setPending] = useState<PendingPlacement | null>(null);
   const [robberHex, setRobberHex] = useState<string | null>(null);
@@ -143,7 +148,7 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
     if (!pending) return;
     const dismissKey = (event: KeyboardEvent) => { if (event.key === 'Escape') setPending(null); };
     const dismissPointer = (event: PointerEvent) => {
-      if (!(event.target instanceof Element) || !event.target.closest('.placement-confirm')) setPending(null);
+      if (!(event.target instanceof Element) || !event.target.closest('.placement-confirm, .choice-menu')) setPending(null);
     };
     window.addEventListener('keydown', dismissKey);
     document.addEventListener('pointerdown', dismissPointer);
@@ -161,7 +166,7 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
     return () => document.removeEventListener('pointerdown', dismissPointer);
   }, [statsOpen]);
 
-  const selectPlacement = (kind: PendingPlacement['kind'], id: string, choices?: SpotChoice[]) => {
+  const selectPlacement = (kind: PendingPlacement['kind'], id: string) => {
     if (suppressBoardClick.current) return;
     const attribute = kind === 'road' ? 'data-edge-id' : kind === 'robber' ? 'data-hex-id' : 'data-vertex-id';
     const element = document.querySelector(`[${attribute}="${id}"] [data-legal-placement]`)
@@ -170,7 +175,7 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
     const rect = element?.getBoundingClientRect();
     if (!rect) return;
     const spot = center(rect);
-    setPending({ kind, id, x: spot.x, y: spot.y, ...(choices ? { choices } : {}) });
+    setPending({ kind, id, x: spot.x, y: spot.y });
   };
   const place = ({ kind, id }: Pick<PendingPlacement, 'kind' | 'id'>) => {
     if (kind === 'settlement') act({ type: 'placeSettlement', vertex: id });
@@ -256,9 +261,10 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
         if (!canEndTurn(game, isTurn)) return false;
         act({ type: 'endTurn' }); return true;
       case 'trade':
-        if (!canTrade(game, isTurn)) return false;
+        if (!canTrade(game, isTurn) && !menus.has(TRADE)) return false;
         toggleTrade(); return true;
       case 'development':
+        if (menus.has(DEVELOPMENT)) { begin(ctx, menus.get(DEVELOPMENT)![0]!.command); return true; }
         if (!canBuyDevelopment(game, isTurn, self)) return false;
         act({ type: 'buyDevelopment' }); return true;
       case 'road': case 'settlement': case 'city':
@@ -272,7 +278,7 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
         if (knightConfirm) setKnightConfirm(null);
         else if (guideOpen || tableInfoOpen || statsOpen || tradeOpen || developmentChoice) {
           setGuideOpen(false); setTableInfoOpen(false); setStatsOpen(false); setTradeOpen(false); setDevelopmentChoice(null);
-        } else if (mode && ['roll', 'action'].includes(game.phase)) setMode(null);
+        } else if (mode && ['roll', 'action'].includes(game.phase)) cancelPick(ctx);
         else return false;
         return true;
       case 'zoomIn': changeZoom(CAMERA.zoomStep); return true;
@@ -292,25 +298,37 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
   const spotChoices = (kind: SpotKind, id: string): SpotChoice[] => {
     const { buildable } = game.legal;
     const base = (piece: 'settlement' | 'road' | 'city', label: string, legal: string[]): SpotChoice =>
-      ({ id: piece, label, icon: BUILD_ASSETS[piece], allowed: legal.includes(id), confirm: () => place({ kind: piece, id }) });
+      ({ id: piece, label, icon: BUILD_ASSETS[piece], cost: piece === 'road' && game.freeRoads ? {} : COST[piece], allowed: legal.includes(id), confirm: () => place({ kind: piece, id }) });
     const pieces = kind === 'edge'
       ? buildable.roads.includes(id) ? [base('road', 'Road', game.legal.roads)] : []
       : [...buildable.settlements.includes(id) ? [base('settlement', 'Settlement', game.legal.settlements)] : [],
         ...buildable.cities.includes(id) ? [base('city', 'City', game.legal.cities)] : []];
-    return [...pieces, ...modules.flatMap(module => module.suggestAt?.(ctx, kind, id) ?? [])];
+    return pieces;
   };
+  const kindOf = (id: string): SpotKind | undefined => game.board.vertices[id] ? 'vertex' : game.board.edges[id] ? 'edge' : undefined;
   const suggest = suggesting ? {
     vertices: new Set(Object.keys(game.board.vertices).filter(id => spotChoices('vertex', id).length)),
     edges: new Set(Object.keys(game.board.edges).filter(id => spotChoices('edge', id).length))
   } : undefined;
-  const suggestAt = (kind: SpotKind, id: string) => {
-    const choices = spotChoices(kind, id);
-    const only = choices.length === 1 ? choices[0]!.id : undefined;
-    // One base piece keeps the usual menu with its cost; anything else gets one button per piece.
-    if (only === 'settlement' || only === 'road' || only === 'city') selectPlacement(only, id);
-    else if (choices.length) selectPlacement(kind === 'edge' ? 'road' : 'settlement', id,
-      choices.map(choice => ({ ...choice, confirm: () => { choice.confirm(); setPending(null); } })));
+  /** What a piece, tile, empty spot or hand card offers now: base pieces that fit there, then what the expansion adds. */
+  const choicesAt = (id: string) => {
+    const kind = kindOf(id); const base = kind && suggesting ? spotChoices(kind, id) : [];
+    const extra = (menus.get(id) ?? []).map(item => ({ id: `${item.command}:${item.label}`, label: item.label, icon: item.icon, cost: item.cost, note: item.note, allowed: item.allowed,
+      confirm: () => begin(ctx, item.command, item.chosen) }));
+    return { base, extra, all: [...base, ...extra].map(choice => ({ ...choice, confirm: () => { setPending(null); choice.confirm(); } })) };
   };
+  const openMenu = (id: string, element?: Element) => {
+    if (suppressBoardClick.current) return;
+    const { base, extra, all } = choicesAt(id);
+    // One base piece alone keeps the usual menu with its cost.
+    if (!extra.length && base.length === 1) { selectPlacement(base[0]!.id as PendingPlacement['kind'], id); return; }
+    const box = element ?? document.querySelector(`[data-vertex-id="${id}"], [data-edge-id="${id}"]`);
+    if (!box || !all.length) return;
+    const { top, bottom } = box.getBoundingClientRect();
+    setPending({ kind: 'settlement', id, x: center(box.getBoundingClientRect()).x, y: top, bottom, choices: all });
+  };
+  // An open menu follows the game: a reply that arrives late changes what it offers.
+  const shownPending = pending?.choices ? { ...pending, choices: choicesAt(pending.id).all } : pending;
   const soonest = Math.min(game.deadline ?? Infinity, ...game.pending.map(decision => decision.deadline ?? Infinity));
 
   return <main className="game-screen" onContextMenu={event => event.preventDefault()} onDragStart={event => event.preventDefault()}>
@@ -365,20 +383,24 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
         <button className="btn-primary discard-confirm" aria-label="Confirm discard" disabled={sumHand(discard) !== owedDiscard.count}
           onClick={() => act({ type: 'discard', cards: discard })}><Check/></button>
       </div>}
-      {modules.map(module => <div key={module.id} className="module-prompts">{module.prompts?.(ctx)}</div>)}
+      <div className="module-prompts"><ActionPrompt ctx={ctx} show="list"/></div>
       </div>
+      <ActionPrompt ctx={ctx} show="cards"/>
       {error && <div className="game-error" role="alert">{error}</div>}
       <div ref={cameraElement} className="board-camera" style={{ '--pan-x': `${camera.x}px`,
         '--pan-y': `${camera.y}px`, '--zoom': camera.zoom } as CSSProperties}>
         <Board board={game.board} players={game.players} legal={game.legal} mode={mode}
-          selected={pending} viewerId={snapshot.viewerId}
+          selected={pending?.choices ? null : pending} viewerId={snapshot.viewerId}
           onVertex={id => selectPlacement(mode === 'city' ? 'city' : 'settlement', id)}
           onEdge={id => selectPlacement('road', id)}
           onHex={id => selectPlacement('robber', id)}
           onPlace={(kind, id) => place({ kind, id })}
           onOwnedSettlement={id => selectPlacement('city', id)}
-          suggest={suggest} onSuggest={suggestAt}
-          layers={modules.map(module => <g key={module.id}>{module.boardLayers?.(ctx)}</g>)}/>
+          suggest={suggest} onSuggest={(_kind, id) => openMenu(id)}
+          room={Math.max(0, ...modules.map(module => module.boardRoom ?? 0))}
+          tileArt={Object.assign({}, ...modules.map(module => module.tileArt?.(ctx)))}
+          layers={<>{modules.map(module => <g key={module.id}>{module.boardLayers?.(ctx)}</g>)}
+            {!mode && <ActionAnchors ctx={ctx} menus={menus} onOpen={openMenu}/>}<ActionTargets ctx={ctx}/></>}/>
       </div>
       <div className="board-zoom" onPointerDown={event => event.stopPropagation()}>
         <button aria-label="Zoom in" title={withShortcut('Zoom in', 'zoomIn')} onClick={() => changeZoom(CAMERA.zoomStep)}><Plus/></button>
@@ -394,7 +416,7 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
         onClick={() => act({ type: 'roll' })}>
         <img src={DICE_ASSETS[dice[0]!]} alt=""/>
         <img src={DICE_ASSETS[dice[1]!]} alt=""/>
-        {dice[2] !== undefined && <img className="event-die" src={DICE_ASSETS[dice[2]]} alt="Event die"/>}
+        {dice[2] !== undefined && <img className="event-die" src={eventDieArt(dice[2])} alt="Event die"/>}
       </button>
     </section>
     <Sidebar snapshot={snapshot} game={game} isHost={isHost} ctx={ctx} send={send} clockOffset={clockOffset}
@@ -404,7 +426,7 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
       tradeOpen={tradeOpen} toggleTrade={toggleTrade}
       confirmKnight={card => { const box = card.getBoundingClientRect();
         setDevelopmentChoice(null); setTradeOpen(false); setPending(null); setKnightConfirm({ x: box.left + box.width / 2, top: box.top }); }}
-      startTrade={startTrade} act={act} ctx={ctx}
+      startTrade={startTrade} act={act} ctx={ctx} menus={menus} openMenu={openMenu}
       discard={game.phase === 'discard' && owedDiscard ? { staged: discard, stage: card => setDiscard(hand =>
         sumHand(hand) < (owedDiscard.count ?? 0) ? { ...hand, [card]: amount(hand, card) + 1 } : hand) } : undefined}
       chooseDevelopment={card => { setDevelopmentChoice(card); setDevelopmentPick([]); setTradeOpen(false); setPending(null); }}/>}
@@ -416,7 +438,7 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
         <button className="btn-secondary" onClick={() => setKnightConfirm(null)}>{KNIGHT_COPY.cancel}</button>
       </div>
     </div>}
-    {pending && <PlacementMenu pending={pending} game={game} self={self} allowed={pendingAllowed} confirm={confirmPlacement}/>}
+    {shownPending && shownPending.choices?.length !== 0 && <PlacementMenu pending={shownPending} game={game} self={self} allowed={pendingAllowed} confirm={confirmPlacement}/>}
     {tableInfoOpen && <div className="table-menu" role="dialog" aria-label="Table menu">
       <button className="icon-button close-dialog" aria-label="Close table menu" onClick={() => setTableInfoOpen(false)}><X/></button>
       <span className="section-kicker">Table menu</span><h2>{mapName}</h2>
@@ -463,7 +485,8 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
       <DiceStats counts={snapshot.diceCounts ?? {}}/>
     </div>}
     {game.phase === 'action' && tradeOpen && <TradePanel game={game} self={self} isTurn={isTurn} draft={draft}
-      setDraft={update => setDraftState(update)} close={() => setTradeOpen(false)} act={act}/>}
+      setDraft={update => setDraftState(update)} close={() => setTradeOpen(false)} act={act}
+      extras={menus.get(TRADE) ?? []} take={item => begin(ctx, item.command, item.chosen)}/>}
     <TradeOffer snapshot={snapshot} game={game} self={self} act={act}/>
     {developmentChoice && <DevelopmentPicker game={game} choice={developmentChoice} picks={developmentPick}
       setPicks={setDevelopmentPick} close={() => setDevelopmentChoice(null)} play={playChosenDevelopment}/>}

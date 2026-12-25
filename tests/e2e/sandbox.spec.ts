@@ -79,10 +79,12 @@ test('one player can open and reset a sandbox table', async ({ page }) => {
   await expect(page.getByRole('button', { name: /Sandbox/ })).toBeVisible();
 });
 
-test('the game log lists table events and the sea frame comes from the game state', async ({ page }) => {
+test('the game log lists table events and the island lies in one open sea', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: /Sandbox/ }).click();
   await expect(page.locator('svg.board')).toBeVisible();
   await expect(page.locator('.log-entries li').first()).toBeVisible();
-  expect(await page.locator('svg.board polygon[fill="#0875ad"]').count()).toBe(18);
+  // One continuous sheet of water, not a ring of sea tiles.
+  await expect(page.locator('svg.board [data-sea]')).toHaveCount(1);
+  await expect(page.locator('svg.board polygon[fill="#0875ad"]')).toHaveCount(0);
 });

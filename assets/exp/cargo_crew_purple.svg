@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" stroke-linejoin="round">
+  <defs>
+    <linearGradient id="cargo_crew-coat" x2="1" y2=".3">
+      <stop stop-color="#5500FF"/><stop offset="1" stop-color="#FF33FF"/>
+    </linearGradient>
+  </defs>
+  <ellipse fill="#FF33FF" stroke="#000000" stroke-width="5" cx="55" cy="102" rx="33" ry="13"/>
+  <ellipse fill="#9513FF" cx="52" cy="100" rx="27" ry="8"/>
+  <path fill="url(#cargo_crew-coat)" stroke="#000000" stroke-width="5" d="M55 50C34 50 28 78 29 89C30 106 80 106 81 89C82 78 76 50 55 50Z"/>
+  <path fill="#B200B2" d="M68 60Q96 101 48 99Q77 93 68 60Z"/>
+  <path fill="#9513FF" stroke="#000000" stroke-width="4" d="M37 34Q17 31 13 49L26 45 22 58Q39 55 37 34Z"/>
+  <circle fill="#5500FF" stroke="#000000" stroke-width="5" cx="55" cy="39" r="24"/>
+  <path fill="#FF33FF" d="M73 28A21 21 0 0 1 39 53Q71 60 73 28Z"/>
+  <path fill="#B200B2" stroke="#000000" stroke-width="4" d="M29 30Q55 23 81 30V42Q55 35 29 42Z"/>
+  <path fill="#9513FF" d="M31 32Q51 27 66 30V36Q49 34 31 39Z"/>
+  <path fill="#BABABA" stroke="#000000" stroke-width="4" d="M78 76Q103 61 108 32Q125 62 88 87Z"/>
+  <path fill="#7A7A7A" d="M109 40Q119 64 88 84L85 80Q106 65 109 40Z"/>
+  <path fill="#7A7A7A" stroke="#000000" stroke-width="4" d="M68 89 78 79 71 72 77 66 98 87 92 93 85 86 75 96Z"/>
+</svg>

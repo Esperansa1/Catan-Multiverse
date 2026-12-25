@@ -7,6 +7,8 @@ import './rules.js';
 export { seaState, legalShipEdges, movableShips, shipTargets, SEA_RULES, SEAFARERS } from './module.js';
 export type { SeaState } from './module.js';
 export { scenarioConfig, SEAFARERS_SCENARIOS } from './scenarios.js';
+export { WONDER_RULES } from './wonders.js';
+export type { WonderState } from './wonders.js';
 
 /** Maps are named by scenario; fixed ones use a stable seed so their random ports never change. */
 const FIXED_SEED_BASE = 71000;

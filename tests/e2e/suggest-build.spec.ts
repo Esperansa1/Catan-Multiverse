@@ -102,7 +102,7 @@ test('Seafarers: an empty spot suggests a build once the turn starts', async ({ 
       await page.waitForTimeout(250);
     }
     await edgeSpots(page).first().click();
-    await expect(page.getByRole('dialog', { name: /Place road|Choose a piece/ })).toBeVisible();
+    await expect(page.getByRole('dialog', { name: /Place road|Choose an action/ })).toBeVisible();
     await page.keyboard.press('Escape');
     const ownerId = await page.locator('.player-line.self').getAttribute('data-player-hand');
     await page.locator(`svg.board g[data-vertex-id][data-owner-id="${ownerId}"]`).first().click();

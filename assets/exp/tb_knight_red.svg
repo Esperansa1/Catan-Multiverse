@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="tb_knight-coat" x2=".65" y2="1">
+      <stop offset=".2" stop-color="#FF0000"/>
+      <stop offset=".68" stop-color="#D80000"/>
+      <stop offset="1" stop-color="#B30000"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Swept tail and raised foreleg -->
+  <g stroke="#000000" stroke-width="4" stroke-linejoin="round">
+    <path fill="#8C0039" d="M34 69C9 53 17 83 4 94Q27 99 29 78Z"/>
+    <path fill="#B30000" d="M76 83L105 80L114 87L109 110H94L99 94L78 99Z"/>
+  </g>
+
+  <!-- Rider and flat-topped helm -->
+  <path fill="#000000" d="M30 72L35 48Q37 41 44 39H58L70 50L78 45L84 56L69 66L63 64L62 74Z"/>
+  <path fill="url(#tb_knight-coat)" d="M35 68L39 49Q40 43 48 43H56L69 55L76 50L79 55L69 61L59 56V69Z"/>
+  <path fill="#8C0039" d="M41 49L53 58L65 57L62 63L58 68H46Z"/>
+  <path fill="#000000" d="M31 16Q31 10 49 10T67 16V38L55 46L34 41Z"/>
+  <path fill="#BABABA" d="M35 16Q48 12 63 16V36L54 42L38 38Z"/>
+  <path fill="#7A7A7A" d="M35 17L45 20L47 36L54 42L38 38Z"/>
+  <path fill="#223948" d="M44 24L63 22V29L45 30Z"/>
+
+  <!-- Lance, steel point and gauntlet -->
+  <g stroke="#000000" stroke-linejoin="round" stroke-width="3.5">
+    <path fill="#DD952F" d="M52 68L95 19L100 23L59 74Z"/>
+    <path fill="#BABABA" d="M89 20L113 3L102 30L94 27Z"/>
+    <path fill="#BABABA" d="M64 50L72 41L82 49L75 59L66 58Z"/>
+  </g>
+  <path fill="#7A7A7A" d="M95 25L109 9L101 28Z"/>
+
+  <!-- Horse in profile -->
+  <path fill="#000000" d="M24 94C13 76 26 58 44 61L65 64Q74 64 81 54L93 45L98 34L104 45L108 44L124 65Q127 69 124 74L117 81L98 73L90 92L87 110L94 118V124H68L69 101Q56 104 46 100L39 110L45 118V124H18L20 107Z"/>
+  <path fill="url(#tb_knight-coat)" d="M29 94C17 78 29 62 44 65L65 68Q76 68 84 57L96 48L98 44L102 50L106 49L120 67Q122 69 120 72L116 76L96 67L86 91L83 111L90 120H72L73 96Q56 100 44 95L34 110L40 120H22L24 108Z"/>
+  <path fill="#8C0039" d="M29 94Q40 91 42 78Q46 88 39 96L29 110L35 116H23L24 108ZM44 95Q70 98 80 81L77 110L83 116H72L73 96Q56 100 44 95ZM96 67L101 61L119 73L116 76Z"/>
+  <path fill="#000000" d="M22 115H37L43 121H21ZM72 115H87L92 121H71Z"/>
+
+  <!-- Saddle and bent armoured leg -->
+  <path fill="#8C0039" d="M34 63L74 65L69 83Q55 90 40 82Z"/>
+  <path fill="#BABABA" stroke="#000000" stroke-width="4" stroke-linejoin="round" d="M40 62L57 61Q65 62 64 70L60 80L67 85V89H48L51 73L42 71Z"/>
+  <path fill="#7A7A7A" d="M42 64L55 68L53 81L59 87H50L53 72L44 69Z"/>
+</svg>

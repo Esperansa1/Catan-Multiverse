@@ -35,4 +35,6 @@ export interface PendingPlacement {
   kind: 'settlement' | 'road' | 'city' | 'robber'; id: string; x: number; y: number;
   /** Set when a clicked spot offers more than one piece, or a module's piece: one button each. */
   choices?: SpotChoice[];
+  /** Lower edge of what was clicked, for a menu that does not fit above it (`y`). */
+  bottom?: number;
 }

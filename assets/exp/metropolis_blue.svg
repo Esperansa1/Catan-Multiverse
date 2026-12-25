@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" stroke-linejoin="round">
+  <defs>
+    <linearGradient id="metropolis-face" x2=".2" y2="1">
+      <stop stop-color="#00AAFF"/><stop offset=".55" stop-color="#137DFF"/><stop offset="1" stop-color="#3333FF"/>
+    </linearGradient>
+  </defs>
+  <path fill="#000000" stroke="#000000" stroke-width="8" d="M11 76 24 39 48 34 62 48 84 11 111 45 105 48V62L117 76 95 111H24Z"/>
+  <path fill="#0000B2" d="M11 76 24 39 48 34 62 48 84 11 111 45 105 48V62L117 76 95 111H24Z"/>
+  <path fill="url(#metropolis-face)" d="M66 44 86 50V89H66Z"/>
+  <path fill="#3333FF" d="M89 50 105 45V82H89Z"/>
+  <path fill="#00AAFF" d="M62 45 84 11 87 48Z"/>
+  <path fill="#137DFF" d="M84 11 111 45 89 48Z"/>
+  <path fill="#000000" d="M74 65V57a3 3 0 0 1 6 0V65Z"/>
+  <path fill="url(#metropolis-face)" d="M11 76 42 54 76 78 58 111H24Z"/>
+  <path fill="#00AAFF" d="M11 74 24 39 48 34 42 52Z"/>
+  <path fill="#3333FF" d="M45 52 48 34 77 65 76 74Z"/>
+  <path fill="#3333FF" d="M79 80 115 77 95 111H61Z"/>
+  <path fill="#137DFF" d="M68 62 104 62 117 75 80 77Z"/>
+  <path fill="#00AAFF" d="M68 62 104 62 109 67 73 68Z"/>
+  <path fill="#000000" d="M36 111V96a7 7 0 0 1 14 0V111Z"/>
+</svg>

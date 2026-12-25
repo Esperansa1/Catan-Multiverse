@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" stroke-linejoin="round">
+  <defs>
+    <linearGradient id="wagon-box" x2="0" y2="1">
+      <stop stop-color="#FF963B"/><stop offset="1" stop-color="#F98622"/>
+    </linearGradient>
+  </defs>
+  <path fill="#000000" stroke="#000000" stroke-width="8" d="M13 65 18 61V48Q18 20 43 20H85Q110 20 110 50V58L115 60 110 86 94 97H22Z"/>
+  <path fill="#F0EEF1" d="M18 67V48Q18 20 43 20H85Q110 20 110 50V65Z"/>
+  <path fill="#BFC3C7" d="M18 57H62Q62 20 85 20Q110 20 110 50V68H18Z"/>
+  <path fill="#223948" d="M73 66V51C73 24 101 24 101 51V66Z"/>
+  <path fill="#753802" d="M13 64H90L115 57 110 86 94 97H22Z"/>
+  <path fill="url(#wagon-box)" d="M14 68H90L93 94H22Z"/>
+  <path fill="#F27202" d="M94 68 115 61 110 86 96 94Z"/>
+  <path fill="#FF963B" d="M13 63H90L115 56V60L90 66H13Z"/>
+  <g fill="#BABABA" stroke="#000000" stroke-width="4">
+    <circle cx="34" cy="97" r="16"/><circle cx="83" cy="97" r="16"/>
+  </g>
+  <path fill="#7A7A7A" d="M43 87A14 14 0 0 1 24 107Q46 109 43 87ZM92 87A14 14 0 0 1 73 107Q95 109 92 87Z"/>
+  <circle fill="#223948" cx="34" cy="97" r="5"/>
+  <circle fill="#223948" cx="83" cy="97" r="5"/>
+</svg>

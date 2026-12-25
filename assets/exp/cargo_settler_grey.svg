@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" stroke-linejoin="round">
+  <defs>
+    <linearGradient id="cargo_settler-cloak" x2="1" y2=".4">
+      <stop stop-color="#bababa"/><stop offset="1" stop-color="#7a7a7a"/>
+    </linearGradient>
+  </defs>
+  <path fill="#AF6E20" stroke="#000000" stroke-width="5" d="M68 51 79 44 76 34 96 38 92 49Q115 58 104 86Q99 97 77 92Z"/>
+  <path fill="#DD952F" d="M77 54Q103 46 104 70Q101 85 78 81Z"/>
+  <path fill="#603913" d="M76 46 95 48 96 54 75 52Z"/>
+  <ellipse fill="#7a7a7a" stroke="#000000" stroke-width="5" cx="55" cy="102" rx="33" ry="13"/>
+  <ellipse fill="#9a9a9a" cx="52" cy="100" rx="27" ry="8"/>
+  <path fill="url(#cargo_settler-cloak)" stroke="#000000" stroke-width="5" d="M55 50C34 50 28 78 29 89C30 106 80 106 81 89C82 78 76 50 55 50Z"/>
+  <path fill="#223948" d="M68 60Q96 101 48 99Q77 93 68 60Z"/>
+  <circle fill="#bababa" stroke="#000000" stroke-width="5" cx="55" cy="44" r="21"/>
+  <path fill="#7a7a7a" d="M71 35A18 18 0 0 1 41 55Q68 61 71 35Z"/>
+  <path fill="#9a9a9a" stroke="#000000" stroke-width="5" d="M34 29 40 17Q55 10 70 17L76 29C106 36 93 44 55 44S4 36 34 29Z"/>
+  <path fill="#bababa" d="M37 29 42 18Q53 14 62 17L65 31Z"/>
+  <path fill="#223948" d="M35 26Q55 32 75 26L77 32Q55 40 33 32Z"/>
+</svg>

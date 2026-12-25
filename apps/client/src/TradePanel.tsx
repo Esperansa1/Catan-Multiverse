@@ -2,6 +2,7 @@ import { useState, type CSSProperties } from 'react';
 import { ArrowDown, ArrowUp, Check, ChevronDown, ChevronUp, Minus, X } from 'lucide-react';
 import { GAME_RULES, amount, emptyHand, hasCards, sumHand, type Hand } from '@hex/rules';
 import { GAME_ART, bankHas, cardAsset, cardLabel } from './constants';
+import type { MenuItem } from './actions';
 import type { Snapshot, VisibleGame, SelfPlayer } from './types';
 
 type Self = SelfPlayer | undefined;
@@ -10,9 +11,11 @@ export interface TradeDraft { give: Hand; receive: Hand; receiveAny: boolean }
 interface PanelProps {
   game: VisibleGame; self: Self; isTurn: boolean; draft: TradeDraft; setDraft: (update: (draft: TradeDraft) => TradeDraft) => void;
   close: () => void; act: (action: object) => void;
+  /** Trades an expansion adds, such as gold, and how to make one. */
+  extras: MenuItem[]; take: (item: MenuItem) => void;
 }
 
-export function TradePanel({ game, self, isTurn, draft, setDraft, close, act }: PanelProps) {
+export function TradePanel({ game, self, isTurn, draft, setDraft, close, act, extras, take }: PanelProps) {
   const { give, receive, receiveAny } = draft;
   const cards = game.cardTypes.map(card => card.id);
   const tradable = game.cardTypes.filter(card => card.kind !== 'token').map(card => card.id);
@@ -76,6 +79,11 @@ export function TradePanel({ game, self, isTurn, draft, setDraft, close, act }: 
         <img src={cardAsset(card)} alt=""/><span>{bankRates[card]}:1</span>
       </div>)}
     </div>
+    {[...new Set(extras.map(item => item.label))].map(text => <div key={text} className="trade-extra" role="group" aria-label={text}>
+      <span>{extras.find(item => item.label === text)!.icon}{text}</span>
+      {extras.filter(item => item.label === text).map(item => { const card = String(item.chosen?.give ?? item.chosen?.resource);
+        return <button key={card} aria-label={`${text} ${cardLabel(card)}`} title={`${text} ${cardLabel(card)}`} onClick={() => take(item)}><img src={cardAsset(card)} alt=""/></button>; })}
+    </div>)}
     <div className="trade-panel-actions">
       <button className="btn-secondary trade-clear" onClick={reset}>Clear</button>
       <button className="btn-secondary bank-submit" disabled={!bankTrade || !canOffer} onClick={() => submit('bank')}

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" stroke-linejoin="round">
+  <defs>
+    <linearGradient id="bridge-front" x2=".3" y2="1">
+      <stop stop-color="#00AAFF"/><stop offset=".6" stop-color="#137DFF"/><stop offset="1" stop-color="#3333FF"/>
+    </linearGradient>
+  </defs>
+  <path fill="#000000" stroke="#000000" stroke-width="8" d="M13 53 32 41Q74 10 115 41V91L96 104H75V91Q75 65 57 65Q51 73 51 91L33 104H13Z"/>
+  <path fill="#0000B2" d="M13 53Q54 19 96 53L115 41V91L96 104H75V91Q75 65 57 65Q51 73 51 91L33 104H13Z"/>
+  <path fill="#00AAFF" d="M13 53 32 41Q74 10 115 41L96 53Q54 20 13 53Z"/>
+  <path fill="#3333FF" d="M98 55 115 44V91L98 102Z"/>
+  <path fill="url(#bridge-front)" d="M13 56Q54 23 95 56V104H77V88C77 51 31 51 31 88V104H13Z"/>
+  <path fill="#0000B2" d="M30 104V88C30 49 79 49 79 88V104H75V91C75 55 34 55 34 91V104Z"/>
+  <path fill="#3333FF" d="M34 100V89Q34 67 54 66Q48 73 48 90Z"/>
+  <path fill="#0000B2" d="M34 88Q34 67 54 66L51 72Q40 73 34 88Z"/>
+  <path fill="#0000B2" d="M13 101H33V104H13Z"/>
+  <path fill="#0000B2" d="M75 101H96L115 88V91L96 104H75Z"/>
+</svg>

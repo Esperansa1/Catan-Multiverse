@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="ep_ship-light" x2="0.85" y2="0.55">
+      <stop offset="0.12" stop-color="#00FF1A"/>
+      <stop offset="0.67" stop-color="#15E62D"/>
+      <stop offset="1" stop-color="#4DA45F"/>
+    </linearGradient>
+  </defs>
+  <path fill="#000000" d="M6 71Q4 66 10 63L39 49L107 57L121 67Q124 69 122 73L107 99L88 110L22 102Q18 102 17 98Z"/>
+  <path fill="#086800" d="M10 68L40 53L105 61L118 70L104 96L87 106L21 98Z"/>
+  <path fill="url(#ep_ship-light)" d="M12 72L84 84L86 103L23 95Z"/>
+  <path fill="#4DA45F" d="M88 84L115 74L102 94L89 102Z"/>
+  <path fill="#00FF1A" d="M10 68L40 53L105 61L118 70L86 81Z"/>
+  <path fill="#086800" d="M38 69L53 58L76 61L61 73ZM68 74L83 62L106 65L91 78Z"/>
+  <path fill="#000000" d="M44 70L54 63L71 65L61 73ZM74 75L84 67L101 69L91 78Z"/>
+  <rect fill="#000000" x="25" y="18" width="15" height="51" rx="5"/>
+  <path fill="#DD952F" d="M29 22H36V65H29Z"/>
+  <path fill="#AF6E20" d="M33 22H36V65H33Z"/>
+  <path fill="#000000" d="M35 22Q37 17 42 21L76 50Q81 56 74 57Q52 54 35 60Z"/>
+  <path fill="#F0EEF1" d="M39 24L73 53Q55 51 39 55Z"/>
+  <path fill="#BFC3C7" d="M39 24L73 53Q55 51 39 55L60 48Z"/>
+</svg>
