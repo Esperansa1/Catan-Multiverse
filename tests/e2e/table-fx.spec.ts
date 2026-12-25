@@ -6,6 +6,19 @@ const animation = (page: Page, selector: string) =>
   page.$$eval(selector, elements => [...new Set(elements.map(element => getComputedStyle(element).animationName))]);
 const hand = (page: Page) => page.$$eval('[data-self-resource]', elements =>
   Object.fromEntries(elements.map(element => [(element as HTMLElement).dataset.selfResource!, Number(element.querySelector('strong')!.textContent)])));
+/** Which of the legal settlement spots touch a hex that yields cards; terrain is random, and a desert corner starts with none. */
+const yieldingSpots = async (page: Page) => {
+  const spots = page.locator('[data-legal-placement="settlement"]');
+  await expect(spots.first()).toBeVisible();
+  return spots.evaluateAll(circles => {
+    const read = (element: Element, name: string) => Number(element.getAttribute(name));
+    const centres = [...document.querySelectorAll('svg.board image[href*="tile_"]:not([href*="desert"])')].map(tile =>
+      ({ x: read(tile, 'x') + read(tile, 'width') / 2, y: read(tile, 'y') + read(tile, 'height') / 2 }));
+    // Hexes have side 1, so a corner is 1 from the centre of each hex it touches and at least 2 from any other.
+    return circles.flatMap((circle, index) =>
+      centres.some(({ x, y }) => Math.hypot(read(circle, 'cx') - x, read(circle, 'cy') - y) < 1.5) ? [index] : []);
+  });
+};
 const label = (card: string) => card[0]!.toUpperCase() + card.slice(1);
 
 test('table interactions: ghosts, selection pause, double-click, shortcuts, sound settings, bank flight, knight check', async ({ page }) => {
@@ -162,7 +175,8 @@ test('three players: settlement ghost, double-click, setup flights, trade flight
   for (const index of [2, 1, 0]) {
     const page = pages[index]!;
     await turnOf(index);
-    await page.locator('[data-legal-placement="settlement"]').nth(index * 3).click({ force: true });
+    const spot = (await yieldingSpots(page))[index * 3]!;
+    await page.locator('[data-legal-placement="settlement"]').nth(spot).click({ force: true });
     await page.getByRole('button', { name: 'Confirm settlement' }).click();
     await expect.poll(async () => Object.values(await hand(page)).reduce((a, b) => a + b, 0)).toBeGreaterThan(0);
     await page.locator('[data-legal-placement="road"]').first().click({ force: true });
@@ -171,10 +185,13 @@ test('three players: settlement ghost, double-click, setup flights, trade flight
 
   // A player trade: both traders see their gained cards face up; the third player only sees card backs.
   for (let round = 0; round < 12; round++) {
-    const current = await pages[0]!.locator('.hud-turn strong').textContent();
-    const proposerIndex = names.findIndex(name => current === `${name}'s turn`);
+    const proposerIndex = round % names.length;
     const proposer = pages[proposerIndex]!;
+    // Ada both ends the setup and rolls first, so her name alone does not mean the dice are ready.
+    await turnOf(proposerIndex);
+    await expect(proposer.locator('.dice-rollable')).toBeVisible();
     await proposer.keyboard.press(' ');
+    await expect(proposer.locator('.dice-rollable')).toHaveCount(0);
     await proposer.waitForTimeout(1500);
     if (await proposer.locator('[data-legal-placement="robber"]').count()) {
       await proposer.locator('[data-legal-placement="robber"]').first().click({ force: true });
@@ -183,12 +200,14 @@ test('three players: settlement ghost, double-click, setup flights, trade flight
       if (await victim.count()) await victim.locator('button').first().click();
       await proposer.waitForTimeout(1200);
     }
+    // Production and robber flights must be gone, so every flight checked below belongs to the trade.
+    for (const page of pages) await expect.poll(() => flights(page)).toEqual([]);
     const hands = await Promise.all(pages.map(hand));
     let pick: { partner: number; give: string; get: string } | undefined;
     for (let partner = 0; partner < 3 && !pick; partner++) if (partner !== proposerIndex)
       for (const give of Object.keys(hands[proposerIndex]!)) for (const get of Object.keys(hands[partner]!))
         if (!pick && give !== get && hands[proposerIndex]![give]! > 0 && hands[partner]![get]! > 0) pick = { partner, give, get };
-    if (!pick) { await proposer.keyboard.press('e'); await proposer.waitForTimeout(800); continue; }
+    if (!pick) { await proposer.keyboard.press('e'); continue; }
     const partner = pages[pick.partner]!, third = pages[3 - proposerIndex - pick.partner]!;
     await expect(proposer.getByRole('button', { name: 'Trade', exact: true })).toBeEnabled();
     await proposer.keyboard.press('t');

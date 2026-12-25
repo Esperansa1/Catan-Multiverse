@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
 import { ArrowUpRight, BookOpen, ChartColumn, Check, Copy, LocateFixed, Maximize, Minus, Plus, Volume2, VolumeX, X } from 'lucide-react';
 import { GAME_RULES, amount, emptyHand, sumHand, type GameRecord, type Hand } from '@hex/rules';
 import { Board } from './Board';
@@ -111,7 +111,8 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
     document.addEventListener('click', soundOnClick);
     return () => document.removeEventListener('click', soundOnClick);
   }, []);
-  useEffect(() => {
+  // Layout effect: a key pressed right after the table changes must not meet the previous render's handler.
+  useLayoutEffect(() => {
     const onShortcut = (event: KeyboardEvent) => {
       if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
       if (event.target instanceof Element && event.target.closest(TYPING_TARGET)) return;
