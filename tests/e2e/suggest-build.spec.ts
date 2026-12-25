@@ -19,16 +19,23 @@ test('clicking an empty edge, an empty corner or your settlement suggests a buil
   await roadMenu.getByRole('button', { name: 'Confirm road' }).click();
   await expect(page.locator('.log-entries')).toContainText('built a road');
 
+  // The next step reads the hand, so each road is paid for first.
+  const brick = page.locator('[data-self-resource="brick"] strong');
+  const confirmRoad = async () => {
+    const before = (await brick.textContent())!;
+    await page.getByRole('dialog', { name: 'Place road' }).getByRole('button', { name: 'Confirm road' }).click();
+    await expect(brick).not.toHaveText(before);
+  };
   // Roads lead out until a corner two edges away is free for a settlement.
   for (let i = 0; i < 10 && await cornerSpots(page).count() === 0; i++) {
-    if (await page.locator('[data-self-resource="brick"] strong').textContent() === '0') {
+    if (await brick.textContent() === '0') {
       await page.getByRole('button', { name: 'Table menu' }).first().click();
       const menu = page.getByRole('dialog', { name: 'Table menu' });
       await menu.getByRole('button', { name: 'Refill resources' }).click();
       await menu.getByRole('button', { name: 'Close table menu' }).click();
     }
     await edgeSpots(page).nth(i % 3).click();
-    await page.getByRole('dialog', { name: 'Place road' }).getByRole('button', { name: 'Confirm road' }).click();
+    await confirmRoad();
   }
   await cornerSpots(page).first().click();
   await expect(page.getByRole('dialog', { name: 'Place settlement' })).toBeVisible();
@@ -41,13 +48,11 @@ test('clicking an empty edge, an empty corner or your settlement suggests a buil
   await page.keyboard.press('Escape');
 
   // A spot you cannot pay for still opens, with the confirm button off.
-  for (let i = 0; i < 6 && await page.locator('[data-self-resource="brick"] strong').textContent() !== '0'; i++) {
+  for (let i = 0; i < 6 && await brick.textContent() !== '0'; i++) {
     await edgeSpots(page).first().click();
-    const menu = page.getByRole('dialog', { name: 'Place road' });
-    if (await menu.getByRole('button', { name: 'Confirm road' }).isDisabled()) break;
-    await menu.getByRole('button', { name: 'Confirm road' }).click();
+    await confirmRoad();
   }
-  await expect(page.locator('[data-self-resource="brick"] strong')).toHaveText('0');
+  await expect(brick).toHaveText('0');
   await edgeSpots(page).first().click();
   const unpaid = page.getByRole('dialog', { name: 'Place road' });
   await expect(unpaid.getByRole('button', { name: 'Confirm road' })).toBeDisabled();
