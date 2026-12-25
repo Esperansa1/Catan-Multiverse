@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="merchant-robe" x2=".65" y2=".9">
+      <stop offset=".15" stop-color="#5500FF"/>
+      <stop offset=".65" stop-color="#9513FF"/>
+      <stop offset="1" stop-color="#FF33FF"/>
+    </linearGradient>
+  </defs>
+
+  <path fill="#000000" d="M44 42H84C103 45 119 67 119 85Q119 99 103 104L106 112C109 121 84 125 64 125S19 121 22 112L25 104Q9 99 9 85C9 67 25 45 44 42Z"/>
+  <path fill="url(#merchant-robe)" d="M45 46H83C100 49 115 69 115 85Q115 98 98 101L102 113C95 123 33 123 26 113L30 101Q13 98 13 85C13 69 28 49 45 46Z"/>
+  <path fill="#B200B2" d="M30 101L35 75L44 57L64 70L84 57L98 101L101 110Q64 126 27 110Z"/>
+  <path fill="#5500FF" d="M13 85C13 69 28 49 45 46L34 60Q21 67 13 85Z"/>
+  <path fill="#FF33FF" d="M87 48C104 55 115 73 115 85Q115 98 98 101L94 84Q105 72 87 48Z"/>
+
+  <circle fill="#000000" cx="64" cy="32" r="24"/>
+  <circle fill="url(#merchant-robe)" cx="64" cy="32" r="20"/>
+  <path fill="#B200B2" d="M77 18C94 33 77 60 55 50Q80 48 77 18Z"/>
+  <path fill="#000000" d="M40 27C25 24 31 9 49 5C54 4 61 3 68 3C87 3 99 14 88 25L85 29Q62 34 41 30Z"/>
+  <path fill="#BFC3C7" d="M44 24C31 21 36 12 51 9C71 4 97 10 83 25Q64 29 44 26Z"/>
+  <path fill="#F0EEF1" d="M39 22C33 17 40 11 51 9Q68 5 80 10Q80 22 39 22Z"/>
+
+  <g stroke="#603913" stroke-width="4" stroke-linejoin="round">
+    <path fill="#DD952F" d="M56 65L49 53L59 54L65 49L70 54L80 52L72 65C83 71 94 83 94 96C94 109 82 113 64 113S34 109 34 96C34 83 45 71 56 65Z"/>
+    <path fill="#AF6E20" stroke="none" d="M70 66C81 73 92 84 92 96C92 109 76 112 53 110C83 107 88 89 70 66Z"/>
+    <path fill="none" stroke-width="5" stroke-linecap="round" d="M54 63Q64 65 74 63"/>
+  </g>
+  <circle cx="64" cy="89" r="15" fill="#FFC118" stroke="#995000" stroke-width="4"/>
+
+  <path fill="#B200B2" d="M19 77L32 81C45 75 51 94 41 102Q33 108 20 98L16 92L26 95Z M109 77L96 81C83 75 77 94 87 102Q95 108 108 98L112 92L102 95Z"/>
+  <path fill="url(#merchant-robe)" d="M14 80L30 85L26 98Q11 94 14 80Z"/>
+  <path fill="url(#merchant-robe)" d="M114 80L98 85L102 98Q117 94 114 80Z"/>
+  <path fill="url(#merchant-robe)" d="M29 98C28 88 35 78 41 86C47 94 39 105 29 98Z"/>
+  <path fill="url(#merchant-robe)" d="M99 98C100 88 93 78 87 86C81 94 89 105 99 98Z"/>
+</svg>

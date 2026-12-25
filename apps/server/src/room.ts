@@ -2,9 +2,9 @@ import { randomInt, randomUUID } from 'node:crypto';
 import { Client, Room } from '@colyseus/core';
 import {
   Action, DEFAULT_SETTINGS, EXPANSIONS, Expansion, GAME_RULES, GameRecord, GameRecorder, GameState, LobbySettings, MAPS, Random, TIMER_PRESETS,
-  TimerSettings, amount,
+  TURN_TIMER_SECONDS, TimerSettings, amount,
   applyAction, createGame, hooksFor, isPlayableExpansion, nextDeadline, parseAction, parseSettings, parseTimers, playerView, resolveExpiry,
-  stampDeadlines
+  stampDeadlines, timersForTurn
 } from '@hex/rules';
 import { COLORS, GENERATED_NAMES, SERVER } from './config.js';
 import { E2E_HOOKS, advanceRandomly } from './e2e.js';
@@ -16,6 +16,11 @@ type Incoming = { type: string; [key: string]: unknown };
 interface FinishedGame { id: number; endedAt: number; winner: string; record: GameRecord }
 /** The only source of dice, steals and shuffles in a live game. */
 const serverRandom: Random = { int: max => randomInt(max) };
+/** One stepper click from the current value, stopping at either end. The client sends the direction only, so quick clicks add up. */
+function stepped(steps: readonly number[], current: number, by: unknown): number {
+  if (by !== 1 && by !== -1) throw new Error('Invalid step');
+  return steps[Math.max(0, Math.min(steps.length - 1, Math.max(0, steps.indexOf(current)) + by))]!;
+}
 interface ResourceMotion {
   toPlayer: string;
   resource?: string;
@@ -258,6 +263,9 @@ export class GameRoom extends Room {
           this.recorder ? this.recorder.apply(game, { kind: 'action', actor, action, now })
             : stampDeadlines(applyAction(game, actor, action, serverRandom), game, now));
         this.schedule();
+      } else if (message.type === 'e2eState' && E2E_HOOKS && this.sandbox && id === this.hostId) {
+        // Sandbox tables only, so a loaded state never reaches a recorded game.
+        this.game = message.state as GameState;
       } else if (message.type === 'replaceSeat' && this.game && id === this.hostId) {
         const seat = this.seats.find(s => s.id === message.playerId && !s.connected);
         if (!seat) throw new Error('Select a disconnected seat');
@@ -367,10 +375,17 @@ export class GameRoom extends Room {
       if (this.seats.length > (message.maxPlayers as number)) throw new Error('More players are already seated');
       this.maxPlayers = message.maxPlayers as number;
     }
+    if ('maxPlayersStep' in message) this.maxPlayers = stepped(supported.filter(n => n >= this.seats.length), this.maxPlayers, message.maxPlayersStep);
     if ('timers' in message) this.timers = parseTimers(message.timers);
+    if ('timerStep' in message) this.timers = timersForTurn(stepped(TURN_TIMER_SECONDS, this.timers.turnMs / 1000, message.timerStep));
     // A new mode or scenario starts from its own points to win.
     if (this.expansion !== before.expansion || this.scenario !== before.scenario) this.settings = { ...this.settings, targetScore: undefined };
     if ('settings' in message) this.settings = parseSettings(message.settings, this.settings);
+    if ('toggleRule' in message) {
+      const rule = message.toggleRule as keyof LobbySettings;
+      if (typeof this.settings[rule] !== 'boolean') throw new Error('Unknown house rule');
+      this.settings = { ...this.settings, [rule]: !this.settings[rule] };
+    }
   }
 
   /** Points to win for the chosen mode and scenario when the host has not set them. */

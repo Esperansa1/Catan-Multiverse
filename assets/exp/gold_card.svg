@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="292" height="407" viewBox="0 0 292 407">
+  <defs>
+    <radialGradient id="gold_card-field" r="58%">
+      <stop stop-color="#FFE680"/>
+      <stop offset="1" stop-color="#E6B000"/>
+    </radialGradient>
+  </defs>
+  <rect width="292" height="407" rx="17" fill="#414042"/>
+  <rect x="10" y="10" width="272" height="387" rx="7" fill="#FFF29A"/>
+  <rect x="20" y="20" width="252" height="367" fill="url(#gold_card-field)"/>
+  <g transform="translate(146 203.5) scale(1.12) translate(-100 -100)" stroke-linejoin="round">
+    <g fill="#FFBC15" stroke="#8D400B" stroke-width="6">
+      <path d="m56 97 9-40 43-29 34 12 16 55-47 29Z"/>
+      <path d="m16 132 12-39 40-15 40 31-8 47-55 7Z"/>
+      <path d="m89 148 15-42 51-19 29 29-10 39-47 14Z"/>
+    </g>
+    <path fill="#FFF5A0" d="m68 59 40-27 30 10-31 22ZM31 95l36-13 17 14-34 19-29 14Zm76 14 47-18 14 14-37 22Z"/>
+    <path fill="#E67B0C" d="m107 64 32-20 15 40-46 18ZM50 115l45-12-13 43-40 13Zm81 12 49-11-9 36-43 13Z"/>
+  </g>
+</svg>

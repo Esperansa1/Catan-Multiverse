@@ -66,7 +66,7 @@ describe('Cities & Knights rules', () => {
   it('lets the barbarians pillage the weakest and puts the robber in play', () => {
     const s = ready(); ck(s).ship = 6; const before = cityCount(s);
     const after = rollWith(s, [1, 2, 1]);
-    expect(cityCount(after)).toBeLessThan(before); expect(ck(after).ship).toBe(0); expect(ck(after).attacked).toBe(true); expect(after.board.robber).not.toBe('');
+    expect(cityCount(after)).toBeLessThan(before); expect(ck(after).ship).toBe(0); expect(ck(after).attacked).toBe(true); expect(ck(after).lastAttack).toEqual({ number: 1, barbarians: before, knights: 0 }); expect(after.board.robber).not.toBe('');
     expectCardsConserved(after);
   });
   it('rewards the top defender, or lets tied defenders draw', () => {

@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" stroke-linejoin="round">
+  <defs>
+    <linearGradient id="harbor_settlement-roof" x2=".3" y2="1">
+      <stop stop-color="#00FF1A"/><stop offset="1" stop-color="#15E62D"/>
+    </linearGradient>
+    <linearGradient id="harbor_settlement-wall" x2="0" y2="1">
+      <stop stop-color="#00FF1A"/><stop offset="1" stop-color="#4DA45F"/>
+    </linearGradient>
+  </defs>
+  <path fill="#000000" stroke="#000000" stroke-width="8" d="M64 15 99 44 108 88H98L90 101H38L30 88H20L29 44Z"/>
+  <path fill="#086800" d="M64 15 99 44 108 88H98L90 101H38L30 88H20L29 44Z"/>
+  <path fill="url(#harbor_settlement-wall)" d="M64 60 95 87 87 99H41L33 87Z"/>
+  <path fill="url(#harbor_settlement-roof)" d="M62 17 29 44 20 86H29L62 56Z"/>
+  <path fill="#4DA45F" d="M66 17 99 44 108 86H99L66 56Z"/>
+  <path fill="#15E62D" d="M66 17 99 44 103 63 66 34Z"/>
+  <path fill="#000000" d="M57 99V86a7 7 0 0 1 14 0V99Z"/>
+  <path fill="#603913" stroke="#000000" stroke-width="4" d="M49 96H79L87 110V117H41V110Z"/>
+  <path fill="#DD952F" d="M50 96H78L86 109H42Z"/>
+  <path fill="#AF6E20" d="M43 111H85V116H43Z"/>
+  <path fill="#603913" d="M45 102H83V104H45Z"/>
+</svg>

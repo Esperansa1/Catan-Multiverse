@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="island_bonus-light" x2="0.85" y2="0.55">
+      <stop offset="0.12" stop-color="#FF0000"/>
+      <stop offset="0.67" stop-color="#D80000"/>
+      <stop offset="1" stop-color="#B30000"/>
+    </linearGradient>
+  </defs>
+  <path fill="#000000" d="M12 99C12 83 68 83 68 99V106C68 122 12 122 12 106Z"/>
+  <path fill="#7A7A7A" d="M16 99H64V106C64 117 16 117 16 106Z"/>
+  <ellipse fill="#BABABA" cx="40" cy="99" rx="24" ry="8"/>
+  <ellipse fill="#223948" cx="40" cy="98" rx="10" ry="4"/>
+  <rect fill="#000000" x="31" y="11" width="18" height="90" rx="8"/>
+  <path fill="#BABABA" d="M35 19C35 13 45 13 45 19V97Q40 100 35 97Z"/>
+  <path fill="#7A7A7A" d="M41 15Q45 15 45 19V97L41 98Z"/>
+  <path fill="#000000" d="M45 20C76 1 81 37 111 19Q117 16 116 23L111 65C84 86 74 51 45 69Z"/>
+  <path fill="url(#island_bonus-light)" d="M49 23Q62 15 80 26Q95 33 111 24L107 63Q95 72 77 63Q62 55 49 62Z"/>
+  <path fill="#B30000" d="M80 26Q95 33 111 24L107 63Q95 72 77 63Q85 45 80 26Z"/>
+</svg>

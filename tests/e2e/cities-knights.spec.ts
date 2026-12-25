@@ -28,11 +28,12 @@ test('four players set up and play turns of Cities & Knights', async ({ browser 
         for (const page of pages) {
           if (await page.locator('.dice-rollable').count()) return page;
           if (await page.locator('[data-legal-placement="settlement"]').count()) {
-            await page.locator('[data-legal-placement="settlement"]').first().click();
-            await page.getByRole('button', { name: 'Confirm settlement' }).click();
+            // A late snapshot can replace the spots or close the menu; the loop then tries again.
+            await page.locator('[data-legal-placement="settlement"]').first().click({ timeout: 3000 }).catch(() => undefined);
+            await page.getByRole('button', { name: 'Confirm settlement' }).click({ timeout: 3000 }).catch(() => undefined);
           } else if (await page.locator('[data-legal-placement="road"]').count()) {
-            await page.locator('[data-legal-placement="road"]').first().click();
-            await page.getByRole('button', { name: 'Confirm road' }).click();
+            await page.locator('[data-legal-placement="road"]').first().click({ timeout: 3000 }).catch(() => undefined);
+            await page.getByRole('button', { name: 'Confirm road' }).click({ timeout: 3000 }).catch(() => undefined);
           } else continue;
           break;
         }
@@ -41,15 +42,16 @@ test('four players set up and play turns of Cities & Knights', async ({ browser 
       throw new Error('setup did not finish');
     };
     let roller = await setup();
-    await expect(roller.getByText('Barbarians').first()).toBeVisible();
-    await expect(roller.getByRole('button', { name: /^Wall/ })).toBeDisabled();
+    // The barbarian ship waits on the sea, and the dock keeps to purchases: walls and knights' orders are on the board.
+    await expect(roller.locator('svg.board [data-voyage-step="0"]')).toBeVisible();
+    await expect(roller.locator('.dock-actions').getByRole('button', { name: /Wall|Promote|Activate/ })).toHaveCount(0);
     // Everyone rolls and passes: dice include the event die, and the turn passes on with no pending decision left open.
     for (let turn = 0; turn < 4; turn++) {
       await roller.getByRole('button', { name: /Roll dice/ }).click();
       await expect(roller.locator('.event-die')).toBeVisible();
       for (let i = 0; i < 60; i++) {
         // Resolve any decision the roll opened (a 7, progress cards, a free resource) with its first option.
-        const prompt = roller.locator('.ck-prompt, .discard-controls, .phase-popover').first();
+        const prompt = roller.locator('.card-choice, .action-prompt, .discard-controls, .phase-popover').first();
         if (await roller.getByRole('button', { name: /End turn/ }).isEnabled()) break;
         if (await roller.locator('[data-legal-placement="robber"]').count()) {
           await roller.locator('[data-legal-placement="robber"]').first().click();

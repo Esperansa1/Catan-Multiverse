@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="346" height="400" viewBox="0 0 346 400">
+  <defs>
+    <linearGradient id="tile_castle-rim" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFEB9B"/>
+      <stop offset=".48" stop-color="#E2AE58"/>
+      <stop offset="1" stop-color="#AE7534"/>
+    </linearGradient>
+    <radialGradient id="tile_castle-ground">
+      <stop offset="0" stop-color="#7CC24A"/>
+      <stop offset="1" stop-color="#4E9A2B"/>
+    </radialGradient>
+  </defs>
+  <path d="M173 0 346 100v200L173 400 0 300V100Z" fill="url(#tile_castle-rim)"/>
+  <path d="M173 17 331 109v182L173 383 15 291V109Z" fill="#29641F"/>
+  <path d="M173 30 319 115v170L173 370 27 285V115Z" fill="url(#tile_castle-ground)"/>
+  <path d="M173 17 331 109v182L173 383 15 291V109Z" fill="none" stroke="#FFE3A0" stroke-width="5"/>
+  <g fill="#F0EEF1" stroke="#223948" stroke-width="6" stroke-linejoin="round">
+    <path d="M148 151V93l-6-7V65h15v10h10V65h12v10h10V65h15v21l-6 7v58Z"/>
+    <path d="M134 121h78v50h-78Z" fill="#CBD5DD"/>
+    <path d="M119 171v-47l-6-8V97h11v10h9V97h11v10h9V97h10v19l-6 8v47ZM189 171v-47l-6-8V97h10v10h9V97h11v10h9V97h11v19l-6 8v47Z"/>
+  </g>
+  <path fill="#94ABBE" d="M151 92h44v8h-9v18h-5V96h-30ZM122 124h32v44h-12v-38h-20ZM192 124h32v44h-12v-38h-20Z"/>
+  <path fill="#223948" d="M167 114v-9a6 6 0 0 1 12 0v9ZM132 149v-9a5 5 0 0 1 10 0v9ZM202 149v-9a5 5 0 0 1 10 0v9ZM159 171v-19a14 14 0 0 1 28 0v19Z"/>
+  <g fill="#94D653" opacity=".68">
+    <path d="m59 179 15-10 18 13-18-5Z"/>
+    <path d="m263 155 12-9 14 11-14-4Z"/>
+    <path d="m243 193 14-10 17 12-17-4Z"/>
+  </g>
+</svg>

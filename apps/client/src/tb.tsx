@@ -1,127 +1,142 @@
-import type { Action } from '@hex/rules';
-import { TRADERS_RULES } from '@hex/rules';
+import { FISH_RULES, RIVER_RULES, TRADERS_RULES } from '@hex/rules';
 import type { ReactElement } from 'react';
-import { cardLabel } from './constants';
-import { registerClientModule, type ModuleContext } from './modules';
+import { ArrowUpCircle, Coins, Fish, Footprints, Swords, Warehouse } from 'lucide-react';
+import { DEVELOPMENT, TRADE, label, locate, type ActionSpec, type Slot } from './actions';
+import { BUILD_ASSETS, GAME_ART, cardAsset } from './constants';
+import { registerClientModule, type HandCard, type ModuleContext } from './modules';
+import { Piece, SCALE, art, seatOf } from './art';
 
-/** Client side of Traders & Barbarians: one module that draws the active scenario. Art is plain SVG shapes (placeholders). */
-const MODE = 'tb';
-const COMMAND_LABEL: Record<string, string> = {
-  fish: 'Spend fish', giveBoot: 'Give the old boot', bridge: 'Build a bridge', buyGold: 'Buy gold', spendGold: 'Gold for a resource', bid: 'Bid for a wagon', pass: 'No bid',
-  placeWagon: 'Place the wagon', buyCard: 'Buy a development card', placeKnight: 'Place a knight', capture: 'Capture a barbarian', moveBarbarian: 'Move a barbarian',
-  stealFrom: 'Steal a card', moveKnight: 'Move a knight', playCard: 'Play a card', upgradeWagon: 'Upgrade the wagon', wagonWheat: 'Spend wheat for +2 MP',
-  moveWagon: 'Move the wagon', enterPlaza: 'Enter a plaza', driveOff: 'Drive off a barbarian'
-};
-const label = (id: string): string => id.replace(/([A-Z])/g, ' $1').replace(/^./, c => c.toUpperCase());
-const COMMODITY_COLOR: Record<string, string> = { quarry: '#8a7f73', glassworks: '#4aa3b5', castle: '#b5654a' };
-const SIZE = { badge: .17, knight: .15, wagon: .13, barbarian: .14, ground: .2 } as const;
+/** Client side of Traders & Barbarians: one module that draws the active scenario and says where its actions are clicked. */
+const COMMODITY_TILE: Record<string, string> = { quarry: 'tile_quarry', glassworks: 'tile_glassworks', castle: 'tile_castle_market' };
+const COUNT_SIZE = .28;
+/** Fish tokens lie this much further from the middle of the island than their sea hex, clear of a harbor ship in it. */
+const FISH_OFFSHORE = .5;
+const offshore = ({ x, y }: { x: number; y: number }) => { const far = 1 + FISH_OFFSHORE / Math.hypot(x, y); return { x: x * far, y: y * far }; };
 
-type Command = Extract<Action, { type: 'extension' }>;
-type Candidate = { action: Command; payload: Record<string, unknown> };
-interface Pick { command?: string; chosen: Record<string, unknown> }
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const state = (ctx: ModuleContext): any => ctx.game.moduleState.tradersBarbarians;
-const parse = (ctx: ModuleContext): Pick | null => { try { return ctx.mode === MODE && ctx.selection ? JSON.parse(ctx.selection) as Pick : null; } catch { return null; } };
-const all = (ctx: ModuleContext): Candidate[] => (ctx.game.legal.extensions as Command[]).map(action => ({ action, payload: (action.payload ?? {}) as Record<string, unknown> }));
 const mine = (ctx: ModuleContext) => ctx.game.pending.some(d => d.player === ctx.viewerId && d.kind.startsWith('tb'));
-function candidates(ctx: ModuleContext, pick: Pick | null): Candidate[] {
-  const base = mine(ctx) ? all(ctx) : pick?.command ? all(ctx).filter(c => c.action.command === pick.command) : [];
-  return base.filter(c => Object.entries(pick?.chosen ?? {}).every(([k, v]) => JSON.stringify(c.payload[k]) === JSON.stringify(v)));
-}
-function nextKey(list: Candidate[], pick: Pick | null): string | undefined {
-  const keys = [...new Set(list.flatMap(c => Object.keys(c.payload)))].filter(k => !(pick && k in pick.chosen));
-  return keys.find(k => new Set(list.map(c => JSON.stringify(c.payload[k]))).size > 1) ?? keys[0];
-}
-const isSpot = (v: unknown): v is string => typeof v === 'string' && /^[hve]:/.test(v);
-const valueLabel = (ctx: ModuleContext, v: unknown): string => {
-  if (v === true) return 'Yes';
-  if (Array.isArray(v)) return v.length ? `${v.join(' + ')} fish` : 'none';
-  if (v && typeof v === 'object') return Object.entries(v as Record<string, number>).map(([id, n]) => `${n} ${cardLabel(id)}`).join(' + ');
-  const name = ctx.game.players.find(p => p.id === v)?.name; if (name) return name;
-  return typeof v === 'string' ? (cardLabel(v) !== v ? cardLabel(v) : label(v)) : String(v);
-};
-function send(ctx: ModuleContext, action: Command) { ctx.act(action); ctx.setMode(null); ctx.setSelection(null); }
-function choose(ctx: ModuleContext, pick: Pick | null, key: string, value: unknown) {
-  const next: Pick = { ...(pick ?? { chosen: {} }), chosen: { ...(pick?.chosen ?? {}), [key]: value } };
-  const left = candidates(ctx, next);
-  if (left.length === 1 && Object.keys(left[0]!.payload).every(k => k in next.chosen)) return send(ctx, left[0]!.action);
-  ctx.setMode(MODE); ctx.setSelection(JSON.stringify(next));
-}
-function begin(ctx: ModuleContext, command: string) {
-  const pick: Pick = { command, chosen: {} }; const list = candidates(ctx, pick);
-  if (list.length === 1 && !Object.keys(list[0]!.payload).length) return send(ctx, list[0]!.action);
-  ctx.setMode(MODE); ctx.setSelection(JSON.stringify(pick));
+/** Special hexes of the active scenario. A river crosses producing hexes, so there it is a band over the terrain. */
+function tileArt(ctx: ModuleContext): Record<string, string> {
+  const s = state(ctx);
+  switch (ctx.game.scenarioId) {
+    case 'fishermen': return { [s.lake]: 'tile_lake' };
+    case 'rivers': return Object.fromEntries((s.rivers as { hexes: string[] }[]).flatMap(r => r.hexes).map(h => [h, s.swamps.includes(h) ? 'tile_swamp' : 'river_overlay']));
+    case 'caravans': return { [s.hole]: 'tile_lake' };
+    case 'barbarianAttack': return { [s.castle]: 'tile_castle' };
+    case 'tradersBarbarians': return Object.fromEntries((s.commodityHexes as { id: string; kind: string }[]).map(c => [c.id, COMMODITY_TILE[c.kind]!]));
+    default: return {};
+  }
 }
 
 function TbLayer({ ctx }: { ctx: ModuleContext }) {
   const { game } = ctx; const s = state(ctx); const scenario = game.scenarioId;
-  const pick = parse(ctx); const list = candidates(ctx, pick); const key = nextKey(list, pick);
-  const spots = key ? [...new Set(list.map(c => c.payload[key]).filter(isSpot))] : [];
-  const where = (id: string) => id.startsWith('h:') ? game.board.hexes[id] : id.startsWith('v:') ? game.board.vertices[id]
-    : (() => { const e = game.board.edges[id]; if (!e) return undefined; const a = game.board.vertices[e.a]!, b = game.board.vertices[e.b]!; return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; })();
-  const color = (owner: string) => game.players.find(p => p.id === owner)?.color ?? '#888';
-  const dot = (id: string, fill: string, text: string, r: number = SIZE.badge, dy = 0) => { const c = where(id); return c && <g key={`${id}${text}${dy}`} pointerEvents="none">
-    <circle cx={c.x} cy={c.y + dy} r={r} fill={fill} stroke="#111" strokeWidth=".03"/><text x={c.x} y={c.y + dy + r * .38} textAnchor="middle" fontSize={r * 1.1} fill="#fff" fontWeight="700">{text}</text></g>; };
+  const where = (id: string) => locate(ctx, id);
   const layers: ReactElement[] = [];
   if (scenario === 'fishermen') {
-    const lake = game.board.hexes[s.lake]; if (lake) layers.push(<g key="lake" pointerEvents="none"><circle cx={lake.x} cy={lake.y} r=".62" fill="#3b82c4" opacity=".75"/>
-      <text x={lake.x} y={lake.y + .05} textAnchor="middle" fontSize=".2" fill="#fff" fontWeight="700">{s.lakeNumbers.join(' ')}</text></g>);
-    for (const g of s.grounds as { cell: string; number: number }[]) { const c = game.board.frame.find(f => f.id === g.cell); if (c) layers.push(<g key={g.cell} pointerEvents="none">
-      <circle cx={c.x} cy={c.y} r={SIZE.ground} fill="#2a9d8f" stroke="#111" strokeWidth=".03"/><text x={c.x} y={c.y + .07} textAnchor="middle" fontSize=".22" fill="#fff" fontWeight="700">{g.number}</text></g>); }
+    const lake = game.board.hexes[s.lake]; if (lake) layers.push(<text key="lake" x={lake.x} y={lake.y + .15} textAnchor="middle" fontSize=".28" fill="#fff" fontWeight="700" stroke="#123" strokeWidth=".04" paintOrder="stroke" pointerEvents="none">{s.lakeNumbers.join(' ')}</text>);
+    for (const g of s.grounds as { cell: string; number: number }[]) { const cell = game.board.frame.find(f => f.id === g.cell); const c = cell && offshore(cell); if (c) layers.push(<g key={g.cell} pointerEvents="none">
+      <Piece x={c.x} y={c.y} name="fish_token_2" size={SCALE.fishGround}/>
+      <text x={c.x} y={c.y + .45} textAnchor="middle" fontSize=".22" fill="#fff" fontWeight="700" stroke="#123" strokeWidth=".03" paintOrder="stroke">{g.number}</text></g>); }
   }
   if (scenario === 'rivers') {
     for (const r of s.rivers as { hexes: string[]; sites: string[] }[]) {
-      for (const h of r.hexes) { const c = game.board.hexes[h]; if (c) layers.push(<circle key={`r${h}`} cx={c.x} cy={c.y} r=".78" fill={s.swamps.includes(h) ? '#3d5a3a' : '#5fb3d6'} opacity=".35" pointerEvents="none"/>); }
       for (const e of r.sites) { const c = where(e); if (c && !s.bridges[e]) layers.push(<circle key={`s${e}`} cx={c.x} cy={c.y} r=".08" fill="#2b6cb0" opacity=".8" pointerEvents="none"/>); }
     }
-    for (const [e, owner] of Object.entries(s.bridges as Record<string, string>)) { const c = where(e); if (c) layers.push(<rect key={`b${e}`} x={c.x - .16} y={c.y - .08} width=".32" height=".16" rx=".06" fill={color(owner)} stroke="#111" strokeWidth=".03" pointerEvents="none"/>); }
+    for (const [e, owner] of Object.entries(s.bridges as Record<string, string>)) { const c = where(e); if (c) layers.push(<Piece key={`b${e}`} x={c.x} y={c.y} name="bridge" size={SCALE.bridge} seat={seatOf(game.players, owner)}/>); }
     const two = game.board.hexes[s.twoHex]; if (two) layers.push(<text key="two" x={two.x + .3} y={two.y + .45} fontSize=".16" fill="#111" pointerEvents="none">+2</text>);
   }
   if (scenario === 'caravans') {
-    const hole = game.board.hexes[s.hole]; if (hole) layers.push(<circle key="hole" cx={hole.x} cy={hole.y} r=".5" fill="#3b82c4" opacity=".5" pointerEvents="none"/>);
-    for (const w of s.wagons as { edge: string }[]) { const c = where(w.edge); if (c) layers.push(<rect key={w.edge} x={c.x - SIZE.wagon} y={c.y - SIZE.wagon / 2} width={SIZE.wagon * 2} height={SIZE.wagon} fill="#8b6b3d" stroke="#111" strokeWidth=".03" pointerEvents="none"/>); }
+    for (const w of s.wagons as { edge: string }[]) { const c = where(w.edge); if (c) layers.push(<Piece key={w.edge} x={c.x} y={c.y} name="wagon" size={SCALE.wagon} seat="grey"/>); }
   }
   if (scenario === 'barbarianAttack') {
-    const castle = game.board.hexes[s.castle]; if (castle) layers.push(<text key="castle" x={castle.x} y={castle.y + .08} textAnchor="middle" fontSize=".4" pointerEvents="none">🏰</text>);
     for (const h of s.coast as string[]) {
       const c = game.board.hexes[h]; if (!c) continue; const n = s.barb[h] ?? 0;
       if (s.conquered.includes(h)) layers.push(<text key={`x${h}`} x={c.x} y={c.y + .15} textAnchor="middle" fontSize=".5" fill="#b91c1c" pointerEvents="none">✕</text>);
-      if (n) layers.push(dot(h, '#4b5563', String(n), SIZE.barbarian, -.45)!);
+      if (n) layers.push(<g key={`b${h}`} pointerEvents="none"><Piece x={c.x} y={c.y - .4} name="barbarian" size={SCALE.barbarian}/>
+        {n > 1 && <text x={c.x + .25} y={c.y - .5} fontSize={COUNT_SIZE} fontWeight="800" fill="#fff" stroke="#111" strokeWidth=".05" paintOrder="stroke">×{n}</text>}</g>);
     }
-    for (const [e, owner] of Object.entries(s.knights as Record<string, string>)) layers.push(dot(e, color(owner), 'K', SIZE.knight)!);
+    for (const [e, owner] of Object.entries(s.knights as Record<string, string>)) { const c = where(e); if (c) layers.push(<Piece key={`k${e}`} x={c.x} y={c.y} name="tb_knight" size={SCALE.tbKnight} seat={seatOf(game.players, owner)}/>); }
   }
   if (scenario === 'tradersBarbarians') {
     for (const c of s.commodityHexes as { id: string; kind: string; wants: string[] }[]) { const h = game.board.hexes[c.id]; if (h) layers.push(<g key={c.id} pointerEvents="none">
-      <circle cx={h.x} cy={h.y} r=".55" fill={COMMODITY_COLOR[c.kind]} opacity=".7"/><text x={h.x} y={h.y + .05} textAnchor="middle" fontSize=".15" fill="#fff" fontWeight="700">{c.kind}</text>
-      <text x={h.x} y={h.y + .25} textAnchor="middle" fontSize=".12" fill="#fff">wants {c.wants.join('/')}</text></g>); }
-    for (const e of s.barbarians as string[]) layers.push(dot(e, '#4b5563', 'B', SIZE.barbarian)!);
-    for (const [id, w] of Object.entries(s.wagons as Record<string, { at: string }>)) if (w.at) layers.push(dot(w.at, color(id), 'W', SIZE.wagon * 1.3, .22)!);
+      {c.wants.map((want, i) => <Piece key={want} x={h.x + (i - (c.wants.length - 1) / 2) * SCALE.want} y={h.y + .35} name={`commodity_${want}`} size={SCALE.want}/>)}</g>); }
+    for (const e of s.barbarians as string[]) { const c = where(e); if (c) layers.push(<Piece key={`b${e}`} x={c.x} y={c.y} name="barbarian" size={SCALE.barbarian}/>); }
+    for (const [id, w] of Object.entries(s.wagons as Record<string, { at: string; load?: string }>)) { const c = w.at && where(w.at); if (c) layers.push(<g key={`w${id}`}>
+      <Piece x={c.x} y={c.y + .1} name="wagon" size={SCALE.wagon} seat={seatOf(game.players, id)}/>
+      {w.load && <Piece x={c.x + .24} y={c.y - .08} name={`commodity_${w.load}`} size={SCALE.load}/>}</g>); }
   }
-  return <g className="tb-layer">{layers}
-    {spots.map(id => { const p = where(id); return p && <circle key={id} className="placement-marker" data-legal-placement="tb" data-spot={id} cx={p.x} cy={p.y} r=".26" onClick={() => choose(ctx, pick, key!, id)}/>; })}</g>;
+  return <g className="tb-layer">{layers}</g>;
 }
 
-function TbPrompt({ ctx }: { ctx: ModuleContext }) {
-  const pick = parse(ctx); const list = candidates(ctx, pick); const key = nextKey(list, pick);
-  if ((!mine(ctx) && !pick?.command) || !list.length) return null;
-  const options = key ? [...new Map(list.map(c => [JSON.stringify(c.payload[key]), c.payload[key]])).values()] : [];
-  const title = COMMAND_LABEL[list[0]!.action.command] ?? list[0]!.action.command;
-  return <div className="phase-popover ck-prompt" role="dialog" aria-label={title}>
-    <strong>{mine(ctx) && !pick?.command ? `Decide: ${title}` : title}</strong>
-    {options.some(isSpot) && <p>Choose a highlighted spot on the board.</p>}
-    <div className="ck-options">{options.filter(v => !isSpot(v)).map(v => <button key={JSON.stringify(v)} className="btn-secondary" onClick={() => choose(ctx, pick, key!, v)}>{valueLabel(ctx, v)}</button>)}</div>
-    {!key && <button className="btn-primary" onClick={() => send(ctx, list[0]!.action)}>Confirm</button>}
-    {pick?.command && !mine(ctx) && <button className="btn-secondary" onClick={() => { ctx.setMode(null); ctx.setSelection(null); }}>Cancel</button>}
-  </div>;
+const FISH_LABEL: Record<string, string> = { removeRobber: 'Send the robber away', steal: 'Steal a card', resource: 'Take a resource', road: 'Free road', development: 'Development card' };
+const FISH_ICON: Record<string, string> = { removeRobber: GAME_ART.robber, steal: GAME_ART.resourceBack, resource: GAME_ART.wildcard, road: BUILD_ASSETS.road, development: GAME_ART.developmentBack };
+const fishSlot = (ctx: ModuleContext, kind: string): Slot => ({ at: state(ctx).lake, label: FISH_LABEL[kind] ?? label(kind), icon: FISH_ICON[kind] ?? <Fish/>, note: `${FISH_RULES.costs[kind]} fish`, chosen: { kind } });
+/** A wagon stands on a corner; before it is on the road its owner's first building stands in for it. */
+const wagonAt = (ctx: ModuleContext): string => { const me = ctx.game.players.find(p => p.id === ctx.viewerId); return state(ctx).wagons[ctx.viewerId]?.at || (me?.cities[0] ?? me?.settlements[0] ?? ''); };
+const wagonSlots = (ctx: ModuleContext) => ({
+  moveWagon: { at: wagonAt(ctx), label: 'Move the wagon', icon: <Footprints/> },
+  upgradeWagon: { at: wagonAt(ctx), label: 'Upgrade the wagon', icon: <ArrowUpCircle/>, cost: TRADERS_RULES.upgradeCost },
+  wagonWheat: { at: wagonAt(ctx), label: `Feed it: +${TRADERS_RULES.wheatMp} steps`, icon: cardAsset(TRADERS_RULES.wheat), cost: { [TRADERS_RULES.wheat]: 1 } },
+  enterPlaza: { at: wagonAt(ctx), label: 'Enter the plaza', icon: <Warehouse/> },
+  driveOff: { at: wagonAt(ctx), label: 'Drive off a barbarian', icon: <Swords/> }
+});
+const knightSlot = (at: string): Slot => ({ at, label: 'Move the knight', icon: <Footprints/>, chosen: { from: at } });
+
+const actions: ActionSpec = {
+  titles: {
+    fish: 'Spend fish', giveBoot: 'Give the old boot to', bridge: 'Build a bridge', buyGold: 'Buy a gold coin', spendGold: 'Spend gold', bid: 'Bid for the wagon', pass: 'Do not bid',
+    placeWagon: 'Place the wagon', buyCard: 'Buy a development card', placeKnight: 'Place your knight', capture: 'Capture a barbarian', moveBarbarian: 'Move a barbarian',
+    stealFrom: 'Steal a card from', moveKnight: 'Move the knight', playCard: 'Play the card', upgradeWagon: 'Upgrade the wagon', wagonWheat: 'Feed the wagon',
+    moveWagon: 'Move the wagon', enterPlaza: 'Enter the plaza', driveOff: 'Drive off a barbarian'
+  },
+  asks: mine,
+  slots: (ctx, command, payload) => {
+    switch (command) {
+      case 'fish': return [fishSlot(ctx, payload.kind as string)];
+      case 'giveBoot': return [{ at: BOOT, label: 'Give it away', icon: art('old_boot') }];
+      case 'bridge': return [{ at: payload.edge as string, label: 'Bridge', icon: art(`bridge_${seatOf(ctx.game.players, ctx.viewerId)}`), cost: RIVER_RULES.bridgeCost, chosen: payload }];
+      case 'buyGold': return [{ at: TRADE, label: 'Buy a coin with', icon: <Coins/>, chosen: payload }];
+      case 'spendGold': return [{ at: TRADE, label: 'Spend 2 coins on', icon: <Coins/>, chosen: payload }];
+      case 'buyCard': return [{ at: DEVELOPMENT, label: 'Development card' }];
+      case 'playCard': return [{ at: `card:${payload.card}`, label: 'Play', icon: GAME_ART.developmentBack, chosen: payload }];
+      case 'moveKnight': return [knightSlot(payload.from as string)];
+      case 'moveWagon': case 'upgradeWagon': case 'wagonWheat': case 'driveOff': return [wagonSlots(ctx)[command]];
+      case 'enterPlaza': return [{ ...wagonSlots(ctx).enterPlaza, chosen: payload }];
+      default: return [];
+    }
+  },
+  idle: ctx => {
+    const s = state(ctx);
+    if (ctx.game.scenarioId === 'fishermen') return Object.keys(FISH_RULES.costs).map(kind => ({ ...fishSlot(ctx, kind), command: 'fish' }));
+    if (ctx.game.scenarioId === 'barbarianAttack') return Object.entries(s.knights as Record<string, string>).filter(([, owner]) => owner === ctx.viewerId)
+      .map(([at]) => ({ ...knightSlot(at), command: 'moveKnight', note: 'Already moved' }));
+    if (ctx.game.scenarioId === 'tradersBarbarians' && s.wagons[ctx.viewerId]?.at) return Object.entries(wagonSlots(ctx)).map(([command, slot]) => ({ ...slot, command,
+      ...(command === 'enterPlaza' ? { note: 'Not next to one' } : command === 'driveOff' ? { note: 'None in reach' } : command === 'moveWagon' ? { note: 'No steps left' } : {}) }));
+    return [];
+  },
+  face: (_ctx, key, value) => {
+    if (key === 'tokens') return { label: (value as number[]).join(' + '), images: (value as number[]).map(n => art(`fish_token_${n}`)) };
+    if (key === 'wheat') return { label: value ? 'Go further (1 grain)' : 'Normal move' };
+    return undefined;
+  }
+};
+const BOOT = 'card:oldBoot';
+/** Fish tokens and the boot are held like cards; a fish opens the lake's menu. */
+function hand(ctx: ModuleContext): HandCard[] {
+  const s = state(ctx);
+  if (ctx.game.scenarioId === 'fishermen') return [...(s.fish as number[]).map(n => ({ at: s.lake as string, label: `${n} fish`, asset: art(`fish_token_${Math.min(3, Math.max(1, n))}`) })),
+    ...(s.boot === ctx.viewerId ? [{ at: BOOT, label: 'The old boot', asset: art('old_boot') }] : [])];
+  if (ctx.game.scenarioId === 'tradersBarbarians') return (s.cards as string[]).map(id => ({ at: `card:${id}`, label: label(id), asset: GAME_ART.developmentBack, named: true }));
+  return [];
 }
 
 function TbPanel({ ctx }: { ctx: ModuleContext }) {
   const s = state(ctx); const g = ctx.game; const me = ctx.viewerId; const scenario = g.scenarioId;
-  const commands = [...new Set(all(ctx).map(c => c.action.command))];
   const name = (id: string) => g.players.find(p => p.id === id)?.name ?? id;
   let info: ReactElement | null = null;
-  if (scenario === 'fishermen') info = <p className="ck-small">Fish {s.fish.join(', ') || 'none'} · boot {s.boot ? name(s.boot) : 'in the supply'} · {s.stackCount} tokens left</p>;
-  if (scenario === 'rivers') info = <p className="ck-small">Gold {s.gold[me] ?? 0} · wealthiest {s.wealth.wealthy ? name(s.wealth.wealthy) : 'nobody'} · poor {s.wealth.poor.map(name).join(', ')}</p>;
+  if (scenario === 'fishermen') info = <p className="ck-small">Boot {s.boot ? name(s.boot) : 'in the supply'} · {s.stackCount} tokens left. Click the lake to spend fish.</p>;
+  if (scenario === 'rivers') info = <p className="ck-small"><img className="ck-track-icon" src={art('coin')} alt=""/>Gold {s.gold[me] ?? 0} · wealthiest {s.wealth.wealthy ? name(s.wealth.wealthy) : 'nobody'} · poor {s.wealth.poor.map(name).join(', ')}</p>;
   if (scenario === 'caravans') info = <p className="ck-small">Wagons left {s.supply} · bids {Object.keys(s.bids).length}{s.bids[me] ? ` (yours ${s.bids[me].votes})` : ''}</p>;
   if (scenario === 'barbarianAttack') info = <p className="ck-small">Gold {s.gold[me] ?? 0} · prisoners {s.prisoners[me] ?? 0} · barbarians in supply {s.reserve} · conquered {s.conquered.length}</p>;
   if (scenario === 'tradersBarbarians') { const w = s.wagons[me]; const lv = TRADERS_RULES.levels[w?.level ?? 0]!;
@@ -129,8 +144,7 @@ function TbPanel({ ctx }: { ctx: ModuleContext }) {
   return <div className="ck-panel">
     <div className="rail-header"><span className="section-kicker">{ctx.snapshot.expansions.find(e => e.id === 'tradersBarbarians')?.name ?? 'Traders & Barbarians'}</span></div>
     {info}
-    <div className="ck-options">{commands.filter(c => !mine(ctx) || false).map(c => <button key={c} className="small-button" disabled={!ctx.isTurn && !mine(ctx)} onClick={() => begin(ctx, c)}>{COMMAND_LABEL[c] ?? label(c)}</button>)}</div>
   </div>;
 }
 
-registerClientModule({ id: 'tradersBarbarians', boardLayers: ctx => <TbLayer ctx={ctx}/>, prompts: ctx => <TbPrompt ctx={ctx}/>, sidebarPanels: ctx => <TbPanel ctx={ctx}/> });
+registerClientModule({ id: 'tradersBarbarians', actions, hand, tileArt, boardLayers: ctx => <TbLayer ctx={ctx}/>, sidebarPanels: ctx => <TbPanel ctx={ctx}/> });

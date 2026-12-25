@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 200 200" fill="none">
+<rect x="6" y="6" width="188" height="188" rx="23.5" fill="url(#event_die_ship-paint0_linear)"/>
+<rect x="6" y="6" width="188" height="188" rx="23.5" fill="url(#event_die_ship-paint1_radial)" fill-opacity="0.7"/>
+<rect x="9.91667" y="9.91667" width="180.167" height="180.167" rx="19.5833" stroke="black" stroke-opacity="0.1" stroke-width="7.83333"/>
+<rect x="7.95833" y="7.95833" width="184.083" height="184.083" rx="21.5417" stroke="black" stroke-width="3.91667"/>
+<g filter="url(#event_die_ship-filter0_f)">
+<path d="M25.5833 23.4663L172.645 21.6667L174.417 154.833L160.242 37.8627L48.6171 34.2636L25.5833 23.4663Z" fill="#FEFBF7" fill-opacity="0.5"/>
+</g>
+<g filter="url(#event_die_ship-filter1_f)">
+<path d="M158.75 180.609L19.4286 182.25L17.75 60.8333L31.1786 167.483L136.929 170.765L158.75 180.609Z" fill="#FEFBF7" fill-opacity="0.6"/>
+</g>
+<g stroke="#223948" stroke-width="6" stroke-linejoin="round">
+  <path d="M94 35h10v99H94Z" fill="#7A7A7A"/>
+  <path d="M56 49h88q-17 30 1 60H57q-18-30-1-60Z" fill="#BABABA"/>
+  <path d="M75 52h16q-14 27 0 54H75Q61 79 75 52Zm34 0h16q-14 27 0 54h-16q-14-27 0-54Z" stroke="none" fill="#7A7A7A"/>
+  <path d="M29 110q35 20 112 12 18-1 12-20c-7-24 27-26 22-5l-8 2q5 47-32 60H67q-28-8-38-49Z" fill="#BABABA"/>
+  <path d="M43 129q65 24 115-1-7 20-24 28H68q-15-6-25-27Z" fill="#7A7A7A" stroke="none"/>
+  <g fill="#BABABA" stroke-width="4">
+    <circle cx="74" cy="136" r="10"/>
+    <circle cx="100" cy="137" r="10"/>
+    <circle cx="126" cy="136" r="10"/>
+  </g>
+</g>
+<defs>
+<filter id="event_die_ship-filter0_f" x="17.1233" y="13.2067" width="165.753" height="150.087" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+<feFlood flood-opacity="0" result="BackgroundImageFix"/>
+<feBlend mode="normal" in="SourceGraphic" in2="BackgroundImageFix" result="shape"/>
+<feGaussianBlur stdDeviation="4.23" result="effect1_foregroundBlur_2453_5392"/>
+</filter>
+<filter id="event_die_ship-filter1_f" x="9.29" y="52.3733" width="157.92" height="138.337" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+<feFlood flood-opacity="0" result="BackgroundImageFix"/>
+<feBlend mode="normal" in="SourceGraphic" in2="BackgroundImageFix" result="shape"/>
+<feGaussianBlur stdDeviation="4.23" result="effect1_foregroundBlur_2453_5392"/>
+</filter>
+<linearGradient id="event_die_ship-paint0_linear" x1="194" y1="111.75" x2="6" y2="111.75" gradientUnits="userSpaceOnUse">
+<stop stop-color="#AEADB3"/>
+<stop offset="0.0808152" stop-color="#F0EFEC"/>
+<stop offset="0.89305" stop-color="#F0EEF1"/>
+<stop offset="1" stop-color="#D6D3D0"/>
+</linearGradient>
+<radialGradient id="event_die_ship-paint1_radial" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(100.001 100.001) scale(94.0007)">
+<stop offset="0.2973" stop-color="#F6FFFF"/>
+<stop offset="1" stop-color="#CCEFFE"/>
+</radialGradient>
+</defs>
+</svg>

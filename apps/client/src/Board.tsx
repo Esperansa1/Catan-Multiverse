@@ -1,5 +1,6 @@
-import { useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { Board as BoardModel, Player } from '@hex/rules';
+import { BoardImage, HexArt } from './art';
 import { GAME_ART, PLAYER_PIECE_ASSETS, PORT_ASSETS, TERRAIN, TERRAIN_ASSETS } from './constants';
 
 type VisiblePlayer = Omit<Player, 'hand' | 'development' | 'newDevelopment'> & {
@@ -24,15 +25,22 @@ interface Props {
   onSuggest?: (kind: 'vertex' | 'edge', id: string) => void;
   /** SVG layers added by expansion modules, drawn above the base pieces. */
   layers?: ReactNode;
+  /** Art of expansion hexes by hex id, drawn under the number tokens and pieces. */
+  tileArt?: Record<string, string>;
 }
 const HEX_WIDTH = Math.sqrt(3);
 const HEX_HEIGHT = 2;
 const TILE_BORDER = { outer: '#7b5928', gold: '#f3cc78', outerWidth: .07, goldWidth: .035 } as const;
-const PIECE_SIZE = { settlement: .56, city: .64, robber: .52, roadLength: .96, roadWidth: .28, port: .34 } as const;
+const PIECE_SIZE = { settlement: .56, city: .64, robber: .52, roadLength: .96, roadWidth: .28, harbor: .8 } as const;
 /** Robber art sits up and to the right of the hex centre, clear of the number token. */
 const ROBBER_OFFSET = { x: .13, y: -.6 } as const;
+/** A harbor ship lies this far off its coast edge, joined by a pier to each corner it serves. */
+const HARBOR = { offshore: .58, pier: .62, wood: '#dd952f', edge: '#603913', width: .07, edgeWidth: .13 } as const;
 /** Ring drawn around a bobbing settlement that is the selected city spot. */
 const CITY_SPOT_RING = .36;
+/** The sea is one sheet of water reaching this far past the board, so panning and zooming out never show its edge. */
+const SEA_REACH = 40;
+const COAST = { shallow: '#2f9cc4', shallowWidth: .85, surf: '#8fd3e6', surfWidth: .34 } as const;
 const point = (x: number, y: number) => `${x},${y}`;
 // Sea inside the map draws like the surrounding frame water, without a land tile border.
 const isSea = (hex: { terrain: string }) => hex.terrain === 'sea';
@@ -41,6 +49,24 @@ const hexPoints = (x: number, y: number) =>
     const angle = Math.PI * (index / 3 - 1 / 6);
     return point(x + Math.cos(angle), y + Math.sin(angle));
   }).join(' ');
+/** One entry per harbor: its two corners, and where its ship lies out at sea. */
+function harborsOf(board: BoardModel) {
+  const partners = (id: string) => board.vertices[id]!.edges.map(e => board.edges[e]!)
+    .filter(e => e.hexes.filter(h => !isSea(board.hexes[h]!)).length === 1 && !used.has(e.a) && !used.has(e.b)
+      && board.vertices[e.a]!.port === board.vertices[e.b]!.port);
+  const used = new Set<string>(); const open = new Set(Object.values(board.vertices).filter(v => v.port).map(v => v.id));
+  const harbors: { id: string; port: keyof typeof PORT_ASSETS; ends: { x: number; y: number }[]; x: number; y: number }[] = [];
+  while (open.size) {
+    // Two harbors of one kind can touch: a corner with a single partner settles which corners belong together.
+    const id = [...open].reduce((best, v) => (partners(v).length || 9) < (partners(best).length || 9) ? v : best);
+    const edge = partners(id)[0]; if (!edge) break;
+    const a = board.vertices[edge.a]!, b = board.vertices[edge.b]!; const land = board.hexes[edge.hexes.find(h => !isSea(board.hexes[h]!))!]!;
+    const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; const reach = Math.hypot(mid.x - land.x, mid.y - land.y);
+    harbors.push({ id: edge.id, port: a.port!, ends: [a, b], x: mid.x + (mid.x - land.x) / reach * HARBOR.offshore, y: mid.y + (mid.y - land.y) / reach * HARBOR.offshore });
+    for (const v of [a.id, b.id]) { used.add(v); open.delete(v); }
+  }
+  return harbors;
+}
 const NUMBER_DOTS: Record<number, number> = {
   2: 1, 3: 2, 4: 3, 5: 4, 6: 5, 8: 5, 9: 4, 10: 3, 11: 2, 12: 1
 };
@@ -49,7 +75,7 @@ const NUMBER_TOKEN = {
   numberSize: .42, dotsY: .57, dotRadius: .027, dotSpacing: .105
 } as const;
 
-export function Board({ board, players, legal, mode, selected, viewerId, onVertex, onEdge, onHex, onOwnedSettlement, onPlace, suggest, onSuggest, layers }: Props) {
+export function Board({ board, players, legal, mode, selected, viewerId, onVertex, onEdge, onHex, onOwnedSettlement, onPlace, suggest, onSuggest, layers, tileArt = {} }: Props) {
   const [hovered, setHovered] = useState<{ kind: PlacementKind; id: string } | null>(null);
   // A spot shows its ghost piece while hovered or selected.
   const previewing = (kind: PlacementKind, id: string) =>
@@ -59,6 +85,7 @@ export function Board({ board, players, legal, mode, selected, viewerId, onVerte
     onPointerLeave: () => setHovered(current => current?.id === id ? null : current),
     onDoubleClick: () => onPlace?.(kind, id)
   });
+  const harbors = useMemo(() => harborsOf(board), [board]);
   const viewerIndex = players.findIndex(player => player.id === viewerId);
   const viewerArt = PLAYER_PIECE_ASSETS[viewerIndex] ?? PLAYER_PIECE_ASSETS[0]!;
   const robberHex = board.robber ? board.hexes[board.robber] : undefined;
@@ -73,14 +100,18 @@ export function Board({ board, players, legal, mode, selected, viewerId, onVerte
   return <svg className={`board ${selected ? 'board-has-selection' : ''}`} viewBox={`${minX} ${minY} ${maxX - minX} ${maxY - minY}`}
     aria-label="Game board" role="img">
     <defs>
-      <pattern id="sea-lines" width=".42" height=".42" patternUnits="userSpaceOnUse">
-        <path d="M .02 .2 Q .12 .12 .21 .2 T .4 .2" fill="none" stroke="#b7e4ee" strokeWidth=".013" opacity=".31"/>
+      <pattern id="sea-lines" width="2.4" height="1.6" patternUnits="userSpaceOnUse">
+        <path d="M.2 .4Q.35 .28 .5 .4T.8 .4M1.5 1.15Q1.65 1.03 1.8 1.15T2.1 1.15M1.35 .3Q1.45 .22 1.55 .3M.35 1.3Q.45 1.22 .55 1.3" fill="none" stroke="#b7e4ee" strokeWidth=".025" strokeLinecap="round" opacity=".28"/>
       </pattern>
     </defs>
-    {[...board.frame, ...Object.values(board.hexes).filter(isSea)].map(cell => <g key={cell.id}>
-      <polygon points={hexPoints(cell.x, cell.y)} fill={TERRAIN.sea.color} stroke="#3c9cba" strokeWidth=".035"/>
-      <polygon points={hexPoints(cell.x, cell.y)} fill="url(#sea-lines)"/>
-    </g>)}
+    <g pointerEvents="none" data-sea>
+      {[TERRAIN.sea.color, 'url(#sea-lines)'].map(fill => <rect key={fill} x={minX - SEA_REACH} y={minY - SEA_REACH}
+        width={maxX - minX + 2 * SEA_REACH} height={maxY - minY + 2 * SEA_REACH} fill={fill}/>)}
+      {([[COAST.shallow, COAST.shallowWidth, .45], [COAST.surf, COAST.surfWidth, .5]] as const).map(([color, width, opacity]) => <g key={color} opacity={opacity}>
+        {Object.values(board.hexes).filter(hex => !isSea(hex)).map(hex => <polygon key={hex.id} points={hexPoints(hex.x, hex.y)} fill={color} stroke={color} strokeWidth={width} strokeLinejoin="round"/>)}</g>)}
+      {/* Only sea that ships sail on shows its edges. */}
+      {Object.values(board.hexes).filter(isSea).map(hex => <polygon key={hex.id} points={hexPoints(hex.x, hex.y)} fill="none" stroke="#a9dcec" strokeWidth=".02" opacity=".35"/>)}
+    </g>
     {Object.values(board.hexes).filter(hex => !isSea(hex)).map(hex => {
       const asset = TERRAIN_ASSETS[hex.terrain];
       return asset
@@ -94,6 +125,11 @@ export function Board({ board, players, legal, mode, selected, viewerId, onVerte
       <polygon points={hexPoints(hex.x, hex.y)} fill="none" stroke={TILE_BORDER.gold}
         strokeWidth={TILE_BORDER.goldWidth} strokeLinejoin="round"/>
     </g>)}
+    {harbors.map(h => <g key={h.id} data-harbor={h.port} pointerEvents="none">
+      {([[HARBOR.edge, HARBOR.edgeWidth], [HARBOR.wood, HARBOR.width]] as const).map(([color, width]) => h.ends.map((end, i) => <line key={`${color}${i}`}
+        x1={end.x} y1={end.y} x2={end.x + (h.x - end.x) * HARBOR.pier} y2={end.y + (h.y - end.y) * HARBOR.pier} stroke={color} strokeWidth={width} strokeLinecap="round"/>))}
+      <BoardImage href={PORT_ASSETS[h.port]} x={h.x} y={h.y} size={PIECE_SIZE.harbor}/></g>)}
+    {Object.entries(tileArt).map(([id, name]) => { const hex = board.hexes[id]; return hex && <HexArt key={`art:${id}`} x={hex.x} y={hex.y} name={name}/>; })}
     {Object.values(board.hexes).map(hex => {
       const clickable = mode === 'robber' && legal.robberHexes.includes(hex.id);
       const hot = hex.number === 6 || hex.number === 8;
@@ -175,9 +211,6 @@ export function Board({ board, players, legal, mode, selected, viewerId, onVerte
           else if (ownedSettlement && !isLegal) onOwnedSettlement?.(vertex.id);
         }}
         className={ownedSettlement || (suggested && owner) ? 'clickable' : ''}>
-        {vertex.port && !owner && <image href={PORT_ASSETS[vertex.port]}
-          x={vertex.x - PIECE_SIZE.port / 2} y={vertex.y - PIECE_SIZE.port / 2}
-          width={PIECE_SIZE.port} height={PIECE_SIZE.port}/>}
         {citySpot && isSelected && <circle className="placement-ring" pointerEvents="none"
           cx={vertex.x} cy={vertex.y} r={CITY_SPOT_RING}/>}
         {/* The wrapper stays mounted so toggling the city spot never replays the piece fade-in. */}

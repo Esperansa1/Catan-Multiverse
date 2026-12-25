@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ArrowRight, Check, ChevronLeft, ChevronRight, Copy, Pencil, Plus } from 'lucide-react';
-import { GAME_RULES, HOUSE_RULES as HOUSE_RULE_LIMITS, SETTING_LIMITS, TURN_TIMER_SECONDS, timersForTurn, type LobbySettings } from '@hex/rules';
+import { GAME_RULES, HOUSE_RULES as HOUSE_RULE_LIMITS, SETTING_LIMITS, TURN_TIMER_SECONDS, type LobbySettings } from '@hex/rules';
 import { Chat } from './Chat';
 import { COPY, HOUSE_RULE_ASSETS, MODE_ASSETS } from './constants';
 import { MapPreview } from './MapPreview';
@@ -52,10 +52,6 @@ export function Lobby({ snapshot, isHost, error, send }: Props) {
     : (expansion ? baseMaps.filter(m => Math.max(...m.supportedPlayers) <= (expansion.maxPlayers ?? GAME_RULES.maxPlayers)) : baseMaps.filter(m => m.id === snapshot.mapId))
       .map(m => ({ map: m, active: m.id === snapshot.mapId, choose: () => configure({ mapId: m.id }) }));
   const turnStep = TURN_TIMER_SECONDS.findIndex(seconds => seconds * 1000 === snapshot.timers.turnMs);
-  const stepTimer = (by: number) => {
-    const next = TURN_TIMER_SECONDS[Math.max(0, Math.min(TURN_TIMER_SECONDS.length - 1, (turnStep < 0 ? 0 : turnStep) + by))]!;
-    configure({ timers: timersForTurn(next) });
-  };
   const fewer = supported[supported.indexOf(snapshot.maxPlayers) - 1];
   const more = supported[supported.indexOf(snapshot.maxPlayers) + 1];
   const target = snapshot.settings.targetScore ?? snapshot.defaultTarget;
@@ -117,7 +113,7 @@ export function Lobby({ snapshot, isHost, error, send }: Props) {
             <div className="tile-grid rule-tiles" role="group" aria-label="House rules">{HOUSE_RULES.map(rule => {
               const on = snapshot.settings[rule.id];
               return <button key={rule.id} className={`lobby-tile rule-tile ${on ? 'active' : ''}`} aria-pressed={on} disabled={!isHost}
-                onClick={() => setting({ [rule.id]: !on })}>
+                onClick={() => configure({ toggleRule: rule.id })}>
                 <img src={HOUSE_RULE_ASSETS[rule.id]} alt=""/><strong>{rule.name}</strong><small>{rule.detail}</small><em>{on ? 'On' : 'Off'}</em>
               </button>;
             })}</div>
@@ -128,15 +124,15 @@ export function Lobby({ snapshot, isHost, error, send }: Props) {
             <div className="settings-grid">
               <div className="setting-row"><span>Turn timer</span>
                 <div className="stepper" role="group" aria-label="Turn timer">
-                  <button aria-label="Shorter turn timer" disabled={!isHost || turnStep === 0} onClick={() => stepTimer(-1)}><ChevronLeft/></button>
+                  <button aria-label="Shorter turn timer" disabled={!isHost || turnStep === 0} onClick={() => configure({ timerStep: -1 })}><ChevronLeft/></button>
                   <span className="setting-value">{timerLabel(snapshot.timers.turnMs)}</span>
-                  <button aria-label="Longer turn timer" disabled={!isHost || turnStep === TURN_TIMER_SECONDS.length - 1} onClick={() => stepTimer(1)}><ChevronRight/></button>
+                  <button aria-label="Longer turn timer" disabled={!isHost || turnStep === TURN_TIMER_SECONDS.length - 1} onClick={() => configure({ timerStep: 1 })}><ChevronRight/></button>
                 </div></div>
               <div className="setting-row"><span>Max players</span>
                 <div className="stepper" role="group" aria-label="Max players">
-                  <button aria-label="Fewer players" disabled={!isHost || fewer === undefined || fewer < snapshot.seats.length} onClick={() => configure({ maxPlayers: fewer })}><ChevronLeft/></button>
+                  <button aria-label="Fewer players" disabled={!isHost || fewer === undefined || fewer < snapshot.seats.length} onClick={() => configure({ maxPlayersStep: -1 })}><ChevronLeft/></button>
                   <span className="setting-value">{snapshot.maxPlayers}</span>
-                  <button aria-label="More players" disabled={!isHost || more === undefined} onClick={() => configure({ maxPlayers: more })}><ChevronRight/></button>
+                  <button aria-label="More players" disabled={!isHost || more === undefined} onClick={() => configure({ maxPlayersStep: 1 })}><ChevronRight/></button>
                 </div></div>
               <label className="setting-row"><span>Points to win <span className="setting-value">{target}</span></span>
                 <input type="range" aria-label="Points to win" disabled={!isHost} min={SETTING_LIMITS.targetScore.min} max={SETTING_LIMITS.targetScore.max} value={target}
