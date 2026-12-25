@@ -4,8 +4,6 @@ Private, self-hosted browser version of a CATAN-style game for 3–6 players: pr
 
 Stack: TypeScript (ESM, npm workspaces), Colyseus + Express server, React 19 + Vite + Tailwind 4 client with an SVG board, Vitest, Playwright, Docker Compose.
 
-This file is the current guidance. Where `AGENTS.md` or `README.md` disagree with it (both still call expansions unbuilt), this file wins.
-
 ## Repository map
 
 - `packages/rules` (`@hex/rules`): the whole game, as pure functions. `engine.ts` applies actions, `legal.ts` lists them, `view.ts` hides secrets, `extensions.ts` defines the module contract, `base.ts` combines the hooks. One folder per expansion: `seafarers/`, `ck/`, `tb/`, `ep/`.
