@@ -88,6 +88,41 @@ test('the host changes every lobby setting, the others see it read-only, and the
   }
 });
 
+test('stepper and house-rule clicks made before the server answers all count', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: /Host a game/ }).click();
+  await page.getByLabel('Your name').fill('Ada');
+  await page.getByRole('button', { name: /Create a private table/ }).click();
+  await chooseMode(page, 'explorersPirates');
+  // Clicks in one browser task: no snapshot can arrive between them.
+  const clickFast = (name: string, times: number) => page.getByRole('button', { name }).evaluate((button: HTMLButtonElement, count) => {
+    for (let i = 0; i < count; i++) button.click();
+  }, times);
+  const timer = page.getByRole('group', { name: 'Turn timer' });
+  const players = page.getByRole('group', { name: 'Max players' });
+  await clickFast('Longer turn timer', 3);
+  await expect(timer).toContainText('90 s');
+  await clickFast('Shorter turn timer', 2);
+  await expect(timer).toContainText('30 s');
+  await expect(players).toContainText('6');
+  await clickFast('Fewer players', 2);
+  await expect(players).toContainText('4');
+  // Clicks past the last step stop there.
+  await clickFast('More players', 5);
+  await expect(players).toContainText('6');
+  await clickFast('Longer turn timer', 9);
+  await expect(timer).toContainText('180 s');
+  // Two clicks on a house rule cancel out; the third turns it on. The timer step proves the server handled them.
+  const rule = page.getByRole('button', { name: /Friendly robber/ });
+  await clickFast('Friendly robber', 2);
+  await clickFast('Shorter turn timer', 1);
+  await expect(timer).toContainText('120 s');
+  await expect(rule).toHaveAttribute('aria-pressed', 'false');
+  await clickFast('Friendly robber', 3);
+  await expect(rule).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('alert')).toHaveCount(0);
+});
+
 test('on a narrow screen the lobby stacks setup, then players, then chat', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
