@@ -225,13 +225,15 @@ Placeholder SVG shapes are the leftover most often repeated in Phases 2–5. As 
 
 - **End screen:** the winner, a points breakdown, each player's dice and resources, longest road and largest army over time, and the full action log.
 - **Rematch:** the same room, the same seats and settings, and a new seed, with one click from the host.
-- **Replay:** rebuild the game from the seed and action log, then step through it. Check first that the server's random source can be replayed from its seed, and that the seed is shown only once the game is over.
+- **Replay:** rebuild the game from its record, then step through it. The record is shown only once the game is over.
 - **Spectators** (decision 3 calls them a bonus): join with a link and see the public view only.
 - **Done when:** a browser test finishes a game, rematches, and replays the earlier game to the same final state.
+- [x] **Done (December 2026).** The server's random source is `crypto.randomInt` and has no seed, and a seeded generator would let players work out future rolls. So the replay does not reseed: every change to a live game goes through `GameRecorder` (`packages/rules/src/replay.ts`), which stores each input (an action, a timer expiry, or a timer restamp after a reconnect) with the random numbers it drew. `replayStates` plays the inputs back on the deal and fails loudly if a draw is missing or left over. The record is sent only for finished games, on request; a player view carries neither the record nor the draws. The room keeps its last 3 finished games, so the table menu can reopen an earlier game's results and replay after a rematch. Spectators join from the invite link ("Watch without a seat"), up to 10 per room, see the public view only, and may only ask for replays. Tests: rules tests replay a long random game of every scenario to the live state, through a JSON round trip, and check that the points breakdown adds up to each player's points; `tests/e2e/end-of-game.spec.ts` finishes a game with a spectator watching, checks the results against the live points, steps the replay to the start and back to the winner, rematches, and replays the earlier game again. Open: in Traders & Barbarians' Barbarian Attack, a turn timer that runs out while a knight stands on a castle edge cannot end the turn (`resolveExpiry` throws "Cannot end turn"). The room now catches this and leaves the turn open instead of stopping the server; the rules fix belongs in Phase 12.
 
 ## Phase 12: Finish the rules leftovers (M)
 
 - Traders & Barbarians variants: Friendly Robber, Harbors, Event Cards, Catan for Two. Gold can be traded between players.
+- Traders & Barbarians, Barbarian Attack: a turn timer must be able to end the turn while a knight stands on a castle edge (found in Phase 11).
 - Explorers & Pirates: the 2-player variant, swapping pieces, removing a piece to make room, and enforced turn phases.
 - Seafarers: a starting card from gold during setup, and the scenarios not yet offered for 5–6 players, if a layout source can be found.
 - Cities & Knights: browser tests for knight actions and a sample of progress cards.

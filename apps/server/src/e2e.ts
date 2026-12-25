@@ -1,4 +1,4 @@
-import { applyAction, legalActions, pick, type GameState, type Random } from '@hex/rules';
+import { legalActions, pick, type Action, type GameState, type Random } from '@hex/rules';
 
 /**
  * Browser-test support only. Set by the Playwright web server, never by Docker or a normal start, so live rooms
@@ -11,16 +11,18 @@ export const E2E_MAX_STEPS = 2000;
 const IDLE = new Set(['endTurn', 'respondTrade', 'offerTrade', 'cancelTrade', 'bankTrade']);
 
 /**
- * Play up to `steps` random legal moves for whoever may act, as the random-play rules tests do. The server's own
- * random source picks the moves, so dice, draws and steals stay server-side. Stops when the game ends.
+ * Play up to `steps` random legal moves for whoever may act, as the random-play rules tests do. `random` picks the
+ * moves; `play` applies each one the way the room applies a player's action (so it is recorded for the replay).
+ * Stops when the game ends.
  */
-export function advanceRandomly(game: GameState, steps: number, random: Random): GameState {
+export function advanceRandomly(game: GameState, steps: number, random: Random,
+  play: (game: GameState, actor: string, action: Action) => GameState): GameState {
   for (let i = 0; i < Math.min(steps, E2E_MAX_STEPS) && game.phase !== 'finished'; i++) {
     const options = game.players.flatMap(p => legalActions(game, p.id).map(action => ({ id: p.id, action })));
     if (!options.length) throw new Error(`No legal action in phase ${game.phase}`);
     const productive = options.filter(o => !IDLE.has(o.action.type));
     const choice = pick(productive.length && random.int(5) ? productive : options, random);
-    game = applyAction(game, choice.id, choice.action, random);
+    game = play(game, choice.id, choice.action);
   }
   return game;
 }

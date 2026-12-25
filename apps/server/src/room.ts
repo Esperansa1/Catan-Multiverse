@@ -1,7 +1,8 @@
 import { randomInt, randomUUID } from 'node:crypto';
 import { Client, Room } from '@colyseus/core';
 import {
-  Action, DEFAULT_SETTINGS, EXPANSIONS, Expansion, GAME_RULES, GameState, LobbySettings, MAPS, Random, TIMER_PRESETS, TimerSettings, amount,
+  Action, DEFAULT_SETTINGS, EXPANSIONS, Expansion, GAME_RULES, GameRecord, GameRecorder, GameState, LobbySettings, MAPS, Random, TIMER_PRESETS,
+  TimerSettings, amount,
   applyAction, createGame, hooksFor, isPlayableExpansion, nextDeadline, parseAction, parseSettings, parseTimers, playerView, resolveExpiry,
   stampDeadlines
 } from '@hex/rules';
@@ -11,6 +12,8 @@ import { createSandboxGame, prepareSandboxRobber, prepareSandboxRoll, refillSand
 
 interface Seat { id: string; token: string; name: string; color: string; connected: boolean; ready: boolean }
 type Incoming = { type: string; [key: string]: unknown };
+/** A finished game, kept so the table can replay it after a rematch. */
+interface FinishedGame { id: number; endedAt: number; winner: string; record: GameRecord }
 /** The only source of dice, steals and shuffles in a live game. */
 const serverRandom: Random = { int: max => randomInt(max) };
 interface ResourceMotion {
@@ -90,7 +93,7 @@ function resourceMotions(before: GameState, after: GameState, action: Action, ac
 }
 
 export class GameRoom extends Room {
-  maxClients = SERVER.maxPlayers + SERVER.reconnectAllowance;
+  maxClients = SERVER.maxPlayers + SERVER.reconnectAllowance + SERVER.maxSpectators;
   private seats: Seat[] = [];
   private sessions = new Map<string, string>();
   private hostId = '';
@@ -110,6 +113,12 @@ export class GameRoom extends Room {
   private chat: { id: number; from: string; text: string }[] = [];
   private chatCount = 0;
   private diceCounts: Record<number, number> = {};
+  /** Writes down every change to the live game for its replay. Absent in the sandbox and once a game is archived. */
+  private recorder?: GameRecorder;
+  private finished: FinishedGame[] = [];
+  private nextReplayId = 1;
+  /** Session id to spectator id. Spectators have no seat and see only what every player can see. */
+  private spectators = new Map<string, string>();
 
   onCreate(options: { sandbox?: boolean }) {
     this.sandbox = options?.sandbox === true;
@@ -117,7 +126,14 @@ export class GameRoom extends Room {
     this.onMessage('command', (client, message: Incoming) => this.handle(client, message));
   }
 
-  onJoin(client: Client, options: { name?: string; token?: string }) {
+  onJoin(client: Client, options: { name?: string; token?: string; spectate?: boolean }) {
+    if (options?.spectate === true) {
+      if (this.sandbox) throw new Error('A sandbox table cannot be watched');
+      if (this.spectators.size >= SERVER.maxSpectators) throw new Error('No room for more spectators');
+      this.spectators.set(client.sessionId, `spectator:${client.sessionId}`);
+      this.publish();
+      return;
+    }
     if (this.emptyTimer) clearTimeout(this.emptyTimer);
     let seat = this.seats.find(s => s.token === options.token);
     if (seat) {
@@ -136,6 +152,7 @@ export class GameRoom extends Room {
       seat = this.seats.find(s => s.id === this.replacementSeat);
       if (!seat || seat.connected) throw new Error('Replacement unavailable');
       seat.token = randomUUID(); seat.connected = true; seat.name = this.cleanName(options.name);
+      if (this.recorder) this.game = this.recorder.apply(this.game, { kind: 'rename', player: seat.id, name: seat.name });
       const gamePlayer = this.game.players.find(p => p.id === seat!.id)!;
       gamePlayer.name = seat.name; gamePlayer.connected = true;
       this.replacementSeat = undefined;
@@ -154,6 +171,7 @@ export class GameRoom extends Room {
   }
 
   onLeave(client: Client) {
+    if (this.spectators.delete(client.sessionId)) { this.publish(); return; }
     const id = this.sessions.get(client.sessionId);
     if (!id) return;
     this.sessions.delete(client.sessionId);
@@ -182,10 +200,19 @@ export class GameRoom extends Room {
   }
 
   private handle(client: Client, message: Incoming) {
-    const id = this.sessions.get(client.sessionId);
+    const spectator = this.spectators.has(client.sessionId);
+    const id = this.sessions.get(client.sessionId) ?? this.spectators.get(client.sessionId);
     if (!id || !message || typeof message.type !== 'string') return;
     try {
-      if (message.type === 'hello') {
+      if (spectator && message.type !== 'hello' && message.type !== 'getReplay') throw new Error('Spectators cannot play');
+      if (message.type === 'getReplay') {
+        const entry = this.finished.find(game => game.id === message.id);
+        if (!entry) throw new Error('Replay unavailable');
+        client.send('replay', { id: entry.id, record: entry.record });
+        return;
+      } else if (message.type === 'hello' && spectator) {
+        // A spectator has no seat token to store.
+      } else if (message.type === 'hello') {
         const seat = this.seats.find(s => s.id === id)!;
         client.send('identity', { playerId: seat.id, token: seat.token, roomId: this.roomId });
         this.publish();
@@ -209,13 +236,10 @@ export class GameRoom extends Room {
         this.seats.splice(index, 1);
       } else if (message.type === 'start' && !this.game && id === this.hostId) {
         if (this.seats.length < SERVER.minPlayers || this.seats.some(s => !s.connected || !s.ready)) throw new Error('All 3–4 players must be ready');
-        // Every game gets fresh terrain and numbers on the chosen map's shape.
-        this.seed = randomInt(1, SERVER.maxMapSeed);
-        this.game = createGame(this.seats.map(({ id, name, color }) => ({ id, name, color })), this.mapId, this.seed,
-          this.expansion ? [this.expansion] : [], this.scenario, randomInt(1, SERVER.maxMapSeed), this.timers, this.settings);
-        this.game = stampDeadlines(this.game, undefined, Date.now());
-        this.diceCounts = {};
-        this.schedule();
+        this.startGame();
+      } else if (message.type === 'rematch' && this.game?.phase === 'finished' && !this.sandbox && id === this.hostId) {
+        if (this.seats.some(s => !s.connected)) throw new Error('Every player must be connected for a rematch');
+        this.startGame();
       } else if (message.type === 'sandbox' && this.sandbox && this.game && id === this.hostId) {
         if (message.command === 'refill') this.game = refillSandbox(this.game, id);
         else if (message.command === 'roll') this.game = prepareSandboxRoll(this.game, id);
@@ -229,7 +253,10 @@ export class GameRoom extends Room {
           this.game = createSandboxGame(this.seats[0]!, this.mapId, this.seed);
         } else throw new Error('Unknown sandbox command');
       } else if (message.type === 'e2eAdvance' && E2E_HOOKS && this.game && id === this.hostId) {
-        this.game = stampDeadlines(advanceRandomly(this.game, Number(message.steps) || 0, serverRandom), this.game, Date.now());
+        const now = Date.now();
+        this.game = advanceRandomly(this.game, Number(message.steps) || 0, serverRandom, (game, actor, action) =>
+          this.recorder ? this.recorder.apply(game, { kind: 'action', actor, action, now })
+            : stampDeadlines(applyAction(game, actor, action, serverRandom), game, now));
         this.schedule();
       } else if (message.type === 'replaceSeat' && this.game && id === this.hostId) {
         const seat = this.seats.find(s => s.id === message.playerId && !s.connected);
@@ -239,9 +266,11 @@ export class GameRoom extends Room {
         if (this.game.players.some(p => !p.connected)) throw new Error('Game paused until players reconnect or are replaced');
         const action = parseAction(message.action, this.game);
         const previous = this.game;
-        let next = this.sandbox && action.type === 'roll'
-          ? rerollWithoutRobber(previous, id, action, serverRandom)
-          : applyAction(previous, id, action, serverRandom);
+        const now = Date.now();
+        if (!this.sandbox && !this.recorder) throw new Error('The game is over');
+        let next = !this.sandbox ? this.recorder!.apply(previous, { kind: 'action', actor: id, action, now })
+          : action.type === 'roll' ? rerollWithoutRobber(previous, id, action, serverRandom)
+            : applyAction(previous, id, action, serverRandom);
         let autoAcceptedTradePartner: string | undefined;
         if (this.sandbox && action.type === 'endTurn') next = prepareSandboxRoll(next, id);
         if (this.sandbox && action.type === 'offerTrade') {
@@ -266,7 +295,8 @@ export class GameRoom extends Room {
           this.diceCounts[total] = (this.diceCounts[total] ?? 0) + 1;
         }
         const motions = resourceMotions(previous, next, action, id, autoAcceptedTradePartner);
-        this.game = stampDeadlines(next, previous, Date.now());
+        // A recorded action is stamped by the recorder; the sandbox stamps here.
+        this.game = this.sandbox ? stampDeadlines(next, previous, now) : next;
         this.schedule();
         this.publish();
         for (const peer of this.clients) peer.send('gameCue', {
@@ -284,6 +314,29 @@ export class GameRoom extends Room {
     } catch (error) {
       client.send('error', { message: error instanceof Error ? error.message : 'Action failed' });
     }
+  }
+
+  /** Deal a new game for the seated players with the current settings, and start recording it. */
+  private startGame() {
+    // Every game gets fresh terrain and numbers on the chosen map's shape.
+    this.seed = randomInt(1, SERVER.maxMapSeed);
+    const dealt = createGame(this.seats.map(({ id, name, color }) => ({ id, name, color })), this.mapId, this.seed,
+      this.expansion ? [this.expansion] : [], this.scenario, randomInt(1, SERVER.maxMapSeed), this.timers, this.settings);
+    this.game = stampDeadlines(dealt, undefined, Date.now());
+    this.recorder = new GameRecorder(this.game, serverRandom);
+    this.diceCounts = {};
+    this.replacementSeat = undefined;
+    this.schedule();
+  }
+
+  /** Keep a finished game's record for its replay, once, and stop recording. */
+  private archiveFinished() {
+    const game = this.game;
+    if (!this.recorder || game?.phase !== 'finished') return;
+    const winner = game.players.find(p => p.id === game.winner)?.name ?? '';
+    this.finished = [...this.finished, { id: this.nextReplayId++, endedAt: Date.now(), winner, record: this.recorder.record }]
+      .slice(-SERVER.replayHistory);
+    this.recorder = undefined;
   }
 
   /** Room size: the host's max players, which stays within what the chosen map supports. */
@@ -359,7 +412,16 @@ export class GameRoom extends Room {
     this.timeout = setTimeout(() => {
       if (!this.game) return;
       const previous = this.game;
-      this.game = stampDeadlines(resolveExpiry(previous, Date.now(), serverRandom), previous, Date.now());
+      const now = Date.now();
+      try {
+        this.game = this.recorder ? this.recorder.apply(previous, { kind: 'expire', now })
+          : stampDeadlines(resolveExpiry(previous, now, serverRandom), previous, now);
+      } catch (error) {
+        // Known gap (Barbarian Attack): a turn the rules cannot force to end stays open instead of stopping the server.
+        console.error('Timer expiry failed', error);
+        this.publish();
+        return;
+      }
       this.schedule();
       this.publish();
     }, Math.max(0, due - Date.now()));
@@ -368,19 +430,25 @@ export class GameRoom extends Room {
   /** Give every step a fresh clock after the table was paused. */
   private resumeTimers() {
     if (!this.game || this.game.players.some(p => !p.connected)) { this.schedule(); return; }
-    const cleared = structuredClone(this.game);
-    cleared.deadline = undefined;
-    for (const d of cleared.pending) d.deadline = undefined;
-    this.game = stampDeadlines(cleared, undefined, Date.now());
+    if (this.recorder) this.game = this.recorder.apply(this.game, { kind: 'restamp', now: Date.now() });
+    else {
+      const cleared = structuredClone(this.game);
+      cleared.deadline = undefined;
+      for (const d of cleared.pending) d.deadline = undefined;
+      this.game = stampDeadlines(cleared, undefined, Date.now());
+    }
     this.schedule();
   }
 
   private publish() {
+    this.archiveFinished();
+    const replays = this.finished.map(({ id, endedAt, winner }) => ({ id, endedAt, winner }));
     for (const client of this.clients) {
-      const viewerId = this.sessions.get(client.sessionId);
+      const spectator = this.spectators.has(client.sessionId);
+      const viewerId = this.sessions.get(client.sessionId) ?? this.spectators.get(client.sessionId);
       if (!viewerId) continue;
       client.send('snapshot', {
-        roomId: this.roomId, viewerId, hostId: this.hostId, sandbox: this.sandbox,
+        roomId: this.roomId, viewerId, hostId: this.hostId, sandbox: this.sandbox, spectator, spectators: this.spectators.size, replays,
         seats: this.seats.map(({ id, name, color, connected, ready }) => ({ id, name, color, connected, ready })),
         mapId: this.mapId, seed: this.seed, maps: MAPS, replacementSeat: this.replacementSeat,
         maxPlayers: this.maxPlayers, settings: this.settings, defaultTarget: this.defaultTarget(),

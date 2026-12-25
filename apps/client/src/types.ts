@@ -12,11 +12,16 @@ export interface Snapshot {
   expansions: typeof EXPANSIONS[number][];
   maxPlayers: number; settings: LobbySettings; defaultTarget: number;
   chat: ChatMessage[]; diceCounts: Record<number, number>;
+  /** True for a viewer who joined to watch: no seat, no hand, no actions. */
+  spectator: boolean; spectators: number;
+  /** Finished games of this room, newest last; fetch one with `getReplay`. */
+  replays: ReplaySummary[];
 }
+export interface ReplaySummary { id: number; endedAt: number; winner: string }
 export interface ChatMessage { id: number; from: string; text: string }
 /** Board interaction mode; modules add their own (`ship`, `moveShip`, `pirate`). */
 export type BuildMode = 'settlement' | 'road' | 'city' | 'robber' | (string & {}) | null;
-export type ConnectionMode = 'create' | 'join' | 'reconnect' | 'sandbox';
+export type ConnectionMode = 'create' | 'join' | 'reconnect' | 'sandbox' | 'watch';
 export interface ResourceMotion {
   toPlayer: string; resource?: string; count: number; sourceHex?: string; sourcePlayer?: string;
 }

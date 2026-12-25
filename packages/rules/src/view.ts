@@ -27,7 +27,8 @@ function buildableSpots(s: GameState, viewerId: string) {
 export function playerView(s: GameState, viewerId: string) {
   const hooks = hooksFor(s);
   const shared = Object.fromEntries(PUBLIC_STATE_FIELDS.map(key => [key, s[key]])) as Pick<GameState, typeof PUBLIC_STATE_FIELDS[number]>;
-  const actions = legalActions(s, viewerId);
+  // A spectator has no seat, so no actions.
+  const actions = s.players.some(p => p.id === viewerId) ? legalActions(s, viewerId) : [];
   const rateFor = bankRater(s, s.players.find(p => p.id === viewerId) ?? s.players[0]!);
   const targets = <T extends string>(type: T, key: string) =>
     actions.flatMap(a => a.type === type ? [(a as unknown as Record<string, string>)[key]!] : []);

@@ -329,7 +329,9 @@ class SeafarersModule extends BaseRuleModule {
     delete view.fog; delete view.info;
     view.fogRemaining = sea.fog?.terrain.length ?? 0;
     view.tokens = sea.tokens.map(t => ({ edge: t.edge, kind: t.kind, port: t.port }));
-    view.shipMoves = Object.fromEntries(movableShips(s, player(s, viewerId)).map(from => [from, shipTargets(s, player(s, viewerId), from)]));
+    const viewer = s.players.find(p => p.id === viewerId);
+    // A spectator has no ships to move.
+    view.shipMoves = viewer ? Object.fromEntries(movableShips(s, viewer).map(from => [from, shipTargets(s, viewer, from)])) : {};
     extrasFor(s).project?.(s, viewerId, view);
     return view;
   }

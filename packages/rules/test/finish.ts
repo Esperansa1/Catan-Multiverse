@@ -6,7 +6,7 @@ const SEAFARERS = ['headingForNewShores', 'fourIslands', 'fogIslands', 'throughT
 const TRADERS: [string, string][] = [['fishermen', 'tb-fishermen'], ['rivers', 'tb-rivers'], ['caravans', 'tb-caravans'], ['barbarianAttack', 'tb-barbarians'], ['tradersBarbarians', 'tb-traders']];
 const EXPLORERS = ['landHo', 'pirateLairs', 'fishForCatan', 'spicesForCatan', 'explorersPirates'];
 /** Every scenario the lobby offers, plus the 5–6 player base game. */
-const CASES: [string, string, number, string[], string | undefined][] = [
+export const CASES: [string, string, number, string[], string | undefined][] = [
   ['base 4p', 'classic', 4, [], undefined], ['base 6p', 'grandIsland', 6, [], undefined],
   ['C&K 3p', 'classic', 3, ['citiesKnights'], 'citiesKnights'],
   ...SEAFARERS.map(sc => [`Seafarers ${sc} 3p`, `seafarers-${sc}`, 3, ['seafarers'], sc] as [string, string, number, string[], string]),

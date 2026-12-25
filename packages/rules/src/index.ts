@@ -7,6 +7,7 @@ export * from './legal.js';
 export * from './validate.js';
 export * from './timers.js';
 export * from './view.js';
+export * from './replay.js';
 export * from './constants.js';
 export * from './extensions.js';
 export { hooksFor, baseModule } from './base.js';

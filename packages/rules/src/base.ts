@@ -30,8 +30,8 @@ export const baseModule = {
   rollDice: productionDice,
   rollTotal: (_s: GameState, dice: number[]) => dice.slice(0, GAME_RULES.baseDiceCount).reduce((a, b) => a + b, 0),
   cost: (_s: GameState, _p: Player, item: BuildKind, base: Hand) => base,
-  points: (s: GameState, p: Player) => p.settlements.length + p.cities.length * 2 + p.development.filter(d => d === 'victoryPoint').length
-    + (s.longestRoad === p.id ? 2 : 0) + (s.largestArmy === p.id ? 2 : 0),
+  points: (s: GameState, p: Player) => p.settlements.length + p.cities.length * GAME_RULES.cityPoints + p.development.filter(d => d === 'victoryPoint').length
+    + (s.longestRoad === p.id ? GAME_RULES.awardPoints : 0) + (s.largestArmy === p.id ? GAME_RULES.awardPoints : 0),
   targetScore: () => GAME_RULES.targetScore,
   setupOrder: (s: GameState) => {
     const n = s.players.length;

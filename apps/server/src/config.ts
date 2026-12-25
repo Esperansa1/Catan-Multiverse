@@ -9,7 +9,11 @@ export const SERVER = {
   nameMaxLength: 24,
   chatMaxLength: 200,
   chatHistory: 100,
-  maxMapSeed: 0x7fffffff
+  maxMapSeed: 0x7fffffff,
+  /** Watchers per room; they take no seat. */
+  maxSpectators: 10,
+  /** Finished games a room keeps for replay. */
+  replayHistory: 3
 } as const;
 
 export const COLORS = ['#d36b4c', '#548f83', '#c79a4a', '#7379ad', '#9a6bb5', '#4aa6b8'] as const;

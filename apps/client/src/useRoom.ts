@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { Client, Room } from '@colyseus/sdk';
-import type { Action } from '@hex/rules';
+import type { Action, GameRecord } from '@hex/rules';
 import { DEVELOPMENT_ASSETS, GAME_ART, SERVER_URL } from './constants';
 import { playSound, type SoundCue } from './sound';
 import type { ConnectionMode, FlyingCard, ResourceMotion, SelfPlayer, Snapshot } from './types';
@@ -45,6 +45,8 @@ export function useRoom() {
   const turnOwnerRef = useRef<string | undefined>(undefined);
   const nextFlightId = useRef(0);
   const developmentRef = useRef<Map<string, number>>(undefined);
+  /** Records of finished games by replay id, fetched on demand (they are large). */
+  const [records, setRecords] = useState<Record<number, GameRecord>>({});
 
   /** Turns requests into sprites on the next frame, after the hand that receives them has rendered. */
   const launch = (requests: () => FlightRequest[]) => requestAnimationFrame(() => {
@@ -97,7 +99,8 @@ export function useRoom() {
   // Browser tests fast-forward a game through this; production builds drop it.
   if (import.meta.env.DEV) (window as unknown as { hexSend?: typeof send }).hexSend = send;
   const act = (action: Action | object) => send({ type: 'action', action });
-  const leave = () => { void room?.leave(); setRoom(undefined); setSnapshot(undefined); };
+  const leave = () => { void room?.leave(); setRoom(undefined); setSnapshot(undefined); setRecords({}); };
+  const requestReplay = (id: number) => { if (!records[id]) send({ type: 'getReplay', id }); };
 
   async function connect(connectionMode: ConnectionMode, name: string, roomCode: string) {
     setError('');
@@ -109,7 +112,7 @@ export function useRoom() {
       const id = roomCode.trim();
       const joined = connectionMode === 'create' || connectionMode === 'sandbox'
         ? await client.create('game', { name: cleanName, sandbox: connectionMode === 'sandbox' })
-        : await client.joinById(id, {
+        : await client.joinById(id, connectionMode === 'watch' ? { spectate: true } : {
           name: cleanName,
           ...(connectionMode === 'reconnect' ? { token: localStorage.getItem(STORAGE.token(id)) } : {})
         });
@@ -139,6 +142,7 @@ export function useRoom() {
         count: motion.count, resource: motion.resource
       }))));
       joined.onMessage('error', (data: { message: string }) => setError(data.message));
+      joined.onMessage('replay', (data: { id: number; record: GameRecord }) => setRecords(current => ({ ...current, [data.id]: data.record })));
       joined.onMessage('gameCue', (data: { action: Action['type']; actorId: string; victimId?: string }) => {
         const cues: Partial<Record<Action['type'], SoundCue>> = {
           roll: 'dice', placeRoad: 'build', placeSettlement: 'settlement', upgradeCity: 'city',
@@ -158,6 +162,6 @@ export function useRoom() {
       return undefined;
     }
   }
-  return { room, snapshot, error, setError, flights, clockOffset, send, act, leave, connect };
+  return { room, snapshot, error, setError, flights, clockOffset, send, act, leave, connect, records, requestReplay };
 }
 export { center };

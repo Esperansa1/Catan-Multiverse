@@ -18,7 +18,7 @@ import './table-fx.css';
 const queryRoom = () => new URLSearchParams(location.search).get('room');
 
 function App() {
-  const { room, snapshot, error, setError, flights, clockOffset, send, act, leave, connect } = useRoom();
+  const { room, snapshot, error, setError, flights, clockOffset, send, act, leave, connect, records, requestReplay } = useRoom();
   const [name, setName] = useState(localStorage.getItem(STORAGE.name) || '');
   const [roomCode, setRoomCode] = useState(queryRoom() || '');
   const [panel, setPanel] = useState<MenuPanel>(queryRoom() ? 'join' : 'home');
@@ -34,9 +34,12 @@ function App() {
 
   if (!room || !snapshot) return <Menu name={name} setName={setName} roomCode={roomCode} setRoomCode={setRoomCode}
     panel={panel} setPanel={setPanel} error={error} clearError={() => setError('')} connect={mode => void join(mode)}/>;
+  if (!game && snapshot.spectator) return <main className="menu-screen watch-waiting"><section className="menu-content">
+    <h1 className="wordmark">Hex Harbor</h1><p className="menu-description">Watching room {snapshot.roomId}. The table appears here when the host starts the game.</p>
+  </section></main>;
   if (!game) return <Lobby snapshot={snapshot} isHost={snapshot.hostId === snapshot.viewerId} error={error} send={send}/>;
   return <Table snapshot={snapshot} game={game} error={error} flights={flights} clockOffset={clockOffset}
-    send={send} act={act} leaveSandbox={leaveSandbox}/>;
+    send={send} act={act} leaveSandbox={leaveSandbox} records={records} requestReplay={requestReplay}/>;
 }
 
 createRoot(document.getElementById('root')!).render(<App/>);

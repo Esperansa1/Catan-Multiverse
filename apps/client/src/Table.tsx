@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
 import { ArrowUpRight, BookOpen, ChartColumn, Check, Copy, LocateFixed, Maximize, Minus, Plus, Volume2, VolumeX, X } from 'lucide-react';
-import { GAME_RULES, amount, emptyHand, sumHand, type Hand } from '@hex/rules';
+import { GAME_RULES, amount, emptyHand, sumHand, type GameRecord, type Hand } from '@hex/rules';
 import { Board } from './Board';
 import { BUILD_ASSETS, COPY, DICE_ASSETS, GAME_ART, cardAsset, cardLabel, freeRoadStatus } from './constants';
 import { Dock, SHORTCUTS, canBuild, freeRoadsNow, canBuyDevelopment, canEndTurn, canTrade, withShortcut, type ShortcutId } from './Dock';
 import { DevelopmentPicker, developmentReady, type DevelopmentChoice } from './DevelopmentPicker';
 import { clientModulesFor, type ModuleContext, type SpotChoice, type SpotKind } from './modules';
 import { DiceStats } from './Chat';
+import { EndScreen } from './EndScreen';
+import { ReplayViewer } from './ReplayViewer';
 import { PlacementMenu } from './PlacementMenu';
 import { Sidebar } from './Sidebar';
 import { playSound, setSoundEnabled, setSoundVolume, soundEnabled, soundVolume } from './sound';
@@ -24,10 +26,11 @@ const TYPING_TARGET = 'input:not([type="range"]), select, textarea, [contentedit
 interface Props {
   snapshot: Snapshot; game: VisibleGame; error: string; flights: FlyingCard[]; clockOffset: number;
   send: (command: object) => void; act: (action: object) => void; leaveSandbox: () => void;
+  records: Record<number, GameRecord>; requestReplay: (id: number) => void;
 }
 
 /** The game screen: owns the board camera, placement mode and the panels that hang off it. */
-export function Table({ snapshot, game, error, flights, clockOffset, send, act, leaveSandbox }: Props) {
+export function Table({ snapshot, game, error, flights, clockOffset, send, act, leaveSandbox, records, requestReplay }: Props) {
   const self = game.players.find(player => player.id === snapshot.viewerId) as SelfPlayer | undefined;
   const isTurn = game.players[game.turn]?.id === snapshot.viewerId;
   const isHost = snapshot.hostId === snapshot.viewerId;
@@ -51,6 +54,12 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
   const [tableInfoOpen, setTableInfoOpen] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
   const [statsOpen, setStatsOpen] = useState(false);
+  /** Results of a finished game: opened from the table menu, or shown by itself when the current game ends. */
+  const [resultsId, setResultsId] = useState<number | null>(null);
+  const [closedResults, setClosedResults] = useState<number | null>(null);
+  const [replayId, setReplayId] = useState<number | null>(null);
+  const latestReplay = snapshot.replays?.at(-1);
+  const shownResults = resultsId ?? (game.phase === 'finished' && latestReplay && closedResults !== latestReplay.id ? latestReplay.id : null);
   const rollCount = Object.values(snapshot.diceCounts ?? {}).reduce((a, b) => a + b, 0);
   const [rollsSeen, setRollsSeen] = useState(rollCount);
   // Opening the chart marks every roll seen; a table reset clears the counts.
@@ -317,6 +326,7 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
       <button className="hud-menu dice-stats-toggle" aria-label="Dice rolls" title="Dice rolls" aria-expanded={statsOpen}
         onClick={toggleStats}><ChartColumn/>{rollCount > rollsSeen && <span className="hud-dot" aria-hidden/>}</button>
       <div className="hud-location"><small>{snapshot.sandbox ? 'SANDBOX MAP' : 'PLAYING ON'}</small><strong>{mapName}</strong></div>
+      {snapshot.spectator && <div className="hud-watching" role="status">Watching</div>}
       <div className="hud-turn"><small>THE CURRENT TURN</small><strong>{game.phase === 'finished'
         ? `${game.players.find(player => player.id === game.winner)?.name} wins`
         : `${game.players[game.turn]?.name}'s turn`}</strong>
@@ -390,14 +400,14 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
     <Sidebar snapshot={snapshot} game={game} isHost={isHost} ctx={ctx} send={send} clockOffset={clockOffset}
       deadline={Number.isFinite(soonest) ? soonest : undefined}
       alert={isTurn || game.pending.some(decision => decision.player === snapshot.viewerId && decision.deadline !== undefined)}/>
-    <Dock snapshot={snapshot} game={game} self={self} isTurn={isTurn} mode={mode} setMode={setMode}
+    {!snapshot.spectator && <Dock snapshot={snapshot} game={game} self={self} isTurn={isTurn} mode={mode} setMode={setMode}
       tradeOpen={tradeOpen} toggleTrade={toggleTrade}
       confirmKnight={card => { const box = card.getBoundingClientRect();
         setDevelopmentChoice(null); setTradeOpen(false); setPending(null); setKnightConfirm({ x: box.left + box.width / 2, top: box.top }); }}
       startTrade={startTrade} act={act} ctx={ctx}
       discard={game.phase === 'discard' && owedDiscard ? { staged: discard, stage: card => setDiscard(hand =>
         sumHand(hand) < (owedDiscard.count ?? 0) ? { ...hand, [card]: amount(hand, card) + 1 } : hand) } : undefined}
-      chooseDevelopment={card => { setDevelopmentChoice(card); setDevelopmentPick([]); setTradeOpen(false); setPending(null); }}/>
+      chooseDevelopment={card => { setDevelopmentChoice(card); setDevelopmentPick([]); setTradeOpen(false); setPending(null); }}/>}
     {knightConfirm && <div className="phase-popover knight-confirm" role="dialog" aria-label={KNIGHT_COPY.title}
       style={{ '--anchor-x': `${knightConfirm.x}px`, '--anchor-top': `${knightConfirm.top}px` } as CSSProperties}>
       <p>{KNIGHT_COPY.question}</p>
@@ -427,8 +437,19 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
         <button className="btn-secondary" onClick={() => { setPending(null); setMode(null); send({ type: 'sandbox', command: 'reset', newSeed: true }); }}>Shuffle map</button>
         <button className="btn-secondary sandbox-leave" onClick={leaveSandbox}>Leave sandbox</button>
       </div> : <button className="btn-secondary menu-action" onClick={() => navigator.clipboard.writeText(inviteUrl(snapshot.roomId))}>Copy invite link<Copy/></button>}
+      {!!snapshot.replays?.length && <div className="past-games">
+        <span className="section-kicker">Finished games</span>
+        {[...snapshot.replays].reverse().map(entry => <button key={entry.id} className="btn-secondary menu-action"
+          onClick={() => { setResultsId(entry.id); setTableInfoOpen(false); }}>{entry.winner} won · results</button>)}
+      </div>}
       <a className="text-link" href={RULES_URL} target="_blank" rel="noreferrer">Read the rules<ArrowUpRight/></a>
     </div>}
+    {shownResults !== null && replayId === null && <EndScreen replayId={shownResults} record={records[shownResults]} requestReplay={requestReplay}
+      canRematch={isHost && !snapshot.sandbox && game.phase === 'finished' && shownResults === latestReplay?.id}
+      rematch={() => { send({ type: 'rematch' }); setResultsId(null); }}
+      watch={() => setReplayId(shownResults)}
+      close={() => { setResultsId(null); setClosedResults(shownResults); }}/>}
+    {replayId !== null && records[replayId] && <ReplayViewer record={records[replayId]} snapshot={snapshot} close={() => setReplayId(null)}/>}
     {guideOpen && <div className="table-menu guide-panel" role="dialog" aria-label="Guide">
       <button className="icon-button close-dialog" aria-label="Close guide" onClick={() => setGuideOpen(false)}><X/></button>
       <span className="section-kicker">Guide</span><h2>Keyboard shortcuts</h2>

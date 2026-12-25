@@ -55,6 +55,8 @@ export function Menu({ name, setName, roomCode, setRoomCode, panel, setPanel, er
             <button className="btn-secondary reconnect-button" onClick={() => connect('reconnect')}>
               Reconnect to my saved seat
             </button>}
+          {panel === 'join' && <button className="btn-secondary reconnect-button" disabled={!roomCode.trim()}
+            onClick={() => connect('watch')}>Watch without a seat</button>}
         </>}
         {error && <p className="error" role="alert">{error}</p>}
       </section>}
