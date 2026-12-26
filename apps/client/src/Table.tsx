@@ -51,6 +51,8 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
   const owedDiscard = game.pending.find(decision => decision.kind === 'discard' && decision.player === snapshot.viewerId);
   const [mode, setMode] = useState<BuildMode>(null);
   const [selection, setSelection] = useState<string | null>(null);
+  const ownSeat = Math.max(0, game.players.findIndex(player => player.id === snapshot.viewerId));
+  const sitters = game.players.map((_, i) => { const seat = (ownSeat + i) % game.players.length, { id, connected } = game.players[seat]!; return { seat, seen: connected && id !== snapshot.viewerId }; });
   const ctx: ModuleContext = { snapshot, game, viewerId: snapshot.viewerId, isTurn, act, mode, setMode, selection, setSelection };
 
   const menus = menusFor(ctx);
@@ -328,7 +330,7 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
       </div>
       <ActionPrompt ctx={ctx} show="cards"/>
       {(error || noTabletop) && <div className="game-error" role="alert">{error || 'This browser cannot show the 3D table, so the flat board is back.'}</div>}
-      {tabletop && <Tabletop board={shownBoard} tileArt={tileArt} players={game.players.length} camera={camera} dice={dice} roll={rollCount}
+      {tabletop && <Tabletop board={shownBoard} tileArt={tileArt} sitters={sitters} camera={camera} dice={dice} roll={rollCount}
         fail={() => { setTabletop(false); setNoTabletop(true); }}>{board}</Tabletop>}
       <div ref={camera.element} className={`board-camera ${tabletop ? 'board-camera-seated' : ''}`} style={camera.style}>
         {tabletop ? <svg className="board" viewBox={`${frame.x} ${frame.y} ${frame.width} ${frame.height}`} role="group" aria-label="Players">{islets}</svg> : board}

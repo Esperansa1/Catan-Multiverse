@@ -7,6 +7,7 @@ import { diceCup } from './tabletopDice';
 import { layHand } from './tabletopHand';
 import { buildHarbors } from './tabletopHarbors';
 import { layMarks } from './tabletopMarks';
+import type { Sitter } from './tabletopPeople';
 import { buildPiece, placeOf, type Spots } from './tabletopPieces';
 import { ROOM_COLOR, furnish } from './tabletopRoom';
 import { laySeats } from './tabletopSeats';
@@ -38,8 +39,8 @@ const easeOut = (t: number) => 1 - (1 - t) ** 3;
 export interface Block extends Place { width: number; depth: number; bottom?: number; height?: number }
 export interface Table3D {
   look: (view: CameraView) => void;
-  /** The board, the number of players and the size of the stage. */
-  show: (board: Board, tileArt: Record<string, string>, players: number, stage: { width: number; height: number }) => void;
+  /** The board, who sits around it (the viewer's place first, then in turn order) and the size of the stage. */
+  show: (board: Board, tileArt: Record<string, string>, sitters: readonly Sitter[], stage: { width: number; height: number }) => void;
   /** Where everything lies, once a board is shown. */
   seating: () => Seating | undefined;
   /** Keeps an element of the page over a block, until the returned function is called. */
@@ -132,19 +133,19 @@ export function createTable(canvas: HTMLCanvasElement, plane: HTMLElement, pixel
     const now = ready(); if (!now) return;
     const { x, y, width, height } = now.seating.mat;
     const corners = stage.width / stage.height < UPRIGHT ? [{ x, y }, { x: x + width, y }, { x, y: y + height }, { x: x + width, y: y + height }] : now.seating.view;
-    room.look(aim(camera, now.view, corners, { x: MARGIN.left, y: MARGIN.top, width: stage.width - MARGIN.left - MARGIN.right, height: stage.height - MARGIN.top - MARGIN.bottom }, stage));
+    room.look(aim(camera, now.view, corners, { x: MARGIN.left, y: MARGIN.top, width: stage.width - MARGIN.left - MARGIN.right, height: stage.height - MARGIN.top - MARGIN.bottom }, stage), now.view);
     plane.style.transform = layOnTable(camera, origin, pixels, stage); followers.forEach((block, element) => pin(element, block)); draw();
   };
   let origin = { x: 0, y: 0 };
 
   return {
     look: next => { view = next; settle(); },
-    show: (board, tileArt, players, size) => {
-      const key = JSON.stringify([players, Object.values(board.hexes).map(hex => [hex.id, hex.terrain, hex.number]), Object.values(board.vertices).filter(v => v.port).map(v => [v.id, v.port]), tileArt]);
-      if (key === printed && size.width === stage.width && size.height === stage.height) return;
+    show: (board, tileArt, sitters, size) => {
+      const key = JSON.stringify([sitters.length, Object.values(board.hexes).map(hex => [hex.id, hex.terrain, hex.number]), Object.values(board.vertices).filter(v => v.port).map(v => [v.id, v.port]), tileArt]);
+      if (key !== printed) { printed = key; origin = frameOf(board); build(board, tileArt, sitters.length); }
+      else if (size.width === stage.width && size.height === stage.height) { room.sit(seating!, sitters); return; }
       const resized = size.width !== stage.width || size.height !== stage.height; stage = size; if (resized) fit();
-      if (key !== printed) { printed = key; origin = frameOf(board); build(board, tileArt, players); }
-      settle();
+      room.sit(seating!, sitters); settle();
     },
     seating: () => seating,
     follow: (element, block) => { followers.set(element, block); if (ready()) pin(element, block); return () => { followers.delete(element); }; },

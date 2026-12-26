@@ -3,6 +3,7 @@ import type { Board } from '@hex/rules';
 import { StandContext, type StandingPiece } from './art';
 import { frameOf } from './Board';
 import { TableContext } from './table3d';
+import type { Sitter } from './tabletopPeople';
 import type { Table3D } from './tabletopScene';
 import type { useCamera } from './useCamera';
 
@@ -10,7 +11,9 @@ import type { useCamera } from './useCamera';
 const PIXELS = 100;
 
 interface Props {
-  board: Board; tileArt: Record<string, string>; players: number; camera: ReturnType<typeof useCamera>;
+  /** Who sits around the table, the viewer's place first and then in turn order. */
+  sitters: readonly Sitter[];
+  board: Board; tileArt: Record<string, string>; camera: ReturnType<typeof useCamera>;
   dice: readonly number[]; roll: number;
   /** There is no 3D here: no WebGL, or its code did not load. */
   fail: () => void;
@@ -21,7 +24,7 @@ interface Props {
 }
 
 /** The game on a real table: three.js draws it, and the same board as in the flat view lies on it and takes the clicks. */
-export function Tabletop({ board, tileArt, players, camera, dice, roll, fail, children, parts }: Props) {
+export function Tabletop({ board, tileArt, sitters, camera, dice, roll, fail, children, parts }: Props) {
   const stage = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null), plane = useRef<HTMLDivElement>(null);
   const [table, setTable] = useState<Table3D>();
   useEffect(() => {
@@ -52,7 +55,7 @@ export function Tabletop({ board, tileArt, players, camera, dice, roll, fail, ch
   }, []);
   useLayoutEffect(() => {
     if (!table) return;
-    table.show(board, tileArt, players, size);
+    table.show(board, tileArt, sitters, size);
     table.throwDice(dice, roll);
   });
   useEffect(() => { if (table) latestDeal.current(); }, [table]);
