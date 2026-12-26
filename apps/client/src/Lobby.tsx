@@ -163,7 +163,7 @@ export function Lobby({ snapshot, isHost, error, send }: Props) {
   };
 
   return <main className="lobby-screen voyage">
-    <div className="wordmark lobby-brand">Hex Harbor</div>
+    <div className="wordmark lobby-brand">Catan World</div>
     <nav className="route" aria-label="Game setup" style={{ '--at': index } as CSSProperties}>
       <svg className="voyage-line" viewBox="0 0 100 400" preserveAspectRatio="none" aria-hidden="true"><path d="M50 50C120 90 120 110 50 150S-20 210 50 250S120 310 50 350"/></svg>
       {STOPS.map(({ id, title }, i) => <button key={id} className="route-stop" aria-label={`${i + 1}. ${title}`} aria-description={signs[id].value}

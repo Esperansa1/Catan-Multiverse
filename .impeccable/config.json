@@ -7,7 +7,7 @@
         "rule": "overused-font",
         "value": "fraunces",
         "createdAt": "2026-12-07T22:36:06.775Z",
-        "reason": "Claude's call: the user picked the font option that proposed Figtree + Fraunces; Fraunces is used only for the Hex Harbor wordmark"
+        "reason": "Claude's call: the user picked the font option that proposed Figtree + Fraunces; Fraunces is used only for the Catan World wordmark"
       },
       {
         "rule": "overused-font",

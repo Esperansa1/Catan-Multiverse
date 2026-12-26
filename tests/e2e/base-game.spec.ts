@@ -21,7 +21,7 @@ test('three browsers share a private room: lobby, setup, chat, a roll, dice stat
   const [ada, bea, cam] = pages as [Page, Page, Page];
   try {
     await ada.goto('/');
-    await expect(ada.getByRole('heading', { name: 'Hex Harbor' })).toBeVisible();
+    await expect(ada.getByRole('heading', { name: 'Catan World' })).toBeVisible();
     await hostTable(ada);
     await joinTable(bea, ada.url(), 'Bea');
     for (const page of [ada, bea]) await page.getByRole('button', { name: 'Ready to sail' }).click();

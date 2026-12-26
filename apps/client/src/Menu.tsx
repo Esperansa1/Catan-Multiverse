@@ -23,7 +23,7 @@ const PORTS = [
 export function Menu({ name, setName, roomCode, setRoomCode, panel, setPanel, error, clearError, connect }: Props) {
   const problem = error && <p className="error" role="alert">{error}</p>;
   return <main className="menu-screen voyage">
-    <header className="menu-title"><h1 className="wordmark">Hex Harbor</h1>{panel === 'home' && <p>Pick a port to sail to.</p>}</header>
+    <header className="menu-title"><h1 className="wordmark">Catan World</h1>{panel === 'home' && <p>Pick a port to sail to.</p>}</header>
     {panel === 'home' ? <>
       {problem}
       <nav className="ports" aria-label="Main menu">
@@ -62,6 +62,6 @@ export function Menu({ name, setName, roomCode, setRoomCode, panel, setPanel, er
       </section>
       <IsletPicture>{PORT_PICTURES[panel]}</IsletPicture>
     </div>}
-    <footer className="menu-footer"><span>Hex Harbor, a private prototype</span><span>Inspired by the tabletop game designed by Klaus Teuber</span></footer>
+    <footer className="menu-footer"><span>Catan World, a private prototype</span><span>Inspired by the tabletop game designed by Klaus Teuber</span></footer>
   </main>;
 }
