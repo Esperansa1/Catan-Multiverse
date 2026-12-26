@@ -8,7 +8,7 @@ Stack: TypeScript (ESM, npm workspaces), Colyseus + Express server, React 19 + V
 
 - `packages/rules` (`@hex/rules`): the whole game, as pure functions. `engine.ts` creates games, `actions.ts` applies actions, `legal.ts` lists them, `view.ts` hides secrets, `extensions.ts` defines the module contract, `base.ts` combines the hooks. One folder per expansion: `seafarers/`, `ck/`, `tb/`, `ep/`.
 - `apps/server`: entry `src/index.ts`; `src/room.ts` is the Colyseus room (seats, lobby, timers, snapshots); `src/sandbox.ts` is solo play; `src/e2e.ts` holds test-only commands.
-- `apps/client`: entry `src/main.tsx` (Menu → Lobby → Table); `src/useRoom.ts` is the connection; `src/modules.ts` is the client expansion registry; `src/actions.tsx` turns legal actions into clicks. `src/Tabletop.tsx` is the 3D view of the table: three.js (`tabletop*.ts`, loaded on first use) draws the tiles and pieces, and the same SVG `Board` lies on them, slanted by CSS, to take the clicks.
+- `apps/client`: entry `src/main.tsx` (Menu → Lobby → Table); `src/useRoom.ts` is the connection; `src/modules.ts` is the client expansion registry; `src/actions.tsx` turns legal actions into clicks; `src/cues.ts` works out the sounds from two snapshots; `src/help.tsx` holds the in-app rules. `src/Tabletop.tsx` is the 3D view of the table: three.js (`tabletop*.ts`, loaded on first use) draws the tiles and pieces, and the same SVG `Board` lies on them, slanted by CSS, to take the clicks.
 - `assets/`: Vite's `publicDir`. Everything in it is served publicly and copied into the client build. Expansion art is in `assets/exp/`.
 - `tests/e2e`: Playwright specs. `scripts/`: smoke tests and the asset check.
 - `docs/rules/*.md`: our rules specs, one per expansion plus 5–6 players. `docs/ROADMAP.md`: phases, known leftovers and owner decisions; its "Where the current code stops" table is history. `docs/ASSET_REQUEST.md`: art formats and names.
@@ -31,6 +31,7 @@ Run from the repository root.
 | One browser spec | `npx playwright test tests/e2e/road-building.spec.ts` |
 | Smoke test (needs a running server) | `npm run smoke` |
 | Client asset check | `npm run check:assets` |
+| What a game costs a browser (needs a running client and server) | `npm run measure` |
 | Production-style run (client on 8080) | `docker compose up --build` |
 
 Unit and browser tests read the rules' source, so they need no build first.
@@ -45,7 +46,7 @@ Environment variables:
 
 ## Architecture
 
-Flow: the client sends intent (`command` message) → `room.ts` runs `parseAction` → `GameRecorder.apply` → `applyAction` → the room sends each viewer a `snapshot` built by `playerView`.
+Flow: the client sends intent (`command` message) → `room.ts` runs `parseAction` → `GameRecorder.apply` → `applyAction` → the room sends each viewer a `snapshot` built by `playerView`. The browser asks for changes only (`hello` with `changesOnly`): then the server leaves out board parts that are still the same object and sends only new log entries, and `snapshot.ts` completes them. A rule that edits the board in place would never reach the browser.
 
 - **Rules stay independent** of React, Colyseus and the browser, so the server, the replay viewer and the tests all run the same code.
 - **The server is the only authority.** It alone creates dice, card draws and steals, with `crypto.randomInt`. Rules code draws only from the `Random` it is passed; any other source (`Math.random`, `Date`) lets players predict rolls or breaks replays.
@@ -80,7 +81,7 @@ Flow: the client sends intent (`command` message) → `room.ts` runs `parseActio
 **Add a scenario or expansion:**
 1. Write its spec in `docs/rules/` in our own words.
 2. Extend `BaseRuleModule`, call `registerRuleModule` and `registerMapDefinition`, and add the scenario to `EXPANSIONS` (`extensions.ts`). A new expansion is also exported from `index.ts`.
-3. Register the client side with `registerClientModule`, including where each action is clicked (`ActionSpec`). Import a new client module in `main.tsx`.
+3. Register the client side with `registerClientModule`, including where each action is clicked (`ActionSpec`) and what its state changes sound like (`cues`), and explain it in `help.tsx`. Import a new client module in `main.tsx`.
 4. Make sure `casesFor` in `packages/rules/test/helpers.ts` lists the scenario, and give it a seed in `MOVES` in `tests/e2e/scenarios.spec.ts`.
 5. Keep `playable: false` until rules, client controls and tests work end to end. The lobby offers only playable expansions.
 
@@ -93,6 +94,8 @@ Flow: the client sends intent (`command` message) → `room.ts` runs `parseActio
 - Test new hidden state from two players' views. `expectViewsHideSecrets` and `expectCardsConserved` in `packages/rules/test/helpers.ts` check a whole state.
 - `apps/client/test/actions.test.ts` fails if any legal expansion action cannot be played by clicking.
 - `replay.test.ts` plays every scenario with 3 players to a winner and checks that the rarer commands came up; larger tables get short games in `random-play.test.ts`. Keep the logic in `helpers.ts` and `record.ts`.
+- `npm run dev`, the tests and a Vite build talk to port 2567; the Docker client uses `/server` on its own port (`VITE_SERVER_URL`, `deployment/nginx.conf`).
+- 988 Hz belongs to the low-time warning: a browser test counts it, so no other cue in `sound.ts` may use it.
 - Browser tests run on an invisible page (`opacity: 0`, set by `tests/e2e/serve.mjs`), because painting took almost half of their CPU. It is painted for `--headed`, `--ui`, `--debug`, `PWDEBUG`, `test:pictures` and failure screenshots.
 - `apps/server/test/room.test.ts` runs the real room with fake connections and a fake clock: seats, host, replacement, timers.
 - Random play also tries, in every game, commands that are not offered and made-up names; both must be refused. A rule still needs a named test for what it refuses.

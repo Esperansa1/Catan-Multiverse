@@ -246,6 +246,10 @@ A 90-minute Cities & Knights game ends if the server restarts. A snapshot of eac
 
 - **Done when:** a smoke test restarts the server in the middle of a game and every player reconnects to the same state.
 
+## Phase 14: Polish (December 2026)
+
+- [x] **Done.** Sounds for every expansion, automatic reconnection, an in-app guide, reasons on greyed-out buttons, a way to leave a table, a tenth of the data per move, and a smaller Docker setup on one port. The full list, with measurements, is in `docs/CHANGES.md`.
+
 ## Rules text
 
 - Write rules specs and in-app help in our own words. No rulebook text, as `AGENTS.md` asks.
