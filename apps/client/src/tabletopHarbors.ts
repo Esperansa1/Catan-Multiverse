@@ -5,6 +5,7 @@ import type { Board, Resource } from '@hex/rules';
 import { harborsOf } from './Board';
 import { RESOURCE_ASSETS } from './constants';
 import type { Shop } from './tabletopShop';
+import { SEA_TOP } from './tabletopTiles';
 
 /** The harbours of the 3D table, in board units: two piers to the corners they serve, and a marker that shows what they trade. */
 
@@ -15,8 +16,6 @@ interface Kit { sign: (port: Port, wide: boolean) => MeshStandardMaterial; paint
 /** The design on the table: the owner chooses one, and the other two go. */
 const HARBOR_DESIGN: keyof typeof DESIGNS = 'raft';
 
-/** The height of the water. shortcut: a copy of what tabletopTiles.ts lays; import its `SEA_TOP` once that is merged. */
-const WATER = 0;
 /** Posts and hulls go down to here, under any water. */
 const BED = -.09;
 const PIER = { height: .05, width: .1, reach: .62, post: .022 } as const;
@@ -208,9 +207,9 @@ export function buildHarbors(shop: Shop, ground: Group, board: Board) {
     }
     if (!known.has(harbor.port)) known.set(harbor.port, DESIGNS[HARBOR_DESIGN](harbor.port, kit));
     const { fixed, turns: first } = known.get(harbor.port)!, turns = first.clone();
-    turns.position.set(x, WATER + first.position.y * scale, y); turns.scale.setScalar(scale); ground.add(turns); shop.facing.add(turns);
+    turns.position.set(x, SEA_TOP + first.position.y * scale, y); turns.scale.setScalar(scale); ground.add(turns); shop.facing.add(turns);
     if (!fixed) continue;
-    const body = solid(fixed, kit.paint); body.position.set(x, WATER, y); body.scale.setScalar(scale); ground.add(body);
+    const body = solid(fixed, kit.paint); body.position.set(x, SEA_TOP, y); body.scale.setScalar(scale); ground.add(body);
     // The coast is behind it: its front looks out to sea.
     body.rotation.y = Math.atan2(harbor.x - (a.x + b.x) / 2, harbor.y - (a.y + b.y) / 2);
   }
