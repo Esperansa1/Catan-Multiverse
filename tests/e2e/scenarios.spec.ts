@@ -2,7 +2,7 @@ import { test, expect, type Page, type WebError } from '@playwright/test';
 import { EXPANSIONS, MAPS, applyAction, createGame, seededRandom, type Expansion } from '@hex/rules';
 import { advanceRandomly } from '../../apps/server/src/e2e';
 import { Bot } from './bot';
-import { advance, chooseMode, hostTable, joinBots, joinTable, loadState, openStop, playSetup, roll, settleRoll, sharedSandbox, startGame } from './lobby';
+import { advance, chooseMode, hostTable, joinBots, loadState, openStop, playSetup, roll, settleRoll, sharedSandbox, startGame } from './lobby';
 
 /**
  * Every expansion scenario: set up by clicking, check what the mode adds to the table, roll, then random moves
@@ -15,9 +15,9 @@ const BATCH = 500;
 const MAX_BATCHES = 40;
 /** Random moves that finish each sandbox game soon. Most seeds do; after a rules change that leaves one unfinished, try another before suspecting the rules. */
 const MOVES: Record<string, number> = {
-  headingForNewShores: 162, fourIslands: 13, fogIslands: 70, throughTheDesert: 106, forgottenTribe: 128, clothForCatan: 153, pirateIslands: 72,
-  wondersOfCatan: 24, newWorld: 32, fishermen: 257, rivers: 123, caravans: 42, barbarianAttack: 102, tradersBarbarians: 157,
-  landHo: 111, pirateLairs: 50, fishForCatan: 67, spicesForCatan: 68, explorersPirates: 45
+  fourIslands: 13, fogIslands: 70, throughTheDesert: 106, forgottenTribe: 128, clothForCatan: 153, pirateIslands: 72,
+  wondersOfCatan: 24, newWorld: 32, fishermen: 257, rivers: 123, caravans: 42, barbarianAttack: 102,
+  landHo: 111, pirateLairs: 50, fishForCatan: 67, spicesForCatan: 68
 };
 /** The Explorers & Pirates room ends early: random play often takes 20,000 moves to the real target. Every other game goes all the way. */
 const LOW_TARGET = 5;
@@ -104,21 +104,19 @@ async function withoutCrashes(page: Page, play: () => Promise<void>): Promise<vo
 for (const { id, scenarios } of EXPANSIONS) {
   const mode = MODES[id]; const [roomScenario, players] = mode.room;
   test(`${id} ${roomScenario ?? ''} in a room of ${players}: setup, a roll, and a game to its results`, ({ page }) => withoutCrashes(page, async () => {
-    const guest = await page.context().newPage(); // the second seat, on its own page as well
     await hostTable(page);
     await chooseMode(page, id, roomScenario);
     if (id === 'explorersPirates') { await openStop(page, 'Rules'); await page.getByRole('slider', { name: 'Points to win' }).fill(String(LOW_TARGET)); }
-    await joinTable(guest, page.url(), BOTS[0]!);
-    await joinBots(page, BOTS.slice(1, players - 1));
-    await startGame(page, guest);
-    await Promise.all([playSetup(page), playSetup(guest)]);
+    await joinBots(page, BOTS.slice(0, players - 1)); // base-game.spec.ts and end-of-game.spec.ts give several seats a page
+    await startGame(page);
+    await playSetup(page);
     await playOut(page, mode);
     const winner = (await page.locator('.hud-turn strong').textContent())!;
-    for (const seat of [page, guest]) await expect(seat.getByRole('dialog', { name: 'Game results' }).getByRole('heading', { name: winner })).toBeVisible();
+    await expect(page.getByRole('dialog', { name: 'Game results' }).getByRole('heading', { name: winner })).toBeVisible();
   }));
 
   for (const scenario of scenarios) {
-    if (id === 'citiesKnights' || (scenario === roomScenario && players === 3)) continue;
+    if (id === 'citiesKnights' || scenario === roomScenario) continue;
     test(`${id} ${scenario} on a sandbox table: setup, a roll, and a game to its winner`, async ({ browser }) => {
       const { page, ids } = await sharedSandbox(browser);
       const seats = ids.slice(0, 3).map((id, i) => ({ id, name: ['Ada', ...BOTS][i]!, color: ['#c0392b', '#2f7d4f', '#e67e22'][i]! }));

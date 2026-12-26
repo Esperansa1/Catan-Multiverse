@@ -1,4 +1,4 @@
-import { test, expect, type Browser } from '@playwright/test';
+import { test, expect, type Browser, type Page } from '@playwright/test';
 import { createSandboxGame } from '../../apps/server/src/sandbox';
 import { SCENES } from './asset-scenes';
 import { loadState, sharedSandbox } from './lobby';
@@ -43,8 +43,8 @@ test('an islet shows its awards; a click shows a card with everything in words',
 
 test('resting the mouse on an islet shows its card until the mouse leaves, and dragging the board closes it', async ({ browser }) => {
   const { page, button, card } = await table(browser);
+  await button.hover(); // once the board stands still
   const box = (await button.boundingBox())!, x = box.x + box.width / 2, y = box.y + box.height / 2;
-  await page.mouse.move(x, y);
   await expect(card).toBeVisible();
   await page.mouse.move(x + box.width, y);
   await expect(card).toHaveCount(0);
@@ -58,19 +58,33 @@ test('resting the mouse on an islet shows its card until the mouse leaves, and d
   await page.getByRole('button', { name: 'Reset board view' }).click();
 });
 
+/** Clicks every islet and the bank in turn, in one visit to the page because there are over fifty, and lists what is wrong. */
+const cardProblems = (page: Page) => page.evaluate(async () => {
+  const buttons = [...document.querySelectorAll('.islets [aria-label^="Look closer"]')], cards = () => [...document.querySelectorAll('[role="tooltip"]')];
+  const problems = buttons.length > 1 ? [] : ['no islets'];
+  for (const button of buttons) {
+    const name = button.getAttribute('aria-label'), { x, y, width, height } = button.getBoundingClientRect();
+    const hit = document.elementFromPoint(x + width / 2, y + height / 2);
+    if (hit !== button) { problems.push(`${name}: covered`); continue; }
+    hit.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await new Promise(done => setTimeout(done));
+    const [card, ...more] = cards(), box = card?.getBoundingClientRect();
+    if (!box || more.length) problems.push(`${name}: ${cards().length} cards`);
+    else if (!box.width || box.left < 0 || box.top < 0 || box.right > innerWidth || box.bottom > innerHeight) problems.push(`${name}: off the screen`);
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await new Promise(done => setTimeout(done));
+    if (cards().length) problems.push(`${name}: stays open`);
+  }
+  return problems;
+});
+
 test('every card fits on small screens', async ({ browser }) => {
   const { page, ids } = await sharedSandbox(browser);
-  const card = page.getByRole('tooltip');
   for (const scene of ['cities-knights-ship', 'traders-barbarians', 'explorers-pirates']) {
     await loadState(page, SCENES.find(({ name }) => name === scene)!.build(ids), scene);
     for (const [width, height] of [[390, 844], [844, 390], [320, 460]] as const) {
       await page.setViewportSize({ width, height });
-      for (const button of await page.locator('.islets').getByRole('button', { name: /^Look closer/ }).all()) {
-        await button.click();
-        await expect(card).toHaveCount(1);
-        await expect(card).toBeInViewport({ ratio: 1 });
-        await page.keyboard.press('Escape');
-      }
+      await expect.poll(() => cardProblems(page), `${scene} ${width}x${height}`).toEqual([]); // the board eases into a new window size
     }
   }
 });

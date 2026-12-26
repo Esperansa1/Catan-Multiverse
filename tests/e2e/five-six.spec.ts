@@ -1,43 +1,44 @@
 import { test, expect, type Page } from '@playwright/test';
 import { applyAction, createGame } from '@hex/rules';
-import { chooseMode, endTurn, hostTable, joinBots, joinTable, loadState, openStop, playSetup, roll, settleRoll, sharedSandbox, startGame } from './lobby';
+import { chooseMode, endTurn, hostTable, joinBots, loadState, openStop, playSetup, roll, settleRoll, sharedSandbox, startGame } from './lobby';
 
 const NAMES = ['Ada', 'Bea', 'Cam', 'Dee', 'Eli', 'Fay'], SEATS = 6;
 
-/** The paired turn on the page of the player who has it: no roll, no trades with players. */
-async function playPairedTurn(page: Page, name: string, rolled: string): Promise<void> {
+/** Every page tells who has the paired turn, and after whom. */
+async function expectPairedTurn(page: Page, name: string, rolled: string): Promise<void> {
   await expect(page.locator('.hud-turn strong')).toHaveText(`${name}'s turn`);
   await expect(page.locator('.hud-turn .paired-tag')).toContainText(`Paired with ${rolled}`);
+}
+/** The paired turn on the page of the player who has it: no roll, no trades with players. */
+async function playPairedTurn(page: Page, name: string, rolled: string): Promise<void> {
+  await expectPairedTurn(page, name, rolled);
   await expect(page.locator('.partner-prompt')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Trade', exact: true })).toBeDisabled();
   await expect(page.getByRole('button', { name: 'Dice result' })).toBeDisabled();
   await endTurn(page).click();
 }
 
-test('six players set up, roll, and play a paired turn', async ({ page: host, browser }) => {
-  const context = await browser.newContext(); const partner = await context.newPage();
+test('six players set up, roll, and play a paired turn', async ({ page: host }) => {
   await hostTable(host);
   await chooseMode(host, 'base56');
   await openStop(host, 'Crew');
   await expect(host.locator('.lobby-heading small')).toHaveText('1/6');
-  const [bea] = await joinBots(host, ['Bea', 'Cam']);
-  await joinTable(partner, host.url(), 'Dee');
-  await joinBots(host, ['Eli', 'Fay']);
+  const [bea, , dee] = await joinBots(host, NAMES.slice(1));
   await expect(host.locator('.seat:not(.empty-seat)')).toHaveCount(SEATS);
-  await startGame(host, partner);
+  await startGame(host);
   await expect(host.locator('.islet')).toHaveCount(SEATS);
-  await Promise.all([playSetup(host), playSetup(partner)]);
+  await playSetup(host);
 
   await expect(host.locator('.hud-turn strong')).toHaveText("Ada's turn");
   await roll(host);
   await settleRoll(host);
   await endTurn(host).click();
   // The player three seats on takes the paired turn.
-  await playPairedTurn(partner, 'Dee', 'Ada');
+  await expectPairedTurn(host, 'Dee', 'Ada');
+  dee!.act({ type: 'endTurn' });
   await expect(host.locator('.hud-turn strong')).toHaveText("Bea's turn");
   bea!.act({ type: 'roll' });
   await expect(host.locator('.hud-dice')).toContainText(/\d \+ \d = \d+/);
-  await context.close();
 });
 
 // On a sandbox table, which costs a quarter of a room. Ada sits three seats after Cam, so Cam's paired turn is hers.

@@ -71,21 +71,40 @@ export async function played(page: Page, act: () => Promise<unknown>): Promise<v
 export const place = (page: Page, piece: 'settlement' | 'road' | 'robber', spot: Locator = page.locator(`[data-legal-placement="${piece}"]`).first()) =>
   played(page, async () => { await spot.click(); await page.getByRole('button', { name: `Confirm ${piece}` }).click(); });
 
+/**
+ * Places starting pieces on the first spot offered, as a double click on it does, until the page needs something else. In one visit to
+ * the page: every game starts with this, and real clicks took a quarter of the whole run. base-game.spec.ts and table-fx.spec.ts double-click with the mouse.
+ */
+const placeStart = (page: Page, sandbox: boolean) => page.evaluate(async sandbox => {
+  const lastLog = () => document.querySelector('.log-entries li[data-log-id]')?.getAttribute('data-log-id');
+  const until = async <T>(what: string, find: () => T | null | undefined | false): Promise<T> => {
+    for (const start = Date.now(); Date.now() - start < 10_000; await new Promise(done => setTimeout(done, 5))) { const found = find(); if (found) return found; }
+    throw new Error(`Setup waits for ${what}`);
+  };
+  while (true) {
+    const spot = await until('a spot', () => {
+      if (document.querySelector('.log-entries')?.textContent!.includes('Setup complete')) return 'done';
+      if (sandbox && document.querySelector('.islet.current:not(.self)')) return 'others';
+      return document.querySelector('[data-legal-placement]') ?? ([...document.querySelectorAll('button:enabled')].some(button => /^\s*Ship/.test(button.getAttribute('aria-label') ?? button.textContent!)) && 'ship');
+    });
+    if (typeof spot === 'string') return spot;
+    // The mouse could reach it: nothing else covers its middle.
+    await until('the first spot to be free', () => { const { x, y, width, height } = spot.getBoundingClientRect(); return !spot.isConnected || document.elementFromPoint(x + width / 2, y + height / 2) === spot; });
+    if (!spot.isConnected) continue;
+    const before = lastLog(), click = (type: string) => spot.dispatchEvent(new MouseEvent(type, { bubbles: true }));
+    click('click');
+    // A module's piece is placed by one click; for the others the second skips the confirm step.
+    if (['settlement', 'road'].includes(spot.getAttribute('data-legal-placement')!)) { click('click'); click('dblclick'); }
+    await until('the server', () => lastLog() !== before);
+  }
+}, sandbox);
 /** Click through this page's starting placements, whatever the scenario asks for, until the whole table has placed. On a sandbox table the server places for the others. */
 export async function playSetup(page: Page, sandbox = false): Promise<void> {
-  const spot = page.locator('[data-legal-placement]').first();
-  // Where a starting ship is the only choice, its button opens the spots.
-  const ship = page.getByRole('button', { name: /^Ship/ }).and(page.locator(':enabled'));
-  const done = page.locator('.log-entries').getByText('Setup complete');
-  const others = page.locator('.islet.current:not(.self)');
-  while (true) {
-    if (sandbox && !await done.count() && await others.count()) await advance(page, 100, true);
-    await spot.or(ship).or(done).first().waitFor({ state: 'attached' }); // the log may be closed; at once, where `expect` would retry after a pause
-    if (await done.count()) return;
-    const piece = await spot.count() ? await spot.getAttribute('data-legal-placement') : undefined;
-    if (piece === 'settlement' || piece === 'road') await played(page, () => spot.dblclick({ force: true })); // places without a confirm step; no need to wait for it to hold still
-    else if (piece) await played(page, () => spot.click());
-    else { await ship.click(); await expect(spot).toBeVisible(); }
+  for (let next = await placeStart(page, sandbox); next !== 'done'; next = await placeStart(page, sandbox)) {
+    if (next === 'others') { await advance(page, 100, true); continue; }
+    // Where a starting ship is the only choice, its button opens the spots.
+    await page.getByRole('button', { name: /^Ship/ }).and(page.locator(':enabled')).click();
+    await expect(page.locator('[data-legal-placement]').first()).toBeVisible();
   }
 }
 
@@ -150,7 +169,8 @@ export const skipAnimations = (page: Page) => page.evaluate(() => document.getAn
 /** Put a prepared state on a sandbox table; the event text tells it from the one before. */
 export async function loadState(page: Page, state: GameState, name: string): Promise<void> {
   state.lastEvent = `Prepared table: ${name}`;
-  await page.evaluate(loaded => (window as unknown as { hexSend: (m: object) => void }).hexSend({ type: 'e2eState', state: loaded }), state);
+  // As one string, because Playwright checks every value of an object it is given, several times.
+  await page.evaluate(json => (window as unknown as { hexSend: (m: object) => void }).hexSend({ type: 'e2eState', state: JSON.parse(json) }), JSON.stringify(state));
   await expect(page.locator('.last-event'), 'the server loads the state (needs HEX_E2E_HOOKS=1)').toHaveText(state.lastEvent);
 }
 

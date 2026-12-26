@@ -3,7 +3,7 @@ import { ck, type EpState } from '@hex/rules';
 import { SCENES } from '../../../tests/e2e/asset-scenes';
 import { PLAYERS, TOP_UP, clickEach, playByClicking } from './clicks';
 
-playByClicking(['citiesKnights', 'seafarers', 'tradersBarbarians']);
+playByClicking();
 
 const IDS = Array.from({ length: PLAYERS }, (_, i) => `p${i}`);
 const scene = (name: string) => SCENES.find(s => s.name === name)!.build(IDS);
