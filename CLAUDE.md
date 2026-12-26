@@ -6,7 +6,7 @@ Stack: TypeScript (ESM, npm workspaces), Colyseus + Express server, React 19 + V
 
 ## Repository map
 
-- `packages/rules` (`@hex/rules`): the whole game, as pure functions. `engine.ts` applies actions, `legal.ts` lists them, `view.ts` hides secrets, `extensions.ts` defines the module contract, `base.ts` combines the hooks. One folder per expansion: `seafarers/`, `ck/`, `tb/`, `ep/`.
+- `packages/rules` (`@hex/rules`): the whole game, as pure functions. `engine.ts` creates games, `actions.ts` applies actions, `legal.ts` lists them, `view.ts` hides secrets, `extensions.ts` defines the module contract, `base.ts` combines the hooks. One folder per expansion: `seafarers/`, `ck/`, `tb/`, `ep/`.
 - `apps/server`: entry `src/index.ts`; `src/room.ts` is the Colyseus room (seats, lobby, timers, snapshots); `src/sandbox.ts` is solo play; `src/e2e.ts` holds test-only commands.
 - `apps/client`: entry `src/main.tsx` (Menu → Lobby → Table); `src/useRoom.ts` is the connection; `src/modules.ts` is the client expansion registry; `src/actions.tsx` turns legal actions into clicks.
 - `assets/`: Vite's `publicDir`. Everything in it is served publicly and copied into the client build. Expansion art is in `assets/exp/`.
@@ -64,7 +64,7 @@ Flow: the client sends intent (`command` message) → `room.ts` runs `parseActio
 - Tell players about events with `log(state, text, to?)`; pass `to` when an entry reveals hidden cards.
 - The server snapshot is the client's game state. Keep only interface state in React, and never work out a new value from an old snapshot: send the change (such as `timerStep`), so quick clicks are not lost.
 - Base art paths live in `constants.ts`; expansion art goes through `art(name)` in `apps/client/src/art.tsx`, which reads `assets/exp/`.
-- Reuse before writing: `util.ts` and `cards.ts` (state and hands), `tb/common.ts` and `ep/common.ts` (expansion helpers), `legalActions` (anything that needs to know what is allowed).
+- Reuse before writing: `util.ts`, `cards.ts`, `hands.ts` and `pending.ts` (state, card counts, card moves, owed decisions), `tb/common.ts` and `ep/common.ts` (expansion helpers), `legalActions` (anything that needs to know what is allowed).
 - Use interfaces for extension contracts, and `BaseRuleModule` only for shared no-op behaviour.
 - Change base behaviour for an expansion only through a general hook that any module could use.
 - Comments explain why, in one line where possible.
