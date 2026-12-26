@@ -4,7 +4,7 @@ import { playSound } from './sound';
 /** Seconds left at which the countdown turns urgent; `alert` countdowns also tick a warning at each one. */
 export const COUNTDOWN_WARNINGS = [10, 5] as const;
 
-/** Seconds left until a server deadline, looked at twice a second. `offset` is how far the server's clock is ahead. */
+/** Seconds left until a server deadline, looked at twice a second; nothing when none is set. `offset` is how far the server's clock is ahead. */
 export function useSecondsLeft(deadline: number | undefined, offset: number) {
   const [now, setNow] = useState(() => Date.now() + offset);
   useEffect(() => {
