@@ -26,7 +26,7 @@ Run from the repository root.
 | Type check | `npm run typecheck` |
 | All unit tests | `npm test` |
 | One file / one test | `npx vitest run packages/rules/test/ck.test.ts -t "progress cards"` |
-| Types, unit and browser tests side by side (quickest full check) | `npm run test:all` |
+| Rules types, unit and browser tests side by side (does not check server or client types) | `npm run test:all` |
 | All browser tests | `npm run test:e2e` |
 | One browser spec | `npx playwright test tests/e2e/road-building.spec.ts` |
 | Smoke test (needs a running server) | `npm run smoke` |
