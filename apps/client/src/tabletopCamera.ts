@@ -4,8 +4,8 @@ import { HOME, type CameraView } from './useCamera';
 
 /** How the 3D table is seen. Board x and y are the table's x and z; the tops of the tiles are at height 0. */
 const FIELD_OF_VIEW = 34;
-/** Harbour ships kept in view around the island, in board units, and the share of the room it fills. */
-const SHORE = 1.1, FILL = .97;
+/** Kept in view around the table's edge, in board units, and the share of the room it fills. */
+const SHORE = .2, FILL = .97;
 const rad = (degrees: number) => degrees * Math.PI / 180;
 
 export type Corners = readonly { x: number; y: number }[];

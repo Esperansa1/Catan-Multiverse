@@ -328,7 +328,7 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
       </div>
       <ActionPrompt ctx={ctx} show="cards"/>
       {(error || noTabletop) && <div className="game-error" role="alert">{error || 'This browser cannot show the 3D table, so the flat board is back.'}</div>}
-      {tabletop && <Tabletop board={shownBoard} tileArt={tileArt} layout={layout} camera={camera} dice={dice} roll={rollCount}
+      {tabletop && <Tabletop board={shownBoard} tileArt={tileArt} players={game.players.length} camera={camera} dice={dice} roll={rollCount}
         fail={() => { setTabletop(false); setNoTabletop(true); }}>{board}</Tabletop>}
       <div ref={camera.element} className={`board-camera ${tabletop ? 'board-camera-seated' : ''}`} style={camera.style}>
         {tabletop ? <svg className="board" viewBox={`${frame.x} ${frame.y} ${frame.width} ${frame.height}`} role="group" aria-label="Players">{islets}</svg> : board}

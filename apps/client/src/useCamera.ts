@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent, type WheelEvent } from 'react';
 
-const CAMERA = { minZoom: .65, maxZoom: 2.5, zoomStep: 1.18, dragThreshold: 5,
-  /** The 3D table: radians a dragged pixel turns it, how flat and how steep it is seen, and a press of a turn button in frames. */
+const CAMERA = { minZoom: .65, maxZoom: 2.5, maxLean: 5, zoomStep: 1.18, dragThreshold: 5,
+  /** The 3D table: how near a player may lean in, radians a dragged pixel turns it, how flat and how steep it is seen, and a press of a turn button in frames. */
   turnPerPixel: .006, minTilt: .02, maxTilt: 1.3, turnStep: Math.PI / 6, turnFrames: 14 } as const;
 /** `x` and `y` are pixels. `turn` and `tilt` are how the 3D table is seen: walked around it, and away from straight above. */
 export const HOME = { x: 0, y: 0, zoom: 1, turn: 0, tilt: .86 };
@@ -46,7 +46,7 @@ export function useCamera(onDrag: () => void, tabletop: boolean) {
   };
   const moveTo = (next: typeof camera) => { apply(next); setCamera(next); };
   const changeZoom = (factor: number) => {
-    const { x, y, zoom: before } = latest.current, zoom = Math.max(CAMERA.minZoom, Math.min(CAMERA.maxZoom, before * factor));
+    const { x, y, zoom: before } = latest.current, zoom = Math.max(CAMERA.minZoom, Math.min(tabletop ? CAMERA.maxLean : CAMERA.maxZoom, before * factor));
     const keep = tabletop ? zoom / before : 1; // leaning in to a 3D table keeps the same spot in the middle
     moveTo({ ...latest.current, x: x * keep, y: y * keep, zoom });
   };
