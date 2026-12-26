@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { createSandboxGame } from '../../apps/server/src/sandbox';
 import { SEAT_PAINT } from '../../apps/client/src/art';
-import { hostTable, joinBots, loadState, sharedSandbox, startGame } from './lobby';
+import { hostTable, joinBots, loadState, openStop, sharedSandbox, startGame } from './lobby';
 
 test('a robber spot is the whole hex and leaves its number in view', async ({ browser }) => {
   const { page, ids } = await sharedSandbox(browser);
@@ -34,6 +34,7 @@ test('a player has one colour from the lobby to the table, also after an earlier
   await hostTable(page);
   const [bea] = await joinBots(page, ['Bea', 'Cam', 'Dov']);
   await bea!.room.leave();
+  await openStop(page, 'Crew');
   await page.getByRole('button', { name: 'Remove' }).click();
   const seats = page.locator('.seat:not(.empty-seat)');
   await expect(seats).toHaveCount(3);

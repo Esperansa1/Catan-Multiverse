@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { flights, hand, hostTable, joinBots, joinTable, openSandbox, startGame } from './lobby';
+import { flights, hand, hostTable, joinBots, joinTable, openSandbox, openStop, startGame } from './lobby';
 
 const animation = (page: Page, selector: string) =>
   page.$$eval(selector, elements => [...new Set(elements.map(element => getComputedStyle(element).animationName))]);
@@ -124,6 +124,7 @@ test('low-time warning ticks at 10 and 5 seconds only for the player who must ac
   })) as [Page, Page];
   const warnings = (page: Page) => page.evaluate(() => (window as unknown as { __notes: number[] }).__notes.filter(note => note === 988).length);
   await hostTable(host);
+  await openStop(host, 'Rules');
   for (let step = 0; step < 3; step++) await host.getByRole('button', { name: 'Longer turn timer' }).click();
   await expect(host.getByRole('group', { name: 'Turn timer' })).toContainText('90 s');
   await joinTable(guest, host.url(), 'Bea');

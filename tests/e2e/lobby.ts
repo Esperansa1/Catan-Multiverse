@@ -4,21 +4,28 @@ import { createSandboxGame } from '../../apps/server/src/sandbox';
 import { PIXELS } from './asset-scenes';
 import { Bot } from './bot';
 
-/** Open a private table through the menu. Ends in the lobby. */
+/** Sail to one of the lobby's four stops. */
+export async function openStop(page: Page, stop: 'Game' | 'Map' | 'Rules' | 'Crew'): Promise<void> {
+  const button = page.getByRole('navigation', { name: 'Game setup' }).getByRole('button', { name: stop });
+  await button.click();
+  await expect(button).toHaveAttribute('aria-current', 'step');
+}
+
+/** Open a private table through the menu. Ends in the lobby, at the first stop. */
 export async function hostTable(page: Page, name = 'Ada'): Promise<void> {
   await page.goto('/');
   await page.getByRole('button', { name: /Host a game/ }).click();
   await page.getByLabel('Your name').fill(name);
   await page.getByRole('button', { name: /Create a private table/ }).click();
-  await expect(page.getByRole('heading', { name: 'Game mode' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Which game are you playing?' })).toBeVisible();
 }
 
-/** Take a seat from the invite link. Ends in the lobby. */
+/** Take a seat from the invite link. Ends in the lobby, with the crew. */
 export async function joinTable(page: Page, url: string, name: string): Promise<void> {
   await page.goto(url);
   await page.getByLabel('Your name').fill(name);
   await page.getByRole('button', { name: /Join a table/ }).click();
-  await expect(page.getByRole('heading', { name: 'Game mode' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Who is on board?' })).toBeVisible();
 }
 
 /** Seats without a browser: they are ready, and place their own starting pieces. */
@@ -30,7 +37,8 @@ export const joinBots = async (host: Page, names: string[]): Promise<Bot[]> => {
 
 /** Pick a game mode tile (and a scenario map tile) in the lobby as the host, and wait for the server to confirm it. */
 export async function chooseMode(page: Page, mode: string, scenario?: string): Promise<void> {
-  for (const tile of [`[data-mode="${mode}"]`, ...(scenario ? [`[data-scenario="${scenario}"]`] : [])]) {
+  for (const [stop, tile] of [['Game', `[data-mode="${mode}"]`], ...(scenario ? [['Map', `[data-scenario="${scenario}"]`]] : [])] as ['Game' | 'Map', string][]) {
+    await openStop(page, stop);
     const chosen = page.locator(`${tile}[aria-pressed="true"]`);
     if (!await chosen.count()) await page.locator(tile).click();
     await chosen.waitFor();

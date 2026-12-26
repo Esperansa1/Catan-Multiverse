@@ -2,7 +2,7 @@ import { test, expect, type Page, type WebError } from '@playwright/test';
 import { EXPANSIONS, MAPS, applyAction, createGame, seededRandom, type Expansion } from '@hex/rules';
 import { advanceRandomly } from '../../apps/server/src/e2e';
 import { Bot } from './bot';
-import { advance, chooseMode, hostTable, joinBots, joinTable, loadState, playSetup, roll, settleRoll, sharedSandbox, startGame } from './lobby';
+import { advance, chooseMode, hostTable, joinBots, joinTable, loadState, openStop, playSetup, roll, settleRoll, sharedSandbox, startGame } from './lobby';
 
 /**
  * Every expansion scenario: set up by clicking, check what the mode adds to the table, roll, then random moves
@@ -107,7 +107,7 @@ for (const { id, scenarios } of EXPANSIONS) {
     const guest = await page.context().newPage(); // the second seat, on its own page as well
     await hostTable(page);
     await chooseMode(page, id, roomScenario);
-    if (id === 'explorersPirates') await page.getByRole('slider', { name: 'Points to win' }).fill(String(LOW_TARGET));
+    if (id === 'explorersPirates') { await openStop(page, 'Rules'); await page.getByRole('slider', { name: 'Points to win' }).fill(String(LOW_TARGET)); }
     await joinTable(guest, page.url(), BOTS[0]!);
     await joinBots(page, BOTS.slice(1, players - 1));
     await startGame(page, guest);

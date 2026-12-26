@@ -60,7 +60,7 @@ function InfoSign({ info }: { info: Info[] }) {
   return <g className="islet-info"><Sign x={-width / 2} y={INFO.y - INFO.height / 2} width={width} height={INFO.height}/>
     {info.map((entry, i) => <Stat key={entry.label} {...entry} x={-width / 2 + .24 + i * gap} y={INFO.y} size={INFO.icon} text={INFO.text}/>)}</g>;
 }
-const Sand = ({ rx, ry }: { rx: number; ry: number }) => <>
+export const Sand = ({ rx, ry }: { rx: number; ry: number }) => <>
   <ellipse cy=".1" rx={rx + .34} ry={ry + .26} fill="#2f9cc4" opacity=".55"/><ellipse cy=".07" rx={rx + .14} ry={ry + .11} fill="#8fd3e6" opacity=".6"/>
   <ellipse cy=".09" rx={rx} ry={ry} fill="#b98d4c"/><ellipse rx={rx} ry={ry} fill="#ecd394"/></>;
 

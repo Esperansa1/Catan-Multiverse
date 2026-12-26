@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { flights, hand, hostTable, joinTable, place, played, roll, settleRoll } from './lobby';
+import { flights, hand, hostTable, joinTable, openStop, place, played, roll, settleRoll } from './lobby';
 
 const names = ['Ada', 'Bea', 'Cam'];
 const label = (card: string) => card[0]!.toUpperCase() + card.slice(1);
@@ -26,6 +26,7 @@ test('three browsers share a private room: lobby, setup, chat, a roll, dice stat
     await joinTable(bea, ada.url(), 'Bea');
     for (const page of [ada, bea]) await page.getByRole('button', { name: 'Ready to sail' }).click();
     await expect(ada.getByRole('status')).toContainText('Waiting for 1 more player');
+    await openStop(ada, 'Crew');
     await expect(ada.getByRole('button', { name: /Start game/ })).toBeDisabled();
     await joinTable(cam, ada.url(), 'Cam');
     await expect(ada.locator('.seat:not(.empty-seat)')).toHaveCount(3);
@@ -207,12 +208,14 @@ test('three browsers share a private room: lobby, setup, chat, a roll, dice stat
 
 test('a saved seat reconnects explicitly from another tab', async ({ page: host, context }) => {
   await hostTable(host);
+  await openStop(host, 'Crew');
   await expect(host.locator('.seat:not(.empty-seat)')).toHaveCount(1);
 
   const secondTab = await context.newPage();
   await secondTab.goto(host.url());
   await expect(secondTab.getByRole('button', { name: 'Reconnect to my saved seat' })).toBeVisible();
   await secondTab.getByRole('button', { name: 'Reconnect to my saved seat' }).click();
+  await openStop(secondTab, 'Crew');
   await expect(secondTab.locator('.seat:not(.empty-seat)')).toHaveCount(1);
   await expect(secondTab.locator('.seat-name').first()).toContainText('Ada');
   await expect(host.getByRole('alert')).toContainText('Connection lost');

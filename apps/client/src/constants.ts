@@ -65,7 +65,8 @@ export const GAME_ART = {
   largestArmyHeld: `${ASSET_ROOT}/icon_largest_army_highlight.svg`,
   longestRoad: `${ASSET_ROOT}/icon_longest_road.svg`,
   longestRoadHeld: `${ASSET_ROOT}/icon_longest_road_highlight.svg`,
-  hourglass: `${ASSET_ROOT}/icon_hourglass.svg`
+  hourglass: `${ASSET_ROOT}/icon_hourglass.svg`,
+  book: `${ASSET_ROOT}/icon_book.svg`
 } as const;
 export const DICE_ASSETS = Object.fromEntries(
   [1, 2, 3, 4, 5, 6].map(value => [value, `${ASSET_ROOT}/dice_${value}.svg`])
@@ -100,6 +101,12 @@ export const MODE_ASSETS: Record<string, string> = {
   base: `${ASSET_ROOT}/base.svg`, base56: `${ASSET_ROOT}/56player.svg`,
   seafarers: `${ASSET_ROOT}/seafarers.svg`, citiesKnights: `${ASSET_ROOT}/cities_and_knights.svg`,
   tradersBarbarians: `${ASSET_ROOT}/traders_barbarians.svg`, explorersPirates: `${ASSET_ROOT}/explorers_pirates.svg`
+};
+/** What each game mode adds, in one line. */
+export const MODE_DETAILS: Record<string, string> = {
+  base: 'Settle one island and trade', base56: 'A larger island for a full table',
+  seafarers: 'Build ships and find new islands', citiesKnights: 'Knights guard growing cities',
+  tradersBarbarians: 'Five short scenarios', explorersPirates: 'Sail out from a home harbour'
 };
 /** Icons for the house-rule toggle tiles. */
 export const HOUSE_RULE_ASSETS = { friendlyRobber: `${ASSET_ROOT}/icon_robber.svg`, balancedDice: `${ASSET_ROOT}/dice_5.svg`, hideBank: `${ASSET_ROOT}/bank.svg` } as const;
