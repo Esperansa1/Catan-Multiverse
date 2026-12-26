@@ -1,11 +1,14 @@
 import { amount, handCards, hasCards, sumHand } from '../cards.js';
+import { moveCards, pay, randomCard } from '../hands.js';
+import { str, type Payload } from '../payload.js';
+import { addPending, owedDecision, settlePending } from '../pending.js';
 import { hooksFor } from '../base.js';
 import { registerMapDefinition, rng, shuffle, type MapBlueprint } from '../board.js';
 import { BaseRuleModule } from '../extensions.js';
 import { seededRandom, type Random } from '../random.js';
 import type { Action, GameState, Player, Terrain } from '../model.js';
-import { active, fail, isLand, log, player } from '../util.js';
-import { TB, act, shuffled, str, tbState, type Payload } from './common.js';
+import { active, fail, hexEdges, isLandEdge, log, player, shuffled } from '../util.js';
+import { TB, act, drawCard, tbState } from './common.js';
 import { applyGold, giveGold, goldActions, newGold, validateGold, type GoldState } from './gold.js';
 
 /** Barbarian Attack. Map layout, numbers and card counts are read from the book's setup picture and component lists. */
@@ -31,8 +34,6 @@ export interface BarbState extends GoldState {
   rolls: number; stealDue: boolean;
 }
 const bs = (s: GameState) => tbState<BarbState>(s);
-const hexEdges = (s: GameState, hex: string) => Object.values(s.board.edges).filter(e => e.hexes.includes(hex)).map(e => e.id);
-const landEdge = (s: GameState, id: string) => s.board.edges[id]!.hexes.some(h => isLand(s.board.hexes[h]!.terrain));
 const knightsOn = (st: BarbState, owner: string) => Object.entries(st.knights).filter(([, o]) => o === owner).map(([e]) => e);
 const castleEdges = (s: GameState) => hexEdges(s, bs(s).castle);
 /** The three orientations an edge can have; the die pairs 1/6, 2/5 and 3/4 name them. */
@@ -101,24 +102,19 @@ function expel(s: GameState, random?: Random): void {
     for (const e of on) if (orientation(s, e) === hit) { const owner = st.knights[e]!; delete st.knights[e]; giveGold(st, player(s, owner), BARB_RULES.lossGold); }
   }
 }
-function draw(s: GameState, random?: Random): string | undefined {
-  const st = bs(s); if (!st.deck.length) { st.deck = shuffled(st.discard, random); st.discard = []; }
-  return st.deck.shift();
-}
-const free = (s: GameState, p: Player) => knightsOn(bs(s), p.id).length < BARB_RULES.knightsEach;
+const hasKnightLeft = (s: GameState, p: Player) => knightsOn(bs(s), p.id).length < BARB_RULES.knightsEach;
 const placeSpots = (s: GameState, p: Player, castle: boolean): string[] =>
-  !free(s, p) ? [] : (castle ? castleEdges(s) : Object.keys(s.board.edges).filter(e => landEdge(s, e))).filter(e => !bs(s).knights[e]);
-const pend = (s: GameState, kind: string, playerId: string, data?: unknown) => { s.pending.push({ id: s.nextPendingId++, kind, player: playerId, ...(data !== undefined ? { data } : {}) }); };
+  !hasKnightLeft(s, p) ? [] : (castle ? castleEdges(s) : Object.keys(s.board.edges).filter(e => isLandEdge(s, e))).filter(e => !bs(s).knights[e]);
 const barbHexes = (s: GameState) => bs(s).coast.filter(h => (bs(s).barb[h] ?? 0) > 0);
 
 /** A development card is played the moment it is bought. A card that cannot do anything is discarded (a Capture draws again). */
 function playCard(s: GameState, p: Player, random?: Random): void {
   const st = bs(s);
   for (let guard = 0; guard < 40; guard++) {
-    const card = draw(s, random); if (!card) return; st.discard.push(card);
-    if (card === 'capture') { if (barbHexes(s).length) { pend(s, 'tbCapture', p.id); return; } continue; }
-    if (card === 'knighthood' || card === 'swift') { if (placeSpots(s, p, card === 'knighthood').length) pend(s, 'tbPlace', p.id, { castle: card === 'knighthood' }); return; }
-    giveGold(st, p, BARB_RULES.treasonGold); if (treasonMoves(s, []).length) pend(s, 'tbTreason', p.id, { sources: [], moved: 0 }); return;
+    const card = drawCard(st, random); if (!card) return; st.discard.push(card);
+    if (card === 'capture') { if (barbHexes(s).length) { addPending(s, 'tbCapture', p.id); return; } continue; }
+    if (card === 'knighthood' || card === 'swift') { const castle = card === 'knighthood'; if (placeSpots(s, p, castle).length) addPending(s, 'tbPlace', p.id, { data: { castle } }); return; }
+    giveGold(st, p, BARB_RULES.treasonGold); if (treasonMoves(s, []).length) addPending(s, 'tbTreason', p.id, { data: { sources: [], moved: 0 } }); return;
   }
 }
 /** One barbarian move of the Treason card: from a hex not yet used (or the supply when none qualifies) to another unconquered coastal hex. */
@@ -133,7 +129,7 @@ function distances(s: GameState, from: string, steps: number): Map<string, numbe
   const seen = new Map([[from, 0]]); const queue = [from];
   for (let i = 0; i < queue.length; i++) {
     const id = queue[i]!; if (seen.get(id)! >= steps) continue; const e = s.board.edges[id]!;
-    for (const v of [e.a, e.b]) for (const next of s.board.vertices[v]!.edges) if (!seen.has(next) && landEdge(s, next)) { seen.set(next, seen.get(id)! + 1); queue.push(next); }
+    for (const v of [e.a, e.b]) for (const next of s.board.vertices[v]!.edges) if (!seen.has(next) && isLandEdge(s, next)) { seen.set(next, seen.get(id)! + 1); queue.push(next); }
   }
   seen.delete(from); return seen;
 }
@@ -147,7 +143,7 @@ export class BarbarianAttackModule extends BaseRuleModule {
     const coast = BARB_RULES.coast.map(([q, r]) => hexId(q, r)); const barb: Record<string, number> = {};
     const st: BarbState = {
       castle: hexId(...BARB_RULES.castle), coast, barb, conquered: [], reserve: BARB_RULES.barbarians, knights: {}, moved: [], prisoners: {},
-      deck: shuffled(Object.entries(BARB_RULES.cards).flatMap(([id, n]) => Array<string>(n).fill(id)), random), discard: [], rolls: 0, stealDue: false, ...newGold(s)
+      deck: shuffled(handCards(BARB_RULES.cards), random), discard: [], rolls: 0, stealDue: false, ...newGold(s)
     };
     s.moduleState[TB] = st;
     for (const n of BARB_RULES.startOn) { const h = hexByNumber(s, n)!; st.barb[h] = 1; st.reserve--; }
@@ -178,14 +174,14 @@ export class BarbarianAttackModule extends BaseRuleModule {
     if ((action.type === 'placeSettlement' || action.type === 'upgradeCity') && s.phase === 'action') attack(s, random);
     if (st.stealDue && s.phase === 'action' && !s.pending.some(d => d.kind === 'discard')) {
       st.stealDue = false; const me = active(s);
-      if (s.players.some(o => o.id !== me.id && sumHand(o.hand) > 0)) pend(s, 'tbSteal', me.id);
+      if (s.players.some(o => o.id !== me.id && sumHand(o.hand) > 0)) addPending(s, 'tbSteal', me.id);
     }
     if (action.type === 'endTurn') { st.moved = []; st.spent = 0; expel(s, random); }
   }
 
   validateCommand(command: string, payload: unknown): unknown {
     const raw = (payload ?? {}) as Payload; const out: Payload = {};
-    if (['placeKnight'].includes(command)) out.edge = str(raw.edge);
+    if (command === 'placeKnight') out.edge = str(raw.edge);
     else if (command === 'capture') out.hex = str(raw.hex);
     else if (command === 'moveBarbarian') { out.from = str(raw.from); out.to = str(raw.to); }
     else if (command === 'stealFrom') out.victim = str(raw.victim);
@@ -196,47 +192,44 @@ export class BarbarianAttackModule extends BaseRuleModule {
   }
   applyExtensionAction(s: GameState, actorId: string, command: string, payload: unknown, random?: Random): void {
     const data = (payload ?? {}) as Payload; const p = player(s, actorId); const st = bs(s);
-    const owed = (kind: string) => s.pending.find(d => d.kind === kind && d.player === actorId) ?? fail('Nothing to decide');
-    const done = (d: { id: number }) => { s.pending = s.pending.filter(x => x.id !== d.id); };
     switch (command) {
       case 'placeKnight': {
-        const d = owed('tbPlace'); const edge = str(data.edge);
+        const d = owedDecision(s, 'tbPlace', actorId); const edge = str(data.edge);
         if (!placeSpots(s, p, (d.data as { castle: boolean }).castle).includes(edge)) fail('Cannot place a knight there');
-        st.knights[edge] = actorId; done(d); log(s, `${p.name} placed a knight.`); return;
+        st.knights[edge] = actorId; settlePending(s, d); log(s, `${p.name} placed a knight.`); return;
       }
       case 'capture': {
-        const d = owed('tbCapture'); const hex = str(data.hex); if (!barbHexes(s).includes(hex)) fail('No barbarian there');
-        removeBarbarian(st, hex); st.prisoners[actorId] = (st.prisoners[actorId] ?? 0) + 1; done(d); log(s, `${p.name} captured a barbarian.`); return;
+        const d = owedDecision(s, 'tbCapture', actorId); const hex = str(data.hex); if (!barbHexes(s).includes(hex)) fail('No barbarian there');
+        removeBarbarian(st, hex); st.prisoners[actorId] = (st.prisoners[actorId] ?? 0) + 1; settlePending(s, d); log(s, `${p.name} captured a barbarian.`); return;
       }
       case 'moveBarbarian': {
-        const d = owed('tbTreason'); const { sources, moved } = d.data as { sources: string[]; moved: number }; const from = str(data.from), to = str(data.to);
+        const d = owedDecision(s, 'tbTreason', actorId); const { sources, moved } = d.data as { sources: string[]; moved: number }; const from = str(data.from), to = str(data.to);
         if (!treasonMoves(s, sources).some(m => m.from === from && m.to === to)) fail('Illegal barbarian move');
-        if (from === 'supply') st.reserve--; else { removeBarbarian(st, from); st.reserve--; }
-        addBarbarian(st, to); done(d);
+        if (from !== 'supply') removeBarbarian(st, from);
+        st.reserve--; addBarbarian(st, to); settlePending(s, d);
         const next = from === 'supply' ? sources : [...sources, from];
-        if (moved < 1 && treasonMoves(s, next).length) pend(s, 'tbTreason', actorId, { sources: next, moved: moved + 1 });
+        if (moved < 1 && treasonMoves(s, next).length) addPending(s, 'tbTreason', actorId, { data: { sources: next, moved: moved + 1 } });
         return;
       }
       case 'stealFrom': {
-        const d = owed('tbSteal'); const victim = player(s, str(data.victim));
+        const d = owedDecision(s, 'tbSteal', actorId); const victim = player(s, str(data.victim));
         if (victim.id === actorId || !sumHand(victim.hand)) fail('Choose a player with cards');
-        const card = random ? handCards(victim.hand)[random.int(sumHand(victim.hand))] : data.stolen as string;
+        const card = random ? randomCard(victim.hand, random) : data.stolen as string;
         if (!card || amount(victim.hand, card) < 1) fail('Invalid card');
-        victim.hand[card] = amount(victim.hand, card) - 1; p.hand[card] = amount(p.hand, card) + 1; done(d); log(s, `${p.name} stole a card from ${victim.name}.`); return;
+        moveCards(victim.hand, p.hand, card, 1); settlePending(s, d); log(s, `${p.name} stole a card from ${victim.name}.`); return;
       }
     }
     if (active(s).id !== actorId || s.phase !== 'action' || barbPending(s).length) fail('Not your action phase');
     if (command === 'buyCard') {
       const cost = hooksFor(s).cost(s, p, 'development'); if (!hasCards(p.hand, cost) || !(st.deck.length + st.discard.length)) fail('Cannot buy a card');
-      for (const [id, n] of Object.entries(cost)) { p.hand[id] = amount(p.hand, id) - n; s.bank[id] = amount(s.bank, id) + n; }
-      log(s, `${p.name} bought a development card.`); playCard(s, p, random); return;
+      pay(s, p, cost); log(s, `${p.name} bought a development card.`); playCard(s, p, random); return;
     }
     if (command === 'moveKnight') {
       const from = str(data.from), to = str(data.to);
       if (st.knights[from] !== actorId || st.moved.includes(from) || st.knights[to] || castleEdges(s).includes(to)) fail('Cannot move that knight');
       const d = distances(s, from, BARB_RULES.wheatReach).get(to) ?? Infinity; const wheat = data.wheat === true;
       if (d > (wheat ? BARB_RULES.wheatReach : BARB_RULES.reach) || (wheat && d <= BARB_RULES.reach)) fail('Knight cannot reach that edge');
-      if (wheat) { if (amount(p.hand, BARB_RULES.wheat) < 1) fail('You need wheat'); p.hand[BARB_RULES.wheat] = amount(p.hand, BARB_RULES.wheat) - 1; s.bank[BARB_RULES.wheat] = amount(s.bank, BARB_RULES.wheat) + 1; }
+      if (wheat) { if (amount(p.hand, BARB_RULES.wheat) < 1) fail('You need wheat'); moveCards(p.hand, s.bank, BARB_RULES.wheat, 1); }
       delete st.knights[from]; st.knights[to] = actorId; st.moved.push(to); return;
     }
     if (!applyGold(s, st, p, command, data)) fail('Unknown command');
@@ -267,8 +260,8 @@ export class BarbarianAttackModule extends BaseRuleModule {
 }
 export const barbarianAttackModule = new BarbarianAttackModule();
 
-function barbariansBlueprint(seed: number, players: number): MapBlueprint {
-  void players; const random = rng(seed ^ 0xba7b);
+function barbariansBlueprint(seed: number): MapBlueprint {
+  const random = rng(seed ^ 0xba7b);
   const coastTerrain = shuffle([...BARB_RULES.coastTerrain], random), innerTerrain = shuffle([...BARB_RULES.innerTerrain], random);
   let ci = 0;
   const hexes = [

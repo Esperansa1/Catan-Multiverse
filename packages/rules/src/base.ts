@@ -3,7 +3,7 @@ import { sumHand, type Hand } from './cards.js';
 import { configuredModules, moduleRegistrations, type BuildKind, type RuleHooks, type RuleModule } from './extensions.js';
 import type { Action, Development, GameState, Player } from './model.js';
 import type { Random } from './random.js';
-import { isLand, ownsVertex } from './util.js';
+import { isLand, ownsVertex, shuffled, visiblePoints } from './util.js';
 
 const DICE_OUTCOMES = GAME_RULES.diceSides * GAME_RULES.diceSides;
 /**
@@ -13,15 +13,12 @@ const DICE_OUTCOMES = GAME_RULES.diceSides * GAME_RULES.diceSides;
 export function productionDice(s: GameState, random: Random): number[] {
   if (!s.settings?.balancedDice) return Array.from({ length: GAME_RULES.baseDiceCount }, () => 1 + random.int(GAME_RULES.diceSides));
   if (!s.diceDeck || s.diceDeck.length <= HOUSE_RULES.balancedDiceReshuffleAt) {
-    const deck = Array.from({ length: DICE_OUTCOMES }, (_, i) => i);
-    for (let i = deck.length - 1; i > 0; i--) { const j = random.int(i + 1); [deck[i], deck[j]] = [deck[j]!, deck[i]!]; }
-    s.diceDeck = deck;
+    s.diceDeck = shuffled(Array.from({ length: DICE_OUTCOMES }, (_, i) => i), random);
   }
   const outcome = s.diceDeck.pop()!;
   return [1 + Math.floor(outcome / GAME_RULES.diceSides), 1 + outcome % GAME_RULES.diceSides];
 }
-/** Friendly robber: points other players can see (victory point cards stay hidden). */
-const visiblePoints = (p: Player) => p.victoryPoints - p.development.filter(d => d === 'victoryPoint').length;
+/** Friendly robber: only points other players can see count (victory point cards stay hidden). */
 const friendlyRobberSpares = (s: GameState, hex: string) => s.board.hexes[hex]!.vertices.some(v =>
   s.players.some(p => ownsVertex(p, v) && visiblePoints(p) <= HOUSE_RULES.friendlyRobberMaxPoints));
 
@@ -29,7 +26,7 @@ const friendlyRobberSpares = (s: GameState, hex: string) => s.board.hexes[hex]!.
 export const baseModule = {
   rollDice: productionDice,
   rollTotal: (_s: GameState, dice: number[]) => dice.slice(0, GAME_RULES.baseDiceCount).reduce((a, b) => a + b, 0),
-  cost: (_s: GameState, _p: Player, item: BuildKind, base: Hand) => base,
+  cost: (_s: GameState, _p: Player, _item: BuildKind, base: Hand) => base,
   points: (s: GameState, p: Player) => p.settlements.length + p.cities.length * GAME_RULES.cityPoints + p.development.filter(d => d === 'victoryPoint').length
     + (s.longestRoad === p.id ? GAME_RULES.awardPoints : 0) + (s.largestArmy === p.id ? GAME_RULES.awardPoints : 0),
   targetScore: () => GAME_RULES.targetScore,

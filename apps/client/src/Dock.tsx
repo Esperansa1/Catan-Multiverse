@@ -62,38 +62,36 @@ export function Dock({ snapshot, game, self, isTurn, mode, setMode, tradeOpen, t
   const held = (card: string) => amount(self?.hand ?? {}, card) - amount(discard?.staged ?? {}, card);
   return <section className="game-dock">
     <div className="dock-actions">
-      <>
-        <button className={`command-button ${tradeOpen ? 'selected' : ''}`}
-          disabled={!canTrade(game, isTurn) && !menus.has(TRADE)} title={withShortcut('Trade', 'trade')}
-          onClick={toggleTrade}><img src={GAME_ART.trade} alt=""/><strong>Trade</strong></button>
-        {!modules.some(module => module.noDevelopment) && <button className="command-button" disabled={!buyCard && !canBuyDevelopment(game, isTurn, self)}
-          title={withShortcut('Development', 'development')} onClick={() => buyCard ? begin(ctx, buyCard.command) : act({ type: 'buyDevelopment' })}>
-          <img src={GAME_ART.developmentBack} alt=""/><strong>Development</strong><CostTip cost={COST.development}/></button>}
-        {(['road', 'settlement', 'city'] as const).map(build => {
-          const free = build === 'road' && freeRoadsNow(game, isTurn);
-          const label = free ? COPY.freeRoad : build[0]!.toUpperCase() + build.slice(1);
-          return <button key={build}
-            className={`command-button ${mode === build ? 'selected' : ''}`}
-            disabled={!canBuild(game, isTurn, build)} title={withShortcut(label, build)}
-            onClick={() => setMode(mode === build ? null : build)}>
-            <img src={BUILD_ASSETS[build]} alt=""/><strong>{label}</strong>
-            <small>{free ? `${game.freeRoads} ${COPY.freeRoadsLeft}` : BUILD_COST_LABELS[build]}</small>
-            <em className="supply-badge" title={`${supply[build]} left in your supply`} aria-hidden>{supply[build]}</em>
-            {!free && <CostTip cost={COST[build]}/>}
-          </button>;
-        })}
-        {modules.flatMap(module => module.purchases ?? []).map(({ command, label, icon, cost }) => {
-          const picked = pickedCommand(ctx) === command;
-          return <button key={command} className={`command-button ${picked ? 'selected' : ''}`} title={label}
-            disabled={!isTurn || !(game.legal.extensions as { command?: string }[]).some(action => action.command === command)}
-            onClick={() => picked ? cancelPick(ctx) : begin(ctx, command)}>
-            <img src={icon(ctx)} alt=""/><strong>{label}</strong><CostTip cost={cost}/></button>;
-        })}
-        <button className="command-button command-primary" disabled={!canEndTurn(game, isTurn)}
-          title={withShortcut(snapshot.sandbox ? 'Next turn' : 'End turn', 'endTurn')}
-          onClick={() => act({ type: 'endTurn' })}>
-          <img src={GAME_ART.endTurn} alt=""/><strong>{snapshot.sandbox ? 'Next turn' : 'End turn'}</strong></button>
-      </>
+      <button className={`command-button ${tradeOpen ? 'selected' : ''}`}
+        disabled={!canTrade(game, isTurn) && !menus.has(TRADE)} title={withShortcut('Trade', 'trade')}
+        onClick={toggleTrade}><img src={GAME_ART.trade} alt=""/><strong>Trade</strong></button>
+      {!modules.some(module => module.noDevelopment) && <button className="command-button" disabled={!buyCard && !canBuyDevelopment(game, isTurn, self)}
+        title={withShortcut('Development', 'development')} onClick={() => buyCard ? begin(ctx, buyCard.command) : act({ type: 'buyDevelopment' })}>
+        <img src={GAME_ART.developmentBack} alt=""/><strong>Development</strong><CostTip cost={COST.development}/></button>}
+      {(['road', 'settlement', 'city'] as const).map(build => {
+        const free = build === 'road' && freeRoadsNow(game, isTurn);
+        const label = free ? COPY.freeRoad : build[0]!.toUpperCase() + build.slice(1);
+        return <button key={build}
+          className={`command-button ${mode === build ? 'selected' : ''}`}
+          disabled={!canBuild(game, isTurn, build)} title={withShortcut(label, build)}
+          onClick={() => setMode(mode === build ? null : build)}>
+          <img src={BUILD_ASSETS[build]} alt=""/><strong>{label}</strong>
+          <small>{free ? `${game.freeRoads} ${COPY.freeRoadsLeft}` : BUILD_COST_LABELS[build]}</small>
+          <em className="supply-badge" title={`${supply[build]} left in your supply`} aria-hidden>{supply[build]}</em>
+          {!free && <CostTip cost={COST[build]}/>}
+        </button>;
+      })}
+      {modules.flatMap(module => module.purchases ?? []).map(({ command, label, icon, cost }) => {
+        const picked = pickedCommand(ctx) === command;
+        return <button key={command} className={`command-button ${picked ? 'selected' : ''}`} title={label}
+          disabled={!isTurn || !(game.legal.extensions as { command?: string }[]).some(action => action.command === command)}
+          onClick={() => picked ? cancelPick(ctx) : begin(ctx, command)}>
+          <img src={icon(ctx)} alt=""/><strong>{label}</strong><CostTip cost={cost}/></button>;
+      })}
+      <button className="command-button command-primary" disabled={!canEndTurn(game, isTurn)}
+        title={withShortcut(snapshot.sandbox ? 'Next turn' : 'End turn', 'endTurn')}
+        onClick={() => act({ type: 'endTurn' })}>
+        <img src={GAME_ART.endTurn} alt=""/><strong>{snapshot.sandbox ? 'Next turn' : 'End turn'}</strong></button>
     </div>
     <div className={`hand-panel ${discard ? 'discarding' : ''}`} aria-label="Your hand">
       <div className="resource-grid">{game.cardTypes.map(card => <button className="resource" key={card.id}

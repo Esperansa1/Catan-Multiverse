@@ -1,5 +1,5 @@
 import type { ReactElement, ReactNode } from 'react';
-import type { Action, Hand, Player } from '@hex/rules';
+import type { Action, Hand } from '@hex/rules';
 import type { ActionSpec } from './actions';
 import type { Snapshot, VisibleGame, SelfPlayer } from './types';
 
@@ -27,7 +27,6 @@ export type SpotKind = 'vertex' | 'edge';
 export interface Purchase { command: string; label: string; icon: (ctx: ModuleContext) => string; cost: Hand }
 /** A card or token in the viewer's hand. `at` is the menu it opens (see `actions.tsx`); `named` cards share one picture, so they carry their name. */
 export interface HandCard { at: string; label: string; asset: string; named?: boolean }
-export interface PlayerPieces { owner: Player | SelfPlayer; pieceArt: number }
 /**
  * What an expansion contributes to the client. Each part is optional: board SVG layers, pieces
  * bought from the dock, sidebar panels, clickable actions, and card art.

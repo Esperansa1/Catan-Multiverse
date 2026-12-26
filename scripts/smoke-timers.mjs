@@ -1,16 +1,11 @@
 import assert from 'node:assert/strict';
-import { Client } from '@colyseus/sdk';
+import { api, leaveAll, waitFor as waitForSnapshot } from './smoke-common.mjs';
 
 // A running server with a short turn timer must place pieces for a player who does not act.
-const api = new Client(process.env.SERVER_URL ?? 'ws://127.0.0.1:2567');
 const rooms = [];
 const TIMER = { turnMs: 1200, decisionMs: 1200 };
-function waitFor(room, predicate) {
-  return new Promise((resolve, reject) => {
-    const timeout = setTimeout(() => reject(new Error('Timed out waiting for snapshot')), 8000);
-    room.onMessage('snapshot', data => { if (predicate(data)) { clearTimeout(timeout); resolve(data); } });
-  });
-}
+/** Long enough for an idle turn to run out. */
+const waitFor = (room, predicate) => waitForSnapshot(room, predicate, 8000);
 try {
   const host = await api.create('game', { name: 'Ada' }); rooms.push(host);
   host.onMessage('identity', () => {}); host.onMessage('error', d => console.error('Room error:', d.message));
@@ -35,5 +30,5 @@ try {
   assert.ok(second.game.log.length > 1, 'the log lists what happened');
   console.log('Timer smoke passed: an idle player is placed automatically.');
 } finally {
-  await Promise.all(rooms.map(room => room.leave().catch(() => {})));
+  await leaveAll(rooms);
 }

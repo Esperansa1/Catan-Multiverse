@@ -1,4 +1,5 @@
-import type { Board, GameState, Hex, Player, Vertex } from './model.js';
+import type { GameState, Hex, Player, Vertex } from './model.js';
+import type { Random } from './random.js';
 
 /** Land that can be built on or robbed: not sea, not unexplored fog. */
 export const isLand = (terrain: string): boolean => terrain !== 'sea' && terrain !== 'fog';
@@ -14,6 +15,19 @@ export const ownerAt = (s: GameState, id: string) => s.players.find(p => ownsVer
 export const neighbor = (s: GameState, edgeId: string, vertexId: string) => {
   const e = s.board.edges[edgeId]!; return e.a === vertexId ? e.b : e.a;
 };
+/** True when an edge borders at least one land hex. */
+export const isLandEdge = (s: GameState, edgeId: string): boolean => s.board.edges[edgeId]!.hexes.some(id => isLand(s.board.hexes[id]!.terrain));
+export const hexEdges = (s: GameState, hexId: string): string[] => Object.values(s.board.edges).filter(e => e.hexes.includes(hexId)).map(e => e.id);
+/** Order of play starting with the active player. */
+export const fromActive = (s: GameState): Player[] => s.players.map((_, i) => s.players[(s.turn + i) % s.players.length]!);
+/** Points a player shows on the table, without hidden victory point cards. */
+export const visiblePoints = (p: Player): number => p.victoryPoints - p.development.filter(d => d === 'victoryPoint').length;
+/** A shuffled copy; without a random source the order stays as it is. */
+export function shuffled<T>(values: readonly T[], random?: Random): T[] {
+  const out = [...values];
+  if (random) for (let i = out.length - 1; i > 0; i--) { const j = random.int(i + 1); [out[i], out[j]] = [out[j]!, out[i]!]; }
+  return out;
+}
 export function log(s: GameState, text: string, to?: string[]): void {
   s.log.push({ id: s.nextLogId++, text, ...(to ? { to } : {}) });
   if (!to) s.lastEvent = text;
@@ -26,17 +40,14 @@ function copy<T>(v: T): T {
   for (const k in v) out[k] = copy(v[k]);
   return out as T;
 }
-/** Deep copy of a game, except the append-only log: its entries are never changed, so the copy shares them. */
+/**
+ * Deep copy of a game, except for two parts the copy shares. The log is append-only: its entries are never changed.
+ * The board's hexes and corners change rarely (fog revealed, numbers swapped, ports placed), so code that changes
+ * one takes its own copy first with editHex or editVertex.
+ */
 export function cloneState(s: GameState): GameState {
   const { log: entries, board, ...rest } = s;
-  return { ...copy(rest), board: copyBoard(board), log: [...entries] } as GameState;
-}
-/**
- * Copies of a game share the board's hexes and corners: they change rarely (fog revealed, numbers swapped,
- * ports placed), so code that changes one takes its own copy first with editHex or editVertex.
- */
-function copyBoard(b: Board): Board {
-  return { ...b };
+  return { ...copy(rest), board: { ...board }, log: [...entries] } as GameState;
 }
 export function editHex(s: GameState, id: string): Hex {
   const hex = { ...(s.board.hexes[id] ?? fail('Unknown hex')) }; s.board.hexes = { ...s.board.hexes, [id]: hex }; return hex;

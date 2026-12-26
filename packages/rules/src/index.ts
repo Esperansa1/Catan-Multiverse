@@ -2,7 +2,10 @@ export * from './model.js';
 export * from './cards.js';
 export * from './random.js';
 export * from './board.js';
-export * from './engine.js';
+export { applyAction } from './actions.js';
+export {
+  bankCards, bankRate, bankRater, createGame, finishSetupPiece, legalCityVertices, legalRoadEdges, legalSettlementVertices, pendingDiscards, roadBuildingRoads, roadLength
+} from './engine.js';
 export * from './legal.js';
 export * from './validate.js';
 export * from './timers.js';

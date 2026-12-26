@@ -1,5 +1,5 @@
 import { handCards, type Hand } from './cards.js';
-import { applyAction } from './engine.js';
+import { applyAction } from './actions.js';
 import { legalActions } from './legal.js';
 import type { Action, GameState } from './model.js';
 import { pick, type Random } from './random.js';

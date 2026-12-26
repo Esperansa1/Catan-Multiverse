@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { Board as BoardModel, Player } from '@hex/rules';
-import { BoardImage, HexArt } from './art';
+import { BoardImage, HEX, HexArt } from './art';
 import { GAME_ART, PLAYER_PIECE_ASSETS, PORT_ASSETS, TERRAIN, TERRAIN_ASSETS } from './constants';
 
 type VisiblePlayer = Omit<Player, 'hand' | 'development' | 'newDevelopment'> & {
@@ -28,8 +28,8 @@ interface Props {
   /** Art of expansion hexes by hex id, drawn under the number tokens and pieces. */
   tileArt?: Record<string, string>;
 }
-const HEX_WIDTH = Math.sqrt(3);
-const HEX_HEIGHT = 2;
+/** For a board that is only looked at. */
+export const NO_LEGAL: Props['legal'] = { settlements: [], roads: [], cities: [], robberHexes: [] };
 const TILE_BORDER = { outer: '#7b5928', gold: '#f3cc78', outerWidth: .07, goldWidth: .035 } as const;
 const PIECE_SIZE = { settlement: .56, city: .64, robber: .52, roadLength: .96, roadWidth: .28, harbor: .8 } as const;
 /** Robber art sits up and to the right of the hex centre, clear of the number token. */
@@ -115,8 +115,8 @@ export function Board({ board, players, legal, mode, selected, viewerId, onVerte
     {Object.values(board.hexes).filter(hex => !isSea(hex)).map(hex => {
       const asset = TERRAIN_ASSETS[hex.terrain];
       return asset
-        ? <image key={hex.id} href={asset} x={hex.x - HEX_WIDTH / 2} y={hex.y - HEX_HEIGHT / 2}
-            width={HEX_WIDTH} height={HEX_HEIGHT} preserveAspectRatio="none" pointerEvents="none"/>
+        ? <image key={hex.id} href={asset} x={hex.x - HEX.width / 2} y={hex.y - HEX.height / 2}
+            width={HEX.width} height={HEX.height} preserveAspectRatio="none" pointerEvents="none"/>
         : <polygon key={hex.id} points={hexPoints(hex.x, hex.y)} fill={TERRAIN[hex.terrain].color}/>;
     })}
     {Object.values(board.hexes).filter(hex => !isSea(hex)).map(hex => <g key={`border:${hex.id}`} pointerEvents="none">

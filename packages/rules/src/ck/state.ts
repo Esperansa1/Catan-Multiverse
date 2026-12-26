@@ -1,6 +1,7 @@
-import { amount, cardTypesFor, hasCards, sumHand, type Hand } from '../cards.js';
-import type { Action, GameState, Player } from '../model.js';
-import { fail, log, ownsPiece, ownsVertex, pieceOwnerAt, player } from '../util.js';
+import { cardTypesFor, type Hand } from '../cards.js';
+import type { Action, GameState, PendingDecision, Player } from '../model.js';
+import { addPending } from '../pending.js';
+import { log, neighbor, pieceOwnerAt, player } from '../util.js';
 
 export const CK = 'citiesKnights' as const;
 export type Track = 'trade' | 'politics' | 'science';
@@ -67,27 +68,27 @@ export const level = (s: GameState, p: Player, track: Track): number => ck(s).tr
 export const hand = (s: GameState, p: Player): string[] => ck(s).progress[p.id]!;
 export const commodities = (s: GameState): string[] => cardTypesFor(s.expansions).filter(t => t.kind === 'commodity').map(t => t.id);
 export const resources = (s: GameState): string[] => cardTypesFor(s.expansions).filter(t => t.kind === 'resource').map(t => t.id);
-export const cardCount = (p: Player): number => sumHand(p.hand);
 export const knightsOf = (s: GameState, playerId: string): [string, Knight][] => Object.entries(ck(s).knights).filter(([, k]) => k.owner === playerId);
 export const syncKnights = (s: GameState): void => { for (const p of s.players) p.pieces.knights = knightsOf(s, p.id).map(([v]) => v); };
-export const pay = (s: GameState, p: Player, cost: Hand): void => {
-  if (!hasCards(p.hand, cost)) fail('Insufficient cards');
-  for (const [id, n] of Object.entries(cost)) { p.hand[id] = amount(p.hand, id) - n; s.bank[id] = amount(s.bank, id) + n; }
-};
-/** Cards from the bank, as many as it holds. Returns how many were taken. */
-export const gain = (s: GameState, p: Player, id: string, n: number): number => {
-  const got = Math.min(n, amount(s.bank, id)); s.bank[id] = amount(s.bank, id) - got; p.hand[id] = amount(p.hand, id) + got; return got;
-};
-export const move = (from: Hand, to: Hand, id: string, n: number): number => {
-  const got = Math.min(n, amount(from, id)); from[id] = amount(from, id) - got; to[id] = amount(to, id) + got; return got;
-};
-export const pending = (s: GameState, kind: string, playerId: string, data?: unknown, count?: number): void => {
-  s.pending.push({ id: s.nextPendingId++, kind, player: playerId, ...(count !== undefined ? { count } : {}), ...(data !== undefined ? { data } : {}) });
-};
 export const act = (command: string, payload: unknown): Action => ({ type: 'extension', module: CK, command, payload });
-export const cities = (p: Player): string[] => p.cities;
+export const wallsOf = (s: GameState, p: Player): number => p.cities.filter(c => ck(s).walls.includes(c)).length;
 export const metropolisCities = (s: GameState): Set<string> => new Set(Object.values(ck(s).metro).map(m => m!.city));
-export const isEmptyCorner = (s: GameState, v: string): boolean => !pieceOwnerAt(s, v) && !ck(s).knights[v];
+const isEmptyCorner = (s: GameState, v: string): boolean => !pieceOwnerAt(s, v) && !ck(s).knights[v];
+
+const DECISION_KINDS = ['ckRelocate', 'ckDraw', 'ckCards', 'ckTreason', 'ckPlace', 'ckHarbor', 'ckTake', 'ckProgDiscard', 'ckFree'];
+export const isCkDecision = (d: PendingDecision): boolean => DECISION_KINDS.includes(d.kind);
+
+/** What reaching level `next` of a track does for its metropolis: a new one, one taken from another player, or the player's own made permanent. */
+export function metropolisClaim(s: GameState, p: Player, track: Track, next: number): 'new' | 'steal' | 'own' | undefined {
+  const m = ck(s).metro[track];
+  if (!CK_RULES.metropolisLevels.includes(next)) return undefined;
+  if (next === CK_RULES.metropolisLevels[0]) return m ? undefined : 'new';
+  if (!m) return 'new';
+  return m.owner === p.id ? 'own' : m.permanent ? undefined : 'steal';
+}
+export const freeCities = (s: GameState, p: Player): string[] => p.cities.filter(c => !metropolisCities(s).has(c));
+/** Commodities the next level costs; the Crane card takes one off. */
+export const improvementCost = (s: GameState, next: number): number => Math.max(0, next - (ck(s).turn.crane ? 1 : 0));
 
 /** Corners a knight at `from` could reach along its owner's roads, and enemy knights it could meet. */
 export function reach(s: GameState, owner: Player, from: string): { empty: string[]; enemies: string[] } {
@@ -96,7 +97,7 @@ export function reach(s: GameState, owner: Player, from: string): { empty: strin
     const v = queue[i]!;
     for (const id of s.board.vertices[v]!.edges) {
       if (!owner.roads.includes(id)) continue;
-      const e = s.board.edges[id]!; const w = e.a === v ? e.b : e.a;
+      const w = neighbor(s, id, v);
       if (seen.has(w)) continue; seen.add(w);
       const other = pieceOwnerAt(s, w);
       if (other && other.id !== owner.id) { if (ck(s).knights[w]) enemies.push(w); continue; }
@@ -122,12 +123,11 @@ export function totalVictoryPoints(s: GameState, p: Player): number {
   const state = ck(s);
   return Object.values(state.metro).filter(m => m?.owner === p.id).length * CK_RULES.metropolisPoints + (state.defender[p.id] ?? 0) + (state.vp[p.id] ?? 0) + (state.merchant?.owner === p.id ? 1 : 0);
 }
-export { fail, log, ownsPiece, ownsVertex, player };
 
 /** A knight is off its corner (displaced, or hit by Intrigue): its owner chooses where it goes; with nowhere to go it is removed. */
 export function startRelocation(s: GameState, vertex: string, known?: Knight): void {
   const state = ck(s); const k = known ?? state.knights[vertex]!; if (!known) delete state.knights[vertex]; syncKnights(s);
   const owner = player(s, k.owner);
   if (!reach(s, owner, vertex).empty.length) { log(s, `${owner.name}'s knight was removed.`); return; }
-  pending(s, 'ckRelocate', owner.id, { from: vertex, level: k.level, active: k.active });
+  addPending(s, 'ckRelocate', owner.id, { data: { from: vertex, level: k.level, active: k.active } });
 }

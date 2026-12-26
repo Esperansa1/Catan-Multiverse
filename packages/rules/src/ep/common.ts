@@ -1,9 +1,10 @@
 import { amount, registerCardType, type Hand } from '../cards.js';
+import { moveCards } from '../hands.js';
 import type { Action, GameState, Player, Terrain } from '../model.js';
+import { str, type Payload } from '../payload.js';
 import { fail } from '../util.js';
 
 export const EP = 'explorersPirates' as const;
-export type Payload = Record<string, unknown>;
 export type Piece = 'settler' | 'crew' | 'fish' | 'spice';
 export type Mission = 'lairs' | 'fish' | 'spice';
 export type Ability = 'pirate' | 'swift' | 'gold';
@@ -65,27 +66,17 @@ export const ep = (s: Pick<GameState, 'moduleState'>): EpState => s.moduleState[
 export const act = (command: string, payload: Payload = {}): Action => ({ type: 'extension', module: EP, command, payload });
 export const freshTurn = (): TurnFlags => ({ goldToCard: 0, fastGold: 0, fished: false, chased: false });
 
-export const str = (v: unknown): string => typeof v === 'string' && v.length > 0 && v.length < 200 ? v : fail('Invalid command');
 export const optional = (v: unknown): string | undefined => v === undefined ? undefined : str(v);
 export const gold = (p: Player): number => amount(p.hand, 'gold');
-export const load = (cargo: Piece[]): number => cargo.reduce((n, c) => n + EP_RULES.size[c], 0);
+const load = (cargo: Piece[]): number => cargo.reduce((n, c) => n + EP_RULES.size[c], 0);
 export const fits = (cargo: Piece[], piece: Piece): boolean => load(cargo) + EP_RULES.size[piece] <= EP_RULES.capacity;
 /** Cards (not gold) a player holds. */
 export const cardsOf = (p: Player): number => Object.entries(p.hand).reduce((n, [id, c]) => id === 'gold' ? n : n + c, 0);
-/** Take cards from the bank, as many as it holds. */
-export function give(s: GameState, p: Player, id: string, n: number): number {
-  const got = Math.min(n, amount(s.bank, id)); s.bank[id] = amount(s.bank, id) - got; p.hand[id] = amount(p.hand, id) + got; return got;
-}
 export function take(s: GameState, p: Player, id: string, n: number): void {
   if (amount(p.hand, id) < n) fail('Not enough cards');
-  p.hand[id] = amount(p.hand, id) - n; s.bank[id] = amount(s.bank, id) + n;
+  moveCards(p.hand, s.bank, id, n);
 }
-export function pay(s: GameState, p: Player, cost: Hand): void {
-  for (const [id, n] of Object.entries(cost)) if (amount(p.hand, id) < n) fail('Insufficient cards');
-  for (const [id, n] of Object.entries(cost)) take(s, p, id, n);
-}
-export const canPay = (p: Player, cost: Hand): boolean => Object.entries(cost).every(([id, n]) => amount(p.hand, id) >= n);
-export const trackVp = (pos: number): number => pos > 0 ? EP_RULES.trackVp[pos - 1] ?? 0 : 0;
+const trackVp = (pos: number): number => pos > 0 ? EP_RULES.trackVp[pos - 1] ?? 0 : 0;
 /** Move a player's marker forward. The bonus tile goes to the first player to lead; a tie keeps the earlier holder. */
 export function advance(s: GameState, mission: Mission, playerId: string, n = 1): void {
   const state = ep(s); const track = state.tracks[mission];

@@ -245,10 +245,6 @@ A 90-minute Cities & Knights game ends if the server restarts. A snapshot of eac
 
 - **Done when:** a smoke test restarts the server in the middle of a game and every player reconnects to the same state.
 
-## Housekeeping (S)
-
-- `README.md` still says expansion mechanics are not implemented. Update it to describe what is playable now.
-
 ## Rules text
 
 - Write rules specs and in-app help in our own words. No rulebook text, as `AGENTS.md` asks.

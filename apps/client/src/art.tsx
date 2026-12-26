@@ -8,7 +8,7 @@ export const seatOf = (players: readonly { id: string }[], id?: string): string 
   SEAT_COLORS[players.findIndex(p => p.id === id)] ?? 'grey';
 
 /** Board hex size in board units (pointy-top, unit radius). */
-const HEX = { width: Math.sqrt(3), height: 2 } as const;
+export const HEX = { width: Math.sqrt(3), height: 2 } as const;
 
 /** Event die faces: 1–3 is the barbarian ship, then one face per improvement track. */
 const EVENT_FACES: Record<number, string> = { 1: 'ship', 2: 'ship', 3: 'ship', 4: 'trade', 5: 'politics', 6: 'science' };

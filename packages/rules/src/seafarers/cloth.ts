@@ -1,6 +1,6 @@
 import { sumHand } from '../cards.js';
 import type { GameState, Player } from '../model.js';
-import { log, ownerAt, ownsVertex } from '../util.js';
+import { log, neighbor, ownerAt, ownsVertex, player } from '../util.js';
 import { cornerOf, registerScenarioRules, seaState, ships } from './module.js';
 
 /** Quantities of Cloth for Catan. */
@@ -20,7 +20,7 @@ function reach(s: GameState, p: Player, starts: string[], skipEdge?: string): Se
     if (!starts.includes(v) && ownerAt(s, v) && !ownsVertex(p, v)) continue;
     for (const id of s.board.vertices[v]!.edges) {
       if (!mine.has(id) || id === skipEdge) continue;
-      const e = s.board.edges[id]!; const w = e.a === v ? e.b : e.a;
+      const w = neighbor(s, id, v);
       if (!seen.has(w)) { seen.add(w); stack.push(w); }
     }
   }
@@ -61,7 +61,7 @@ registerScenarioRules('clothForCatan', {
   robberHexAllowed: (s, hex) => !cloth(s).villages.some(v => v.hex === hex),
   afterShipChange: (s, p) => updateRelations(s, p),
   afterAction(s, actorId, action) {
-    if (action.type === 'placeSettlement' || action.type === 'upgradeCity') updateRelations(s, s.players.find(p => p.id === actorId)!);
+    if (action.type === 'placeSettlement' || action.type === 'upgradeCity') updateRelations(s, player(s, actorId));
   },
   // A route that reaches a village is closed: its ships stay where they are.
   shipLocked(s, p, edge) {
@@ -85,7 +85,7 @@ registerScenarioRules('clothForCatan', {
   },
   points: (s, p) => Math.floor((cloth(s).held[p.id] ?? 0) / CLOTH_RULES.clothPerPoint),
   canMovePirate: (s, p) => (cloth(s).relations[p.id] ?? []).length > 0,
-  stealOptions: (s, victim) => [...(sumHandOf(victim) > 0 ? ['card'] : []), ...((cloth(s).held[victim.id] ?? 0) > 0 ? ['cloth'] : [])],
+  stealOptions: (s, victim) => [...(sumHand(victim.hand) > 0 ? ['card'] : []), ...((cloth(s).held[victim.id] ?? 0) > 0 ? ['cloth'] : [])],
   stealCloth(s, thief, victim) {
     const state = cloth(s);
     state.held[victim.id] = (state.held[victim.id] ?? 0) - 1; state.held[thief.id] = (state.held[thief.id] ?? 0) + 1;
@@ -99,4 +99,3 @@ registerScenarioRules('clothForCatan', {
   },
   project(s, _viewer, view) { view.cloth = structuredClone(cloth(s)); }
 });
-const sumHandOf = (p: Player) => sumHand(p.hand);

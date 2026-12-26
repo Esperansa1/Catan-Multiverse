@@ -109,7 +109,7 @@ function CkLayer({ ctx }: { ctx: ModuleContext }) {
 const knightArt = (ctx: ModuleContext, level: number) => art(`knight_level${level}_${seatOf(ctx.game.players, ctx.viewerId)}`);
 /** What a knight at a corner, a city, and a card in hand offer. The same entries serve the legal and the greyed-out options. */
 const option = {
-  activate: (ctx: ModuleContext, at: string): Slot => ({ at, label: 'Activate', icon: <Zap/>, cost: CK_RULES.activateCost, chosen: { vertex: at } }),
+  activate: (at: string): Slot => ({ at, label: 'Activate', icon: <Zap/>, cost: CK_RULES.activateCost, chosen: { vertex: at } }),
   promote: (ctx: ModuleContext, at: string): Slot => ({ at, label: 'Promote', icon: knightArt(ctx, Math.min(KNIGHT_TOP_LEVEL, (state(ctx).knights[at]?.level ?? 1) + 1)),
     ...(state(ctx).turn.freePromotes > 0 ? { note: 'Free' } : { cost: CK_RULES.promoteCost }), chosen: { vertex: at } }),
   move: (at: string): Slot => ({ at, label: 'Move', icon: <Footprints/>, chosen: { from: at } }),
@@ -132,13 +132,13 @@ const actions: ActionSpec = {
     harborReply: 'Give a commodity', takeCards: 'Choose the cards you take', stealProgress: 'Take one of their progress cards', freeResource: 'Take a free resource'
   },
   asks: mine,
-  hint: (ctx, command) => command === 'drawDeck' ? 'Your knights were among the strongest defenders. Pick a deck and take its top card.'
+  hint: (_ctx, command) => command === 'drawDeck' ? 'Your knights were among the strongest defenders. Pick a deck and take its top card.'
     : command === 'freeResource' ? 'The dice gave you nothing, so your science lets you pick one.' : undefined,
   slots: (ctx, command, payload) => {
     const v = (payload.vertex ?? payload.from ?? payload.city) as string;
     switch (command) {
       case 'recruitKnight': return [{ at: v, label: 'Knight', icon: knightArt(ctx, 1), cost: CK_RULES.knightCost, chosen: payload, quiet: true }];
-      case 'activateKnight': return [option.activate(ctx, v)];
+      case 'activateKnight': return [option.activate(v)];
       case 'promoteKnight': return [option.promote(ctx, v)];
       case 'moveKnight': return [option.move(v)];
       case 'displaceKnight': return [option.displace(v)];
@@ -158,7 +158,7 @@ const actions: ActionSpec = {
       const promote = k.level >= KNIGHT_TOP_LEVEL ? 'Top level' : view.turn.promoted.includes(at) ? 'Once a turn'
         : k.level + 1 === KNIGHT_TOP_LEVEL && (tracks?.politics ?? 0) < CK_RULES.abilityLevel ? `Needs Politics ${CK_RULES.abilityLevel}`
           : Object.values(view.knights).filter(o => o.owner === ctx.viewerId && o.level === k.level + 1).length >= CK_RULES.knightsPerLevel ? `Only ${CK_RULES.knightsPerLevel} per level` : undefined;
-      return [{ ...option.activate(ctx, at), command: 'activateKnight', ...(k.active ? { note: 'Already active' } : {}) }, { ...option.promote(ctx, at), command: 'promoteKnight', ...(promote ? { note: promote } : {}) },
+      return [{ ...option.activate(at), command: 'activateKnight', ...(k.active ? { note: 'Already active' } : {}) }, { ...option.promote(ctx, at), command: 'promoteKnight', ...(promote ? { note: promote } : {}) },
         { ...option.move(at), command: 'moveKnight', note: rest ?? 'No free corner' }, { ...option.displace(at), command: 'displaceKnight', note: rest ?? 'No weaker knight near' },
         { ...option.chase(at), command: 'chaseRobber', note: rest ?? 'Robber not next to it' }];
     });

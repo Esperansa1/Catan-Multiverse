@@ -17,7 +17,7 @@ function alertTurnInTitle() {
   document.title = TURN_TITLE_PREFIX + original;
   document.addEventListener('visibilitychange', () => { document.title = original; }, { once: true });
 }
-const center = (rect: DOMRect) => ({ x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 });
+export const center = (rect: DOMRect) => ({ x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 });
 /** Where flights start and land; hex groups hold the number token, so their box sits on the tile. */
 const FLIGHT_TARGETS = {
   hex: (id: string) => `[data-hex-id="${id}"]`,
@@ -164,4 +164,3 @@ export function useRoom() {
   }
   return { room, snapshot, error, setError, flights, clockOffset, send, act, leave, connect, records, requestReplay };
 }
-export { center };

@@ -1,19 +1,9 @@
 import assert from 'node:assert/strict';
-import { Client } from '@colyseus/sdk';
 import { createGame, applyAction, legalRoadEdges, legalSettlementVertices } from '@hex/rules';
+import { api, leaveAll, waitFor } from './smoke-common.mjs';
 
-const endpoint = process.env.SERVER_URL ?? 'ws://127.0.0.1:2567';
-const api = new Client(endpoint);
 const rooms = [];
 const resourceMotions = [];
-function waitFor(room, predicate) {
-  return new Promise((resolve, reject) => {
-    const timeout = setTimeout(() => reject(new Error('Timed out waiting for room snapshot')), 5000);
-    room.onMessage('snapshot', data => {
-      if (predicate(data)) { clearTimeout(timeout); resolve(data); }
-    });
-  });
-}
 async function hello(room) {
   room.onMessage('identity', () => {});
   room.onMessage('resourceMotion', motions => resourceMotions.push(...motions));
@@ -79,5 +69,5 @@ try {
   await rolled;
   console.log('Multiplayer smoke passed: room isolation, setup, hidden state, replacement, and server roll.');
 } finally {
-  await Promise.all(rooms.map(room => room.leave().catch(() => {})));
+  await leaveAll(rooms);
 }

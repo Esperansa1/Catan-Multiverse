@@ -1,4 +1,4 @@
-import { amount, cardTypesFor, handCards, hasCards, isResource, RESOURCES, sumHand, type Hand } from './cards.js';
+import { amount, handCards, hasCards, isResource, RESOURCES, sumHand, type Hand } from './cards.js';
 import { bankCards, bankRater, legalCityVertices, legalRoadEdges, legalSettlementVertices } from './engine.js';
 import { hooksFor } from './base.js';
 import type { Action, Development, GameState } from './model.js';

@@ -21,4 +21,3 @@ export type { BarbState } from './barbarians.js';
 export { TRADERS_RULES } from './combined.js';
 export type { TradersState } from './combined.js';
 export { TB } from './common.js';
-// The expansion becomes selectable only when every scenario passes its tests: see ROADMAP Phase 4.

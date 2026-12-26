@@ -36,7 +36,7 @@ export interface PendingDecision {
 /** `to` limits who may see an entry; without it the whole table sees it. */
 export interface LogEntry { id: number; text: string; to?: string[] }
 export interface TimerSettings { turnMs: number; decisionMs: number }
-/** Host choices fixed at Start. The three flags are optional house rules, all off by default. */
+/** Host choices fixed at Start. The flags are optional house rules, all off by default. */
 export interface GameSettings { discardLimit: number; friendlyRobber: boolean; balancedDice: boolean; hideBank: boolean }
 export interface GameState {
   board: Board; players: Player[]; phase: Phase; turn: number; setupStep: number; setupVertex?: string;
