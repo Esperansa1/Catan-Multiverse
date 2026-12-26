@@ -1,20 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="346" height="400" viewBox="0 0 346 400">
-  <defs>
-    <linearGradient id="tile_council-rim" x2="0" y2="1">
-      <stop offset="0" stop-color="#FFEB9B"/>
-      <stop offset=".48" stop-color="#E2AE58"/>
-      <stop offset="1" stop-color="#AE7534"/>
-    </linearGradient>
-    <radialGradient id="tile_council-ground">
-      <stop offset="0" stop-color="#E3C68E"/>
-      <stop offset="1" stop-color="#C19A57"/>
-    </radialGradient>
-  </defs>
-  <path d="M173 0 346 100v200L173 400 0 300V100Z" fill="url(#tile_council-rim)"/>
-  <path d="M173 17 331 109v182L173 383 15 291V109Z" fill="#845929"/>
-  <path d="M173 30 319 115v170L173 370 27 285V115Z" fill="url(#tile_council-ground)"/>
-  <path d="M173 17 331 109v182L173 383 15 291V109Z" fill="none" stroke="#FFE3A0" stroke-width="5"/>
-  <g stroke="#563E2A" stroke-width="6" stroke-linejoin="round">
+<svg xmlns="http://www.w3.org/2000/svg" width="346" height="400" viewBox="0 0 346 400"><defs>
+<linearGradient id="rimtile_council-13" x2="0" y2="1"><stop stop-color="#FFEB9B"/><stop offset=".48" stop-color="#E2AE58"/><stop offset="1" stop-color="#AE7534"/></linearGradient>
+<radialGradient id="ftile_council-13"><stop stop-color="#fff7e0"/><stop offset="1" stop-color="#f4e2b4"/></radialGradient><clipPath id="ktile_council-13"><path d="M173 30 319 115v170L173 370 27 285V115Z"/></clipPath></defs>
+<path d="M173 0 346 100v200L173 400 0 300V100Z" fill="url(#rimtile_council-13)"/><path d="M173 17 331 109v182L173 383 15 291V109Z" fill="#845929"/><path d="M173 30 319 115v170L173 370 27 285V115Z" fill="url(#ftile_council-13)"/>
+<g clip-path="url(#ktile_council-13)"><path d="M-20 134C40 62 126 58 186 114 240 78 316 86 380 128V420H-20Z" fill="#e8cd92" stroke="#a87b3c" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" /><g transform="translate(76 190) rotate(0) scale(0.8 0.8)"><rect x="-5" y="-16" width="10" height="18" rx="3" fill="#8a4f22" stroke="#0c4422" stroke-width="6"/><path d="M0-120C26-80 28-20 0-10-28-20-26-80 0-120Z" fill="#4aa857" stroke="#0c4422" stroke-width="7" stroke-linejoin="round" stroke-linecap="round" /><path d="M2-108C20-74 22-24 4-16Z" fill="#2f8543" /></g><g transform="translate(270 190) rotate(0) scale(0.8 0.8)"><rect x="-5" y="-16" width="10" height="18" rx="3" fill="#8a4f22" stroke="#0c4422" stroke-width="6"/><path d="M0-120C26-80 28-20 0-10-28-20-26-80 0-120Z" fill="#4aa857" stroke="#0c4422" stroke-width="7" stroke-linejoin="round" stroke-linecap="round" /><path d="M2-108C20-74 22-24 4-16Z" fill="#2f8543" /></g><path d="M-20 186C90 166 256 166 380 186V420H-20Z" fill="#d9b676" stroke="#845929" stroke-width="6" stroke-linejoin="round" stroke-linecap="round" /><g transform="translate(173 184) scale(1.06) translate(-173 -172)"><g stroke="#563E2A" stroke-width="6" stroke-linejoin="round">
     <path fill="#77593C" d="M125 103h96v55h-96Z"/>
     <path fill="#FFE6B4" d="M123 110h22v46h-22ZM162 110h22v46h-22ZM201 110h22v46h-22Z"/>
     <path fill="#B2925C" d="M113 99h120v14H113Z"/>
@@ -22,10 +10,4 @@
     <path fill="#FFE6B4" d="M109 172v-10h9v-10h110v10h9v10Z"/>
   </g>
   <path fill="#B2925C" d="M136 116h6v33h-6ZM175 116h6v33h-6ZM214 116h6v33h-6ZM112 163h122v6H112Z"/>
-  <path fill="#77593C" d="M142 93 173 76 204 93Z"/>
-  <g fill="#F2D697" opacity=".68">
-    <path d="m61 179 13-6 12 8-14 4Z"/>
-    <path d="m265 155 10-5 12 6-11 5Z"/>
-    <path d="m248 191 8-5 9 6-9 3Z"/>
-  </g>
-</svg>
+  <path fill="#77593C" d="M142 93 173 76 204 93Z"/></g><path d="M140 186H206L224 400H122Z" fill="#f3dfae" stroke="#a87b3c" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" /><path d="M50 268q16-8 32 0" fill="none" stroke="#b58c48" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" /><path d="M264 274q16-8 32 0" fill="none" stroke="#b58c48" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" /></g><path d="M173 17 331 109v182L173 383 15 291V109Z" fill="none" stroke="#FFE3A0" stroke-width="5"/></svg>
