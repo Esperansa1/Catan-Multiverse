@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { applyAction, createGame, legalActions, pick, seededRandom, type Action, type GameState } from '../src/index.js';
+import { BARB_RULES, BARB_SCENARIO, type BarbState } from '../src/tb/barbarians.js';
 import { expectCardsConserved, expectViewsHideSecrets, people } from './helpers.js';
 
 const MAX_STEPS = 2500;
@@ -7,6 +8,11 @@ export const MAP: Record<string, string> = { fishermen: 'tb-fishermen', rivers: 
 export const game = (scenario: string, players: number, seed = 1) => createGame(people(players), MAP[scenario]!, seed, ['tradersBarbarians'], scenario, seed);
 const actors = (s: GameState) => s.players.flatMap(p => legalActions(s, p.id).map(action => ({ id: p.id, action })));
 const label = (a: Action) => a.type === 'extension' ? (a.command === 'fish' ? `fish:${(a.payload as { kind: string }).kind}` : a.command) : a.type;
+/** Every barbarian is in the supply, on the coast or a prisoner. */
+function expectBarbariansConserved(s: GameState): void {
+  const { reserve, barb, prisoners } = s.moduleState.tradersBarbarians as BarbState; const sum = (r: Record<string, number>) => Object.values(r).reduce((a, b) => a + b, 0);
+  expect(reserve + sum(barb) + sum(prisoners)).toBe(BARB_RULES.barbarians); expect(reserve).toBeGreaterThanOrEqual(0);
+}
 function play(scenario: string, players: number, seed: number, seen: Set<string>, steps = MAX_STEPS): GameState {
   const random = seededRandom(seed); let state = game(scenario, players, seed);
   for (let i = 0; i < steps && state.phase !== 'finished'; i++) {
@@ -17,6 +23,7 @@ function play(scenario: string, players: number, seed: number, seen: Set<string>
     seen.add(label(choice.action));
     try { state = applyAction(state, choice.id, choice.action, random); } catch (e) { throw new Error(`${(e as Error).message}: ${JSON.stringify(choice.action)} phase ${state.phase} turn ${state.turn} actor ${choice.id}`); }
     expectCardsConserved(state);
+    if (scenario === BARB_SCENARIO) expectBarbariansConserved(state);
     if (i % 50 === 0) expectViewsHideSecrets(state);
   }
   return state;

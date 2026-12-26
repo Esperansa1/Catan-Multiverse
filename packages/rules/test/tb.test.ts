@@ -222,6 +222,17 @@ describe('Barbarian Attack', () => {
     const m = legalActions(t, p.id).filter(a => a.type === 'extension' && a.command === 'moveBarbarian');
     expect(m.length).toBeGreaterThan(0); expectCardsConserved(t);
   });
+  it('takes a barbarian from the supply only when the treason card moves one from there', () => {
+    const s = turn(ready('barbarianAttack', 3, 4)); const state = st(s); const [two, twelve, six] = [hexAt(s, 2), hexAt(s, 12), hexAt(s, 6)];
+    const owe = (x: GameState) => { x.pending = [{ id: x.nextPendingId++, kind: 'tbTreason', player: 'p0', data: { sources: [], moved: 0 } }]; return x; };
+    const moved = applyAction(owe(structuredClone(s)), 'p0', ext('moveBarbarian', { from: two, to: six }));
+    expect(st(moved).barb).toMatchObject({ [two]: 0, [six]: 1 }); expect(st(moved).reserve).toBe(state.reserve);
+    const second = applyAction(moved, 'p0', ext('moveBarbarian', { from: twelve, to: six }));
+    expect(st(second).barb).toMatchObject({ [twelve]: 0, [six]: 2 }); expect(st(second).reserve).toBe(state.reserve); expect(second.pending).toHaveLength(0);
+    const empty = owe(structuredClone(s)); st(empty).barb = {}; st(empty).reserve = 36;
+    const landed = applyAction(empty, 'p0', ext('moveBarbarian', { from: 'supply', to: six }));
+    expect(st(landed).barb[six]).toBe(1); expect(st(landed).reserve).toBe(35);
+  });
   it('lets a knight walk 3 edges, 5 with a wheat, never end on the castle or on another knight, once a turn', () => {
     const s = turn(ready('barbarianAttack', 3, 4)); const state = st(s); const p = s.players[0]!; const from = Object.keys(s.board.edges).find(e => !edgesOf(s, state.castle).includes(e) && s.board.edges[e]!.hexes.length === 2)!;
     state.knights[from] = p.id; p.hand.grain = 1; s.bank.grain -= 1;

@@ -205,8 +205,8 @@ export class BarbarianAttackModule extends BaseRuleModule {
       case 'moveBarbarian': {
         const d = owedDecision(s, 'tbTreason', actorId); const { sources, moved } = d.data as { sources: string[]; moved: number }; const from = str(data.from), to = str(data.to);
         if (!treasonMoves(s, sources).some(m => m.from === from && m.to === to)) fail('Illegal barbarian move');
-        if (from !== 'supply') removeBarbarian(st, from);
-        st.reserve--; addBarbarian(st, to); settlePending(s, d);
+        if (from !== 'supply') { removeBarbarian(st, from); st.reserve++; } // addBarbarian takes it back out
+        addBarbarian(st, to); settlePending(s, d);
         const next = from === 'supply' ? sources : [...sources, from];
         if (moved < 1 && treasonMoves(s, next).length) addPending(s, 'tbTreason', actorId, { data: { sources: next, moved: moved + 1 } });
         return;
