@@ -36,7 +36,7 @@ const TILE_BORDER = { outer: '#7b5928', gold: '#f3cc78', outerWidth: .07, goldWi
 const PIECE_SIZE = { settlement: .56, city: .64, robber: .52, roadLength: .96, roadWidth: .28, harbor: .8 } as const;
 /** Robber art sits up and to the right of the hex centre, clear of the number token. */
 const ROBBER_OFFSET = { x: .13, y: -.6 } as const;
-const robberAt = (hex: { x: number; y: number }) => ({ name: 'robber', size: PIECE_SIZE.robber,
+export const robberAt = (hex: { x: number; y: number }) => ({ name: 'robber', size: PIECE_SIZE.robber,
   x: hex.x + ROBBER_OFFSET.x + PIECE_SIZE.robber / 2, y: hex.y + ROBBER_OFFSET.y + PIECE_SIZE.robber / 2 });
 /** How solid the 3D table shows a piece that is only being considered; the flat one is styled by `.placement-ghost`. */
 const GHOST = .6;
