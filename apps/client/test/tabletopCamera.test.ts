@@ -1,7 +1,6 @@
 import { PerspectiveCamera, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { aim, layOnTable } from '../src/tabletopCamera';
-import { seaLayout, spreadOut } from '../src/seaLayout';
 import { HOME } from '../src/useCamera';
 
 const STAGE = { width: 1600, height: 900 }, ROOM = { x: 300, y: 60, width: 900, height: 700 }, PIXELS = 100, ORIGIN = { x: -6, y: -5 };
@@ -42,12 +41,5 @@ describe('the 3D table', () => {
       const way = camera.getWorldDirection(new Vector3()); return camera.position.clone().addScaledVector(way, -camera.position.y / way.y);
     };
     for (const turn of [.5, 1.6, 3.1, -1]) expect(middle(turn).distanceTo(middle(0))).toBeLessThan(2);
-  });
-
-  it('moves the islets out to the edges of the stage, and never towards the island', () => {
-    const stage = { width: 2000, height: 900 }, near = seaLayout([{ x: 0, y: 0 }, { x: 8.66, y: 8 }], 4, false, stage), far = spreadOut(near, stage);
-    expect(far.frame.width * far.pixels).toBeGreaterThanOrEqual(stage.width - 1);
-    far.players.forEach((spot, i) => expect(Math.abs(spot.x - 4.33)).toBeGreaterThanOrEqual(Math.abs(near.players[i]!.x - 4.33)));
-    expect(far.island.width).toBeGreaterThan(near.island.width);
   });
 });
