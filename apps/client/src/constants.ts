@@ -15,7 +15,11 @@ export const freeRoadStatus = (next: number, total: number) => `Place your free 
 export const RULES_URL = 'https://www.catan.com/sites/default/files/2021-06/catan_base_rules_2020_200707.pdf';
 /** Longest player name the server keeps. */
 export const NAME_MAX = 24;
-export const SERVER_URL = import.meta.env.VITE_SERVER_URL || `${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.hostname}:2567`;
+const SOCKET_ORIGIN = `${location.protocol === 'https:' ? 'wss:' : 'ws:'}//`;
+const CONFIGURED_SERVER = import.meta.env.VITE_SERVER_URL as string | undefined;
+/** A path means the page's own address, where Docker's nginx passes it on to the game server. */
+export const SERVER_URL = CONFIGURED_SERVER?.startsWith('/') ? `${SOCKET_ORIGIN}${location.host}${CONFIGURED_SERVER}`
+  : CONFIGURED_SERVER || `${SOCKET_ORIGIN}${location.hostname}:2567`;
 export const RESOURCE_LABELS = { brick: 'Brick', lumber: 'Lumber', wool: 'Wool', grain: 'Grain', ore: 'Ore' } as const;
 const ASSET_ROOT = import.meta.env.BASE_URL.replace(/\/$/, '');
 export const RESOURCE_ASSETS = {
