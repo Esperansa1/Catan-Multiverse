@@ -99,7 +99,7 @@ export function createTable(canvas: HTMLCanvasElement, plane: HTMLElement, pixel
     const busy = advance(performance.now());
     // Numbers and cardboard figures face the player wherever they walk to.
     const lean = -(Math.PI / 2 - now.view.tilt) * LEAN;
-    for (const thing of facing) { thing.rotation.y = now.view.turn; if (thing.userData.faces) thing.children[0]!.rotation.x = lean; }
+    for (const thing of facing) { thing.rotation.y = now.view.turn; if (thing.userData.leans) thing.children[0]!.rotation.x = lean; }
     renderer.render(scene, camera);
     if (busy) draw();
   }
