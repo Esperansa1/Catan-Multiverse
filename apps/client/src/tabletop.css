@@ -25,3 +25,16 @@
 .table-spot { position: absolute; }
 .table-spot > button { position: absolute; inset: 0; border: 0; background: none; cursor: pointer; }
 .table-spot > button:focus-visible { outline: 3px solid #ffe066; border-radius: 8px; }
+
+/* Hand: the viewer's cards, dice and sign lie on the table; prompts keep clear of the cards (--over-hand, TableHand.tsx) */
+.table-cards.table-cards { display: contents; }
+.table-cards .table-spot > button { width: 100%; height: 100%; transform: none; filter: none; opacity: 1; }
+.table-spot > button:disabled { cursor: default; }
+.game-screen:has(.tabletop) .dock-actions { margin-left: auto; }
+.game-screen:has(.tabletop) :is(.phase-popovers, .trade-spot, .development-picker) { bottom: max(10px, var(--over-hand, 0px)); }
+.game-screen:has(.tabletop):has(.trade-spot) .phase-popovers { bottom: calc(max(10px, var(--over-hand, 0px)) + var(--tray-height)); }
+/* A phone on its side: the command buttons stand in two columns beside the cards instead of over them */
+@media (max-height: 640px) and (min-width: 621px) {
+  .game-screen:has(.tabletop) .game-dock { overflow: visible; align-items: flex-end; }
+  .game-screen:has(.tabletop) .dock-actions { flex-wrap: wrap; justify-content: flex-end; width: 152px; max-width: none; overflow: visible; }
+}

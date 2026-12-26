@@ -6,7 +6,7 @@ const NAME_ROOM = 14;
 /** The sign is small on a phone, and the end of its line says what is done. */
 const short = (name: string) => name.length > NAME_ROOM ? `${name.slice(0, NAME_ROOM - 1)}…` : name;
 /** What the table waits for, in a few words; `mine` when it waits for this viewer. */
-function waitingFor(game: VisibleGame, viewerId: string, robbing: boolean): { text: string; mine: boolean } {
+export function waitingFor(game: VisibleGame, viewerId: string, robbing: boolean): { text: string; mine: boolean } {
   const away = game.players.filter(player => !player.connected);
   if (away.length) return { mine: false, text: `Paused: ${away.length > 1 ? `${away.length} players are` : `${short(away[0]!.name)} is`} offline` };
   const own = game.pending.find(decision => decision.player === viewerId);

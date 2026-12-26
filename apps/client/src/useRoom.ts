@@ -7,7 +7,7 @@ import type { ConnectionMode, FlyingCard, ResourceMotion, SelfPlayer, Snapshot }
 
 export const STORAGE = { name: 'hex-harbor:name', token: (id: string) => `hex-harbor:${id}` };
 /** `landingFraction`: share of the flight after which the card reaches its slot (the rest is the fade). */
-const FLIGHT = { durationMs: 1050, staggerMs: 110, maxCardsPerEvent: 8, landingFraction: .7 } as const;
+export const FLIGHT = { durationMs: 1050, staggerMs: 110, maxCardsPerEvent: 8, landingFraction: .7 } as const;
 const client = new Client(SERVER_URL);
 const TURN_TITLE_PREFIX = 'Your turn · ';
 /** Marks a background tab's title until the player looks at it again. */
@@ -59,7 +59,7 @@ export function useRoom() {
       for (let index = 0; index < Math.min(request.count, FLIGHT.maxCardsPerEvent); index++) {
         created.push({ id: nextFlightId.current++, resource: request.resource, asset: request.assets?.[index],
           x: from.x, y: from.y, dx: to.x - from.x, dy: to.y - from.y,
-          destination: request.destination, delay: index * FLIGHT.staggerMs });
+          source: request.source, destination: request.destination, delay: index * FLIGHT.staggerMs });
       }
     }
     if (!created.length) return;
