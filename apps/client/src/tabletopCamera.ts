@@ -27,6 +27,15 @@ function seat(corners: Corners, { turn, tilt }: CameraView, room: Box, stageHeig
   return { x: x * cosTurn + y * sinTurn, y: y * cosTurn - x * sinTurn, distance };
 }
 
+/** The outline around some points, in turn. */
+export function hull(points: readonly (readonly [number, number])[]): (readonly [number, number])[] {
+  const sorted = [...points].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const half = (from: typeof sorted) => { const out: typeof sorted = [];
+    for (const p of from) { while (out.length > 1 && (out.at(-1)![0] - out.at(-2)![0]) * (p[1] - out.at(-2)![1]) <= (out.at(-1)![1] - out.at(-2)![1]) * (p[0] - out.at(-2)![0])) out.pop(); out.push(p); }
+    return out.slice(0, -1); };
+  return [...half(sorted), ...half(sorted.reverse())];
+}
+
 /** Points the camera as `view` says, and returns how far it is from what it looks at. `room` is the part of the stage that is free for the island, in pixels like `stage`. */
 export function aim(camera: PerspectiveCamera, view: CameraView, corners: Corners, room: Box, stage: { width: number; height: number }) {
   const home = seat(corners, view, room, stage.height);

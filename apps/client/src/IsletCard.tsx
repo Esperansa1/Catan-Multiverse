@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent as PointerMove, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { GAME_RULES } from '@hex/rules';
 import { GAME_ART } from './constants';
@@ -27,23 +27,24 @@ export const Medal = ({ award }: { award: Award }) => <g className={`medal medal
   {award === 'road' ? <><circle cy=".05" r=".19"/><path className="medal-sign" d="M-.1 .13L-.05 -.01L.04 .1L.1 -.04"/></>
     : <><path className="medal-shield" d="M-.18 -.12Q0 -.06 .18 -.12V.06Q.16 .19 0 .27Q-.16 .19 -.18 .06Z"/><path className="medal-sign" d="M0 -.03V.18M-.08 .09H.08"/></>}</g>;
 
-/** Covers an islet: robs its player while they can be robbed, otherwise shows the card with everything on the islet. */
-export function IsletButton({ facts, height, rob, justDragged }: { facts: IsletFacts; height: number; rob?: () => void; justDragged: { current: boolean } }) {
+/** Covers an islet, or without a `height` a place on the 3D table: robs its player while they can be robbed, otherwise shows the card with everything there. */
+export function IsletButton({ facts, height, rob, justDragged }: { facts: IsletFacts; height?: number; rob?: () => void; justDragged: { current: boolean } }) {
   const [open, setOpen] = useState<'hovered' | 'pinned' | null>(null);
   /** The timer of this visit of the mouse: one card per visit, so a card that was closed stays closed. */
-  const resting = useRef(0), button = useRef<SVGRectElement>(null), cardId = useId();
+  const resting = useRef(0), button = useRef<Element>(null), cardId = useId();
   if (rob && open) setOpen(null);
   const press = rob ?? (() => setOpen(was => was === 'pinned' ? null : 'pinned'));
-  return <><rect ref={button} className="islet-hit" x="-2.05" y="-1.45" width="4.1" height={height} rx=".3" role="button" tabIndex={0}
-      aria-label={`${rob ? 'Rob' : 'Look closer at'} ${facts.title}`} aria-describedby={open ? cardId : undefined}
-      onClick={() => { if (!justDragged.current) press(); }} onKeyDown={onPress(press)} onBlur={() => setOpen(null)}
-      onPointerMove={event => { if (!resting.current && event.pointerType === 'mouse' && !event.buttons) resting.current = window.setTimeout(() => setOpen(was => was ?? 'hovered'), REST_MS); }}
-      onPointerLeave={() => { window.clearTimeout(resting.current); resting.current = 0; setOpen(was => was === 'hovered' ? null : was); }}/>
+  const acts = { role: 'button', tabIndex: 0, 'aria-label': `${rob ? 'Rob' : 'Look closer at'} ${facts.title}`, 'aria-describedby': open ? cardId : undefined,
+    onClick: () => { if (!justDragged.current) press(); }, onKeyDown: onPress(press), onBlur: () => setOpen(null),
+    onPointerMove: (event: PointerMove) => { if (!resting.current && event.pointerType === 'mouse' && !event.buttons) resting.current = window.setTimeout(() => setOpen(was => was ?? 'hovered'), REST_MS); },
+    onPointerLeave: () => { window.clearTimeout(resting.current); resting.current = 0; setOpen(was => was === 'hovered' ? null : was); } };
+  return <>{height === undefined ? <div ref={button as RefObject<HTMLDivElement>} className="table-press" {...acts}/>
+    : <rect ref={button as RefObject<SVGRectElement>} className="islet-hit" x="-2.05" y="-1.45" width="4.1" height={height} rx=".3" {...acts}/>}
     {open && <IsletCard id={cardId} facts={facts} button={button} pinned={open === 'pinned'} close={() => setOpen(null)}/>}</>;
 }
 
 /** Lies over the page, not on the board, so the zoom never makes it small. While hovered it lets every click through; a pinned one closes when clicked, and what lies under it is left alone. */
-function IsletCard({ id, facts, button, pinned, close }: { id: string; facts: IsletFacts; button: RefObject<SVGRectElement | null>; pinned: boolean; close: () => void }) {
+function IsletCard({ id, facts, button, pinned, close }: { id: string; facts: IsletFacts; button: RefObject<Element | null>; pinned: boolean; close: () => void }) {
   const card = useRef<HTMLDivElement>(null);
   // After every render, because zooming and resizing move the islet.
   useLayoutEffect(() => {

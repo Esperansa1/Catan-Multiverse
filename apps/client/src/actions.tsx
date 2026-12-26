@@ -1,6 +1,6 @@
-import type { CSSProperties, ReactElement } from 'react';
+import { Fragment, type CSSProperties, type ReactElement } from 'react';
 import type { Action, Hand } from '@hex/rules';
-import { HexSpot } from './art';
+import { HexSpot, Standing } from './art';
 import { cardAsset, cardLabel } from './constants';
 import { clientModulesFor, type ModuleContext } from './modules';
 
@@ -132,10 +132,10 @@ export function ActionAnchors({ ctx, menus, onOpen }: { ctx: ModuleContext; menu
   return <g className="action-anchors">{[...menus].map(([id, items]) => {
     const point = locate(ctx, id); if (!point) return null;
     const cue = items.some(item => item.allowed && !item.quiet);
-    return <circle key={id} className={`action-anchor ${cue ? 'action-anchor-cue' : ''}`} data-anchor={id} data-commands={items.map(item => item.command).join(' ')}
+    return <Fragment key={id}>{cue && <Standing name="cue" x={point.x} y={point.y} size={.34}/>}<circle className={`action-anchor ${cue ? 'action-anchor-cue' : ''}`} data-anchor={id} data-commands={items.map(item => item.command).join(' ')}
       cx={point.x} cy={point.y} r={cue ? .34 : MARKER} role="button" tabIndex={cue ? 0 : -1} aria-label={items.map(item => item.label).join(', ')}
       onClick={event => { event.stopPropagation(); onOpen(id, event.currentTarget); }}
-      onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); event.stopPropagation(); onOpen(id, event.currentTarget); } }}/>;
+      onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); event.stopPropagation(); onOpen(id, event.currentTarget); } }}/></Fragment>;
   })}</g>;
 }
 
@@ -146,7 +146,7 @@ export function ActionTargets({ ctx }: { ctx: ModuleContext }) {
     const spot = { 'data-legal-placement': 'action', 'data-command': pick.command, 'data-spot': String(value), onClick: () => begin(ctx, pick.command, { ...pick.chosen, [key!]: value }) };
     return point && (ctx.game.board.hexes[String(value)]
       ? <g key={`${pick.command}${String(value)}`} className="robber-spot" {...spot}><HexSpot x={point.x} y={point.y}/></g>
-      : <circle key={`${pick.command}${String(value)}`} className="placement-marker" cx={point.x} cy={point.y} r={MARKER} {...spot}/>);
+      : <Standing key={`${pick.command}${String(value)}`} name="spot" x={point.x} y={point.y} size={MARKER}><circle className="placement-marker" cx={point.x} cy={point.y} r={MARKER} {...spot}/></Standing>);
   }))}</g>;
 }
 

@@ -1,4 +1,4 @@
-import { CanvasTexture, Mesh, SRGBColorSpace, type Camera, type Material, type Object3D, type Scene, type Texture } from 'three';
+import { CanvasTexture, InstancedMesh, Mesh, SRGBColorSpace, ShaderChunk, type Camera, type Material, type Object3D, type Scene, type Texture } from 'three';
 import type { Pictures } from './tabletopPieces';
 
 /** What every part of the 3D table (tabletopScene.ts) is built with. */
@@ -17,6 +17,9 @@ export interface Shop {
   /** Things that turn with the player who walks around the table. */
   facing: Set<Object3D>;
 }
+/** Graphics cards pick a smaller, blurrier copy of a picture that lies slanted or far off. This has them pick a finer one, in halvings of its size: numbers stay crisp. */
+const FINER = -.7;
+ShaderChunk.map_fragment = ShaderChunk.map_fragment.replace('texture2D( map, vMapUv )', `texture2D( map, vMapUv, ${FINER} )`);
 const PICTURE = 512;
 const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -36,7 +39,7 @@ export function openShop(scene: Scene, camera: Camera, draw: () => void) {
     return texture;
   };
   const paddings = new Map<string, number>();
-  const pictures: Pictures = { figure: (href, ready) => {
+  const pictures: Pictures = { print: picture, figure: (href, ready) => {
     if (paddings.has(href)) ready(paddings.get(href)!);
     else void file(href).then(() => { if (paddings.has(href)) { ready(paddings.get(href)!); draw(); } });
     return picture(href, PICTURE, PICTURE, [href], (ink, [image]) => {
@@ -50,7 +53,7 @@ export function openShop(scene: Scene, camera: Camera, draw: () => void) {
   const moving = new Map<object, { start: number; duration: number; at: (t: number) => void }>(), facing = new Set<Object3D>();
   const shop: Shop = { scene, camera, picture, pictures, draw, moving, facing, stop: what => { moving.delete(what); },
     move: (what, duration, at) => { if (still()) { moving.delete(what); at(1); } else { at(0); moving.set(what, { start: performance.now(), duration, at }); } draw(); },
-    discard: object => { object.removeFromParent(); object.traverse(node => { facing.delete(node); if (node instanceof Mesh) { node.geometry.dispose(); for (const material of [node.material].flat() as Material[]) material.dispose(); } }); } };
+    discard: object => { object.removeFromParent(); object.traverse(node => { facing.delete(node); if (node instanceof InstancedMesh) node.dispose(); if (node instanceof Mesh) { node.geometry.dispose(); for (const material of [node.material].flat() as Material[]) material.dispose(); } }); } };
   return { shop,
     /** Moves everything on its way; true while something still is. */
     advance: (now: number) => { for (const [what, { start, duration, at }] of moving) { const t = Math.min(1, Math.max(0, (now - start) / duration)); at(t); if (t === 1) moving.delete(what); } return moving.size > 0; },

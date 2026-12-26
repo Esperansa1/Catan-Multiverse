@@ -65,12 +65,3 @@ const rows = (perRow: number): Arrange => (island, players, scale, slot) => {
 };
 /** From the middle of a slot to the middle of its islet, whose flag is taller than its sign. */
 const middle = (scale: number, slot: number) => ISLET.above * scale - slot / 2;
-
-/** The same places for the 3D table, where the islets need not lie near the island: moved out to the edges of the stage. */
-export function spreadOut({ frame, island, pixels, players, bank, ...rest }: SeaLayout, stage: { width: number; height: number }): SeaLayout {
-  const wide = Math.max(0, stage.width / pixels - frame.width) / 2, high = Math.max(0, stage.height / pixels - frame.height) / 2;
-  const grow = ({ x, y, width, height }: Box): Box => ({ x: x - wide, y: y - high, width: width + 2 * wide, height: height + 2 * high });
-  const out = <T extends Point>(spot: T): T => ({ ...spot, x: spot.x + (spot.x < island.x ? -wide : spot.x > island.x + island.width ? wide : 0),
-    y: spot.y + (spot.y < island.y ? -high : spot.y > island.y + island.height ? high : 0) });
-  return { ...rest, pixels, frame: grow(frame), island: grow(island), players: players.map(out), bank: out(bank) };
-}

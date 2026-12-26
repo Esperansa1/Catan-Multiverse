@@ -19,7 +19,7 @@ export interface Seating {
 }
 /** The size of each area. Nothing may stick out of its own: they lie side by side with only `GAP` between them. */
 export const AREA = { seat: { width: 5.4, depth: 2.2 }, bank: { width: 4.4, depth: 2.2 }, dice: { width: 2.6, depth: 2.2 }, hand: { width: 10, depth: 1.7 } } as const;
-const GAP = .25, EDGE = .35;
+const GAP = .25, EDGE = .35, SIGN_ROOM = 1.6;
 /** The mat shows this far past the sea. */
 const MAT_BORDER = .45;
 /** How many of the other players sit at the left, the far and the right side, by their number. */
@@ -48,7 +48,8 @@ export function seatingOf(board: Board, players: number): Seating {
   const ends = (place: Place, { width, depth }: { width: number; depth: number }) => [-width / 2, width / 2].flatMap(right => [-depth / 2, depth / 2].map(nearer => spotIn(place, right, nearer)));
   const bank = { x: start + AREA.bank.width / 2, y: near, turn: 0 }, dice = { x: start + row - AREA.dice.width / 2, y: near, turn: 0 }, cards = { x: middle.x, y: hand, turn: 0 };
   return { mat, table: { x: middle.x - width / 2, y: far, width, height: hand + AREA.hand.depth / 2 + EDGE - far }, seats, bank, dice, hand: cards,
-    view: [...seats.flatMap(seat => ends(seat, AREA.seat)), ...ends(bank, AREA.bank), ...ends(dice, AREA.dice), ...ends(cards, AREA.hand),
+    // The signs at the far side stand up into the picture as high as `SIGN_ROOM` of table behind them.
+    view: [...seats.flatMap(seat => ends(seat, AREA.seat)), ...seats.filter(seat => seat.side === 2).map(seat => spotIn(seat, 0, AREA.seat.depth / 2 + SIGN_ROOM)), ...ends(bank, AREA.bank), ...ends(dice, AREA.dice), ...ends(cards, AREA.hand),
       { x: mat.x, y: middle.y }, { x: mat.x + mat.width, y: middle.y }, { x: middle.x, y: mat.y }] };
 }
 /** A spot in an area, given as if its player sat on the viewer's side: x to their right, y towards them. */

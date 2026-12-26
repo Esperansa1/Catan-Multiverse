@@ -1,5 +1,6 @@
 /* The 3D table. Its canvas fills the stage; the flat board lies on it, turned by tabletopScene.ts, and shows only spots, signs and menus. */
-.tabletop { position: absolute; inset: 0 0 auto; height: 100svh; overflow: hidden; background: #1d120a; }
+/* clip, not hidden: focusing a place off the screen must not scroll the table away from its board */
+.tabletop { position: absolute; inset: 0 0 auto; height: 100svh; overflow: clip; background: #1d120a; }
 /* The table reaches down behind the buttons of the dock */
 .board-stage:has(> .tabletop) { overflow: visible; }
 .game-screen:has(.tabletop) .game-dock { background: none; border-color: transparent; box-shadow: none; pointer-events: none; }
@@ -11,17 +12,34 @@
 .tabletop:not([data-ready]) .tabletop-plane { visibility: hidden; }
 /* Clipped and without motion, because Chrome takes a moving part of a slanted drawing for boundless and paints what lies over it at a tiny, unreadable scale. The table moves the pieces itself. */
 .tabletop-plane .board { display: block; width: 100%; height: 100%; overflow: hidden; }
-.tabletop-plane .board * { animation: none !important; transition: none !important; }
+:is(.tabletop-plane, .tabletop-plane .board *, .table-spot) { animation: none !important; transition: none !important; }
 /* Only its animation hides it */
 .tabletop-plane .stone-glow { display: none; }
-/* The islets stay upright and in place while the table moves behind them. */
-.board-camera-seated { transform: none; }
-.board-camera-seated .board { pointer-events: none; }
-.board-camera-seated .islets { pointer-events: auto; }
 .view-switch { font-size: 13px; font-weight: 700; }
-/* On wood the islets need no water around them */
-.board-camera-seated .islets ellipse[opacity] { display: none; }
 /* Unseen, over what three.js draws there (table3d.tsx) */
 .table-spot { position: absolute; }
 .table-spot > button { position: absolute; inset: 0; border: 0; background: none; cursor: pointer; }
 .table-spot > button:focus-visible { outline: 3px solid #ffe066; border-radius: 8px; }
+
+/* Seats: the players' places and the bank (TableSeats.tsx). Only their buttons take clicks, and only over the block itself. */
+.tabletop + .board-camera { transform: none; }
+.table-seat { pointer-events: none; }
+.table-press { position: absolute; inset: 0; clip-path: var(--block); pointer-events: auto; cursor: pointer; outline: none; }
+.table-press:focus-visible { background: rgb(255 224 102 / 40%); }
+.table-seat > button { pointer-events: auto; }
+.table-chat { position: absolute; left: 64px; bottom: 112px; padding: 12px; border-width: 3px; font-size: 14px; animation: none; }
+.table-chat:after { display: none; }
+.table-chat .chat-box .chat-messages { font-size: 14px; }
+
+/* Hand: the viewer's cards, dice and sign lie on the table; prompts keep clear of the cards (--over-hand, TableHand.tsx) */
+.table-cards.table-cards { display: contents; }
+.table-cards .table-spot > button { width: 100%; height: 100%; transform: none; filter: none; opacity: 1; }
+.table-spot > button:disabled { cursor: default; }
+.game-screen:has(.tabletop) .dock-actions { margin-left: auto; }
+.game-screen:has(.tabletop) :is(.phase-popovers, .trade-spot, .development-picker) { bottom: max(10px, var(--over-hand, 0px)); }
+.game-screen:has(.tabletop):has(.trade-spot) .phase-popovers { bottom: calc(max(10px, var(--over-hand, 0px)) + var(--tray-height)); }
+/* A phone on its side: the command buttons stand in two columns beside the cards instead of over them */
+@media (max-height: 640px) and (min-width: 621px) {
+  .game-screen:has(.tabletop) .game-dock { overflow: visible; align-items: flex-end; }
+  .game-screen:has(.tabletop) .dock-actions { flex-wrap: wrap; justify-content: flex-end; width: 152px; max-width: none; overflow: visible; }
+}

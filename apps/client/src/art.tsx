@@ -56,14 +56,18 @@ export function BoardImage({ x, y, href, size, opacity }: { x: number; y: number
     <image href={href} x="-50" y="-50" width="100" height="100" opacity={opacity}/></g>;
 }
 
-export interface StandingPiece { name: string; x: number; y: number; size: number; seat?: string; opacity?: number }
+export interface StandingPiece {
+  name: string; x: number; y: number; size: number; seat?: string; opacity?: number;
+  /** Signs and counters of the 3D table only (tabletopMarks.ts). */
+  text?: string; paint?: string; depth?: number; picture?: string;
+}
 /** On the 3D table: takes note of a piece, or of its removal. Without it the board is drawn flat. */
 export const StandContext = createContext<((id: string, piece: StandingPiece | null) => void) | null>(null);
 /** `children` is the flat drawing of a piece. The 3D table models the piece instead; the unseen drawing still measures and takes clicks. */
-export function Standing({ children, name, x, y, size, seat, opacity }: StandingPiece & { children: ReactNode }) {
+export function Standing({ children, name, x, y, size, seat, opacity, text, paint, depth, picture }: StandingPiece & { children?: ReactNode }) {
   const stand = useContext(StandContext), id = useId();
-  useEffect(() => { stand?.(id, { name, x, y, size, seat, opacity }); return () => stand?.(id, null); }, [stand, id, name, x, y, size, seat, opacity]);
-  return stand ? <g opacity="0">{children}</g> : children;
+  useEffect(() => { stand?.(id, opacity === 0 ? null : { name, x, y, size, seat, opacity, text, paint, depth, picture }); return () => stand?.(id, null); }, [stand, id, name, x, y, size, seat, opacity, text, paint, depth, picture]);
+  return stand ? children && <g opacity="0">{children}</g> : children;
 }
 
 /** A piece standing at (x, y). A seat colour picks the owner's copy of a player piece. */
@@ -80,5 +84,5 @@ export const hexPoints = (x: number, y: number, radius = 1) =>
 /** The robber's spot is the whole hex; a rope of this radius marks it, so the number and picture stay in view. */
 const ROBBER_ROPE = .79;
 /** A hex to choose: all of it can be clicked, and a rope laid inside it leaves its number and picture in view. */
-export const HexSpot = ({ x, y }: { x: number; y: number }) => <><polygon points={hexPoints(x, y)}/>
-  {['rope', 'strand'].map(line => <polygon key={line} className="robber-rope" points={hexPoints(x, y, ROBBER_ROPE)}/>)}</>;
+export const HexSpot = ({ x, y }: { x: number; y: number }) => <Standing name="rope" x={x} y={y} size={ROBBER_ROPE}><polygon points={hexPoints(x, y)}/>
+  {['rope', 'strand'].map(line => <polygon key={line} className="robber-rope" points={hexPoints(x, y, ROBBER_ROPE)}/>)}</Standing>;
