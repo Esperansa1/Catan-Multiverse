@@ -2,7 +2,7 @@ import { test, expect, type Page, type WebError } from '@playwright/test';
 import { EXPANSIONS, MAPS, applyAction, createGame, seededRandom, type Expansion } from '@hex/rules';
 import { advanceRandomly } from '../../apps/server/src/e2e';
 import { Bot } from './bot';
-import { advance, chooseMode, hostTable, joinBots, loadState, playSetup, roll, settleRoll, sharedSandbox, startGame } from './lobby';
+import { advance, chooseMode, hostTable, joinBots, loadState, openStop, playSetup, roll, settleRoll, sharedSandbox, startGame } from './lobby';
 
 /**
  * Every expansion scenario: set up by clicking, check what the mode adds to the table, roll, then random moves
@@ -106,7 +106,7 @@ for (const { id, scenarios } of EXPANSIONS) {
   test(`${id} ${roomScenario ?? ''} in a room of ${players}: setup, a roll, and a game to its results`, ({ page }) => withoutCrashes(page, async () => {
     await hostTable(page);
     await chooseMode(page, id, roomScenario);
-    if (id === 'explorersPirates') await page.getByRole('slider', { name: 'Points to win' }).fill(String(LOW_TARGET));
+    if (id === 'explorersPirates') { await openStop(page, 'Rules'); await page.getByRole('slider', { name: 'Points to win' }).fill(String(LOW_TARGET)); }
     await joinBots(page, BOTS.slice(0, players - 1)); // base-game.spec.ts and end-of-game.spec.ts give several seats a page
     await startGame(page);
     await playSetup(page);

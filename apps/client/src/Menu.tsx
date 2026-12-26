@@ -1,8 +1,8 @@
-import { ArrowLeft, ArrowRight, ArrowUpRight, BookOpen, ChevronRight, Hexagon, LogIn, Ship } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ArrowUpRight } from 'lucide-react';
 import { GAME_RULES } from '@hex/rules';
 import { COPY, NAME_MAX, RULES_URL } from './constants';
-import { PreviewIsland } from './PreviewIsland';
 import { STORAGE } from './useRoom';
+import { IsletPicture, PORT_PICTURES } from './voyage';
 import type { ConnectionMode } from './types';
 
 export type MenuPanel = 'home' | 'host' | 'join' | 'rules';
@@ -13,28 +13,28 @@ interface Props {
   error: string; clearError: () => void;
   connect: (mode: ConnectionMode) => void;
 }
+const PORTS = [
+  { id: 'host', title: 'Host a game', detail: 'Open a private table' },
+  { id: 'join', title: 'Join a game', detail: 'Enter an invite code' },
+  { id: 'sandbox', title: 'Sandbox', detail: 'Try the board alone' },
+  { id: 'rules', title: 'How to play', detail: 'Setup, turns and scoring' }
+] as const;
 
 export function Menu({ name, setName, roomCode, setRoomCode, panel, setPanel, error, clearError, connect }: Props) {
-  return <main className="menu-screen">
-    <header className="menu-topline"><span>Private prototype</span><span>3–6 players, live online</span></header>
-    <PreviewIsland className="menu-art"/>
-    <section className="menu-content">
-      <h1 className="wordmark">Hex Harbor</h1>
-      <p className="menu-description">Roll for resources, trade with the table and build toward {GAME_RULES.targetScore} points on a hex island. Play with friends in a private room, or try the board alone.</p>
-      {panel === 'home' ? <nav className="main-menu" aria-label="Main menu">
-        <button className="menu-choice featured" onClick={() => setPanel('host')}>
-          <span className="choice-icon"><Ship/></span><span className="choice-text"><strong>Host a game</strong><small>Open a private table and share the link</small></span><ChevronRight/>
-        </button>
-        <button className="menu-choice" onClick={() => setPanel('join')}>
-          <span className="choice-icon"><LogIn/></span><span className="choice-text"><strong>Join a game</strong><small>Enter an invite code</small></span><ChevronRight/>
-        </button>
-        <button className="menu-choice" onClick={() => connect('sandbox')}>
-          <span className="choice-icon"><Hexagon/></span><span className="choice-text"><strong>Sandbox</strong><small>Try builds, cards and trades on your own</small></span><ChevronRight/>
-        </button>
-        <button className="menu-choice" onClick={() => setPanel('rules')}>
-          <span className="choice-icon"><BookOpen/></span><span className="choice-text"><strong>How to play</strong><small>Setup, turns and scoring</small></span><ChevronRight/>
-        </button>
-      </nav> : <section className="menu-subpanel">
+  const problem = error && <p className="error" role="alert">{error}</p>;
+  return <main className="menu-screen voyage">
+    <header className="menu-title"><h1 className="wordmark">Catan World</h1>{panel === 'home' && <p>Pick a port to sail to.</p>}</header>
+    {panel === 'home' ? <>
+      {problem}
+      <nav className="ports" aria-label="Main menu">
+        <svg className="voyage-line" viewBox="0 0 1000 400" preserveAspectRatio="none" aria-hidden="true"><path d="M125 200C230 420 280 380 375 300S520 70 625 90S760 260 875 160"/></svg>
+        {PORTS.map(port => <button key={port.id} className="port" onClick={() => port.id === 'sandbox' ? connect('sandbox') : setPanel(port.id)}>
+          <IsletPicture>{PORT_PICTURES[port.id]}</IsletPicture>
+          <span className="voyage-sign"><strong>{port.title}</strong><small>{port.detail}</small></span>
+        </button>)}
+      </nav>
+    </> : <div className="menu-port">
+      <section className="menu-subpanel paper">
         <button className="back-button" onClick={() => { setPanel('home'); clearError(); }}><ArrowLeft/>Main menu</button>
         {panel === 'rules' ? <>
           <h2>How to play</h2>
@@ -58,9 +58,10 @@ export function Menu({ name, setName, roomCode, setRoomCode, panel, setPanel, er
           {panel === 'join' && <button className="btn-secondary reconnect-button" disabled={!roomCode.trim()}
             onClick={() => connect('watch')}>Watch without a seat</button>}
         </>}
-        {error && <p className="error" role="alert">{error}</p>}
-      </section>}
-    </section>
-    <footer className="menu-footer"><span>Hex Harbor, a private prototype</span><span>Inspired by the tabletop game designed by Klaus Teuber</span></footer>
+        {problem}
+      </section>
+      <IsletPicture>{PORT_PICTURES[panel]}</IsletPicture>
+    </div>}
+    <footer className="menu-footer"><span>Catan World, a private prototype</span><span>Inspired by the tabletop game designed by Klaus Teuber</span></footer>
   </main>;
 }

@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { applyAction, createGame } from '@hex/rules';
-import { chooseMode, endTurn, hostTable, joinBots, loadState, playSetup, roll, settleRoll, sharedSandbox, startGame } from './lobby';
+import { chooseMode, endTurn, hostTable, joinBots, loadState, openStop, playSetup, roll, settleRoll, sharedSandbox, startGame } from './lobby';
 
 const NAMES = ['Ada', 'Bea', 'Cam', 'Dee', 'Eli', 'Fay'], SEATS = 6;
 
@@ -21,7 +21,8 @@ async function playPairedTurn(page: Page, name: string, rolled: string): Promise
 test('six players set up, roll, and play a paired turn', async ({ page: host }) => {
   await hostTable(host);
   await chooseMode(host, 'base56');
-  await expect(host.locator('.lobby-heading small').first()).toHaveText('1/6');
+  await openStop(host, 'Crew');
+  await expect(host.locator('.lobby-heading small')).toHaveText('1/6');
   const [bea, , dee] = await joinBots(host, NAMES.slice(1));
   await expect(host.locator('.seat:not(.empty-seat)')).toHaveCount(SEATS);
   await startGame(host);

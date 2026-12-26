@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { EXPANSIONS } from '@hex/rules';
-import { chooseMode, hostTable, joinBots, joinTable, startGame } from './lobby';
+import { chooseMode, hostTable, joinBots, joinTable, openStop, startGame } from './lobby';
 
 const GENERATED_NAME = /^[A-Z][a-z]+ [A-Z][a-z]+$/;
 
@@ -11,6 +11,7 @@ test('the host changes every lobby setting, the others see it read-only, and the
   try {
     // A blank name gets a generated one, which the pencil button renames.
     await hostTable(host, '');
+    await openStop(host, 'Crew');
     const generated = (await host.locator('.seat .seat-name').first().evaluate(n => n.firstChild?.textContent ?? '')).trim();
     expect(generated).toMatch(GENERATED_NAME);
     await host.getByRole('button', { name: 'Rename' }).click();
@@ -24,20 +25,23 @@ test('the host changes every lobby setting, the others see it read-only, and the
     await expect(host.getByRole('button', { name: 'Copy invite link' })).toBeVisible();
 
     // Every playable mode has a picture tile; the Classic island map has a drawn preview.
+    await openStop(host, 'Game');
     await expect(host.locator('[data-mode]')).toHaveCount(6);
     for (const mode of ['base', 'base56', 'seafarers', 'citiesKnights', 'tradersBarbarians', 'explorersPirates'])
       await expect(host.locator(`[data-mode="${mode}"] img`)).toHaveAttribute('src', /\.svg$/);
     await chooseMode(host, 'seafarers', 'fourIslands');
     await expect(host.locator('[data-scenario="fourIslands"] svg .preview-sea').first()).toBeVisible();
     await chooseMode(host, 'base');
+    await host.getByRole('button', { name: 'Next stop: Map' }).click();
+    await expect(host.getByRole('heading', { name: 'Where do you land?' })).toBeFocused();
     await expect(host.locator('[data-map="classic"] svg .preview-land')).toHaveCount(19);
     await expect(host.locator('[data-map="classic"] svg .preview-harbor')).toHaveCount(18);
-    await expect(host.getByLabel('Map seed')).toHaveCount(0);
 
     await joinTable(guest, host.url(), 'Bea');
     const [third] = await joinBots(host, ['Cam']);
 
     // Host: house rules on, 60 s turns, 3 players, 3 points to win, discard above 5.
+    await openStop(host, 'Rules');
     for (const rule of ['Friendly robber', 'Balanced dice', 'Hide bank cards'])
       await host.getByRole('group', { name: 'House rules' }).getByRole('button', { name: new RegExp(rule) }).click();
     await host.getByRole('button', { name: 'Longer turn timer' }).click();
@@ -47,18 +51,24 @@ test('the host changes every lobby setting, the others see it read-only, and the
     await host.getByRole('slider', { name: 'Card discard limit' }).fill('5');
 
     // Everyone sees the same settings; only the host can change them.
+    await expect(host.getByRole('button', { name: '3. Rules' })).toHaveAccessibleDescription('3 house rules · 3 points');
     for (const page of pages) {
+      await openStop(page, 'Rules');
       for (const rule of ['Friendly robber', 'Balanced dice', 'Hide bank cards'])
         await expect(page.getByRole('group', { name: 'House rules' }).getByRole('button', { name: new RegExp(rule) })).toHaveAttribute('aria-pressed', 'true');
       await expect(page.getByRole('group', { name: 'Turn timer' })).toContainText('60 s');
       await expect(page.getByRole('group', { name: 'Max players' })).toContainText('3');
       await expect(page.getByRole('slider', { name: 'Points to win' })).toHaveValue('3');
       await expect(page.getByRole('slider', { name: 'Card discard limit' })).toHaveValue('5');
-      await expect(page.locator('.lobby-heading small').first()).toHaveText('3/3');
     }
+    // Everyone sees who is ready from any stop.
+    await expect(guest.getByRole('list', { name: 'Crew' }).getByRole('listitem')).toHaveCount(3);
     await expect(guest.getByRole('slider', { name: 'Points to win' })).toBeDisabled();
-    await expect(guest.locator('[data-mode="base56"]')).toBeDisabled();
     await expect(guest.getByRole('button', { name: 'Longer turn timer' })).toBeDisabled();
+    await openStop(guest, 'Game');
+    await expect(guest.locator('[data-mode="base56"]')).toBeDisabled();
+    await openStop(guest, 'Crew');
+    await expect(guest.locator('.lobby-heading small')).toHaveText('3/3');
     // A guest may rename only themself.
     await expect(guest.getByRole('button', { name: 'Rename' })).toHaveCount(1);
 
@@ -77,9 +87,10 @@ test('the host changes every lobby setting, the others see it read-only, and the
   }
 });
 
-test('every scenario can be picked, stepper and house-rule clicks made before the server answers all count, and a narrow lobby stacks', async ({ page }) => {
+test('every scenario can be picked, stepper and house-rule clicks made before the server answers all count, and a phone fits every stop', async ({ page }) => {
   await hostTable(page);
   for (const { id, scenarios } of EXPANSIONS) for (const scenario of scenarios) await chooseMode(page, id, scenario === id && id === 'citiesKnights' ? undefined : scenario);
+  await openStop(page, 'Rules');
   // Clicks in one browser task: no snapshot can arrive between them.
   const clickFast = (name: string, times: number) => page.getByRole('button', { name }).evaluate((button: HTMLButtonElement, count) => {
     for (let i = 0; i < count; i++) button.click();
@@ -108,12 +119,13 @@ test('every scenario can be picked, stepper and house-rule clicks made before th
   await expect(rule).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('alert')).toHaveCount(0);
 
-  // On a narrow screen the lobby stacks setup, then players, then chat.
+  // On a phone nothing sticks out sideways, and the buttons stay in sight.
   await page.setViewportSize({ width: 390, height: 844 });
-  const tops = () => page.evaluate(() => ['Game setup', 'Players', 'Chat'].map(name => document.querySelector(`[aria-label="${name}"]`)!.getBoundingClientRect().top));
-  await expect(async () => {
-    const [setup, players, chat] = await tops() as [number, number, number];
-    expect(setup).toBeLessThan(players);
-    expect(players).toBeLessThan(chat);
-  }).toPass({ timeout: 5_000 });
+  for (const stop of ['Game', 'Map', 'Rules', 'Crew'] as const) {
+    await openStop(page, stop);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth), stop).toBeLessThanOrEqual(390);
+    await expect(page.getByRole('button', { name: 'Ready to sail' })).toBeInViewport({ ratio: 1 });
+  }
+  const top = async (name: string) => (await page.getByRole('region', { name }).boundingBox())!.y;
+  expect(await top('Players')).toBeLessThan(await top('Chat'));
 });

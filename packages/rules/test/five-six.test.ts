@@ -22,8 +22,7 @@ describe('the 5–6 player board', () => {
     const count = (t: string) => hexes.filter(h => h.terrain === t).length;
     expect([count('brick'), count('lumber'), count('wool'), count('grain'), count('ore')]).toEqual([5, 6, 6, 6, 5]);
     const harbors = new Map<string, number>();
-    const seen = new Set<string>();
-    for (const v of Object.values(board.vertices)) if (v.port) { harbors.set(v.port, (harbors.get(v.port) ?? 0) + 1); seen.add(v.id); }
+    for (const v of Object.values(board.vertices)) if (v.port) harbors.set(v.port, (harbors.get(v.port) ?? 0) + 1);
     expect(harbors.get('any')).toBe(12);
     for (const r of RESOURCES) expect(harbors.get(r)).toBe(2);
     const keys = Object.values(board.hexes).map(h => `${h.q},${h.r}`);

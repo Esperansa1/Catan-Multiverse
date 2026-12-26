@@ -2,7 +2,7 @@ import { randomInt, randomUUID } from 'node:crypto';
 import { Client, Room } from '@colyseus/core';
 import {
   Action, DEFAULT_SETTINGS, EXPANSIONS, Expansion, GAME_RULES, GameInput, GameRecord, GameRecorder, GameState, LobbySettings, MAPS, MapDefinition,
-  Random, TIMER_PRESETS, TURN_TIMER_SECONDS, TimerSettings, applyAction, applyInput, baseModule, createGame, hooksFor, isPlayableExpansion, nextDeadline,
+  Random, NO_TIMERS, TURN_TIMER_SECONDS, TimerSettings, applyAction, applyInput, baseModule, createGame, hooksFor, isPlayableExpansion, nextDeadline,
   parseAction, parseSettings, parseTimers, playerView, stampDeadlines, timersForTurn
 } from '@hex/rules';
 import { COLORS, GENERATED_NAMES, SERVER } from './config.js';
@@ -13,7 +13,7 @@ import { createSandboxGame, demoAcceptsTrade, prepareSandboxRobber, prepareSandb
 interface Seat { id: string; token: string; name: string; color: string; connected: boolean; ready: boolean }
 type Incoming = { type: string; [key: string]: unknown };
 /** A finished game, kept so the table can replay it after a rematch. */
-interface FinishedGame { id: number; endedAt: number; winner: string; record: GameRecord }
+interface FinishedGame { id: number; winner: string; record: GameRecord }
 /** The only source of dice, steals and shuffles in a live game. */
 const serverRandom: Random = { int: max => randomInt(max) };
 const mostPlayers = (map: MapDefinition): number => Math.max(...map.supportedPlayers);
@@ -38,7 +38,7 @@ export class GameRoom extends Room {
   private sandbox = false;
   private expansion?: Expansion;
   private scenario = 'base';
-  private timers: TimerSettings = TIMER_PRESETS.off;
+  private timers: TimerSettings = NO_TIMERS;
   private timeout?: ReturnType<typeof setTimeout>;
   private chat: { id: number; from: string; text: string }[] = [];
   private chatCount = 0;
@@ -148,7 +148,7 @@ export class GameRoom extends Room {
       const host = id === this.hostId;
       if (message.type === 'getReplay') { this.sendReplay(client, message.id); return; }
       if (message.type === 'action' && this.game) { this.play(this.game, id, message.action); return; }
-      if (message.type === 'hello') { if (!spectator) this.greet(client, id); }
+      if (message.type === 'hello') { if (!spectator) this.sendIdentity(client, this.seatOf(id)); }
       else if (message.type === 'chat') this.say(id, message.text);
       else if (message.type === 'ready' && !this.game) this.seatOf(id).ready = Boolean(message.value);
       else if (message.type === 'rename' && !this.game) this.rename(id, message.name);
@@ -184,14 +184,9 @@ export class GameRoom extends Room {
 
   private seatOf(id: string): Seat { return this.seats.find(s => s.id === id)!; }
 
-  private sendIdentity(client: Client, seat: Seat) {
-    client.send('identity', { playerId: seat.id, token: seat.token, roomId: this.roomId });
-  }
-
   /** Tell a joining browser who it is. A spectator has no seat token to store. */
-  private greet(client: Client, id: string) {
-    this.sendIdentity(client, this.seatOf(id));
-    this.publish();
+  private sendIdentity(client: Client, seat: Seat) {
+    client.send('identity', { token: seat.token, roomId: this.roomId });
   }
 
   private sendReplay(client: Client, replayId: unknown) {
@@ -265,7 +260,7 @@ export class GameRoom extends Room {
 
   private broadcastPlay(action: Action, id: string, motions: ResourceMotion[], tradePartner?: string) {
     for (const peer of this.clients) peer.send('gameCue', {
-      action: action.type, actorId: id, victimId: action.type === 'moveRobber' ? action.victim : undefined
+      action: action.type, victimId: action.type === 'moveRobber' ? action.victim : undefined
     });
     if (!motions.length) return;
     // Trade terms can include a private counter-offer: only the two parties see which cards moved.
@@ -297,7 +292,7 @@ export class GameRoom extends Room {
     const game = this.game;
     if (!this.recorder || game?.phase !== 'finished') return;
     const winner = game.players.find(p => p.id === game.winner)?.name ?? '';
-    this.finished = [...this.finished, { id: this.nextReplayId++, endedAt: Date.now(), winner, record: this.recorder.record }]
+    this.finished = [...this.finished, { id: this.nextReplayId++, winner, record: this.recorder.record }]
       .slice(-SERVER.replayHistory);
     this.recorder = undefined;
   }
@@ -406,13 +401,13 @@ export class GameRoom extends Room {
 
   private publish() {
     this.archiveFinished();
-    const replays = this.finished.map(({ id, endedAt, winner }) => ({ id, endedAt, winner }));
+    const replays = this.finished.map(({ id, winner }) => ({ id, winner }));
     for (const client of this.clients) {
       const spectator = this.spectators.has(client.sessionId);
       const viewerId = this.sessions.get(client.sessionId) ?? this.spectators.get(client.sessionId);
       if (!viewerId) continue;
       client.send('snapshot', {
-        roomId: this.roomId, viewerId, hostId: this.hostId, sandbox: this.sandbox, spectator, spectators: this.spectators.size, replays,
+        roomId: this.roomId, viewerId, hostId: this.hostId, sandbox: this.sandbox, spectator, replays,
         seats: this.seats.map(({ id, name, color, connected, ready }) => ({ id, name, color, connected, ready })),
         mapId: this.mapId, seed: this.seed, maps: MAPS, replacementSeat: this.replacementSeat,
         maxPlayers: this.maxPlayers, settings: this.settings, defaultTarget: this.defaultTarget(),

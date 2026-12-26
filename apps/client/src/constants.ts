@@ -1,15 +1,14 @@
-import { COST, Development, Hand, Terrain, amount } from '@hex/rules';
+import { Development, Terrain, amount } from '@hex/rules';
 import { clientCardArt } from './modules';
 import type { VisibleGame } from './types';
 
 export const COPY = {
-  title: 'Hex Harbor',
   create: 'Create a private table', join: 'Join a table',
   ready: 'Ready to sail',
   setupSettlement: 'Place a settlement', setupRoad: 'Place a road', roll: 'Roll the dice',
   discard: 'Discard half your cards', robber: 'Move the robber', action: 'Trade and build', finished: 'Game over',
   discardCards: 'Discard cards',
-  freeRoad: 'Free road', freeRoadsLeft: 'left'
+  freeRoad: 'Free road'
 } as const;
 /** Status line while Road Building roads are being placed, e.g. "Place your free roads (1 of 2)". */
 export const freeRoadStatus = (next: number, total: number) => `Place your free ${total === 1 ? 'road' : 'roads'} (${next} of ${total})`;
@@ -65,7 +64,8 @@ export const GAME_ART = {
   largestArmyHeld: `${ASSET_ROOT}/icon_largest_army_highlight.svg`,
   longestRoad: `${ASSET_ROOT}/icon_longest_road.svg`,
   longestRoadHeld: `${ASSET_ROOT}/icon_longest_road_highlight.svg`,
-  hourglass: `${ASSET_ROOT}/icon_hourglass.svg`
+  hourglass: `${ASSET_ROOT}/icon_hourglass.svg`,
+  book: `${ASSET_ROOT}/icon_book.svg`
 } as const;
 export const DICE_ASSETS = Object.fromEntries(
   [1, 2, 3, 4, 5, 6].map(value => [value, `${ASSET_ROOT}/dice_${value}.svg`])
@@ -82,8 +82,6 @@ export const TERRAIN_ASSETS: Partial<Record<Terrain, string>> = {
 };
 export const cardLabel = (id: string): string => (RESOURCE_LABELS as Record<string, string>)[id] ?? clientCardArt(id)?.label ?? id;
 export const cardAsset = (id: string): string => (RESOURCE_ASSETS as Record<string, string>)[id] ?? clientCardArt(id)?.asset ?? GAME_ART.resourceBack;
-export const costLabel = (cost: Hand) => Object.entries(cost).filter(([, n]) => n).map(([id, n]) => `${n > 1 ? `${n} ` : ''}${cardLabel(id).toLowerCase()}`).join(' · ');
-export const BUILD_COST_LABELS = { road: costLabel(COST.road), settlement: costLabel(COST.settlement), city: costLabel(COST.city) };
 export const TERRAIN = {
   brick: { label: 'Hills', color: '#b46d55' }, lumber: { label: 'Forest', color: '#598673' },
   wool: { label: 'Pasture', color: '#a4b77e' }, grain: { label: 'Fields', color: '#d7b867' },
@@ -100,6 +98,12 @@ export const MODE_ASSETS: Record<string, string> = {
   base: `${ASSET_ROOT}/base.svg`, base56: `${ASSET_ROOT}/56player.svg`,
   seafarers: `${ASSET_ROOT}/seafarers.svg`, citiesKnights: `${ASSET_ROOT}/cities_and_knights.svg`,
   tradersBarbarians: `${ASSET_ROOT}/traders_barbarians.svg`, explorersPirates: `${ASSET_ROOT}/explorers_pirates.svg`
+};
+/** What each game mode adds, in one line. */
+export const MODE_DETAILS: Record<string, string> = {
+  base: 'Settle one island and trade', base56: 'A larger island for a full table',
+  seafarers: 'Build ships and find new islands', citiesKnights: 'Knights guard growing cities',
+  tradersBarbarians: 'Five short scenarios', explorersPirates: 'Sail out from a home harbour'
 };
 /** Icons for the house-rule toggle tiles. */
 export const HOUSE_RULE_ASSETS = { friendlyRobber: `${ASSET_ROOT}/icon_robber.svg`, balancedDice: `${ASSET_ROOT}/dice_5.svg`, hideBank: `${ASSET_ROOT}/bank.svg` } as const;

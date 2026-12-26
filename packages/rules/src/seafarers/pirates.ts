@@ -76,10 +76,10 @@ function attack(s: GameState, strength: number, random?: Random): void {
     } else log(s, `${p.name} held off the pirates.`);
   }
 }
-function conquer(s: GameState, p: Player, random?: Random, testDie?: number): void {
+function conquer(s: GameState, p: Player, random?: Random): void {
   const mine = state(s); const color = mine.colors[p.id]; const fortress = color ? mine.fortresses[color] : undefined;
   if (!fortress || fortress.owner || !lineReaches(s, p, fortress.vertex)) return;
-  const die = random ? 1 + random.int(PIRATE_RULES.attackDie) : testDie ?? 1;
+  const die = random ? 1 + random.int(PIRATE_RULES.attackDie) : 1;
   const power = warshipsOf(s, p);
   if (power > die) {
     fortress.lairs--; log(s, `${p.name} won the battle (${power} warships against ${die}).`);
@@ -167,7 +167,7 @@ registerScenarioRules('pirateIslands', {
   },
   beforeAction(s, actorId, action, random) {
     if (action.type !== 'endTurn') return;
-    conquer(s, player(s, actorId), random, (action as { die?: number }).die);
+    conquer(s, player(s, actorId), random);
   },
   winCheck(s, current) {
     const mine = state(s); const color = mine.colors[current.id];
@@ -189,7 +189,6 @@ registerScenarioRules('pirateIslands', {
     if (victim) {
       stealCard(s, thief, victim, random ? randomCard(victim.hand, random) : (payload.stolen as string | undefined) ?? randomCard(victim.hand));
     }
-    s.phase = s.afterRobberPhase; s.robberVictims = []; return true;
-  },
-  project(s, _viewer, view) { view.pirates = structuredClone(state(s)); }
+    s.phase = s.afterRobberPhase; return true;
+  }
 });

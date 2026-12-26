@@ -1,4 +1,4 @@
-# Hex Harbor
+# Catan World
 
 A private, self-hosted browser prototype of a multiplayer hex-trading game for 3–6 players. The base game and four expansions are playable: Seafarers, Cities & Knights, Traders & Barbarians, and Explorers & Pirates. A game uses at most one expansion, and Barbarian Attack and every Seafarers scenario except New World seat only 3–4 players.
 

@@ -22,4 +22,3 @@ SEAFARERS_SCENARIOS.forEach((scenario, index) => {
     supportedPlayers: SEAFARERS_LARGE_SCENARIOS.includes(scenario) ? [...SEAFARERS_PLAYER_COUNTS, 5, 6] : [...SEAFARERS_PLAYER_COUNTS], expansions: ['seafarers'], scenario
   }, (seed, players) => scenarioMapBlueprint(scenario, players, seed).blueprint);
 });
-export const SEAFARERS_PLAYABLE = true;

@@ -34,7 +34,7 @@ export const EP_RULES = {
   islandTerrain: [...Array<Terrain>(2).fill('brick'), ...Array<Terrain>(4).fill('lumber'), ...Array<Terrain>(3).fill('wool'), ...Array<Terrain>(2).fill('grain'), ...Array<Terrain>(3).fill('ore')] as Terrain[],
   regionLand: { parrot: ['ore', 'ore', 'grain', 'wool', 'lumber', 'brick'], goose: ['ore', 'grain', 'grain', 'wool', 'lumber', 'brick'] } as Record<Region, Terrain[]>,
   shoals: { parrot: [1, 2, 3], goose: [4, 5, 6] } as Record<Region, number[]>,
-  abilities: ['pirate', 'swift', 'gold'] as readonly Ability[], regions: 2, seaPerRegion: 1, goldFieldsPerRegion: 3,
+  abilities: ['pirate', 'swift', 'gold'] as readonly Ability[], seaPerRegion: 1, goldFieldsPerRegion: 3,
   targets: { landHo: 8, pirateLairs: 10, fishForCatan: 10, spicesForCatan: 10, explorersPirates: 17 } as Record<string, number>
 } as const;
 export type Region = 'parrot' | 'goose';

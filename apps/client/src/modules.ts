@@ -1,14 +1,13 @@
 import type { ReactElement, ReactNode } from 'react';
 import type { Action, Hand } from '@hex/rules';
 import type { ActionSpec } from './actions';
-import type { Snapshot, VisibleGame, SelfPlayer } from './types';
+import type { Snapshot, VisibleGame } from './types';
 
 /** What the table passes to anything an expansion draws or asks. */
 export interface ModuleContext {
   snapshot: Snapshot;
   game: VisibleGame;
   viewerId: string;
-  self?: SelfPlayer;
   isTurn: boolean;
   act: (action: Action | object) => void;
   /** Board mode and one selected id (a ship or hex) shared between module layers, buttons and prompts. */

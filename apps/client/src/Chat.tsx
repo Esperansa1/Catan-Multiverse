@@ -8,16 +8,17 @@ const DICE_TOTALS = Array.from({ length: GAME_RULES.diceSides * 2 - 1 }, (_, i) 
 
 export function Chat({ snapshot, send }: { snapshot: Snapshot; send: (command: object) => void }) {
   const [text, setText] = useState('');
-  const end = useRef<HTMLLIElement>(null);
+  const list = useRef<HTMLOListElement>(null);
   const messages = snapshot.chat ?? [];
-  useEffect(() => { end.current?.scrollIntoView?.({ block: 'end' }); }, [messages.length]);
+  // Only the list scrolls: opening the crew on a phone must not jump past the players.
+  useEffect(() => { list.current?.scrollTo?.(0, list.current.scrollHeight); }, [messages.length]);
   const post = (value: string) => { if (value.trim()) send({ type: 'chat', text: value }); };
   return <div className="chat-panel">
     <strong className="chat-title">Chat</strong>
-    <ol className="chat-messages scroll" aria-label="Chat">{messages.map(message => {
+    <ol ref={list} className="chat-messages scroll" aria-label="Chat">{messages.map(message => {
       const seat = snapshot.seats.find(s => s.id === message.from);
       return <li key={message.id}>{seat && <span className="player-dot" style={{ background: paintOf(snapshot.seats, seat.id) }}/>}<b>{seat?.name ?? 'Player'}</b> {message.text}</li>;
-    })}<li ref={end} aria-hidden/></ol>
+    })}</ol>
     <form className="chat-form" onSubmit={event => { event.preventDefault(); post(text); setText(''); }}>
       <input aria-label="Chat message" maxLength={CHAT_MAX} value={text} placeholder="Say something"
         onChange={event => setText(event.target.value)}/>

@@ -41,7 +41,6 @@ export function cardTypesFor(expansions: readonly string[]): readonly CardType[]
 }
 export const cardIdsFor = (expansions: readonly string[]): CardId[] => cardTypesFor(expansions).map(type => type.id);
 export const isCardId = (id: unknown): id is CardId => typeof id === 'string' && cardTypes.has(id);
-export const cardType = (id: CardId): CardType | undefined => cardTypes.get(id);
 export const isResource = (id: unknown): id is Resource => (RESOURCES as readonly unknown[]).includes(id);
 
 export const emptyHand = (expansions: readonly string[] = []): Hand =>
@@ -54,8 +53,3 @@ export const startingBank = (expansions: readonly string[], extended = false): H
     extended && type.kind === 'resource' && !type.module ? EXTENDED_BANK_PER_RESOURCE : extended && type.kind === 'commodity' ? Math.round(type.bank * EXTENDED_COMMODITY_FACTOR) : type.bank]));
 /** Cards in a hand as a flat list, one entry per card. */
 export const handCards = (hand: Hand): CardId[] => Object.entries(hand).flatMap(([id, n]) => Array<CardId>(n).fill(id));
-export const handOf = (cards: CardId[], expansions: readonly string[] = []): Hand => {
-  const hand = emptyHand(expansions);
-  for (const id of cards) hand[id] = amount(hand, id) + 1;
-  return hand;
-};

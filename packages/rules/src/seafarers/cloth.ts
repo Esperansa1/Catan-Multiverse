@@ -96,6 +96,5 @@ registerScenarioRules('clothForCatan', {
     if (state.villages.filter(v => v.cloth === 0).length < CLOTH_RULES.emptyVillagesToEnd) return;
     const best = [...s.players].sort((a, b) => b.victoryPoints - a.victoryPoints || (state.held[b.id] ?? 0) - (state.held[a.id] ?? 0))[0]!;
     s.winner = best.id; s.phase = 'finished'; log(s, `The villages are empty. ${best.name} wins!`);
-  },
-  project(s, _viewer, view) { view.cloth = structuredClone(cloth(s)); }
+  }
 });

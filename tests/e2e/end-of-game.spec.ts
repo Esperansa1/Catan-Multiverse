@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { advance, hostTable, joinBots, joinTable } from './lobby';
+import { advance, hostTable, joinBots, joinTable, openStop } from './lobby';
 
 const BATCH = 1000;
 const MAX_BATCHES = 60;
@@ -19,6 +19,7 @@ test('a finished game shows results, replays to its end, rematches, and replays 
   try {
     await hostTable(host);
     // A short game: every page replays all of it.
+    await openStop(host, 'Rules');
     await host.getByRole('slider', { name: 'Points to win' }).fill('5');
     await joinTable(bea, host.url(), 'Bea');
     await joinBots(host, ['Cam']);

@@ -2,7 +2,7 @@ import { createBoard, MAPS } from './board.js';
 import { rng, seededRandom, shuffle } from './random.js';
 import type { GameState, Player, TimerSettings } from './model.js';
 import { cardTypesFor, emptyHand, hasCards, startingBank, type CardId } from './cards.js';
-import { DEVELOPMENT_COUNTS, EXTENDED_DEVELOPMENT_COUNTS, GAME_RULES } from './constants.js';
+import { DEVELOPMENT_COUNTS, EXTENDED_DEVELOPMENT_COUNTS, GAME_RULES, NO_TIMERS } from './constants.js';
 import { hooksFor } from './base.js';
 import { DEFAULT_SETTINGS, type LobbySettings } from './validate.js';
 import { active, fail, isLand, isLandEdge, log, neighbor, ownerAt, pieceOwnerAt, player } from './util.js';
@@ -10,7 +10,6 @@ import { active, fail, isLand, isLandEdge, log, neighbor, ownerAt, pieceOwnerAt,
 const deckFor = (counts: typeof DEVELOPMENT_COUNTS) => Object.entries(counts).flatMap(([card, count]) => Array(count).fill(card)) as GameState['deck'];
 /** Keeps module stacks independent of the development deck shuffle that uses the same deck seed. */
 const INITIALIZE_SALT = 0x5eed;
-const NO_TIMERS: TimerSettings = { turnMs: 0, decisionMs: 0 };
 const edgeTaken = (s: GameState, id: string) => s.players.some(p => p.roads.includes(id)) || hooksFor(s).edgeOccupied(s, id);
 
 const ROAD_LENGTH_CACHE_SIZE = 10_000;
@@ -66,7 +65,7 @@ export function createGame(names: { id: string; name: string; color: string }[],
   const state: GameState = {
     board, players: names.map(n => ({ ...n, hand: emptyHand(expansions), development: [], newDevelopment: [], playedKnights: 0,
       roads: [], settlements: [], cities: [], pieces: {}, victoryPoints: 0, connected: true })),
-    phase: 'setupSettlement', turn: 0, setupStep: 0, pending: [], nextPendingId: 1, robberVictims: [], bank: startingBank(expansions, paired),
+    phase: 'setupSettlement', turn: 0, setupStep: 0, pending: [], nextPendingId: 1, bank: startingBank(expansions, paired),
     deck: shuffle(deckFor(paired ? EXTENDED_DEVELOPMENT_COUNTS : DEVELOPMENT_COUNTS), rng(deckSeed)), offers: [], nextOfferId: 1, lastEvent: '', log: [], nextLogId: 1,
     mapId, seed, targetScore: GAME_RULES.targetScore, expansions, scenarioId, playedDevelopmentThisTurn: false, freeRoads: 0,
     afterRobberPhase: 'action', pairedTurns: paired, timers, moduleState: {},

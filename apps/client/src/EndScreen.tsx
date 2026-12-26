@@ -26,7 +26,7 @@ export function EndScreen({ replayId, record, requestReplay, canRematch, rematch
       try { setSummary(summarizeGame(record)); } catch (error) { setFailure(error instanceof Error ? error.message : 'Replay failed'); }
     }, 0);
     return () => window.clearTimeout(timer);
-  }, [record, replayId]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [record, replayId]);
 
   const final = summary?.final;
   const name = (id?: string) => final?.players.find(p => p.id === id)?.name ?? 'Nobody';

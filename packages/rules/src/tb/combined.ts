@@ -34,14 +34,14 @@ export const TRADERS_SCENARIO = 'tradersBarbarians';
 const hexId = (q: number, r: number) => `h:${q},${r}`;
 
 export interface WagonState { at: string; level: number; load?: string; delivered: number }
-export interface TurnState { mp?: number; wheat: boolean; tried: string[]; ended: boolean; swift: boolean }
+export interface TurnState { mp?: number; wheat: boolean; tried: string[]; ended: boolean }
 export interface TradersState extends GoldState {
   barbarians: string[]; commodityHexes: { id: string; kind: string; wants: string[]; gives: string[] }[];
   wagons: Record<string, WagonState>; turn: TurnState; moveDue: boolean; rolls: number;
   /** private */ stacks: Record<string, string[]>; /** private */ deck: string[]; /** private */ discard: string[]; /** private */ cards: Record<string, string[]>;
 }
 const ts = (s: GameState) => tbState<TradersState>(s);
-const fresh = (): TurnState => ({ wheat: false, tried: [], ended: false, swift: false });
+const fresh = (): TurnState => ({ wheat: false, tried: [], ended: false });
 const roadOwner = (s: GameState, edge: string) => s.players.find(p => p.roads.includes(edge));
 /** The one decision this scenario waits for: where a barbarian goes. */
 const MOVE_BARBARIAN = 'tbMoveBarb';
@@ -133,7 +133,7 @@ export class TradersBarbariansModule extends BaseRuleModule {
         hold.splice(hold.indexOf(card), 1); st.discard.push(card);
         if (card === 'knight') addPending(s, MOVE_BARBARIAN, actorId);
         else if (card === 'roadBuilding') s.freeRoads = roadBuildingRoads(p);
-        else { st.turn.swift = true; st.turn.mp = level.mp; st.turn.ended = false; }
+        else { st.turn.mp = level.mp; st.turn.ended = false; }
         log(s, `${p.name} played a card.`); return;
       }
       case 'upgradeWagon': {
@@ -192,14 +192,14 @@ export class TradersBarbariansModule extends BaseRuleModule {
   }
   projectState(s: GameState, viewerId: string): unknown {
     const { stacks, deck, discard, cards, ...open } = structuredClone(ts(s));
-    return { ...open, stackCounts: Object.fromEntries(Object.entries(stacks).map(([k, v]) => [k, v.length])), deckCount: deck.length + discard.length,
+    return { ...open,
       cardCounts: Object.fromEntries(Object.entries(cards).map(([k, v]) => [k, v.length])), cards: cards[viewerId] ?? [] };
   }
 }
 /** Corners a wagon can step to from where it stands, with the cost of that step. */
-export function wagonEdges(s: GameState, p: Player): { to: string; edge: string; mp: number; pay?: Player }[] {
+export function wagonEdges(s: GameState, p: Player): { to: string; mp: number; pay?: Player }[] {
   const at = ts(s).wagons[p.id]!.at; if (!at) return [];
-  return s.board.vertices[at]!.edges.filter(e => isLandEdge(s, e)).map(edge => ({ to: neighbor(s, edge, at), edge, ...stepCost(s, p, edge) }));
+  return s.board.vertices[at]!.edges.filter(e => isLandEdge(s, e)).map(edge => ({ to: neighbor(s, edge, at), ...stepCost(s, p, edge) }));
 }
 export const tradersBarbariansModule = new TradersBarbariansModule();
 

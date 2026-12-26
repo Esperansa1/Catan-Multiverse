@@ -15,7 +15,7 @@ export const developmentReady = (choice: DevelopmentChoice, picks: string[]) => 
 
 export function DevelopmentPicker({ game, choice, picks, setPicks, close, play }: Props) {
   const resources = game.cardTypes.filter(card => card.kind === 'resource').map(card => card.id);
-  return <div className="trade-panel development-picker" role="dialog" aria-label={PICK_TITLE[choice]}>
+  return <div className="development-picker" role="dialog" aria-label={PICK_TITLE[choice]}>
     <div className="trade-panel-head"><strong>{PICK_TITLE[choice]}</strong>
       <button className="icon-button" aria-label="Close development choice" onClick={close}><X/></button></div>
     <div className="development-picker-body">
@@ -36,6 +36,6 @@ export function DevelopmentPicker({ game, choice, picks, setPicks, close, play }
           </button> : <span key={index} aria-hidden="true">?</span>)}
       </div>
     </div>
-    <div className="trade-panel-actions"><button className="btn-primary" disabled={!developmentReady(choice, picks)} onClick={play}>Play card</button></div>
+    <div><button className="btn-primary" disabled={!developmentReady(choice, picks)} onClick={play}>Play card</button></div>
   </div>;
 }

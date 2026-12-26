@@ -60,7 +60,7 @@ function InfoSign({ info }: { info: Info[] }) {
   return <g className="islet-info"><Sign x={-width / 2} y={INFO.y - INFO.height / 2} width={width} height={INFO.height}/>
     {info.map((entry, i) => <Stat key={entry.label} {...entry} x={-width / 2 + .24 + i * gap} y={INFO.y} size={INFO.icon} text={INFO.text}/>)}</g>;
 }
-const Sand = ({ rx, ry }: { rx: number; ry: number }) => <>
+export const Sand = ({ rx, ry }: { rx: number; ry: number }) => <>
   <ellipse cy=".1" rx={rx + .34} ry={ry + .26} fill="#2f9cc4" opacity=".55"/><ellipse cy=".07" rx={rx + .14} ry={ry + .11} fill="#8fd3e6" opacity=".6"/>
   <ellipse cy=".09" rx={rx} ry={ry} fill="#b98d4c"/><ellipse rx={rx} ry={ry} fill="#ecd394"/></>;
 
@@ -117,7 +117,7 @@ export function Islets({ ctx, layout, isHost, send, deadline, clockOffset, alert
         <text className="islet-name" x={SIGN.x + .14} y={SIGN.y + .32} fontSize={sign.size}>{sign.text}</text>
         {!replaceable && [...knights, roads].map((stat, i, all) => <Stat key={stat.label} {...stat} x={i === all.length - 1 ? 1.1 : .42} y={.65} size={.34} text={.25}/>)}
         <InfoSign info={extra}/>
-        {!player.connected && <text className="islet-offline" x="1.45" y="-.74" fontSize=".23" textAnchor="end">Offline</text>}
+        {!player.connected && <text x="1.45" y="-.74" fontSize=".23" textAnchor="end">Offline</text>}
         {current && player.connected && deadline !== undefined && <Html x={.62} y={-1.2} width={1.06} height={.46}><div className="islet-timer"><img src={GAME_ART.hourglass} alt=""/>
           <Countdown deadline={deadline} offset={clockOffset} label="Time left" alert={alert}/></div></Html>}
         {robbable && <BoardImage href={GAME_ART.robber} x={1} y={-1} size={.72}/>}

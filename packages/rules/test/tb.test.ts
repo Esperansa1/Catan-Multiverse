@@ -363,7 +363,7 @@ describe('Traders & Barbarians (combined)', () => {
   });
   it('moves a wagon for 1 MP on own roads, 2 off roads, +2 over a barbarian, and pays 1 gold on a rival road', () => {
     const s = turn(ready('tradersBarbarians', 3, 4)); const state = st(s); const p = s.players[0]!; state.barbarians = [];
-    const own = p.roads[0]!; const e = s.board.edges[own]!; const at = state.wagons.p0.at;
+    const own = p.roads[0]!; const e = s.board.edges[own]!;
     state.wagons.p0.at = e.a; const mine = legalActions(s, 'p0').filter(a => a.type === 'extension' && a.command === 'moveWagon').map(a => (a.payload as any).to);
     expect(mine).toContain(e.b);
     const a1 = applyAction(s, 'p0', ext('moveWagon', { to: e.b })); expect(st(a1).turn.mp).toBe(3);
@@ -372,7 +372,7 @@ describe('Traders & Barbarians (combined)', () => {
     state.barbarians = [bare.id]; const a3 = applyAction(s, 'p0', ext('moveWagon', { to: bare.a === e.a ? bare.b : bare.a })); expect(st(a3).turn.mp).toBe(0);
     state.barbarians = []; const rival = s.players[1]!.roads[0]!; const re = s.board.edges[rival]!; state.wagons.p0.at = re.a; state.gold.p0 = 1; state.gold.p1 = 0;
     const a4 = applyAction(s, 'p0', ext('moveWagon', { to: re.b })); expect(st(a4).turn.mp).toBe(3); expect(st(a4).gold.p0).toBe(0); expect(st(a4).gold.p1).toBe(1);
-    state.gold.p0 = 0; expect(() => applyAction(s, 'p0', ext('moveWagon', { to: re.b }))).toThrow(); void at;
+    state.gold.p0 = 0; expect(() => applyAction(s, 'p0', ext('moveWagon', { to: re.b }))).toThrow();
   });
   it('delivers a wanted commodity at a plaza for VP and gold, then draws a new one, and ends the move', () => {
     const s = turn(ready('tradersBarbarians', 3, 4)); const state = st(s); const c = state.commodityHexes[0]; const hex = s.board.hexes[c.id]!;

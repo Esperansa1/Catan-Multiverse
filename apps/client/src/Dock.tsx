@@ -1,5 +1,5 @@
 import { COST, DEVELOPMENT_LABELS, GAME_RULES, amount, hasCards, hooksFor, type GameState, type Development, type Hand } from '@hex/rules';
-import { BUILD_ASSETS, BUILD_COST_LABELS, COPY, DEVELOPMENT_ASSETS, GAME_ART, cardAsset, cardLabel } from './constants';
+import { BUILD_ASSETS, COPY, DEVELOPMENT_ASSETS, GAME_ART, cardAsset, cardLabel } from './constants';
 import { DEVELOPMENT, TRADE, begin, cancelPick, pickedCommand, type MenuItem } from './actions';
 import { clientModulesFor, type ModuleContext } from './modules';
 import type { BuildMode, Snapshot, VisibleGame, SelfPlayer } from './types';
@@ -76,7 +76,6 @@ export function Dock({ snapshot, game, self, isTurn, mode, setMode, tradeOpen, t
           disabled={!canBuild(game, isTurn, build)} title={withShortcut(label, build)}
           onClick={() => setMode(mode === build ? null : build)}>
           <img src={BUILD_ASSETS[build]} alt=""/><strong>{label}</strong>
-          <small>{free ? `${game.freeRoads} ${COPY.freeRoadsLeft}` : BUILD_COST_LABELS[build]}</small>
           <em className="supply-badge" title={`${supply[build]} left in your supply`} aria-hidden>{supply[build]}</em>
           {!free && <CostTip cost={COST[build]}/>}
         </button>;

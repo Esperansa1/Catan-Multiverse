@@ -16,6 +16,7 @@ import './board-fx.css';
 import './table-fx.css';
 import './islets.css';
 import './game-log.css';
+import './voyage.css';
 
 const queryRoom = () => new URLSearchParams(location.search).get('room');
 
@@ -36,9 +37,9 @@ function App() {
 
   if (!room || !snapshot) return <Menu name={name} setName={setName} roomCode={roomCode} setRoomCode={setRoomCode}
     panel={panel} setPanel={setPanel} error={error} clearError={() => setError('')} connect={mode => void join(mode)}/>;
-  if (!game && snapshot.spectator) return <main className="menu-screen watch-waiting"><section className="menu-content">
-    <h1 className="wordmark">Hex Harbor</h1><p className="menu-description">Watching room {snapshot.roomId}. The table appears here when the host starts the game.</p>
-  </section></main>;
+  if (!game && snapshot.spectator) return <main className="menu-screen voyage"><header className="menu-title">
+    <h1 className="wordmark">Catan World</h1><p>Watching room {snapshot.roomId}. The table appears here when the host starts the game.</p>
+  </header></main>;
   if (!game) return <Lobby snapshot={snapshot} isHost={snapshot.hostId === snapshot.viewerId} error={error} send={send}/>;
   return <Table snapshot={snapshot} game={game} error={error} flights={flights} clockOffset={clockOffset}
     send={send} act={act} leaveSandbox={leaveSandbox} records={records} requestReplay={requestReplay}/>;

@@ -1,4 +1,4 @@
-# Hex Harbor roadmap: full game, all four expansions, multiplayer
+# Catan World roadmap: full game, all four expansions, multiplayer
 
 This plan is based on the code as of December 2026. Multiplayer already works for the base game: private rooms, reconnecting, seat replacement, server-side randomness, and each player sees only their own hidden cards. The main job is to open up the rules engine so expansions can plug in, then build and check each expansion one at a time.
 

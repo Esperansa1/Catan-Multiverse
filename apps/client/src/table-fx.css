@@ -1,7 +1,6 @@
 /* table-fx: owned by one change set; loaded after style.css so it can override. */
 
 /* Dice: no box; when they can be rolled they pulse instead */
-.dice-display, .dice-rollable, .dice-rollable:hover { border-color: transparent; background: transparent; }
 @media (prefers-reduced-motion: no-preference) {
   .dice-rollable img { animation: dice-pulse 1.1s ease-in-out infinite; }
 }
