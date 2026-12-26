@@ -92,7 +92,8 @@ Flow: the client sends intent (`command` message) → `room.ts` runs `parseActio
 - Cover legal and illegal actions, bank conservation, turn order, scoring, hidden information, room isolation, and reconnect or replacement where the change touches them.
 - Test new hidden state from two players' views. `expectViewsHideSecrets` and `expectCardsConserved` in `packages/rules/test/helpers.ts` check a whole state.
 - `apps/client/test/actions.test.ts` fails if any legal expansion action cannot be played by clicking.
-- `random-play-large` and `replay-explorers` are split off so long simulations run in parallel. Keep the logic in `helpers.ts` and `record.ts`.
+- `replay.test.ts` plays every scenario with 3 players to a winner and checks that the rarer commands came up; larger tables get short games in `random-play.test.ts`. Keep the logic in `helpers.ts` and `record.ts`.
+- Browser tests run on an invisible page (`opacity: 0`, set by `tests/e2e/serve.mjs`), because painting took almost half of their CPU. It is painted for `--headed`, `--ui`, `--debug`, `PWDEBUG`, `test:pictures` and failure screenshots.
 - A simulated game that never reaches a winner is a rules bug, not bad luck.
 - `npm run typecheck` does not cover test files.
 

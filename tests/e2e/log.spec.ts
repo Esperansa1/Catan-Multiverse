@@ -2,7 +2,7 @@ import { test, expect, type Locator, type Page } from '@playwright/test';
 import type { GameState } from '@hex/rules';
 import { createSandboxGame } from '../../apps/server/src/sandbox';
 import { SCENES } from './asset-scenes';
-import { hostTable, joinBots, loadState, playSetup, sandboxSeats, startGame } from './lobby';
+import { hostTable, joinBots, loadState, playSetup, sandboxSeats, sharedSandbox, startGame } from './lobby';
 
 const table = (ids: string[]) => SCENES.find(scene => scene.name === 'cities-knights-trade')!.build(ids);
 const fresh = (ids: string[]) => createSandboxGame({ id: ids[0]!, name: 'Ada', color: '#d36b4c' }, 'classic', 1);
@@ -91,8 +91,8 @@ test('a reload shows no old events', async ({ page }) => {
   await expect(page.locator('.log-news li')).toHaveCount(0);
 });
 
-test('the sign by the dice says what the table waits for', async ({ page }) => {
-  const ids = await sandboxSeats(page), prompt = page.locator('.turn-prompt'), words = prompt.getByRole('status'), mine = page.locator('.turn-prompt-mine');
+test('the sign by the dice says what the table waits for', async ({ browser }) => {
+  const { page, ids } = await sharedSandbox(browser), prompt = page.locator('.turn-prompt'), words = prompt.getByRole('status'), mine = page.locator('.turn-prompt-mine');
   const show = (change: Partial<GameState>, name: string) => loadState(page, { ...fresh(ids), ...change }, name);
   const discard = (seat: number) => ({ id: seat + 1, kind: 'discard', player: ids[seat]!, count: 4 });
   for (const [text, change] of [
@@ -118,16 +118,17 @@ test('the sign by the dice says what the table waits for', async ({ page }) => {
   await expect(page.getByRole('timer')).toHaveCount(1);
   // On every screen it lies clear of the islets, the dice and the buttons, whatever it says.
   const timed = { timers: { turnMs: 90_000, decisionMs: 30_000 }, deadline: Date.now() + 80_000 };
-  for (const [text, change] of [
+  const lines = [
     ['Your turn: roll the dice', { phase: 'roll' }], ['Place your next building', { phase: 'setupSettlement', setupStep: 4, dice: undefined }],
     ['Waiting for Captain Beatr…', { phase: 'roll', turn: 1 }], ['Captain Beatr… is discarding', { phase: 'discard', pending: [discard(1)] }]
-  ] as [string, Partial<GameState>][]) {
-    const state = Object.assign(table(ids), timed, change);
-    state.players[1]!.name = LONG_NAMES[0];
-    await loadState(page, state, `long: ${text}`);
-    await expect(words).toHaveText(text);
-    for (const [width, height] of [[1440, 900], [1366, 768], [390, 844], [844, 390]] as const) {
-      await page.setViewportSize({ width, height });
+  ] as [string, Partial<GameState>][];
+  for (const [width, height] of [[1440, 900], [1366, 768], [390, 844], [844, 390]] as const) {
+    await page.setViewportSize({ width, height });
+    for (const [text, change] of lines) {
+      const state = Object.assign(table(ids), timed, change);
+      state.players[1]!.name = LONG_NAMES[0];
+      await loadState(page, state, `long ${width}: ${text}`);
+      await expect(words).toHaveText(text);
       await expect.poll(() => covered(page, '.turn-prompt', '.islet, .islet-bank, .hud-menu, .board-zoom button, .dice-display img'), `${text} ${width}x${height}`).toBeLessThan(.05);
     }
   }

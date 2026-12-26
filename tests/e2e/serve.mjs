@@ -29,8 +29,10 @@ if (stale) {
   writeFileSync(stamp, String(started));
 }
 await listening;
+// The tests read the page, not its pixels, and painting it took almost half of the browser's CPU. Unseen, everything can still be measured and clicked.
+const page = readFileSync(join(outDir, 'index.html'), 'utf8').replace('</head>', process.env.E2E_PAINT ? '$&' : '<style>body { opacity: 0 !important; }</style>$&');
 // The art is served from its own folder: copying it into the build took longer than anything else but the bundling.
-express().use(express.static(outDir), express.static(path('assets')))
+express().get('/', (_request, response) => { response.type('html').send(page); }).use(express.static(outDir), express.static(path('assets')))
   .listen(Number(process.env.CLIENT_PORT ?? 5173), '127.0.0.1', error => {
     if (error) throw error;
     console.log('Ready for the browser tests'); // playwright.config.ts waits for this line
