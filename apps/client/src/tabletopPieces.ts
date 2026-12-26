@@ -1,62 +1,22 @@
-import { BoxGeometry, CylinderGeometry, DoubleSide, ExtrudeGeometry, Group, LatheGeometry, Mesh, MeshStandardMaterial, Path, PlaneGeometry, Quaternion, Shape, Vector2, Vector3, type BufferGeometry, type Material, type Texture } from 'three';
+import { CylinderGeometry, DoubleSide, Group, Mesh, MeshStandardMaterial, PlaneGeometry, Quaternion, Vector3, type BufferGeometry, type Texture } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { SEAT_PAINT, art, seatOf, type StandingPiece } from './art';
+import { MODELS, assemble } from './tabletopModels';
 
-/** The wooden pieces of the 3D table, in board units (a hex side is 1). Every other piece is a cardboard figure cut from its flat art. */
-const WOOD = { dark: '#2b2a2e', quay: '#8a5a2b', gold: '#eab62f', grey: '#9a958c' } as const;
+/** Where the pieces of the 3D table stand, and how they are put together from their models (tabletopModels.ts). */
+const UNOWNED = '#a9a398';
 const PAINT: Record<string, string> = Object.fromEntries(SEAT_PAINT.map((paint, seat) => [seatOf(Array.from({ length: seat + 1 }, (_, i) => ({ id: String(i) })), String(seat)), paint]));
-const BEVEL = { bevelEnabled: true, bevelThickness: .012, bevelSize: .012, bevelSegments: 2, curveSegments: 10 } as const;
 
-const outline = (points: readonly (readonly [number, number])[]) => new Shape(points.map(([x, y]) => new Vector2(x, y)));
-/** A silhouette cut from a plank of this thickness, standing on the table with its side to the player. */
-const cut = (shape: Shape, thickness: number) => new ExtrudeGeometry(shape, { ...BEVEL, depth: thickness }).translate(0, 0, -thickness / 2);
-
-const house = () => cut(outline([[-.15, 0], [.15, 0], [.15, .19], [0, .33], [-.15, .19]]), .3);
-const city = () => cut(outline([[-.27, 0], [.27, 0], [.27, .22], [.02, .22], [.02, .38], [-.125, .52], [-.27, .38]]), .28);
-const robber = () => new LatheGeometry([[0, 0], [.17, 0], [.18, .04], [.13, .09], [.115, .14], [.15, .24], [.14, .33], [.085, .4], [.075, .43], [.115, .49], [.12, .55], [.08, .62], [0, .645]].map(([x, y]) => new Vector2(x, y)), 32);
-function hull() {
-  const shape = new Shape(); shape.moveTo(-.3, 0); shape.lineTo(.24, 0); shape.quadraticCurveTo(.37, .05, .42, .19); shape.lineTo(-.38, .19); shape.quadraticCurveTo(-.37, .06, -.3, 0);
-  return cut(shape, .17);
-}
-function sail() {
-  const shape = new Shape(); shape.moveTo(-.22, .27); shape.lineTo(.17, .27); shape.quadraticCurveTo(.3, .46, .12, .66); shape.lineTo(-.2, .66); shape.quadraticCurveTo(-.08, .46, -.22, .27);
-  return cut(shape, .035);
-}
-const mast = () => new BoxGeometry(.045, .56, .045).translate(-.03, .46, 0);
-function gate() {
-  const shape = outline([[-.38, 0], [.38, 0], [.38, .5], [.2, .72], [-.2, .72], [-.38, .5]]);
-  shape.holes.push(new Path([[-.29, -.01], [-.29, .57], [.29, .57], [.29, -.01]].map(([x, y]) => new Vector2(x, y))));
-  return cut(shape, .12);
-}
-function arch() {
-  const shape = new Shape(); shape.moveTo(-.42, 0); shape.quadraticCurveTo(0, .3, .42, 0); shape.lineTo(.27, 0); shape.quadraticCurveTo(0, .15, -.27, 0); shape.closePath();
-  return cut(shape, .24);
-}
-
-/** Which corner, edge or open spot of the board a piece keeps to, whatever its flat drawing is moved aside by. */
-type Hold = 'corner' | 'edge' | 'spot';
-interface Model { hold: Hold; paint?: string; scale?: number; parts: (() => BufferGeometry)[] }
-const SHIP = [hull, sail, mast];
-const MODELS: Record<string, Model> = {
-  settlement: { hold: 'corner', parts: [house] },
-  city: { hold: 'corner', parts: [city] },
-  road: { hold: 'edge', parts: [() => new RoundedBoxGeometry(.66, .11, .12, 2, .02).translate(0, .055, 0)] },
-  robber: { hold: 'spot', paint: WOOD.dark, parts: [robber] },
-  ship: { hold: 'edge', scale: .86, parts: SHIP },
-  ep_ship: { hold: 'edge', parts: SHIP },
-  pirate_ship: { hold: 'spot', paint: WOOD.dark, scale: 1.15, parts: SHIP },
-  wall: { hold: 'corner', parts: [() => new RoundedBoxGeometry(.66, .09, .46, 2, .02).translate(0, .045, 0)] },
-  metropolis: { hold: 'corner', paint: WOOD.gold, parts: [gate] },
-  harbor_settlement: { hold: 'corner', paint: WOOD.quay, parts: [() => new CylinderGeometry(.31, .33, .07, 32).translate(0, .035, 0)] },
-  bridge: { hold: 'edge', parts: [arch] }
-};
-/** Figures that stand on a corner, though their flat art is drawn a little above it. */
-const AT_CORNER = /^knight_level/;
-/** Counters lie on their tile. */
-const LYING = /^(fish_token|commodity)/;
-/** Goods stand on whatever carries them when it is this near. */
-const CARGO = /^(cargo|commodity)/, CARRIER = /^(ep_ship|wagon)/;
-const ABOARD = { reach: .32, height: .2 } as const;
+/** Which corner or edge of the board a piece keeps to, whatever its flat drawing is moved aside by. Others stand where they are drawn. */
+const AT_CORNER = /^(settlement|city|wall|metropolis|harbor_settlement|knight_level\d)$/, ON_EDGE = /^(road|ship|ep_ship|bridge)$/;
+/** Pieces with a front, which they turn to the player who walks around the table. Buildings, ships and wagons stay as they stand. */
+const FACES = /^(knight|tb_knight|robber|merchant|barbarian$|lair|island_bonus|fish_token|commodity|cargo)/;
+/** Goods stand on whatever carries them when it is this near: in line with a ship on its deck, or in the open bed of a wagon. */
+const CARGO = /^(cargo|commodity)/, REACH = .32, DECK = .125, BED = { x: .155, height: .13 } as const;
+/** A piece this near the middle of an edge, or a corner, is on it. Figures stand on the road there, wagons straddle it. */
+const ON = .12, ROAD_TOP = .125, ON_ROAD = /^(tb_knight|barbarian)$/;
+/** How far a wagon keeps to the front of a house on its corner. */
+const BESIDE = .22;
 
 const kindOf = (name: string) => name.replace(/_(falling|rising|vertical)$/, '');
 
@@ -65,39 +25,65 @@ const nearest = <T extends { x: number; y: number }>(spots: readonly T[], at: { 
   spots.reduce((best, spot) => Math.hypot(spot.x - at.x, spot.y - at.y) < Math.hypot(best.x - at.x, best.y - at.y) ? spot : best);
 
 /** Where a piece stands on the table and which way it lies. */
-export function placeOf(piece: StandingPiece, { corners, edges }: Spots, all: readonly StandingPiece[]): { x: number; y: number; height: number; angle: number } {
-  const hold = MODELS[kindOf(piece.name)]?.hold ?? (AT_CORNER.test(piece.name) ? 'corner' : 'spot');
-  const angle = hold === 'edge' ? nearest(edges, piece).angle : 0;
-  const aboard = CARGO.test(piece.name) && all.some(other => CARRIER.test(other.name) && Math.hypot(other.x - piece.x, other.y - piece.y) < ABOARD.reach);
-  const { x, y } = hold === 'corner' ? nearest(corners, piece) : piece;
-  return { x, y, height: aboard ? ABOARD.height : 0, angle };
+export function placeOf(piece: StandingPiece, spots: Spots, all: readonly StandingPiece[]): { x: number; y: number; height: number; angle: number } {
+  const kind = kindOf(piece.name), { corners, edges } = spots, apart = (other: { x: number; y: number }) => Math.hypot(other.x - piece.x, other.y - piece.y);
+  if (CARGO.test(kind)) {
+    const carriers = all.filter(other => /^(ep_ship|wagon)/.test(other.name) && apart(other) < REACH), carrier = carriers.length && nearest(carriers, piece);
+    if (carrier) {
+      const under = placeOf(carrier, spots, all), ahead = { x: Math.cos(under.angle), y: -Math.sin(under.angle) }, wagon = carrier.name === 'wagon';
+      const along = wagon ? BED.x : (piece.x - under.x) * ahead.x + (piece.y - under.y) * ahead.y;
+      return { x: under.x + ahead.x * along, y: under.y + ahead.y * along, height: wagon ? BED.height : DECK, angle: under.angle };
+    }
+  }
+  const edge = nearest(edges, piece), on = ON_EDGE.test(kind) || (kind === 'wagon' && apart(edge) < ON);
+  // An edge has no direction of its own: a bow always points down the board, as in the flat drawings, which place the cargo by it.
+  const angle = on ? edge.angle > 0 ? edge.angle - Math.PI : edge.angle : 0;
+  const height = ON_ROAD.test(kind) && all.some(other => other.name === 'road' && apart(other) < ON) ? ROAD_TOP : 0;
+  const { x, y } = AT_CORNER.test(kind) ? nearest(corners, piece) : piece;
+  return { x, y: kind === 'wagon' && all.some(other => /^(settlement|city)$/.test(other.name) && apart(other) < ON) ? y + BESIDE : y, height, angle };
 }
 
 export interface Pictures {
   /** The art as a texture, and how far its lowest painted pixel is from its lower edge, as a part of its height. */
   figure: (href: string, ready: (padding: number) => void) => Texture;
 }
-/** Builds a piece at the origin; counters lie down unless something carries them. `userData.faces` marks a figure that turns with the camera. */
-export function buildPiece(piece: StandingPiece, pictures: Pictures, aboard = false, href = art(piece.seat ? `${piece.name}_${piece.seat}` : piece.name)): Group {
-  const group = new Group(), kind = kindOf(piece.name), model = MODELS[kind], opacity = piece.opacity ?? 1;
-  const see = { transparent: opacity < 1, opacity };
-  const add = (geometry: BufferGeometry, material: Material) => { const mesh = new Mesh(geometry, material); mesh.castShadow = opacity === 1; mesh.receiveShadow = true; group.add(mesh); return mesh; };
-  if (model) {
-    const wood = new MeshStandardMaterial({ color: model.paint ?? PAINT[piece.seat ?? ''] ?? WOOD.grey, roughness: .5, ...see });
-    for (const part of model.parts) add(part(), wood);
-    group.scale.setScalar(model.scale ?? 1);
+/** What a table has built so far. It goes with its table, so an old one leaves nothing behind. */
+const shelves = new WeakMap<Pictures, Map<string, BufferGeometry | MeshStandardMaterial>>();
+function shared<T extends BufferGeometry | MeshStandardMaterial>(pictures: Pictures, key: string, make: () => T): T {
+  const shelf = shelves.get(pictures) ?? shelves.set(pictures, new Map()).get(pictures)!, known = shelf.get(key); if (known) return known as T;
+  // Others still use it when one piece is taken away; sending it to the graphics card again, or compiling its shader again, would stutter.
+  const made = make(); made.dispose = () => {}; shelf.set(key, made); return made;
+}
+/** The one shape and the one material of a solid piece, the same for all equal pieces of this table: for an `InstancedMesh` too. */
+export function pieceShape({ name, seat, opacity = 1 }: Pick<StandingPiece, 'name' | 'seat' | 'opacity'>, pictures: Pictures, aboard = false) {
+  const kind = kindOf(name), eased = kind.startsWith('knight_level') ? opacity < 1 : kind.startsWith('commodity') && aboard;
+  return { geometry: shared(pictures, `${kind}:${seat}:${eased}`, () => assemble(MODELS[kind]!(eased), PAINT[seat ?? ''] ?? UNOWNED)),
+    material: shared(pictures, 'wood', () => new MeshStandardMaterial({ vertexColors: true, roughness: .55 })) };
+}
+
+/**
+ * Builds a piece at the origin; goods lose their counter when something carries them. `userData.faces` marks a piece that turns with the camera.
+ * With `href`, or without a model, it is a cardboard figure of that picture, which also leans back (`userData.leans`).
+ */
+export function buildPiece(piece: StandingPiece, pictures: Pictures, aboard = false, href?: string): Group {
+  const group = new Group(), kind = kindOf(piece.name), { opacity = 1, size } = piece;
+  const add = (geometry: BufferGeometry, material: MeshStandardMaterial, solid = true) => { const mesh = new Mesh(geometry, material); mesh.castShadow = mesh.receiveShadow = solid; group.add(mesh); return mesh; };
+  if (MODELS[kind] && !href) {
+    const { geometry, material } = pieceShape(piece, pictures, aboard);
+    group.userData.faces = FACES.test(kind);
+    // A knight at rest is drawn see-through on the flat board; here it sits down instead.
+    if (opacity === 1 || kind.startsWith('knight_level')) add(geometry, material);
+    else {
+      // Its depth goes first, so only the outside of a see-through piece shows.
+      add(geometry, shared(pictures, 'outside', () => new MeshStandardMaterial({ transparent: true, colorWrite: false })), false);
+      add(geometry, shared(pictures, `ghost:${opacity}`, () => new MeshStandardMaterial({ vertexColors: true, roughness: .55, transparent: true, opacity })), false);
+    }
     return group;
   }
-  const lying = LYING.test(piece.name) && !aboard, { size } = piece;
-  const card = new PlaneGeometry(size, size).translate(0, size / 2, 0);
-  const material = new MeshStandardMaterial({ roughness: .8, side: DoubleSide, alphaTest: .4, ...see });
-  const figure = add(card, material);
-  material.map = pictures.figure(href, padding => { if (!lying) figure.position.y = -padding * size; });
-  if (lying) { figure.rotation.x = -Math.PI / 2; figure.position.set(0, .025, size / 2); }
-  else {
-    group.userData.faces = true;
-    add(new CylinderGeometry(size * .26, size * .28, .035, 24).translate(0, .018, 0), new MeshStandardMaterial({ color: WOOD.quay, roughness: .7, ...see }));
-  }
+  const material = new MeshStandardMaterial({ roughness: .8, side: DoubleSide, alphaTest: .4 }), figure = add(new PlaneGeometry(size, size).translate(0, size / 2, 0), material);
+  material.map = pictures.figure(href ?? art(piece.seat ? `${piece.name}_${piece.seat}` : piece.name), padding => { figure.position.y = -padding * size; });
+  add(new CylinderGeometry(size * .26, size * .28, .035, 24).translate(0, .018, 0), new MeshStandardMaterial({ color: '#8a5a2b', roughness: .7 }));
+  group.userData.faces = group.userData.leans = true;
   return group;
 }
 
