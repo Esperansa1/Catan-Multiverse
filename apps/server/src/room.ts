@@ -272,9 +272,7 @@ export class GameRoom extends Room {
   }
 
   private broadcastPlay(action: Action, id: string, motions: ResourceMotion[], tradePartner?: string) {
-    for (const peer of this.clients) peer.send('gameCue', {
-      action: action.type, victimId: action.type === 'moveRobber' ? action.victim : undefined
-    });
+    for (const peer of this.clients) peer.send('gameCue', { action: action.type });
     if (!motions.length) return;
     // Trade terms can include a private counter-offer: only the two parties see which cards moved.
     const faceDown = motions.map(motion => ({ ...motion, resource: undefined }));

@@ -180,6 +180,8 @@ const actions: ActionSpec = {
 registerClientModule({
   id: 'citiesKnights', cardArt: CARD_ART, actions, noDevelopment: true,
   boardLayers: ctx => <CkLayer ctx={ctx}/>,
+  cues: [{ field: 'lastAttack', cue: 'drums' }, { field: 'metro', cue: 'award' }, { field: 'tracks', cue: 'learn' }, { field: 'ship', cue: 'drum' }, { field: 'walls', cue: 'build' },
+    { field: 'knights', cue: 'steel' }, { field: 'progressCounts', cue: 'card' }],
   playerInfo: (ctx, id) => [{ icon: art('progress_back_politics'), value: state(ctx).progressCounts[id] ?? 0, label: 'Progress cards' }],
   hand: ctx => state(ctx).progress.map(id => ({ at: `card:${id}`, label: progressLabel(id), asset: art(`progress_${trackOfCard(id)}`), named: true })),
   purchases: [{ command: 'recruitKnight', label: 'Knight', icon: ctx => knightArt(ctx, 1), cost: CK_RULES.knightCost }]

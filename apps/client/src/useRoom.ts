@@ -3,7 +3,8 @@ import { Client, Room } from '@colyseus/sdk';
 import type { Action, GameRecord } from '@hex/rules';
 import { DEVELOPMENT_ASSETS, GAME_ART, SERVER_URL } from './constants';
 import { completeSnapshot, type SentSnapshot } from './snapshot';
-import { playSound, type SoundCue } from './sound';
+import { cuesBetween } from './cues';
+import { playSound, playSounds, type SoundCue } from './sound';
 import type { ConnectionMode, FlyingCard, ResourceMotion, SelfPlayer, Snapshot } from './types';
 
 export const STORAGE = { name: 'hex-harbor:name', token: (id: string) => `hex-harbor:${id}` };
@@ -121,15 +122,14 @@ export function useRoom() {
       history.replaceState(null, '', `?room=${joined.roomId}`);
       joined.onMessage('identity', (data: { token: string; roomId: string }) =>
         localStorage.setItem(STORAGE.token(data.roomId), data.token));
-      let latest: Snapshot | undefined;
+      let latest: Snapshot | undefined, silentMove = false;
       joined.onMessage('snapshot', (sent: SentSnapshot) => {
-        const data = latest = completeSnapshot(sent, latest);
+        const before = latest, data = latest = completeSnapshot(sent, before), cues = cuesBetween(before, data);
+        playSounds(cues);
+        silentMove = !cues.length;
         viewerIdRef.current = data.viewerId;
         const turnOwner = data.game?.players[data.game.turn]?.id;
-        if (turnOwner === data.viewerId && turnOwnerRef.current !== data.viewerId) {
-          playSound('turn');
-          if (document.hidden) alertTurnInTitle();
-        }
+        if (turnOwner === data.viewerId && turnOwnerRef.current !== data.viewerId && document.hidden) alertTurnInTitle();
         turnOwnerRef.current = turnOwner;
         setClockOffset(data.serverNow - Date.now());
         setSnapshot(data);
@@ -144,15 +144,15 @@ export function useRoom() {
           ? FLIGHT_TARGETS.selfCard(motion.resource) : FLIGHT_TARGETS.playerHand(motion.toPlayer),
         count: motion.count, resource: motion.resource
       }))));
-      joined.onMessage('error', (data: { message: string }) => setError(data.message));
+      joined.onMessage('error', (data: { message: string }) => { setError(data.message); playSound('refused'); });
       joined.onMessage('replay', (data: { id: number; record: GameRecord }) => setRecords(current => ({ ...current, [data.id]: data.record })));
-      joined.onMessage('gameCue', (data: { action: Action['type']; victimId?: string }) => {
+      // The snapshot before this says what changed on the table (`cues.ts`); this names the moves it does not show.
+      joined.onMessage('gameCue', (data: { action: Action['type'] }) => {
         const cues: Partial<Record<Action['type'], SoundCue>> = {
-          roll: 'dice', placeRoad: 'build', placeSettlement: 'settlement', upgradeCity: 'city',
-          offerTrade: 'trade', respondTrade: 'trade', acceptTrade: 'trade', bankTrade: 'trade',
-          moveRobber: 'robber', buyDevelopment: 'card', playDevelopment: 'card'
+          respondTrade: 'trade', acceptTrade: 'trade', bankTrade: 'trade', buyDevelopment: 'card', playDevelopment: 'card', discard: 'card'
         };
-        playSound(data.victimId === viewerIdRef.current ? 'robbed' : cues[data.action] ?? 'tap');
+        const cue = cues[data.action] ?? (silentMove ? 'tap' : undefined);
+        if (cue) playSound(cue);
       });
       joined.onLeave(() => {
         setRoom(undefined);

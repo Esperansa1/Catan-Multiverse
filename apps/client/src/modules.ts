@@ -1,6 +1,7 @@
 import type { ReactElement, ReactNode } from 'react';
 import type { Action, Hand } from '@hex/rules';
 import type { ActionSpec } from './actions';
+import type { SoundCue } from './sound';
 import type { Snapshot, VisibleGame } from './types';
 
 /** What the table passes to anything an expansion draws or asks. */
@@ -47,6 +48,8 @@ export interface ClientModule {
   playerInfo?: (ctx: ModuleContext, playerId: string) => Info[];
   bankInfo?: (ctx: ModuleContext) => Info[];
   cardArt?: Record<string, { label: string; asset: string }>;
+  /** What a change in the expansion's public state sounds like; the first one that applies is heard. */
+  cues?: readonly { field: string; cue: SoundCue; /** Also when the change comes with the end of a turn. */ atTurnEnd?: boolean }[];
 }
 
 const clientModules = new Map<string, ClientModule>();

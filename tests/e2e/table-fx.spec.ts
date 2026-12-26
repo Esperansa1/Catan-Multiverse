@@ -145,3 +145,27 @@ test('low-time warning ticks at 10 and 5 seconds only for the player who must ac
   expect(await warnings(guest)).toBe(0);
   await Promise.all(contexts.map(context => context.close()));
 });
+
+test('every cue can be heard, none is distorted, and the sea is a choice', async ({ page }) => {
+  await page.goto('/');
+  const measured = await page.evaluate(async () => {
+    const { cues, synthesize } = (window as unknown as { hexSound: { cues: string[]; synthesize(audio: BaseAudioContext, cue: string, begin: number, loudness: number): void } }).hexSound;
+    return Promise.all(cues.map(async cue => {
+      const audio = new OfflineAudioContext(1, 44_100 * 3, 44_100); synthesize(audio, cue, 0, 1);
+      const wave = (await audio.startRendering()).getChannelData(0); let peak = 0, end = 0;
+      wave.forEach((value, index) => { peak = Math.max(peak, Math.abs(value)); if (Math.abs(value) > .002) end = index; });
+      return { cue, peak, seconds: end / 44_100 };
+    }));
+  });
+  expect(measured.length).toBeGreaterThan(25);
+  // At full volume a cue may take a third of the range at most, so three at once still fit.
+  expect(measured.filter(({ peak, seconds }) => peak < .02 || peak > .34 || seconds < .03 || seconds > 2.2)).toEqual([]);
+
+  // The sea is off until the player asks for it, and the choice is kept.
+  await openSandbox(page);
+  await page.keyboard.press('m');
+  const sea = page.getByRole('dialog', { name: 'Table menu' }).getByLabel('Sea in the background');
+  await expect(sea).not.toBeChecked();
+  await sea.check();
+  expect(await page.evaluate(() => localStorage.getItem('hex-harbor:sea'))).toBe('on');
+});

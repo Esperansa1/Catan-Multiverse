@@ -3,7 +3,7 @@ import { ArrowUpRight, Copy, Volume2, VolumeX, X } from 'lucide-react';
 import { DiceStats } from './Chat';
 import { RULES_URL } from './constants';
 import { SHORTCUTS } from './Dock';
-import { playSound, setSoundVolume, soundVolume } from './sound';
+import { playSound, seaEnabled, setSeaEnabled, setSoundVolume, soundVolume } from './sound';
 import type { BuildMode, Snapshot, VisibleGame } from './types';
 
 const inviteUrl = (id: string) => `${location.origin}?room=${id}`;
@@ -25,6 +25,7 @@ interface MenuProps {
 }
 export function TableMenu({ snapshot, game, mapName, audioOn, toggleAudio, close, send, leaveSandbox, showResults, startMode }: MenuProps) {
   const [volume, setVolume] = useState(soundVolume());
+  const [sea, setSea] = useState(seaEnabled());
   const sandbox = (command: string, mode: BuildMode = null, options: object = {}) => { startMode(mode); send({ type: 'sandbox', command, ...options }); };
   return <Panel label="Table menu" close={close}>
     <span className="section-kicker">Table menu</span><h2>{mapName}</h2>
@@ -36,6 +37,7 @@ export function TableMenu({ snapshot, game, mapName, audioOn, toggleAudio, close
         disabled={!audioOn} aria-valuetext={`${Math.round(volume * 100)}%`}
         onChange={event => { const next = Number(event.target.value) / 100; setSoundVolume(next); setVolume(next); }}
         onPointerUp={() => playSound('cardLand')}/></label>
+      <label className="sea-field"><input type="checkbox" checked={sea} disabled={!audioOn} onChange={event => { setSeaEnabled(event.target.checked); setSea(event.target.checked); }}/>Sea in the background</label>
     </div>
     {snapshot.sandbox ? <div className="sandbox-tools">
       <button className="btn-secondary" onClick={() => send({ type: 'sandbox', command: 'refill' })}>Refill resources</button>

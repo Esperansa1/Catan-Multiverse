@@ -157,4 +157,6 @@ function bankInfo(ctx: ModuleContext): Info[] {
   }
 }
 
-registerClientModule({ id: 'tradersBarbarians', actions, hand, tileArt, boardLayers: ctx => <TbLayer ctx={ctx}/>, playerInfo, bankInfo });
+registerClientModule({ id: 'tradersBarbarians', actions, hand, tileArt, boardLayers: ctx => <TbLayer ctx={ctx}/>, playerInfo, bankInfo,
+  cues: [{ field: 'conquered', cue: 'drums', atTurnEnd: true }, { field: 'barb', cue: 'drum', atTurnEnd: true }, { field: 'barbarians', cue: 'drum' }, { field: 'wagons', cue: 'wagon' }, { field: 'bridges', cue: 'build' },
+    { field: 'knights', cue: 'steel' }, { field: 'fishCounts', cue: 'splash' }, { field: 'boot', cue: 'splash' }, { field: 'gold', cue: 'coin' }] });
