@@ -1,65 +1,57 @@
 import { test, expect, type Page } from '@playwright/test';
-import { chooseMode } from './lobby';
+import { applyAction, createGame } from '@hex/rules';
+import { chooseMode, endTurn, hostTable, joinBots, joinTable, loadState, playSetup, roll, settleRoll, sharedSandbox, startGame } from './lobby';
 
-for (const count of [5, 6]) {
-  test(`${count} players set up, roll, and play a paired turn`, async ({ browser }) => {
-    const contexts = await Promise.all(Array.from({ length: count }, () => browser.newContext()));
-    const pages: Page[] = await Promise.all(contexts.map(context => context.newPage()));
-    const names = ['Ada', 'Bea', 'Cam', 'Dee', 'Eli', 'Fay'].slice(0, count);
-    try {
-      await pages[0]!.goto('/');
-      await pages[0]!.getByRole('button', { name: /Host a game/ }).click();
-      await pages[0]!.getByLabel('Your name').fill(names[0]!);
-      await pages[0]!.getByRole('button', { name: /Create a private table/ }).click();
-      await expect(pages[0]!.getByRole('heading', { name: 'Game mode' })).toBeVisible();
-      await chooseMode(pages[0]!, 'base56');
-      await expect(pages[0]!.locator('.lobby-heading small').first()).toHaveText('1/6');
-      const url = pages[0]!.url();
-      for (let i = 1; i < count; i++) {
-        await pages[i]!.goto(url);
-        await pages[i]!.getByLabel('Your name').fill(names[i]!);
-        await pages[i]!.getByRole('button', { name: /Join a table/ }).click();
-        await expect(pages[i]!.getByRole('heading', { name: 'Game mode' })).toBeVisible();
-      }
-      await expect(pages[0]!.locator('.seat:not(.empty-seat)')).toHaveCount(count);
-      for (const page of pages) await page.getByRole('button', { name: 'Ready to sail' }).click();
-      await pages[0]!.getByRole('button', { name: /Start game/ }).click();
-      for (const page of pages) await expect(page.locator('svg.board')).toBeVisible();
-      await expect(pages[0]!.locator('.player-line')).toHaveCount(count);
-      const order = [...Array(count).keys(), ...[...Array(count).keys()].reverse()];
-      for (const index of order) {
-        const page = pages[index]!;
-        await expect(page.locator('.hud-turn strong')).toHaveText(`${names[index]}'s turn`);
-        await page.locator('[data-legal-placement="settlement"]').first().click();
-        await page.getByRole('button', { name: 'Confirm settlement' }).click();
-        await expect(page.locator('[data-legal-placement="road"]').first()).toBeVisible();
-        await page.locator('[data-legal-placement="road"]').first().click();
-        await page.getByRole('button', { name: 'Confirm road' }).click();
-      }
-      await pages[0]!.getByRole('button', { name: /Roll dice/ }).click();
-      await expect(pages[0]!.locator('.hud-dice')).toContainText(/\d \+ \d = \d+/);
-      // A 7 shows the robber markers a moment after the dice; otherwise End turn becomes available.
-      const robberSpots = pages[0]!.locator('[data-legal-placement="robber"]');
-      await expect.poll(async () => await robberSpots.count() > 0 || await pages[0]!.getByRole('button', { name: /End turn/ }).isEnabled()).toBe(true);
-      if (await robberSpots.count()) {
-        await pages[0]!.locator('[data-legal-placement="robber"]').first().click();
-        await pages[0]!.getByRole('button', { name: 'Confirm robber' }).click();
-        const rob = pages[0]!.getByRole('button', { name: /^Rob / });
-        if (await rob.count()) await rob.first().click();
-      }
-      await pages[0]!.screenshot({ path: `test-results/table-${count}.png`, fullPage: true });
-      await pages[0]!.getByRole('button', { name: /End turn/ }).click();
-      const partner = pages[3]!;
-      await expect(partner.locator('.hud-turn strong')).toHaveText(`${names[3]}'s turn`);
-      await expect(partner.locator('.hud-turn .paired-tag')).toContainText(`Paired with ${names[0]}`);
-      await expect(partner.locator('.partner-prompt')).toBeVisible();
-      await expect(partner.getByRole('button', { name: 'Trade', exact: true })).toBeDisabled();
-      await expect(partner.getByRole('button', { name: 'Dice result' })).toBeDisabled();
-      await partner.getByRole('button', { name: /End turn/ }).click();
-      await expect(pages[1]!.locator('.hud-turn strong')).toHaveText(`${names[1]}'s turn`);
-      await expect(pages[1]!.getByRole('button', { name: /Roll dice/ })).toBeEnabled();
-    } finally {
-      await Promise.all(contexts.map(context => context.close()));
-    }
-  });
+const NAMES = ['Ada', 'Bea', 'Cam', 'Dee', 'Eli', 'Fay'], SEATS = 6;
+
+/** The paired turn on the page of the player who has it: no roll, no trades with players. */
+async function playPairedTurn(page: Page, name: string, rolled: string): Promise<void> {
+  await expect(page.locator('.hud-turn strong')).toHaveText(`${name}'s turn`);
+  await expect(page.locator('.hud-turn .paired-tag')).toContainText(`Paired with ${rolled}`);
+  await expect(page.locator('.partner-prompt')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Trade', exact: true })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Dice result' })).toBeDisabled();
+  await endTurn(page).click();
 }
+
+test('six players set up, roll, and play a paired turn', async ({ page: host, browser }) => {
+  const context = await browser.newContext(); const partner = await context.newPage();
+  await hostTable(host);
+  await chooseMode(host, 'base56');
+  await expect(host.locator('.lobby-heading small').first()).toHaveText('1/6');
+  const [bea] = await joinBots(host, ['Bea', 'Cam']);
+  await joinTable(partner, host.url(), 'Dee');
+  await joinBots(host, ['Eli', 'Fay']);
+  await expect(host.locator('.seat:not(.empty-seat)')).toHaveCount(SEATS);
+  await startGame(host, partner);
+  await expect(host.locator('.player-line')).toHaveCount(SEATS);
+  await Promise.all([playSetup(host), playSetup(partner)]);
+
+  await expect(host.locator('.hud-turn strong')).toHaveText("Ada's turn");
+  await roll(host);
+  await settleRoll(host);
+  await endTurn(host).click();
+  // The player three seats on takes the paired turn.
+  await playPairedTurn(partner, 'Dee', 'Ada');
+  await expect(host.locator('.hud-turn strong')).toHaveText("Bea's turn");
+  bea!.act({ type: 'roll' });
+  await expect(host.locator('.hud-dice')).toContainText(/\d \+ \d = \d+/);
+  await context.close();
+});
+
+// On a sandbox table, which costs a quarter of a room. Ada sits three seats after Cam, so Cam's paired turn is hers.
+test('five players set up, roll, and play a paired turn', async ({ browser }) => {
+  const { page, ids } = await sharedSandbox(browser);
+  const seats = NAMES.slice(0, 5).map((name, i) => ({ id: ids[i]!, name, color: `hsl(${i * 70} 50% 40%)` }));
+  await loadState(page, createGame(seats, 'grandIsland', 1), 'five players');
+  await expect(page.locator('.player-line')).toHaveCount(seats.length);
+  await playSetup(page, true);
+  await expect(page.locator('.hud-turn strong')).toHaveText("Ada's turn");
+  await roll(page);
+  await settleRoll(page);
+  // Then the state three turns on (a sandbox passes the others' turns itself): Cam has rolled and ended.
+  const later = createGame(seats, 'grandIsland', 1); later.phase = 'action'; later.turn = 2; later.dice = [2, 3];
+  await loadState(page, applyAction(later, ids[2]!, { type: 'endTurn' }), "Cam's turn is over");
+  await playPairedTurn(page, 'Ada', 'Cam');
+  await expect(page.locator('.hud-turn .paired-tag')).toHaveCount(0);
+});

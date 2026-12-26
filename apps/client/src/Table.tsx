@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
 import { ArrowUpRight, BookOpen, ChartColumn, Check, Copy, LocateFixed, Maximize, Minus, Plus, Volume2, VolumeX, X } from 'lucide-react';
 import { COST, GAME_RULES, amount, emptyHand, sumHand, type GameRecord, type Hand } from '@hex/rules';
 import { ActionAnchors, ActionPrompt, ActionTargets, DEVELOPMENT, TRADE, begin, cancelPick, menusFor, pickIsStale } from './actions';
@@ -116,7 +116,8 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
     document.addEventListener('click', soundOnClick);
     return () => document.removeEventListener('click', soundOnClick);
   }, []);
-  useEffect(() => {
+  // Before the new screen shows: a key pressed right then would reach the last screen's handler.
+  useLayoutEffect(() => {
     const onShortcut = (event: KeyboardEvent) => {
       if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
       if (event.target instanceof Element && event.target.closest(TYPING_TARGET)) return;

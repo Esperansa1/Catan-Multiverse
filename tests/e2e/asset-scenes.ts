@@ -1,5 +1,16 @@
+import { expect, type Locator, type Page } from '@playwright/test';
 import { MAPS, ck, createGame, legalActions, applyAction, legalShipEdges, pick, seaState, seededRandom, sumHand,
   type EpState, type GameState } from '@hex/rules';
+
+/** `npm run test:pictures` saves a picture of every scene, so new art can be judged on a real table. Normal runs skip that work. */
+const PICTURES = process.env.npm_lifecycle_event === 'test:pictures';
+export const PIXELS = PICTURES ? 1.5 : 1;
+/** Save a picture, `after` some milliseconds when it should catch an animation on its way. An open or syncing file can be locked for a moment, so saving retries. */
+export async function picture(target: Page | Locator, name: string, after = 0): Promise<void> {
+  if (!PICTURES) return;
+  await new Promise(done => setTimeout(done, after));
+  await expect(async () => { await target.screenshot({ path: `asset-screenshots/${name}.png` }); }).toPass({ timeout: 15_000 });
+}
 
 /** Hand-made game states that together put every image of `assets/exp` on screen. */
 export interface Scene { name: string; build: (ids: string[]) => GameState }

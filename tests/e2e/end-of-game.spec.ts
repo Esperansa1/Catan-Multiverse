@@ -1,9 +1,8 @@
 import { test, expect, type Page } from '@playwright/test';
+import { advance, hostTable, joinBots, joinTable } from './lobby';
 
-const NAMES = ['Ada', 'Bea', 'Cam'];
-const BATCH = 400;
-const MAX_BATCHES = 150;
-const lastLogId = (page: Page) => page.locator('.log-entries li[data-log-id]').last().getAttribute('data-log-id');
+const BATCH = 1000;
+const MAX_BATCHES = 60;
 /** Points per player id: from the live sidebar, or from the results table (which is read from the game record). */
 const livePoints = (page: Page) => page.locator('.player-line[data-player-hand]').evaluateAll(lines =>
   Object.fromEntries(lines.map(line => [line.getAttribute('data-player-hand'), line.querySelector('.vp-badge')?.textContent])));
@@ -11,25 +10,18 @@ const resultPoints = (page: Page) => page.locator('.end-scores tbody tr[data-pla
   Object.fromEntries(rows.map(row => [row.getAttribute('data-player'), row.querySelector('.end-points')?.textContent])));
 
 test('a finished game shows results, replays to its end, rematches, and replays again after the rematch; a spectator watches', async ({ browser }) => {
-  test.setTimeout(480_000);
-  const contexts = await Promise.all([...NAMES, 'watcher', 'late watcher'].map(() => browser.newContext()));
+  const contexts = await Promise.all(['Ada', 'Bea', 'watcher', 'late watcher'].map(() => browser.newContext()));
   const pages = await Promise.all(contexts.map(context => context.newPage()));
-  const [host, bea, , watcher, lateWatcher] = pages as [Page, Page, Page, Page, Page];
-  const players = pages.slice(0, NAMES.length);
+  const [host, bea, watcher, lateWatcher] = pages as [Page, Page, Page, Page];
+  const players = [host, bea];
   const crashes: string[] = [];
   pages.forEach((page, i) => page.on('pageerror', error => crashes.push(`${i}: ${error.message}`)));
   try {
-    await host.goto('/');
-    await host.getByRole('button', { name: /Host a game/ }).click();
-    await host.getByLabel('Your name').fill(NAMES[0]!);
-    await host.getByRole('button', { name: /Create a private table/ }).click();
-    await expect(host.getByRole('heading', { name: 'Game mode' })).toBeVisible();
-    for (let i = 1; i < NAMES.length; i++) {
-      await pages[i]!.goto(host.url());
-      await pages[i]!.getByLabel('Your name').fill(NAMES[i]!);
-      await pages[i]!.getByRole('button', { name: /Join a table/ }).click();
-      await expect(pages[i]!.getByRole('heading', { name: 'Game mode' })).toBeVisible();
-    }
+    await hostTable(host);
+    // A short game: every page replays all of it.
+    await host.getByRole('slider', { name: 'Points to win' }).fill('5');
+    await joinTable(bea, host.url(), 'Bea');
+    await joinBots(host, ['Cam']);
     // A spectator opens the same invite link and watches without taking a seat.
     await watcher.goto(host.url());
     await watcher.getByRole('button', { name: 'Watch without a seat' }).click();
@@ -37,7 +29,7 @@ test('a finished game shows results, replays to its end, rematches, and replays 
 
     for (const page of players) await page.getByRole('button', { name: 'Ready to sail' }).click();
     await host.getByRole('button', { name: /Start game/ }).click();
-    for (const page of pages.slice(0, 4)) await expect(page.locator('.board-camera svg.board')).toBeVisible();
+    for (const page of [...players, watcher]) await expect(page.locator('.board-camera svg.board')).toBeVisible();
     await expect(watcher.getByRole('status').filter({ hasText: 'Watching' })).toBeVisible();
     await expect(watcher.locator('.game-dock')).toHaveCount(0);
     // A spectator sees nobody's cards.
@@ -55,10 +47,7 @@ test('a finished game shows results, replays to its end, rematches, and replays 
 
     const turn = host.locator('.hud-turn strong');
     for (let batches = 0; batches < MAX_BATCHES && !(await turn.textContent())?.endsWith(' wins'); batches++) {
-      const before = await lastLogId(host);
-      await host.evaluate(steps => (window as unknown as { hexSend: (m: object) => void }).hexSend({ type: 'e2eAdvance', steps }), BATCH);
-      await expect.poll(async () => (await turn.textContent())?.endsWith(' wins') || await lastLogId(host) !== before,
-        { timeout: 20_000 }).toBe(true);
+      await advance(host, BATCH);
     }
     await expect(turn).toHaveText(/ wins$/, { timeout: 10_000 });
     const winner = (await turn.textContent())!;

@@ -4,7 +4,7 @@ import { finishSetupPiece } from '../engine.js';
 import { BaseRuleModule } from '../extensions.js';
 import type { Action, Development, GameState, Player, Terrain } from '../model.js';
 import { shuffle, type Random } from '../random.js';
-import { active, editHex, editVertex, fail, isLand, isSetup, log, ownerAt, ownsVertex, player } from '../util.js';
+import { active, editHex, editVertex, fail, hexEdges, isLand, isSetup, log, ownerAt, ownsVertex, player } from '../util.js';
 import { scenarioConfig, scenarioMapBlueprint, SEAFARERS_SCENARIOS, type EdgeTokenKind, type PortType, type ScenarioConfig, type ScenarioMapInfo } from './scenarios.js';
 
 /** Quantities of the Seafarers rules, kept in one place. */
@@ -50,7 +50,7 @@ export const regionOfVertex = (s: GameState, vertex: string): string | undefined
 /** Islands: connected groups of land hexes. Deserts divide an island, as the Through the Desert map needs. */
 function computeRegions(s: GameState): Record<string, string> {
   const regions: Record<string, string> = {};
-  const near = (hexId: string) => Object.values(s.board.edges).filter(e => e.hexes.includes(hexId)).flatMap(e => e.hexes).filter(id => id !== hexId);
+  const near = (hexId: string) => hexEdges(s, hexId).flatMap(e => s.board.edges[e]!.hexes).filter(id => id !== hexId);
   const solid = (id: string) => ['brick', 'lumber', 'wool', 'grain', 'ore', 'gold'].includes(s.board.hexes[id]!.terrain);
   let count = 0;
   for (const hex of Object.values(s.board.hexes)) {
@@ -78,12 +78,11 @@ const edgeHasSea = (s: GameState, edge: string) => s.board.edges[edge]!.hexes.so
 const touchesPirate = (s: GameState, edge: string) => { const pirate = seaState(s).pirate; return pirate !== null && s.board.edges[edge]!.hexes.includes(pirate); };
 const joinsPlayer = (s: GameState, p: Player, edge: string, mine: readonly string[]) => {
   const e = s.board.edges[edge]!;
-  return [e.a, e.b].some(v => ownsVertex(p, v) || (!ownerAt(s, v) && s.board.vertices[v]!.edges.some(id => id !== edge && mine.includes(id))));
+  return [e.a, e.b].some(v => ownsVertex(p, v) || (s.board.vertices[v]!.edges.some(id => id !== edge && mine.includes(id)) && !ownerAt(s, v)));
 };
 /** True when a ship of `p` could stand on `edge`, given the player's other ships (`mine`). */
 export function shipEdgeLegal(s: GameState, p: Player, edge: string, mine: readonly string[]): boolean {
-  const roadOwner = s.players.some(x => x.roads.includes(edge));
-  return edgeHasSea(s, edge) && !roadOwner && !shipAt(s, edge) && !touchesPirate(s, edge) && joinsPlayer(s, p, edge, mine)
+  return joinsPlayer(s, p, edge, mine) && edgeHasSea(s, edge) && !s.players.some(x => x.roads.includes(edge)) && !shipAt(s, edge) && !touchesPirate(s, edge)
     && extrasFor(s).shipEdgeAllowed?.(s, p, edge, mine) !== false;
 }
 /** Edges where `p` could place a new ship now (cost and phase are checked elsewhere). */
@@ -216,7 +215,7 @@ function extrasFor(s: Pick<GameState, 'scenarioId'>): ScenarioRules { return EXT
 
 /** Players who could be robbed when the pirate lands on `hex`: those with a ship on one of its edges. */
 function pirateVictims(s: GameState, hex: string, actor: string): string[] {
-  const edges = Object.values(s.board.edges).filter(e => e.hexes.includes(hex)).map(e => e.id);
+  const edges = hexEdges(s, hex);
   return s.players.filter(p => p.id !== actor && stealOptions(s, p).length > 0 && edges.some(e => ships(p).includes(e))).map(p => p.id);
 }
 const stealOptions = (s: GameState, victim: Player): string[] => extrasFor(s).stealOptions?.(s, victim) ?? (sumHand(victim.hand) > 0 ? ['card'] : []);

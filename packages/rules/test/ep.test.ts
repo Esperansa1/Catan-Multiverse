@@ -1,47 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { applyAction, hooksFor, createGame, legalActions, pick, playerView, seededRandom, EP_RULES, type Action, type EpState, type GameState } from '../src/index.js';
-import { expectCardsConserved, expectViewsHideSecrets, people } from './helpers.js';
+import { expectCardsConserved, expectOffersAccepted, expectViewsHideSecrets, people } from './helpers.js';
 
-const MAX_STEPS = 500;
-const SCENARIOS = ['landHo', 'pirateLairs', 'fishForCatan', 'spicesForCatan', 'explorersPirates'];
 const game = (scenario: string, players: number, seed = 1) => createGame(people(players), `ep-${scenario}`, seed, ['explorersPirates'], scenario, seed);
-const actors = (s: GameState) => s.players.flatMap(p => legalActions(s, p.id).map(action => ({ id: p.id, action })));
-const label = (a: Action) => a.type === 'extension' ? a.command : a.type;
-
-/** Each player's settlers are in the supply, aboard a ship or waiting in a harbor settlement: never more than they own. */
-function expectSettlersConserved(s: GameState): void {
-  const e = s.moduleState.explorersPirates as EpState;
-  for (const p of s.players) {
-    const aboard = e.ships.filter(x => x.owner === p.id).flatMap(x => x.cargo).filter(c => c === 'settler').length;
-    const waiting = Object.entries(e.harbors).filter(([v]) => p.settlements.includes(v)).flatMap(([, pieces]) => pieces).filter(c => c === 'settler').length;
-    expect(e.supply[p.id]!.settlers + aboard + waiting, `${p.id} settlers`).toBe(EP_RULES.supply.settlers);
-  }
-}
-
-function play(scenario: string, players: number, seed: number, seen: Set<string>, steps = MAX_STEPS): GameState {
-  const random = seededRandom(seed); let state = game(scenario, players, seed);
-  for (let i = 0; i < steps && state.phase !== 'finished'; i++) {
-    const options = actors(state);
-    expect(options.length, `no legal action in phase ${state.phase}`).toBeGreaterThan(0);
-    const productive = options.filter(o => !['endTurn', 'respondTrade', 'offerTrade', 'bankTrade'].includes(o.action.type));
-    const choice = pick(productive.length && random.int(5) ? productive : options, random);
-    seen.add(label(choice.action));
-    try { state = applyAction(state, choice.id, choice.action, random); } catch (e) { throw new Error(`${(e as Error).message}: ${JSON.stringify(choice.action)} phase ${state.phase} actor ${choice.id}`); }
-    expectCardsConserved(state);
-    expectSettlersConserved(state);
-    if (i % 50 === 0) expectViewsHideSecrets(state);
-  }
-  return state;
-}
-
-describe('Explorers & Pirates random play', { timeout: 300_000 }, () => {
-  const seen: Record<string, Set<string>> = {};
-  for (const scenario of SCENARIOS) for (const players of [3, 4]) for (const seed of [1, 2]) it(`${scenario}: ${players} players, seed ${seed}`, () => {
-    const end = play(scenario, players, seed * 17 + players, seen[scenario] ??= new Set());
-    expectViewsHideSecrets(end);
-  });
-  it('logs the commands that were used', () => { for (const s of SCENARIOS) console.log(s, [...(seen[s] ?? [])].sort().join(' ')); expect(EP_RULES.trackLength).toBe(7); });
-});
 
 const ext = (command: string, payload: unknown = {}): Action => ({ type: 'extension', module: 'explorersPirates', command, payload });
 const st = (s: GameState) => s.moduleState.explorersPirates as EpState;
@@ -145,12 +106,32 @@ describe('Pirate lairs', () => {
     expect(Math.max(st(t).tracks.lairs.p0!, st(t).tracks.lairs.p1!)).toBe(2);
     expect(['p0', 'p1']).toContain(st(t).bonus.lairs);
     cargoCheck(t);
+    // The crews may leave again, but only those of the player who loads them.
+    t = { ...t, phase: 'action', turn: 0 };
+    const left = st(t).lairs[hex]!.crews.p0!;
+    const back = applyAction(t, 'p0', ext('loadCrew', { ship: a.id, hex }), seededRandom(1));
+    expect(st(back).lairs[hex]!.crews.p0).toBe(left - 1); expect(st(back).ships.find(x => x.id === a.id)!.cargo).toEqual(['crew']);
+    expect(legalActions(t, 'p0')).toContainEqual(ext('loadCrew', { ship: a.id, hex }));
+    st(t).lairs[hex]!.crews.p0 = 1; expectOffersAccepted(t); // down to the last crew
+    // A cleared lair pays gold to the settlements around it.
+    t.players[2]!.settlements.push(t.board.hexes[hex]!.vertices[0]!);
+    const rolled = applyAction({ ...t, phase: 'roll' }, 'p0', { type: 'roll', dice: [4, 4] });
+    expect(rolled.players[2]!.hand.gold! - t.players[2]!.hand.gold!).toBeGreaterThanOrEqual(EP_RULES.lairGoldYield);
+    delete st(t).lairs[hex]!.crews.p0; expect(legalActions(t, 'p0')).not.toContainEqual(ext('loadCrew', { ship: a.id, hex }));
+    expect(() => applyAction(t, 'p0', ext('loadCrew', { ship: a.id, hex }), seededRandom(1))).toThrow();
   });
   it('keeps the lair closed to building until it is cleared, and its number secret', () => {
     const { s, hex } = lairGame(); const v = s.board.hexes[hex]!.vertices.find(x => s.board.vertices[x]!.hexes.every(h => s.board.hexes[h]!.terrain !== 'fog'));
     s.players[0]!.hand = { ...s.players[0]!.hand, brick: 5, lumber: 5, wool: 5, grain: 5 };
     if (v) expect(legalActions(s, 'p0').some(a => a.type === 'placeSettlement' && a.vertex === v)).toBe(false);
     expect(JSON.stringify(playerView(s, 'p1').moduleState)).not.toContain('"lairNumbers"');
+    const open = () => hooksFor(s).vertexAllowed(s, corner, 'p0'), corner = Object.values(s.board.vertices).find(x => x.hexes.length === 1)!.id, only = s.board.vertices[corner]!.hexes[0]!;
+    const road = () => hooksFor(s).roadAllowed(s, s.board.vertices[corner]!.edges.find(e => s.board.edges[e]!.hexes.length === 1)!, 'p0');
+    s.board.hexes[only]!.terrain = 'gold'; st(s).lairs[only] = { crews: {}, captured: false, resolved: false }; expect([open(), road()]).toEqual([false, false]);
+    st(s).lairs[only]!.resolved = true; expect([open(), road()]).toEqual([true, true]);
+    // A farm hex opens to whoever has a crew on it.
+    s.board.hexes[only]!.terrain = 'desert'; st(s).farms[only] = { ability: 'swift', crews: [], sacks: [] }; expect([open(), road()]).toEqual([false, false]);
+    st(s).farms[only]!.crews.push('p0'); expect([open(), road()]).toEqual([true, true]);
   });
 });
 
@@ -195,6 +176,9 @@ describe('The pirate ship', () => {
     const placed = applyAction(s, 'p0', ext('placePirate', { hex, victim: 'p1', stolen: 'wool' }));
     expect(placed.phase).toBe('action'); expect(st(placed).pirate).toEqual({ owner: 'p0', hex });
     expect(placed.players[0]!.hand.wool).toBe(1); expect(placed.players[1]!.hand.wool).toBe(0);
+    // a player without other cards loses a gold
+    const poor = structuredClone(s); const { wool, gold } = poor.players[1]!.hand; for (const [id, n] of Object.entries(poor.players[1]!.hand)) if (id !== 'gold') { poor.bank[id]! += n; poor.players[1]!.hand[id] = 0; }
+    expect(wool).toBe(1); expect(applyAction(poor, 'p0', ext('placePirate', { hex, victim: 'p1' }), seededRandom(1)).players[1]!.hand.gold).toBe(gold! - 1);
     // a move around the pirate costs the mover 1 gold
     const t = { ...placed, turn: 1 }; const mover = st(t).ships.find(x => x.owner === 'p1')!; mover.edge = near;
     const before = t.players[1]!.hand.gold!;
@@ -208,6 +192,11 @@ describe('The pirate ship', () => {
     expect(legalActions(s, 'p0').some(a => a.type === 'extension' && a.command === 'chase')).toBe(true);
     const lost = applyAction(s, 'p0', ext('chase', { rolls: [1] })); expect(lost.phase).toBe('action');
     const won = applyAction(s, 'p0', ext('chase', { rolls: [6] })); expect(won.phase).toBe('robber'); expect(won.afterRobberPhase).toBe('action');
+    // Crews on both pirate farms help: any roll of 4 or more wins.
+    const [one, two] = Object.keys(s.board.hexes); const farm = (bonus: number) => ({ ability: 'pirate' as const, bonus, crews: ['p0'], sacks: [] });
+    const chaseWith = (farms: EpState['farms'], roll: number) => { const c = structuredClone(s); st(c).farms = farms; return applyAction(c, 'p0', ext('chase', { rolls: [roll] })).phase; };
+    expect([chaseWith({ [one!]: farm(4) }, 4), chaseWith({ [one!]: farm(4) }, 5)]).toEqual(['robber', 'action']);
+    const both = { [one!]: farm(4), [two!]: farm(5) }; expect([chaseWith(both, 4), chaseWith(both, 5), chaseWith(both, 3)]).toEqual(['robber', 'robber', 'action']);
     mine.used = 1; st(s).ships.forEach(x => { if (x.owner === 'p0') x.used = 1; });
     expect(legalActions(s, 'p0').some(a => a.type === 'extension' && a.command === 'chase')).toBe(false);
   });
@@ -220,6 +209,22 @@ describe('Gold and scoring', () => {
     const bought = applyAction(s, 'p0', ext('goldBuy', { resource: 'ore' })); expect(bought.players[0]!.hand.ore).toBe(1); expect(bought.players[0]!.hand.gold).toBe(2);
     const twice = applyAction(bought, 'p0', ext('goldBuy', { resource: 'ore' })); expect(() => applyAction(twice, 'p0', ext('goldBuy', { resource: 'ore' }))).toThrow();
     expect(EP_RULES.trackVp).toHaveLength(EP_RULES.trackLength);
+  });
+  it('sells one card for one gold per turn and crew on a Fast Gold farm', () => {
+    const s = ready(); const p = s.players[0]!; s.bank.wool! -= 2; p.hand.wool! += 2; const { gold, wool } = p.hand;
+    expect(() => applyAction(s, 'p0', ext('fastGold', { give: 'wool' }))).toThrow();
+    st(s).farms[Object.keys(s.board.hexes)[0]!] = { ability: 'gold', crews: ['p0'], sacks: [] };
+    expect(legalActions(s, 'p0')).toContainEqual(ext('fastGold', { give: 'wool' }));
+    expectOffersAccepted(s); // and only cards the player holds
+    const sold = applyAction(s, 'p0', ext('fastGold', { give: 'wool' })); expect(sold.players[0]!.hand).toMatchObject({ gold: gold! + 1, wool: wool! - 1 }); cargoCheck(sold);
+    expect(() => applyAction(sold, 'p0', ext('fastGold', { give: 'wool' }))).toThrow();
+  });
+  it('calls an old ship back to build a new one when none is left', () => {
+    const s = ready(); const p = s.players[0]!; for (const [id, n] of Object.entries(EP_RULES.cost.ship!)) { p.hand[id] = (p.hand[id] ?? 0) + n; s.bank[id]! -= n; }
+    st(s).supply.p0!.ships = 0; const [old] = st(s).ships.filter(x => x.owner === 'p0');
+    const buy = legalActions(s, 'p0').find(a => a.type === 'extension' && a.command === 'buyShip')!; expect((buy as { payload: { recall: string } }).payload.recall).toBe(old!.id);
+    const built = applyAction(s, 'p0', buy); expect(st(built).ships.some(x => x.id === old!.id)).toBe(false);
+    expect(st(built).ships.filter(x => x.owner === 'p0')).toHaveLength(1); expect(st(built).supply.p0!.ships).toBe(0);
   });
   it('returns a settlement to the supply when it becomes a harbor settlement', () => {
     const s = ready(); const p = s.players[0]!; const hooks = hooksFor(s);

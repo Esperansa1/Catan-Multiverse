@@ -3,6 +3,7 @@ import { cardTypesFor, sumHand } from './cards.js';
 import { bankCards, bankRater, legalCityVertices, legalRoadEdges, legalSettlementVertices, roadLength } from './engine.js';
 import { legalActions } from './legal.js';
 import { hooksFor } from './base.js';
+import { copy } from './util.js';
 
 /** Fields copied to every viewer. Anything not listed here never leaves the server. */
 export const PUBLIC_STATE_FIELDS = [
@@ -33,7 +34,7 @@ export function playerView(s: GameState, viewerId: string) {
   const targets = <T extends string>(type: T, key: string) =>
     actions.flatMap(a => a.type === type ? [(a as unknown as Record<string, string>)[key]!] : []);
   return {
-    ...structuredClone(shared),
+    ...copy(shared),
     /** Hide bank cards: each pile shows only whether it has a card (1) or is empty (0). */
     bank: s.settings.hideBank ? Object.fromEntries(Object.entries(s.bank).map(([id, n]) => [id, n > 0 ? 1 : 0])) : { ...s.bank },
     cardTypes: cardTypesFor(s.expansions).map(({ id, kind }) => ({ id, kind })),

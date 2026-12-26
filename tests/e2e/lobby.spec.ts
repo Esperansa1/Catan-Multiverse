@@ -1,26 +1,16 @@
 import { test, expect, type Page } from '@playwright/test';
-import { chooseMode } from './lobby';
+import { EXPANSIONS } from '@hex/rules';
+import { chooseMode, hostTable, joinBots, joinTable, startGame } from './lobby';
 
 const GENERATED_NAME = /^[A-Z][a-z]+ [A-Z][a-z]+$/;
 
-async function join(page: Page, url: string, name: string) {
-  await page.goto(url);
-  await page.getByLabel('Your name').fill(name);
-  await page.getByRole('button', { name: /Join a table/ }).click();
-  await expect(page.getByRole('heading', { name: 'Game mode' })).toBeVisible();
-}
-
 test('the host changes every lobby setting, the others see it read-only, and the game starts with them', async ({ browser }) => {
-  const contexts = await Promise.all(Array.from({ length: 3 }, () => browser.newContext({ viewport: { width: 1440, height: 900 } })));
+  const contexts = await Promise.all(Array.from({ length: 2 }, () => browser.newContext({ viewport: { width: 1440, height: 900 } })));
   const pages = await Promise.all(contexts.map(context => context.newPage()));
-  const [host, guest, third] = pages as [Page, Page, Page];
+  const [host, guest] = pages as [Page, Page];
   try {
     // A blank name gets a generated one, which the pencil button renames.
-    await host.goto('/');
-    await host.getByRole('button', { name: /Host a game/ }).click();
-    await host.getByLabel('Your name').fill('');
-    await host.getByRole('button', { name: /Create a private table/ }).click();
-    await expect(host.getByRole('heading', { name: 'Game mode' })).toBeVisible();
+    await hostTable(host, '');
     const generated = (await host.locator('.seat .seat-name').first().evaluate(n => n.firstChild?.textContent ?? '')).trim();
     expect(generated).toMatch(GENERATED_NAME);
     await host.getByRole('button', { name: 'Rename' }).click();
@@ -44,8 +34,8 @@ test('the host changes every lobby setting, the others see it read-only, and the
     await expect(host.locator('[data-map="classic"] svg .preview-harbor')).toHaveCount(18);
     await expect(host.getByLabel('Map seed')).toHaveCount(0);
 
-    await join(guest, host.url(), 'Bea');
-    await join(third, host.url(), 'Cam');
+    await joinTable(guest, host.url(), 'Bea');
+    const [third] = await joinBots(host, ['Cam']);
 
     // Host: house rules on, 60 s turns, 3 players, 3 points to win, discard above 5.
     for (const rule of ['Friendly robber', 'Balanced dice', 'Hide bank cards'])
@@ -71,11 +61,10 @@ test('the host changes every lobby setting, the others see it read-only, and the
     await expect(guest.getByRole('button', { name: 'Longer turn timer' })).toBeDisabled();
     // A guest may rename only themself.
     await expect(guest.getByRole('button', { name: 'Rename' })).toHaveCount(1);
-    await host.screenshot({ path: 'test-results/lobby-settings.png', fullPage: true });
 
-    for (const page of pages) await page.getByRole('button', { name: 'Ready to sail' }).click();
-    await host.getByRole('button', { name: /Start game/ }).click();
-    for (const page of pages) await expect(page.locator('svg.board')).toBeVisible();
+    // A changed setting clears every ready mark, the third player's too.
+    third!.send({ type: 'ready', value: true });
+    await startGame(host, guest);
     // The settings reached the game: target, discard limit, timer and the hidden bank.
     await expect(host.locator('.player-line.current [role="timer"]')).toBeVisible();
     for (const page of [host, guest]) {
@@ -88,12 +77,9 @@ test('the host changes every lobby setting, the others see it read-only, and the
   }
 });
 
-test('stepper and house-rule clicks made before the server answers all count', async ({ page }) => {
-  await page.goto('/');
-  await page.getByRole('button', { name: /Host a game/ }).click();
-  await page.getByLabel('Your name').fill('Ada');
-  await page.getByRole('button', { name: /Create a private table/ }).click();
-  await chooseMode(page, 'explorersPirates');
+test('every scenario can be picked, stepper and house-rule clicks made before the server answers all count, and a narrow lobby stacks', async ({ page }) => {
+  await hostTable(page);
+  for (const { id, scenarios } of EXPANSIONS) for (const scenario of scenarios) await chooseMode(page, id, scenario === id && id === 'citiesKnights' ? undefined : scenario);
   // Clicks in one browser task: no snapshot can arrive between them.
   const clickFast = (name: string, times: number) => page.getByRole('button', { name }).evaluate((button: HTMLButtonElement, count) => {
     for (let i = 0; i < count; i++) button.click();
@@ -121,16 +107,13 @@ test('stepper and house-rule clicks made before the server answers all count', a
   await clickFast('Friendly robber', 3);
   await expect(rule).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('alert')).toHaveCount(0);
-});
 
-test('on a narrow screen the lobby stacks setup, then players, then chat', async ({ page }) => {
+  // On a narrow screen the lobby stacks setup, then players, then chat.
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/');
-  await page.getByRole('button', { name: /Host a game/ }).click();
-  await page.getByLabel('Your name').fill('Ada');
-  await page.getByRole('button', { name: /Create a private table/ }).click();
-  const top = (name: string) => page.getByRole('region', { name }).evaluate(n => n.getBoundingClientRect().top);
-  const [setup, players, chat] = [await top('Game setup'), await top('Players'), await top('Chat')];
-  expect(setup).toBeLessThan(players);
-  expect(players).toBeLessThan(chat);
+  const tops = () => page.evaluate(() => ['Game setup', 'Players', 'Chat'].map(name => document.querySelector(`[aria-label="${name}"]`)!.getBoundingClientRect().top));
+  await expect(async () => {
+    const [setup, players, chat] = await tops() as [number, number, number];
+    expect(setup).toBeLessThan(players);
+    expect(players).toBeLessThan(chat);
+  }).toPass({ timeout: 5_000 });
 });

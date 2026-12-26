@@ -19,7 +19,7 @@ export function log(s: GameState, text: string, to?: string[]): void {
   if (!to) s.lastEvent = text;
 }
 /** Copy of plain data (objects, arrays, primitives): several times faster than structuredClone, which dominated game simulation. */
-function copy<T>(v: T): T {
+export function copy<T>(v: T): T {
   if (typeof v !== 'object' || v === null) return v;
   if (Array.isArray(v)) return v.map(copy) as T;
   const out: Record<string, unknown> = {};
@@ -43,4 +43,14 @@ export function editHex(s: GameState, id: string): Hex {
 }
 export function editVertex(s: GameState, id: string): Vertex {
   const vertex = { ...(s.board.vertices[id] ?? fail('Unknown corner')) }; s.board.vertices = { ...s.board.vertices, [id]: vertex }; return vertex;
+}
+const EDGES_BY_HEX = new WeakMap<Board['edges'], Map<string, string[]>>();
+/** Ids of a hex's edges. A board's edges never change and copies of a game share them, so each board is indexed once. */
+export function hexEdges(s: GameState, hex: string): readonly string[] {
+  let index = EDGES_BY_HEX.get(s.board.edges);
+  if (!index) {
+    EDGES_BY_HEX.set(s.board.edges, index = new Map());
+    for (const edge of Object.values(s.board.edges)) for (const id of edge.hexes) index.set(id, [...(index.get(id) ?? []), edge.id]);
+  }
+  return index.get(hex) ?? [];
 }

@@ -261,7 +261,7 @@ export class GameRoom extends Room {
         const now = Date.now();
         this.game = advanceRandomly(this.game, Number(message.steps) || 0, serverRandom, (game, actor, action) =>
           this.recorder ? this.recorder.apply(game, { kind: 'action', actor, action, now })
-            : stampDeadlines(applyAction(game, actor, action, serverRandom), game, now));
+            : stampDeadlines(applyAction(game, actor, action, serverRandom), game, now), message.untilMyTurn ? id : undefined);
         this.schedule();
       } else if (message.type === 'e2eState' && E2E_HOOKS && this.sandbox && id === this.hostId) {
         // Sandbox tables only, so a loaded state never reaches a recorded game.

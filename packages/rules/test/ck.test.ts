@@ -1,39 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { applyAction, createGame, legalActions, pick, playerView, seededRandom, ck, PROGRESS, TRACKS, type Action, type GameState } from '../src/index.js';
-import { expectCardsConserved, expectViewsHideSecrets, people } from './helpers.js';
+import { expectCardsConserved, people } from './helpers.js';
 
-const MAX_STEPS = 2500;
 const game = (players: number, seed = 1) => createGame(people(players), 'classic', seed, ['citiesKnights'], 'citiesKnights', seed);
-const actors = (s: GameState) => s.players.flatMap(p => legalActions(s, p.id).map(action => ({ id: p.id, action })));
-const label = (a: Action) => a.type === 'extension' ? (a.command === 'playProgress' ? `play:${(a.payload as { card: string }).card}` : a.command) : a.type;
-
-function play(players: number, seed: number, seen: Set<string>, steps = MAX_STEPS): GameState {
-  const random = seededRandom(seed);
-  let state = game(players, seed);
-  for (let i = 0; i < steps && state.phase !== 'finished'; i++) {
-    const options = actors(state);
-    expect(options.length, `no legal action in phase ${state.phase} (pending ${state.pending.map(d => d.kind)})`).toBeGreaterThan(0);
-    const productive = options.filter(o => !['endTurn', 'respondTrade', 'offerTrade', 'bankTrade'].includes(o.action.type));
-    const choice = pick(productive.length && random.int(5) ? productive : options, random);
-    seen.add(label(choice.action));
-    try { state = applyAction(state, choice.id, choice.action, random); } catch (e) { throw new Error(`${(e as Error).message}: ${JSON.stringify(choice.action)} phase ${state.phase} turn ${state.turn} actor ${choice.id}`); }
-    expectCardsConserved(state);
-    if (i % 50 === 0) expectViewsHideSecrets(state);
-  }
-  return state;
-}
-
-describe('Cities & Knights random play', { timeout: 300_000 }, () => {
-  const seen = new Set<string>();
-  for (const players of [3, 4]) for (const seed of [1, 2, 3]) it(`${players} players, seed ${seed}`, () => {
-    const end = play(players, seed * 17 + players, seen);
-    expectViewsHideSecrets(end);
-  });
-  it('exercised the new commands', () => {
-    for (const command of ['improve', 'buildWall', 'recruitKnight', 'activateKnight', 'promoteKnight', 'moveKnight']) expect(seen.has(command), command).toBe(true);
-    console.log([...seen].sort().join(' '));
-  });
-});
 
 describe('Cities & Knights setup', () => {
   it('has 54 progress cards in three decks and no development cards', () => {
@@ -102,6 +71,46 @@ describe('Cities & Knights rules', () => {
       expect(settled.pending.some(d => d.kind === 'ckRelocate')).toBe(false);
     } else expect(Object.values(ck(moved).knights).filter(k => k.owner === b!.id)).toHaveLength(0);
   });
+  it('lets Intrigue drive a knight off, and its owner move it along their roads or remove it', () => {
+    const s = toAction(ready()); const [a, b] = s.players; s.turn = 0; ck(s).progress[a!.id] = ['intrigue'];
+    const free = (v: string) => !s.players.some(p => p.settlements.includes(v) || p.cities.includes(v));
+    const first = Object.values(s.board.edges).find(e => free(e.a) && free(e.b) && s.board.vertices[e.b]!.edges.length > 1)!;
+    knightAt(s, b!.id, first.a, 2); a!.roads.push(first.id); b!.roads.push(first.id);
+    expect(() => applyAction(s, a!.id, ext('playProgress', { card: 'intrigue', vertex: first.b }))).toThrow();
+    const hit = applyAction(s, a!.id, ext('playProgress', { card: 'intrigue', vertex: first.a }));
+    expect(ck(hit).knights).toEqual({}); expect(hit.pending.map(d => [d.kind, d.player])).toEqual([['ckRelocate', b!.id]]);
+    expect(legalActions(hit, b!.id)).toContainEqual(ext('relocate', { to: first.b }));
+    expect(() => applyAction(hit, b!.id, ext('relocate', { to: first.a }))).toThrow();
+    const moved = applyAction(hit, b!.id, ext('relocate', { to: first.b }));
+    expect(ck(moved).knights).toEqual({ [first.b]: { owner: b!.id, level: 2, active: true } }); expect(moved.pending).toEqual([]);
+    const removed = applyAction(hit, b!.id, ext('relocate', { remove: true })); expect(ck(removed).knights).toEqual({}); expect(removed.pending).toEqual([]);
+  });
+  it('makes a player with too many progress cards discard, on their turn or when drawing on another\'s', () => {
+    const s = toAction(ready()); const [a, b] = s.players; s.turn = 0; const five = ['merchant', 'crane', 'mining', 'irrigation', 'smithing'];
+    ck(s).progress[a!.id] = [...five]; ck(s).progress[b!.id] = [...five]; ck(s).progress[a!.id]!.push('roadBuilding');
+    const over = applyAction(s, a!.id, ext('playProgress', { card: 'roadBuilding' })); expect(over.freeRoads).toBe(2);
+    expect(over.pending.map(d => [d.kind, d.player, d.count])).toEqual([['ckProgDiscard', b!.id, 1]]); // the player on turn may wait
+    expect(legalActions(over, b!.id)).toEqual(five.map(card => ext('discardProgress', { card })));
+    expect(() => applyAction(over, b!.id, ext('discardProgress', { card: 'alchemy' }))).toThrow();
+    const theirs = applyAction(over, b!.id, ext('discardProgress', { card: 'crane' }));
+    expect(ck(theirs).progress[b!.id]).toEqual(five.filter(c => c !== 'crane')); expect(theirs.pending).toEqual([]);
+    expect(ck(theirs).decks.science.at(-1)).toBe('crane');
+    expect(legalActions(theirs, a!.id)).toContainEqual(ext('discardProgress', { card: 'merchant' }));
+    const own = applyAction(theirs, a!.id, ext('discardProgress', { card: 'merchant' })); expect(ck(own).progress[a!.id]).toHaveLength(4);
+    expect(() => applyAction(own, a!.id, ext('discardProgress', { card: 'crane' }))).toThrow(); // within the limit again
+  });
+  it('lets Taxation move the robber and steal a card, and Sabotage cost half a hand', () => {
+    const s = toAction(ready()); const [a, b, c] = s.players; s.turn = 0; ck(s).attacked = true; ck(s).progress[a!.id] = ['taxation', 'sabotage'];
+    for (const p of s.players) for (const [id, n] of Object.entries(p.hand)) { s.bank[id]! += n; p.hand[id] = 0; }
+    b!.hand.ore = 7; s.bank.ore! -= 7; b!.victoryPoints = a!.victoryPoints + 1;
+    const hex = s.board.vertices[b!.cities[0]!]!.hexes.find(h => s.board.robber !== h)!;
+    const taxed = applyAction(s, a!.id, ext('playProgress', { card: 'taxation', hex }), seededRandom(1));
+    expect(taxed.board.robber).toBe(hex); expect([taxed.players[0]!.hand.ore, taxed.players[1]!.hand.ore, taxed.players[2]!.hand.ore]).toEqual([1, 6, c!.hand.ore]);
+    const sabotaged = applyAction(taxed, a!.id, ext('playProgress', { card: 'sabotage' }));
+    expect(sabotaged.pending.map(d => [d.kind, d.player, d.count])).toEqual([['ckCards', b!.id, 3]]);
+    expect(legalActions(sabotaged, b!.id)).toEqual([ext('giveCards', { cards: { ore: 3 } })]);
+    const paid = applyAction(sabotaged, b!.id, ext('giveCards', { cards: { ore: 3 } })); expect(paid.players[1]!.hand.ore).toBe(3); expectCardsConserved(paid);
+  });
   it('raises the discard limit with city walls', () => {
     const s = ready(); const p = s.players[1]!; p.hand = { ...p.hand, brick: 9 };
     const bare = rollWith(s, [3, 4, 1]); expect(bare.pending.find(d => d.kind === 'discard' && d.player === p.id)?.count).toBeGreaterThan(0);
@@ -131,6 +140,47 @@ describe('Cities & Knights rules', () => {
     expect(legalActions(s, p.id).some(a => a.type === 'bankTrade' && a.give === 'cloth' && a.rate === 4)).toBe(true);
     ck(s).tracks[p.id]!.trade = 3;
     expect(legalActions(s, p.id).some(a => a.type === 'bankTrade' && a.give === 'cloth' && a.rate === 2)).toBe(true);
+  });
+  it('gives a free resource at Science level 3 when the roll brings nothing', () => {
+    const s = ready(); const p = s.players[1]!; ck(s).tracks[p.id]!.science = 3;
+    s.board.robber = ''; for (const h of Object.values(s.board.hexes)) if (h.number === 5) h.number = 4;
+    const rolled = rollWith(s, [2, 3, 1]); expect(rolled.pending.map(d => [d.kind, d.player])).toEqual([['ckFree', p.id]]);
+    expect(legalActions(rolled, p.id)).toContainEqual(ext('freeResource', { resource: 'ore' }));
+    expect(() => applyAction(rolled, p.id, ext('freeResource', { resource: 'cloth' }))).toThrow();
+    const paid = applyAction(rolled, p.id, ext('freeResource', { resource: 'ore' }));
+    expect(paid.players[1]!.hand.ore).toBe(p.hand.ore! + 1); expect(paid.pending).toEqual([]); expectCardsConserved(paid);
+  });
+  it('lets Treason take a knight away and place one that is no stronger', () => {
+    const s = toAction(ready()); const [a, b] = s.players; s.turn = 0; ck(s).progress[a!.id] = ['treason'];
+    const taken = Object.keys(s.board.vertices).find(v => s.board.vertices[v]!.edges.every(e => !a!.roads.includes(e)))!;
+    knightAt(s, b!.id, taken, 2);
+    let t = applyAction(s, a!.id, legalActions(s, a!.id).find(x => x.type === 'extension' && (x.payload as { card?: string }).card === 'treason')!);
+    expect(legalActions(t, b!.id)).toEqual([ext('removeKnight', { vertex: taken })]);
+    t = applyAction(t, b!.id, ext('removeKnight', { vertex: taken })); expect(ck(t).knights).toEqual({});
+    const spot = (legalActions(t, a!.id).find(x => x.type === 'extension' && x.command === 'placeKnight') as { payload: { vertex: string } }).payload.vertex;
+    expect(() => applyAction(t, a!.id, ext('placeKnight', { vertex: spot, level: 3 }))).toThrow();
+    expect(() => applyAction(t, a!.id, ext('placeKnight', { vertex: taken, level: 1 }))).toThrow();
+    const placed = applyAction(t, a!.id, ext('placeKnight', { vertex: spot, level: 2 }));
+    expect(ck(placed).knights).toEqual({ [spot]: { owner: a!.id, level: 2, active: true } }); expect(placed.pending).toEqual([]);
+  });
+  it('gives an unclaimed metropolis at level 5', () => {
+    const s = toAction(ready()); const p = s.players[s.turn]!; ck(s).tracks[p.id]!.trade = 4;
+    s.bank.cloth! -= 5 - (p.hand.cloth ?? 0); p.hand.cloth = 5;
+    expect(() => applyAction(s, p.id, ext('improve', { track: 'trade' }))).toThrow();
+    const done = applyAction(s, p.id, ext('improve', { track: 'trade', city: p.cities[0] }));
+    expect(ck(done).metro.trade).toEqual({ owner: p.id, city: p.cities[0], permanent: true }); expectCardsConserved(done);
+    // Level 4 can still be taken over; the owner's level 5 makes it safe, and the track ends there.
+    ck(s).metro.trade = { owner: p.id, city: p.cities[0]!, permanent: false };
+    const safe = applyAction(s, p.id, ext('improve', { track: 'trade' })); expect(ck(safe).metro.trade!.permanent).toBe(true);
+    safe.bank.cloth! -= 5; safe.players[safe.turn]!.hand.cloth = 5; expect(legalActions(safe, p.id).some(a => a.type === 'extension' && a.command === 'improve' && (a.payload as { track: string }).track === 'trade')).toBe(false);
+  });
+  it('lets Crane take one commodity off the next improvement, so level 1 is free', () => {
+    const s = toAction(ready()); const p = s.players[s.turn]!; ck(s).progress[p.id] = ['crane'];
+    for (const id of ['cloth', 'coin', 'paper']) { s.bank[id]! += p.hand[id] ?? 0; p.hand[id] = 0; }
+    expect(() => applyAction(s, p.id, ext('improve', { track: 'trade' }))).toThrow();
+    const lifted = applyAction(s, p.id, ext('playProgress', { card: 'crane' })); const free = applyAction(lifted, p.id, ext('improve', { track: 'trade' }));
+    expect(ck(free).tracks[p.id]!.trade).toBe(1); expect(free.players[s.turn]!.hand).toEqual(p.hand); expectCardsConserved(free);
+    expect(() => applyAction(free, p.id, ext('improve', { track: 'science' }))).toThrow(); // only once
   });
   it('starts with a settlement and a city, and keeps the robber out until the first attack', () => {
     const s = ready(); for (const p of s.players) { expect(p.settlements).toHaveLength(1); expect(p.cities).toHaveLength(1); }

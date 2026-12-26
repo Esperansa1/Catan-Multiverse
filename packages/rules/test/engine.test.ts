@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Action, BaseRuleModule, pendingDiscards, GameState, MAPS, RESOURCES, applyAction, createBoard, createGame, emptyHand, legalRoadEdges, legalSettlementVertices, playerView, registerMapDefinition, registerRuleModule, roadLength, sumHand } from '../src/index.js';
+import { Action, BaseRuleModule, pendingDiscards, GameState, MAPS, RESOURCES, applyAction, createBoard, createGame, emptyHand, legalActions, legalRoadEdges, legalSettlementVertices, playerView, registerMapDefinition, registerRuleModule, roadLength, sumHand } from '../src/index.js';
 
 const people = [
   { id: 'a', name: 'Ada', color: '#f00' },
@@ -15,6 +15,19 @@ function finishSetup(state = createGame(people, 'classic', 1)) {
   }
   return state;
 }
+
+describe('production when the bank runs short', () => {
+  it('pays nobody when several players are owed more than is left, but gives one player what there is', () => {
+    const s = finishSetup(); const [a, b] = s.players; const hex = Object.values(s.board.hexes).find(h => h.number && h.id !== s.board.robber && RESOURCES.includes(h.terrain as never))!;
+    const card = hex.terrain; for (const h of Object.values(s.board.hexes)) if (h.id !== hex.id && h.number === hex.number) h.number = null;
+    for (const p of s.players) { p.settlements = []; p.cities = []; p.hand = emptyHand(); }
+    a!.cities = [hex.vertices[0]!]; b!.settlements = [hex.vertices[2]!]; s.bank[card] = 1;
+    const dice: [number, number] = hex.number! > 6 ? [6, hex.number! - 6] : [1, hex.number! - 1];
+    const both = run(s, a!.id, { type: 'roll', dice }); expect([both.players[0]!.hand[card], both.players[1]!.hand[card], both.bank[card]]).toEqual([0, 0, 1]);
+    b!.settlements = [];
+    const one = run(s, a!.id, { type: 'roll', dice }); expect([one.players[0]!.hand[card], one.bank[card]]).toEqual([1, 0]);
+  });
+});
 
 describe('base board and game', () => {
   it('constructs valid shared hex, vertex, and edge geometry', () => {
@@ -154,6 +167,7 @@ describe('base board and game', () => {
     state = run(state, 'c', { type: 'respondTrade', offerId: offer, accept: false });
     state = run(state, 'b', { type: 'respondTrade', offerId: offer, accept: true });
     expect(state.offers[0]?.responses).toEqual({ c: { status: 'rejected' }, b: { status: 'accepted' } });
+    expect(legalActions(state, 'a').filter(a => a.type === 'cancelTrade' || a.type === 'acceptTrade')).toEqual([{ type: 'cancelTrade', offerId: offer }, { type: 'acceptTrade', offerId: offer, partnerId: 'b' }]);
     expect(() => run(state, 'c', { type: 'acceptTrade', offerId: offer, partnerId: 'b' })).toThrow('Trade unavailable');
     expect(() => run(state, 'a', { type: 'acceptTrade', offerId: offer, partnerId: 'c' })).toThrow('Offer unavailable');
     state = run(state, 'a', { type: 'acceptTrade', offerId: offer, partnerId: 'b' });

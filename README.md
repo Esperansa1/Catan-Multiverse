@@ -25,7 +25,7 @@ The supplied HAR is kept in `references/colonist.io.har` and is ignored by Git. 
 - `apps/server`: private Colyseus rooms, server-generated randomness, seat recovery, and per-player snapshots.
 - `apps/client`: React interface and SVG board. SVG resource and piece assets come from `assets/` and are copied into the client build.
 
-`npm run build` typechecks and builds every package. `npm test` runs Vitest rules tests. `npm run test:e2e` runs the three-browser lobby and setup flow with Playwright. When local browser processes are unavailable, `docker build -f Dockerfile.e2e -t hex-harbor-e2e .` followed by `docker run --rm --ipc=host hex-harbor-e2e` runs the same test in a container.
+`npm run build` typechecks and builds every package. `npm test` runs Vitest rules tests. `npm run test:e2e` plays every mode in the browser with Playwright, on a client build it makes when the sources change; `npm run test:all` runs both side by side, which is the quickest full check; `npm run test:pictures` saves pictures of the art to `asset-screenshots/`. When local browser processes are unavailable, `docker build -f Dockerfile.e2e -t hex-harbor-e2e .` followed by `docker run --rm --ipc=host hex-harbor-e2e` runs the same test in a container.
 
 ## Rules and publication
 

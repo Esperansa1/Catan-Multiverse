@@ -1,5 +1,8 @@
 import { expect } from 'vitest';
-import { GameState, PUBLIC_STATE_FIELDS, amount, cardIdsFor, playerView, startingBank, sumHand } from '../src/index.js';
+import {
+  EP_RULES, GAME_RULES, GameState, MAPS, PUBLIC_STATE_FIELDS, SEAFARERS_SCENARIOS, amount, applyAction, cardIdsFor, createGame, legalActions, pick, playerView, seededRandom, startingBank, sumHand,
+  type Action, type EpState, type Expansion, type Random
+} from '../src/index.js';
 
 export const people = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `p${i}`, name: `Player ${i}`, color: `#00${i}` }));
 
@@ -13,7 +16,7 @@ const HIDDEN_PLAYER_KEYS = ['hand', 'development', 'newDevelopment'] as const;
 export function expectViewsHideSecrets(state: GameState): void {
   const problems: string[] = [];
   const secrets = state.log.filter(e => e.to);
-  for (const viewer of state.players) {
+  for (const viewer of [...state.players, { id: 'spectator:test' }]) { // a spectator has no seat, so every hand is another player's
     const view = playerView(state, viewer.id) as Record<string, unknown> & { players: Record<string, unknown>[]; log: { id: number }[] };
     for (const key of Object.keys(view)) if (!VIEW_KEYS.has(key)) problems.push(`unexpected view field ${key}`);
     if (view.deck !== undefined) problems.push(`${viewer.id} sees the deck`);
@@ -37,4 +40,94 @@ export function expectCardsConserved(state: GameState): void {
   }
   for (const p of state.players) if (sumHand(p.hand) < 0) problems.push(`${p.id} hand negative`);
   if (problems.length) expect(problems).toEqual([]);
+}
+
+/** Pieces stay within their supply, and no spot holds two of them. */
+function expectPiecesLegal(state: GameState): void {
+  const problems: string[] = [];
+  const twice = (ids: string[]) => new Set(ids).size !== ids.length;
+  const roads = state.players.flatMap(p => p.roads), ships = state.players.flatMap(p => p.pieces.ships ?? []);
+  const ep = state.moduleState.explorersPirates as EpState | undefined;
+  for (const p of state.players) {
+    // A harbor settlement (Explorers & Pirates) replaces its settlement, which goes back to the supply.
+    // A recaptured fortress (Pirate Islands) comes on top of the supply.
+    const extra = state.scenarioId === 'pirateIslands' ? 1 : 0;
+    if (p.settlements.filter(v => !ep?.harbors[v]).length > GAME_RULES.maxSettlements + extra) problems.push(`${p.id} settlements`);
+    if (p.cities.length > GAME_RULES.maxCities) problems.push(`${p.id} cities`);
+    if (p.roads.length > GAME_RULES.maxRoads) problems.push(`${p.id} roads`);
+    if ((p.pieces.ships ?? []).length > MAX_SHIPS) problems.push(`${p.id} ships`);
+    if (!ep) continue;
+    // Each player's settlers are in the supply, aboard a ship or waiting in a harbor settlement: never more than they own.
+    const aboard = ep.ships.filter(x => x.owner === p.id).flatMap(x => x.cargo);
+    const waiting = Object.entries(ep.harbors).filter(([v]) => p.settlements.includes(v)).flatMap(([, pieces]) => pieces);
+    if (ep.supply[p.id]!.settlers + [...aboard, ...waiting].filter(c => c === 'settler').length !== EP_RULES.supply.settlers) problems.push(`${p.id} settlers`);
+  }
+  if (twice(state.players.flatMap(p => [...p.settlements, ...p.cities]))) problems.push('shared corner');
+  if (twice([...roads, ...ships])) problems.push('shared edge');
+  for (const e of ships) if (!state.board.edges[e]!.hexes.some(h => state.board.hexes[h]!.terrain === 'sea')) problems.push(`ship on land ${e}`);
+  if (problems.length) expect(problems).toEqual([]);
+}
+const MAX_SHIPS = 15;
+
+export type Case = [name: string, map: string, players: number, expansions: Expansion[], scenario: string | undefined];
+export const TRADERS_MAPS: Record<string, string> = { fishermen: 'tb-fishermen', rivers: 'tb-rivers', caravans: 'tb-caravans', barbarianAttack: 'tb-barbarians', tradersBarbarians: 'tb-traders' };
+const EXPLORERS = ['landHo', 'pirateLairs', 'fishForCatan', 'spicesForCatan', 'explorersPirates'];
+/** The base game and every expansion scenario the lobby offers for this many players. */
+export const casesFor = (players: number): Case[] => ([
+  [`base ${players}p`, players > 4 ? 'grandIsland' : 'classic', players, [], undefined],
+  [`C&K ${players}p`, players > 4 ? 'grandIsland' : 'classic', players, ['citiesKnights'], 'citiesKnights'],
+  ...SEAFARERS_SCENARIOS.map((sc): Case => [`Seafarers ${sc} ${players}p`, `seafarers-${sc}`, players, ['seafarers'], sc]),
+  ...Object.entries(TRADERS_MAPS).map(([sc, map]): Case => [`T&B ${sc} ${players}p`, map, players, ['tradersBarbarians'], sc]),
+  ...EXPLORERS.map((sc): Case => [`E&P ${sc} ${players}p`, `ep-${sc}`, players, ['explorersPirates'], sc])
+] satisfies Case[] as Case[]).filter(([, map]) => MAPS.find(m => m.id === map)!.supportedPlayers.includes(players));
+export const createCase = ([, map, players, expansions, scenario]: Case, seed: number, timers?: GameState['timers']): GameState =>
+  createGame(people(players), map, seed, expansions, scenario, seed, timers);
+
+const IDLE = ['endTurn', 'respondTrade', 'offerTrade', 'cancelTrade', 'bankTrade'];
+const VIEWS_EVERY = 50;
+/** How often random play tries an option of a command it does not choose: each time at first, so that rare ones count, then now and then. */
+const TRIES = 40, TRY_EVERY = 25;
+const commandOf = (action: Action) => action.type === 'extension' ? action.command : action.type;
+type Option = { id: string; action: Action };
+const optionsOf = (state: GameState): Option[] => state.players.flatMap(p => legalActions(state, p.id).map(action => ({ id: p.id, action })));
+/** What is offered must be accepted. */
+function expectAccepted(state: GameState, { id, action }: Option, random: Random): void {
+  try { const next = applyAction(state, id, action, random); expectCardsConserved(next); expectPiecesLegal(next); }
+  catch (e) { throw new Error(`Offered but wrong: ${(e as Error).message}: ${JSON.stringify(action)} phase ${state.phase} turn ${state.turn} actor ${id}`); }
+}
+export const expectOffersAccepted = (state: GameState) => optionsOf(state).forEach(option => expectAccepted(state, option, seededRandom(1)));
+/** The same for a sample of the options random play does not choose. `random` is its own, so the game goes on as it would without this. */
+function expectSampleAccepted(state: GameState, options: Option[], offered: Map<string, number>, random: Random): void {
+  const kinds = new Map<string, Option[]>();
+  for (const option of options) {
+    const { action } = option; const kind = `${commandOf(action)} ${Object.keys(action.type === 'extension' ? action.payload ?? {} : action)}`;
+    const same = kinds.get(kind); if (same) same.push(option); else kinds.set(kind, [option]);
+  }
+  for (const [kind, same] of kinds) {
+    const times = offered.get(kind) ?? 0; offered.set(kind, times + 1);
+    if (times < TRIES || times % TRY_EVERY === 0) expectAccepted(state, pick(same, random), random);
+  }
+}
+type Move = (state: GameState, actor: string, action: Action, step: number) => GameState;
+/**
+ * Random legal moves by whoever may act, preferring progress over idling, until the game ends or `steps` run out.
+ * The rules every game keeps are checked after each move. `seen` collects the commands used.
+ */
+export function playRandomly(state: GameState, random: Random, steps: number, seen = new Set<string>(),
+  move: Move = (s, actor, action) => applyAction(s, actor, action, random)): GameState {
+  const offered = new Map<string, number>(), other = seededRandom(steps);
+  for (let step = 0; step < steps && state.phase !== 'finished'; step++) {
+    const options = optionsOf(state);
+    if (!options.length) throw new Error(`No legal action in phase ${state.phase} (pending ${state.pending.map(d => d.kind)})`);
+    expectSampleAccepted(state, options, offered, other);
+    const productive = options.filter(o => !IDLE.includes(o.action.type));
+    const { id, action } = pick(productive.length && random.int(5) ? productive : options, random);
+    seen.add(commandOf(action));
+    try { state = move(state, id, action, step); } catch (e) { throw new Error(`${(e as Error).message}: ${JSON.stringify(action)} phase ${state.phase} turn ${state.turn} actor ${id}`); }
+    expectCardsConserved(state);
+    expectPiecesLegal(state);
+    if (step % VIEWS_EVERY === 0) expectViewsHideSecrets(state);
+  }
+  expectViewsHideSecrets(state);
+  return state;
 }

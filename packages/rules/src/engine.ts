@@ -5,7 +5,7 @@ import { amount, cardTypesFor, emptyHand, handCards, hasCards, isCardId, isResou
 import { DEVELOPMENT_COUNTS, DEVELOPMENT_LABELS, EXTENDED_DEVELOPMENT_COUNTS, GAME_RULES } from './constants.js';
 import { hooksFor } from './base.js';
 import { DEFAULT_SETTINGS, type LobbySettings } from './validate.js';
-import { active, cloneState, fail, isLand, isSetup, log, neighbor, ownerAt, ownsPiece, ownsVertex, pieceOwnerAt, player } from './util.js';
+import { active, cloneState, fail, isLand, isSetup, log, neighbor, ownerAt, pieceOwnerAt, player } from './util.js';
 
 const deckFor = (counts: typeof DEVELOPMENT_COUNTS) => Object.entries(counts).flatMap(([card, count]) => Array(count).fill(card)) as GameState['deck'];
 /** Keeps module stacks independent of the development deck shuffle that uses the same deck seed. */
@@ -124,11 +124,11 @@ export function legalSettlementVertices(s: GameState, playerId: string): string[
   if (!setup && (s.phase !== 'action' || active(s).id !== p.id || hooksFor(s).settlementPieces(s, p) >= GAME_RULES.maxSettlements || !hasCards(p.hand, hooksFor(s).cost(s, p, 'settlement')))) return [];
   if (setup && active(s).id !== p.id) return [];
   const hooks = hooksFor(s);
-  const joined = (v: string) => s.board.vertices[v]!.edges.some(eid => p.roads.includes(eid) || hooks.routeEdges(s, p).includes(eid));
-  return Object.values(s.board.vertices).filter(v => v.hexes.some(id => isLand(s.board.hexes[id]!.terrain)) && !pieceOwnerAt(s, v.id)
+  const reached = new Set([...p.roads, ...hooks.routeEdges(s, p)].flatMap(id => [s.board.edges[id]!.a, s.board.edges[id]!.b]));
+  // The cheap test that rules out most corners comes first.
+  return Object.values(s.board.vertices).filter(v => (setup || reached.has(v.id)) && v.hexes.some(id => isLand(s.board.hexes[id]!.terrain)) && !pieceOwnerAt(s, v.id)
     && v.edges.every(eid => !ownerAt(s, neighbor(s, eid, v.id)))
-    && hooks.vertexAllowed(s, v.id, playerId)
-    && (setup || joined(v.id))).map(v => v.id);
+    && hooks.vertexAllowed(s, v.id, playerId)).map(v => v.id);
 }
 /** Free roads a Road Building card grants: the card's count, capped by the roads left in the supply. */
 export const roadBuildingRoads = (p: Player): number => Math.min(GAME_RULES.freeRoadsCard, GAME_RULES.maxRoads - p.roads.length);
@@ -137,10 +137,12 @@ export function legalRoadEdges(s: GameState, playerId: string): string[] {
   const setup = s.phase === 'setupRoad';
   if (!setup && ((s.phase !== 'action' && !(s.phase === 'roll' && s.freeRoads > 0)) || active(s).id !== p.id || p.roads.length >= GAME_RULES.maxRoads || (s.freeRoads === 0 && !hasCards(p.hand, hooksFor(s).cost(s, p, 'road'))))) return [];
   if (setup && active(s).id !== p.id) return [];
-  const hooks = hooksFor(s); const like = hooks.roadLikeEdges(s, p);
-  return Object.values(s.board.edges).filter(e => e.hexes.some(id => isLand(s.board.hexes[id]!.terrain)) && !edgeTaken(s, e.id) && hooks.roadAllowed(s, e.id, playerId) && (setup
-    ? e.a === s.setupVertex || e.b === s.setupVertex
-    : [e.a, e.b].some(v => ownsPiece(p, v) || (!pieceOwnerAt(s, v) && s.board.vertices[v]!.edges.some(id => p.roads.includes(id) || like.includes(id)))))).map(e => e.id);
+  const hooks = hooksFor(s);
+  // Corners a new road may start from: own pieces, and the open ends of own roads.
+  const from = new Set(setup ? [s.setupVertex!] : [...p.settlements, ...p.cities, ...(p.pieces.knights ?? []),
+    ...[...p.roads, ...hooks.roadLikeEdges(s, p)].flatMap(id => [s.board.edges[id]!.a, s.board.edges[id]!.b]).filter(v => !pieceOwnerAt(s, v))]);
+  return Object.values(s.board.edges).filter(e => (from.has(e.a) || from.has(e.b))
+    && e.hexes.some(id => isLand(s.board.hexes[id]!.terrain)) && !edgeTaken(s, e.id) && hooks.roadAllowed(s, e.id, playerId)).map(e => e.id);
 }
 export function legalCityVertices(s: GameState, playerId: string): string[] {
   const p = player(s, playerId);

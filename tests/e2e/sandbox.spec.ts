@@ -1,10 +1,15 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
+import { applyAction } from '@hex/rules';
+import { createSandboxGame } from '../../apps/server/src/sandbox';
+import { loadState, openSandbox, sharedSandbox } from './lobby';
 
 test('one player can open and reset a sandbox table', async ({ page }) => {
-  await page.goto('/');
-  await page.getByRole('button', { name: /Sandbox/ }).click();
-  await expect(page.locator('svg.board')).toBeVisible();
+  await openSandbox(page);
   await expect(page.locator('.hud-location small')).toHaveText('SANDBOX MAP');
+  await expect(page.locator('.log-entries li').first()).toBeVisible();
+  // One continuous sheet of water, not a ring of sea tiles.
+  await expect(page.locator('svg.board [data-sea]')).toHaveCount(1);
+  await expect(page.locator('svg.board polygon[fill="#0875ad"]')).toHaveCount(0);
   await expect(page.locator('.player-line')).toHaveCount(3);
   await expect(page.getByRole('button', { name: 'Trade', exact: true })).toBeEnabled();
   await expect(page.locator('.resource-grid .resource strong').first()).toHaveText('4');
@@ -47,6 +52,10 @@ test('one player can open and reset a sandbox table', async ({ page }) => {
   for (let count = 0; count < 4 && await trade.getByRole('button', { name: 'Trade with bank' }).isDisabled(); count++) {
     await trade.getByRole('button', { name: 'Give Brick' }).click();
   }
+  // The bank pays out one kind of card at a time.
+  await trade.getByRole('button', { name: 'Receive Wool' }).click();
+  await expect(trade.getByRole('button', { name: 'Trade with bank' })).toBeDisabled();
+  await trade.getByRole('button', { name: 'Remove Wool from request' }).click();
   await trade.getByRole('button', { name: 'Trade with bank' }).click();
   await expect(page.locator('.event-scroll p')).toContainText('traded with the bank');
   await page.getByRole('button', { name: 'Trade', exact: true }).click();
@@ -79,12 +88,33 @@ test('one player can open and reset a sandbox table', async ({ page }) => {
   await expect(page.getByRole('button', { name: /Sandbox/ })).toBeVisible();
 });
 
-test('the game log lists table events and the island lies in one open sea', async ({ page }) => {
-  await page.goto('/');
-  await page.getByRole('button', { name: /Sandbox/ }).click();
-  await expect(page.locator('svg.board')).toBeVisible();
-  await expect(page.locator('.log-entries li').first()).toBeVisible();
-  // One continuous sheet of water, not a ring of sea tiles.
-  await expect(page.locator('svg.board [data-sea]')).toHaveCount(1);
-  await expect(page.locator('svg.board polygon[fill="#0875ad"]')).toHaveCount(0);
+test('a 7: cards to discard are staged and put back, then the robber chooses between two players', async ({ browser }) => {
+  const { page, ids: [owner] } = await sharedSandbox(browser) as { page: Page; ids: [string] };
+  const start = createSandboxGame({ id: owner, name: 'Ada', color: '#d36b4c' }, 'classic', 1);
+  const hex = Object.values(start.board.hexes).find(h => h.id !== start.board.robber && !start.players[0]!.settlements.some(v => h.vertices.includes(v)))!;
+  start.players[1]!.settlements = [hex.vertices[0]!]; start.players[2]!.settlements = [hex.vertices[2]!];
+  // The viewer holds four of every card; the others hold too few to discard.
+  for (const demo of start.players.slice(1)) demo.hand = { ...demo.hand, brick: 0, lumber: 0, wool: 0 };
+  await loadState(page, applyAction({ ...start, phase: 'roll' }, owner, { type: 'roll', dice: [3, 4] }), 'a 7');
+
+  const prompt = page.getByRole('dialog', { name: 'Discard cards' });
+  await expect(page.locator('.hand-panel.discarding')).toBeVisible();
+  const card = page.locator('.hand-panel.discarding .resource:enabled').first();
+  const staged = prompt.locator('.discard-staged .resource');
+  await card.click();
+  await expect(staged).toHaveCount(1);
+  await staged.first().click();
+  await expect(staged).toHaveCount(0);
+  const confirm = prompt.getByRole('button', { name: 'Confirm discard' });
+  while (await confirm.isDisabled()) await card.click();
+  await expect(prompt).toContainText(/\((\d+)\/\1\)/);
+  await confirm.click();
+  await expect(prompt).toHaveCount(0);
+
+  await page.locator(`[data-hex-id="${hex.id}"] [data-legal-placement="robber"]`).click();
+  await page.getByRole('button', { name: 'Confirm robber' }).click();
+  const picker = page.getByRole('dialog', { name: 'Choose a player to rob' });
+  await expect(picker.getByRole('button', { name: /^Rob / })).toHaveCount(2);
+  await picker.getByRole('button', { name: /^Rob / }).first().click();
+  await expect(page.locator('.log-entries')).toContainText('stole a card from');
 });

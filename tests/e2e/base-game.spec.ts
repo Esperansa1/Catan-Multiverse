@@ -1,134 +1,195 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
+import { flights, hand, hostTable, joinTable, place, played, roll, settleRoll } from './lobby';
 
-test('three players join a private room and complete initial placement', async ({ browser }) => {
-  const contexts = await Promise.all(Array.from({ length: 2 }, () => browser.newContext()));
+const names = ['Ada', 'Bea', 'Cam'];
+const label = (card: string) => card[0]!.toUpperCase() + card.slice(1);
+/** The settlement spot nearest the middle of the island: it touches three hexes, so at least two pay a card. */
+const central = async (page: Page) => {
+  const spots = page.locator('[data-legal-placement="settlement"]');
+  return spots.nth(await spots.evaluateAll(nodes => {
+    const board = document.querySelector('svg.board')!.getBoundingClientRect();
+    const off = nodes.map(node => { const box = node.getBoundingClientRect();
+      return Math.hypot(box.x + box.width / 2 - board.x - board.width / 2, box.y + box.height / 2 - board.y - board.height / 2); });
+    return off.indexOf(Math.min(...off));
+  }));
+};
+
+test('three browsers share a private room: lobby, setup, chat, a roll, dice stats, the camera and trades', async ({ browser }) => {
+  // Two tabs of one browser and a second browser: seats never mix.
+  const contexts = await Promise.all([1, 2].map(() => browser.newContext()));
   const pages = [await contexts[0]!.newPage(), await contexts[0]!.newPage(), await contexts[1]!.newPage()];
-  const names = ['Ada', 'Bea', 'Cam'];
+  const [ada, bea, cam] = pages as [Page, Page, Page];
   try {
-    await pages[0]!.goto('/');
-    await expect(pages[0]!.getByRole('heading', { name: 'Hex Harbor' })).toBeVisible();
-    await pages[0]!.screenshot({ path: 'test-results/main-menu.png', fullPage: true });
-    await pages[0]!.setViewportSize({ width: 390, height: 844 });
-    await pages[0]!.screenshot({ path: 'test-results/mobile-menu.png', fullPage: true });
-    await pages[0]!.setViewportSize({ width: 1280, height: 720 });
-    await pages[0]!.getByRole('button', { name: /Host a game/ }).click();
-    await pages[0]!.getByLabel('Your name').fill(names[0]!);
-    await pages[0]!.getByRole('button', { name: /Create a private table/ }).click();
-    await expect(pages[0]!.getByRole('heading', { name: 'Game mode' })).toBeVisible();
-    await pages[0]!.screenshot({ path: 'test-results/lobby.png', fullPage: true });
-    const url = pages[0]!.url();
-    for (let i = 1; i < pages.length; i++) {
-      await pages[i]!.goto(url);
-      await pages[i]!.getByLabel('Your name').fill(names[i]!);
-      await pages[i]!.getByRole('button', { name: /Join a table/ }).click();
-      await expect(pages[i]!.getByRole('heading', { name: 'Game mode' })).toBeVisible();
-      if (i === 1) {
-        for (const page of pages.slice(0, 2)) await page.getByRole('button', { name: 'Ready to sail' }).click();
-        await expect(pages[0]!.getByRole('status')).toContainText('Waiting for 1 more player');
-        await expect(pages[0]!.getByRole('button', { name: /Start game/ })).toBeDisabled();
-      }
-    }
-    await expect(pages[0]!.locator('.seat:not(.empty-seat)')).toHaveCount(3);
-    await pages[2]!.getByRole('button', { name: 'Ready to sail' }).click();
-    await pages[0]!.getByRole('button', { name: /Start game/ }).click();
+    await ada.goto('/');
+    await expect(ada.getByRole('heading', { name: 'Hex Harbor' })).toBeVisible();
+    await hostTable(ada);
+    await joinTable(bea, ada.url(), 'Bea');
+    for (const page of [ada, bea]) await page.getByRole('button', { name: 'Ready to sail' }).click();
+    await expect(ada.getByRole('status')).toContainText('Waiting for 1 more player');
+    await expect(ada.getByRole('button', { name: /Start game/ })).toBeDisabled();
+    await joinTable(cam, ada.url(), 'Cam');
+    await expect(ada.locator('.seat:not(.empty-seat)')).toHaveCount(3);
+
+    // Lobby chat reaches every seat.
+    await bea.getByLabel('Chat message').fill('Hello from Bea');
+    await bea.getByRole('button', { name: 'Send' }).click();
+    for (const page of pages) await expect(page.getByRole('list', { name: 'Chat' })).toContainText('Hello from Bea');
+
+    await cam.getByRole('button', { name: 'Ready to sail' }).click();
+    await ada.getByRole('button', { name: /Start game/ }).click();
     for (const page of pages) await expect(page.locator('svg.board')).toBeVisible();
-    for (const playerIndex of [0, 1, 2, 2, 1, 0]) {
-      const page = pages[playerIndex]!;
-      await expect(page.locator('.hud-turn strong')).toHaveText(`${names[playerIndex]}'s turn`);
-      await expect(page.locator('[data-legal-placement="settlement"]').first()).toBeVisible();
-      if (playerIndex === 0 && page === pages[0]) {
-        const option = page.locator('[data-legal-placement="settlement"]').first();
-        await option.click({ button: 'right' });
+    // Bea's tab is in the background: her turn marks the tab title.
+    await bea.evaluate(() => Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }));
+
+    for (const [step, player] of [0, 1, 2, 2, 1, 0].entries()) {
+      const page = pages[player]!;
+      await expect(page.locator('.hud-turn strong')).toHaveText(`${names[player]}'s turn`);
+      await expect(page.locator('.player-line.current')).toContainText(names[player]!);
+      const spot = page.locator('[data-legal-placement="settlement"]').first();
+      await expect(spot).toBeVisible();
+      if (step === 0) {
+        // Neither a right click nor a drag that starts on a spot opens its menu.
+        await spot.click({ button: 'right' });
         await expect(page.locator('.placement-menu')).toHaveCount(0);
-        const bounds = await option.boundingBox();
-        await page.mouse.move(bounds!.x + bounds!.width / 2, bounds!.y + bounds!.height / 2);
+        const bounds = (await spot.boundingBox())!;
+        await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
         await page.mouse.down();
-        await page.mouse.move(bounds!.x + bounds!.width / 2 + 40, bounds!.y + bounds!.height / 2 + 20);
+        await page.mouse.move(bounds.x + bounds.width / 2 + 40, bounds.y + bounds.height / 2 + 20);
         await page.mouse.up();
         await expect(page.locator('.placement-menu')).toHaveCount(0);
+        await spot.click();
+        await expect(page.getByRole('dialog', { name: 'Place settlement' })).toBeVisible();
+        await page.getByRole('button', { name: 'Confirm settlement' }).click();
+        await page.locator('[data-legal-placement="road"]').first().click();
+        await expect(page.getByRole('dialog', { name: 'Place road' })).toBeVisible();
+        await page.getByRole('button', { name: 'Confirm road' }).click();
+      } else if (step === 1) {
+        await expect.poll(() => page.title()).toMatch(/^Your turn · /);
+        // Hovering a spot previews the settlement; a double click places it with no confirm step.
+        await spot.hover({ force: true });
+        await expect(page.locator('image.placement-ghost')).toHaveAttribute('href', /settlement_/);
+        const pieces = await page.locator('.board-piece').count();
+        await page.locator('[data-legal-placement="settlement"]').nth(5).dblclick({ force: true });
+        await expect(page.locator('.board-piece')).toHaveCount(pieces + 1);
+        await page.locator('[data-legal-placement="road"]').first().dblclick({ force: true });
+      } else {
+        await place(page, 'settlement', step > 2 ? await central(page) : spot);
+        if (step > 2) await expect.poll(async () => Object.values(await hand(page)).reduce((a, b) => a + b, 0)).toBeGreaterThan(0);
+        await place(page, 'road');
       }
-      await page.locator('[data-legal-placement="settlement"]').first().click();
-      await expect(page.getByRole('dialog', { name: 'Place settlement' })).toBeVisible();
-      await page.getByRole('button', { name: 'Confirm settlement' }).click();
-      await expect(page.locator('[data-legal-placement="road"]').first()).toBeVisible();
-      await page.locator('[data-legal-placement="road"]').first().click();
-      await expect(page.getByRole('dialog', { name: 'Place road' })).toBeVisible();
-      await page.getByRole('button', { name: 'Confirm road' }).click();
     }
-    await expect(pages[0]!.getByRole('button', { name: /Roll dice/ })).toBeEnabled();
-    await expect(pages[0]!.locator('svg.board image[href$="settlement_red.svg"]')).not.toHaveCount(0);
-    const handBounds = await pages[0]!.locator('.hand-panel').boundingBox();
-    const actionBounds = await pages[0]!.locator('.dock-actions').boundingBox();
+
+    // The table before the first roll: whose turn it is, the log, the players' panels with the viewer's last, and the supply.
+    await expect(ada.getByRole('button', { name: /Roll dice/ })).toBeEnabled();
+    await expect(ada.locator('.dice-rollable')).toBeVisible();
+    await expect(bea.locator('.player-line.current')).toContainText('Ada');
+    await expect(bea.locator('.dice-rollable')).toHaveCount(0);
+    await expect(ada.locator('.status-box, .board-footer')).toHaveCount(0);
+    await expect(ada.locator('.log-entries .log-name').first()).toBeVisible();
+    await expect(ada.locator('.log-entries .log-cards img').first()).toBeVisible();
+    await expect(ada.locator('.player-line.self')).toHaveCount(1);
+    const panels = await ada.locator('.player-line').evaluateAll(lines => lines.map(line => line.getBoundingClientRect().top));
+    expect(await ada.locator('.player-line.self').evaluate(line => line.getBoundingClientRect().top)).toBe(Math.max(...panels));
+    await expect(ada.locator('.command-button .supply-badge')).toHaveText(['13', '3', '4']);
+    await expect(ada.locator('svg.board image[href$="settlement_red.svg"]')).not.toHaveCount(0);
+    const handBounds = await ada.locator('.hand-panel').boundingBox(), actionBounds = await ada.locator('.dock-actions').boundingBox();
     expect(handBounds!.x).toBeLessThan(actionBounds!.x);
-    expect(await pages[0]!.locator('.command-button').first().evaluate(button => getComputedStyle(button).borderWidth)).toBe('0px');
-    const handCard = pages[0]!.locator('.resource-grid .resource img').first();
-    const cardRatio = await handCard.evaluate(element => {
+    expect(await ada.locator('.command-button').first().evaluate(button => getComputedStyle(button).borderWidth)).toBe('0px');
+    const cardRatio = await ada.locator('.resource-grid .resource img').first().evaluate(element => {
       const { width, height } = element.getBoundingClientRect();
       return width / height;
     });
     expect(cardRatio).toBeCloseTo(292 / 406, 1);
-    const ownId = await pages[0]!.locator('.player-line').first().getAttribute('data-player-hand');
-    await pages[0]!.locator(`svg.board g[data-vertex-id][data-owner-id="${ownId}"]`).first().click();
-    await expect(pages[0]!.getByRole('dialog', { name: 'Place city' })).toBeVisible();
-    await expect(pages[0]!.locator('.placement-cost .missing')).not.toHaveCount(0);
-    await pages[0]!.keyboard.press('Escape');
-    await expect(pages[0]!.getByRole('dialog', { name: 'Place city' })).toHaveCount(0);
-    await pages[0]!.screenshot({ path: 'test-results/game-table.png', fullPage: true });
-    await pages[0]!.getByRole('button', { name: /Roll dice/ }).click();
-    await expect(pages[0]!.locator('.hud-dice')).toContainText(/\d \+ \d = \d+/);
-    // A 7 opens the robber a moment after the dice show; any other roll opens trading.
-    await expect(pages[0]!.locator('[data-legal-placement="robber"]').or(pages[0]!.getByRole('button', { name: 'Trade', exact: true, disabled: false })).first()).toBeVisible();
-    if (await pages[0]!.locator('[data-legal-placement="robber"]').count()) {
-      await pages[0]!.locator('[data-legal-placement="robber"]').first().click();
-      await pages[0]!.getByRole('button', { name: 'Confirm robber' }).click();
-      const rob = pages[0]!.getByRole('button', { name: /^Rob / });
-      if (await rob.count()) await rob.first().click();
+    const ownId = await ada.locator('.player-line.self').getAttribute('data-player-hand');
+    await ada.locator(`svg.board g[data-vertex-id][data-owner-id="${ownId}"]`).first().click();
+    await expect(ada.getByRole('dialog', { name: 'Place city' })).toBeVisible();
+    await expect(ada.locator('.placement-cost .missing')).not.toHaveCount(0);
+    await ada.keyboard.press('Escape');
+    await expect(ada.getByRole('dialog', { name: 'Place city' })).toHaveCount(0);
+
+    await roll(ada);
+    // Every player sees the same single roll in the histogram, behind the HUD chart button.
+    for (const page of pages) {
+      const statsButton = page.getByRole('button', { name: 'Dice rolls' });
+      await expect(statsButton.locator('.hud-dot')).toBeVisible();
+      await statsButton.click();
+      await expect(page.locator('.dice-bar-count', { hasText: '1' }).first()).toBeVisible();
+      const counts = await page.locator('.dice-bar-count').allTextContents();
+      expect(counts.map(Number).reduce((a, b) => a + b, 0)).toBe(1);
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('dialog', { name: 'Dice rolls' })).toHaveCount(0);
     }
-    const board = pages[0]!.locator('svg.board');
-    const boardStage = pages[0]!.locator('.board-stage');
-    const beforePan = await pages[0]!.locator('.board-camera').evaluate(element => getComputedStyle(element).transform);
-    const stageBounds = await boardStage.boundingBox();
-    await pages[0]!.mouse.move(stageBounds!.x + 60, stageBounds!.y + 100);
-    await pages[0]!.mouse.down();
-    await pages[0]!.mouse.move(stageBounds!.x + 100, stageBounds!.y + 115);
-    await pages[0]!.mouse.up();
-    await expect.poll(() => pages[0]!.locator('.board-camera').evaluate(element => getComputedStyle(element).transform)).not.toBe(beforePan);
+    await cam.getByLabel('Chat message').fill('Trade?');
+    await cam.getByRole('button', { name: 'Send' }).click();
+    await expect(ada.getByRole('list', { name: 'Chat' })).toContainText('Trade?');
+    await settleRoll(ada);
+
+    const camera = () => ada.locator('.board-camera').evaluate(element => getComputedStyle(element).transform);
+    const beforePan = await camera();
+    const stage = (await ada.locator('.board-stage').boundingBox())!;
+    await ada.mouse.move(stage.x + 60, stage.y + 100);
+    await ada.mouse.down();
+    await ada.mouse.move(stage.x + 100, stage.y + 115);
+    await ada.mouse.up();
+    await expect.poll(camera).not.toBe(beforePan);
+    const board = ada.locator('svg.board');
     await board.click();
     await expect(board).toBeVisible();
-    const beforeZoom = await board.boundingBox();
-    await pages[0]!.getByRole('button', { name: 'Zoom in' }).click();
-    await expect.poll(async () => (await board.boundingBox())!.width).toBeGreaterThan(beforeZoom!.width);
-    await expect(pages[0]!.getByRole('button', { name: 'Trade', exact: true })).toBeVisible();
-    await pages[0]!.getByRole('button', { name: 'Trade', exact: true }).click();
-    await expect(pages[0]!.getByRole('dialog', { name: 'Trade' })).toBeVisible();
-    await pages[0]!.screenshot({ path: 'test-results/trade-table.png', fullPage: true });
-    await pages[0]!.setViewportSize({ width: 390, height: 844 });
-    await pages[0]!.screenshot({ path: 'test-results/mobile-trade.png', fullPage: true });
-    await pages[0]!.getByRole('button', { name: 'Close trade' }).click();
-    await pages[0]!.screenshot({ path: 'test-results/mobile-table.png', fullPage: true });
+    await ada.keyboard.press('Escape');
+    const beforeZoom = (await board.boundingBox())!;
+    await ada.getByRole('button', { name: 'Zoom in' }).click();
+    await expect.poll(async () => (await board.boundingBox())!.width).toBeGreaterThan(beforeZoom.width);
+
+    // An open offer: the cost tooltip, the wildcard request, and the other player's answer panel, which stays on the board.
+    await ada.getByRole('button', { name: 'Road' }).hover();
+    await expect(ada.locator('.cost-tip').filter({ visible: true })).toHaveCount(1);
+    await ada.locator('.hand-panel .resource:enabled').first().click();
+    const trade = ada.getByRole('dialog', { name: 'Trade' });
+    await trade.getByRole('button', { name: 'Request any resource' }).click();
+    await trade.getByRole('button', { name: 'Offer to everyone' }).click();
+    const offer = bea.getByRole('status', { name: 'Trade offer' });
+    await expect(offer).toBeVisible();
+    const beaStage = (await bea.locator('.board-stage').boundingBox())!, panel = (await offer.boundingBox())!;
+    expect(panel.x + panel.width).toBeLessThanOrEqual(beaStage.x + beaStage.width);
+    await bea.getByRole('button', { name: 'Reject' }).click();
+    await played(ada, () => ada.getByRole('button', { name: 'Cancel trade offer' }).click());
+
+    // A player trade: both traders see their gained cards face up; the third player only sees card backs.
+    const [mine, hers] = [await hand(ada), await hand(bea)];
+    const [give, get] = Object.keys(mine).flatMap(give => Object.keys(hers).map(get => [give, get] as const))
+      .find(([give, get]) => give !== get && mine[give]! > 0 && hers[get]! > 0)!;
+    for (const page of pages) await expect(page.locator('.resource-flight')).toHaveCount(0);
+    await ada.keyboard.press('t');
+    if (await trade.getByRole('button', { name: 'Clear' }).isEnabled()) await trade.getByRole('button', { name: 'Clear' }).click();
+    await trade.getByLabel(`Give ${label(give)}`, { exact: true }).click();
+    await trade.getByLabel(`Receive ${label(get)}`, { exact: true }).click();
+    await trade.getByRole('button', { name: 'Offer to everyone' }).click();
+    await bea.getByRole('button', { name: 'Accept', exact: true }).click();
+    await ada.getByLabel('Accept trade with Bea').click();
+    await expect.poll(() => flights(ada)).toContain(`/card_${get}.svg`);
+    await expect.poll(() => flights(bea)).toContain(`/card_${give}.svg`);
+    await expect.poll(() => flights(cam)).toContain('/card_rescardback.svg');
+    expect((await flights(cam)).filter(src => src !== '/card_rescardback.svg')).toEqual([]);
+
+    // The trade table also fits a phone.
+    await ada.setViewportSize({ width: 390, height: 844 });
+    await ada.getByRole('button', { name: 'Trade', exact: true }).click();
+    await expect(trade).toBeVisible();
+    await ada.getByRole('button', { name: 'Close trade' }).click();
   } finally {
     await Promise.all(contexts.map(context => context.close()));
   }
 });
 
-test('a saved seat reconnects explicitly from another tab', async ({ browser }) => {
-  const context = await browser.newContext();
-  try {
-    const host = await context.newPage();
-    await host.goto('/');
-    await host.getByRole('button', { name: /Host a game/ }).click();
-    await host.getByLabel('Your name').fill('Ada');
-    await host.getByRole('button', { name: /Create a private table/ }).click();
-    await expect(host.locator('.seat:not(.empty-seat)')).toHaveCount(1);
+test('a saved seat reconnects explicitly from another tab', async ({ page: host, context }) => {
+  await hostTable(host);
+  await expect(host.locator('.seat:not(.empty-seat)')).toHaveCount(1);
 
-    const secondTab = await context.newPage();
-    await secondTab.goto(host.url());
-    await expect(secondTab.getByRole('button', { name: 'Reconnect to my saved seat' })).toBeVisible();
-    await secondTab.getByRole('button', { name: 'Reconnect to my saved seat' }).click();
-    await expect(secondTab.locator('.seat:not(.empty-seat)')).toHaveCount(1);
-    await expect(secondTab.locator('.seat-name').first()).toContainText('Ada');
-    await expect(host.getByRole('alert')).toContainText('Connection lost');
-  } finally {
-    await context.close();
-  }
+  const secondTab = await context.newPage();
+  await secondTab.goto(host.url());
+  await expect(secondTab.getByRole('button', { name: 'Reconnect to my saved seat' })).toBeVisible();
+  await secondTab.getByRole('button', { name: 'Reconnect to my saved seat' }).click();
+  await expect(secondTab.locator('.seat:not(.empty-seat)')).toHaveCount(1);
+  await expect(secondTab.locator('.seat-name').first()).toContainText('Ada');
+  await expect(host.getByRole('alert')).toContainText('Connection lost');
 });

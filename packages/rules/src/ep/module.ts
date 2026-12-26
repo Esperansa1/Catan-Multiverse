@@ -3,7 +3,7 @@ import { BaseRuleModule, type BuildKind } from '../extensions.js';
 import { finishSetupPiece } from '../engine.js';
 import type { Action, GameState, Player } from '../model.js';
 import type { Random } from '../random.js';
-import { active, editHex, fail, isLand, log, neighbor, ownerAt, player } from '../util.js';
+import { active, editHex, fail, hexEdges, isLand, log, neighbor, ownerAt, player } from '../util.js';
 import { shuffled } from '../tb/common.js';
 import {
   EP, EP_RULES, MISSIONS, SCENARIO_FEATURES, act, advance, canPay, cardsOf, ep, fits, freshTurn, give, gold, missionPoints, optional, pay, str,
@@ -62,7 +62,7 @@ function exploreFrom(s: GameState, p: Player, ship: Ship): boolean {
 }
 const pirateEdges = (s: GameState, owner: string): Set<string> => {
   const pirate = ep(s).pirate; if (!pirate || pirate.owner === owner) return new Set();
-  return new Set(Object.values(s.board.edges).filter(e => e.hexes.includes(pirate.hex)).map(e => e.id));
+  return new Set(hexEdges(s, pirate.hex));
 };
 
 /** Edges one ship could reach, with the steps used and whether tribute is due. */

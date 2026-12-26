@@ -15,11 +15,15 @@ const IDLE = new Set(['endTurn', 'respondTrade', 'offerTrade', 'cancelTrade', 'b
 /**
  * Play up to `steps` random legal moves for whoever may act, as the random-play rules tests do. `random` picks the
  * moves; `play` applies each one the way the room applies a player's action (so it is recorded for the replay).
- * Stops when the game ends.
+ * Stops when the game ends, or when `untilTurnOf`'s next turn begins.
  */
 export function advanceRandomly(game: GameState, steps: number, random: Random,
-  play: (game: GameState, actor: string, action: Action) => GameState): GameState {
+  play: (game: GameState, actor: string, action: Action) => GameState, untilTurnOf?: string): GameState {
+  let away = false;
   for (let i = 0; i < Math.min(steps, E2E_MAX_STEPS) && game.phase !== 'finished'; i++) {
+    const theirs = game.players[game.turn]!.id === untilTurnOf;
+    if (away && theirs) break;
+    away ||= !theirs;
     const options = game.players.flatMap(p => legalActions(game, p.id).map(action => ({ id: p.id, action })));
     if (!options.length) throw new Error(`No legal action in phase ${game.phase}`);
     const productive = options.filter(o => !IDLE.has(o.action.type));

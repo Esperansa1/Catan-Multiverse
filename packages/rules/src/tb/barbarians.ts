@@ -4,7 +4,7 @@ import { registerMapDefinition, rng, shuffle, type MapBlueprint } from '../board
 import { BaseRuleModule } from '../extensions.js';
 import { seededRandom, type Random } from '../random.js';
 import type { Action, GameState, Player, Terrain } from '../model.js';
-import { active, fail, isLand, log, player } from '../util.js';
+import { active, fail, hexEdges, isLand, log, player } from '../util.js';
 import { TB, act, shuffled, str, tbState, type Payload } from './common.js';
 import { applyGold, giveGold, goldActions, newGold, validateGold, type GoldState } from './gold.js';
 
@@ -31,7 +31,6 @@ export interface BarbState extends GoldState {
   rolls: number; stealDue: boolean;
 }
 const bs = (s: GameState) => tbState<BarbState>(s);
-const hexEdges = (s: GameState, hex: string) => Object.values(s.board.edges).filter(e => e.hexes.includes(hex)).map(e => e.id);
 const landEdge = (s: GameState, id: string) => s.board.edges[id]!.hexes.some(h => isLand(s.board.hexes[h]!.terrain));
 const knightsOn = (st: BarbState, owner: string) => Object.entries(st.knights).filter(([, o]) => o === owner).map(([e]) => e);
 const castleEdges = (s: GameState) => hexEdges(s, bs(s).castle);

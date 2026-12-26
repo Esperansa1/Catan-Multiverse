@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { newSandbox } from './lobby';
 
 /** The dock's road button, labelled Road or Free road. */
 const roadButton = (page: Page) => page.getByTitle(/^(Road|Free road) \(R\)$/);
@@ -15,10 +16,8 @@ async function tradeAway(page: Page, card: string) {
   await expect(trade).toHaveCount(0);
 }
 
-test('Road Building places two free roads with no brick or lumber in hand', async ({ page }) => {
-  await page.goto('/');
-  await page.getByRole('button', { name: /Sandbox/ }).click();
-  await expect(page.locator('svg.board')).toBeVisible();
+test('Road Building places two free roads with no brick or lumber in hand', async ({ browser }) => {
+  const page = await newSandbox(browser);
   await tradeAway(page, 'Brick');
   await tradeAway(page, 'Lumber');
   await expect(count(page, 'brick')).toHaveText('0');
