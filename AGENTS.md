@@ -2,7 +2,7 @@
 
 ## Current state
 
-This workspace is a private prototype. The base game is the current milestone. The four expansion entries in `packages/rules/src/extensions.ts` describe planned modules; they are intentionally marked unplayable until their rule engines, scenarios, client controls, and tests are complete. Do not expose an expansion as selectable before it is playable end to end.
+This workspace is a private prototype. The base game and all four expansions (Seafarers, Cities & Knights, Traders & Barbarians, Explorers & Pirates) are playable; `EXPANSIONS` in `packages/rules/src/extensions.ts` lists their scenarios. `docs/ROADMAP.md` records what is left. Do not expose a new expansion or scenario as selectable before it is playable end to end.
 
 ## Architecture
 
