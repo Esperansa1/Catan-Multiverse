@@ -27,9 +27,11 @@ export type SpotKind = 'vertex' | 'edge';
 export interface Purchase { command: string; label: string; icon: (ctx: ModuleContext) => string; cost: Hand }
 /** A card or token in the viewer's hand. `at` is the menu it opens (see `actions.tsx`); `named` cards share one picture, so they carry their name. */
 export interface HandCard { at: string; label: string; asset: string; named?: boolean }
+/** One small number with its picture; `label` says what it is on hover. `good` and `bad` stand out. */
+export interface Info { icon: string; label: string; value?: string | number; tone?: 'good' | 'bad' }
 /**
  * What an expansion contributes to the client. Each part is optional: board SVG layers, pieces
- * bought from the dock, sidebar panels, clickable actions, and card art.
+ * bought from the dock, numbers on the players' and the bank's islets, clickable actions, and card art.
  */
 export interface ClientModule {
   id: string;
@@ -42,7 +44,9 @@ export interface ClientModule {
   actions?: ActionSpec;
   /** The base development deck is not used. */
   noDevelopment?: boolean;
-  sidebarPanels?: (ctx: ModuleContext) => ReactNode;
+  /** Shown on a player's islet, and on the bank's. Give a player the same entries all game, so the islets keep their size. */
+  playerInfo?: (ctx: ModuleContext, playerId: string) => Info[];
+  bankInfo?: (ctx: ModuleContext) => Info[];
   cardArt?: Record<string, { label: string; asset: string }>;
 }
 

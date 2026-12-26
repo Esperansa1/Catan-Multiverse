@@ -34,7 +34,7 @@ The expansions still draw their pieces as plain SVG circles, rectangles and lett
 | Knight, levels 1–3, inactive and active (corner piece) | `knight_<level>_<active\|inactive>_<colour>.svg` (6 per colour, or 6 recolourable) | coloured circle with the level number |
 | City wall (corner piece, drawn under a city) | `wall_<colour>.svg` × 6 | square |
 | Metropolis (corner piece) | `metropolis_<colour>.svg` × 6 | small bar with "M" |
-| Barbarian ship and its track | `barbarian_ship.svg`, `barbarian_track.svg` (7 steps) | text in the sidebar |
+| Barbarian ship and its track | `barbarian_ship.svg`, `barbarian_track.svg` (7 steps) | drawn in the sea above the island |
 | Merchant (token) | `merchant.svg` | circle with a letter |
 | Commodity cards | `card_paper.svg`, `card_cloth.svg`, `card_coin.svg` | coloured rectangle with a word |
 | Event die faces | `event_ship.svg`, `event_trade.svg`, `event_politics.svg`, `event_science.svg` | text |
@@ -66,7 +66,7 @@ The expansions still draw their pieces as plain SVG circles, rectangles and lett
 | Pirate ship | `ep_pirate_ship.svg` (it can share the Seafarers pirate) | text |
 | Shoal tile, spice farm tile, Council of Catan tile | `tile_shoal.svg`, `tile_spice.svg`, `tile_council.svg` | circles |
 | Gold card | `card_gold.svg` | rectangle |
-| Mission tracks (fish, spice, lairs) | `mission_<fish\|spice\|lairs>.svg` | text in the sidebar |
+| Mission tracks (fish, spice, lairs) | `mission_<fish\|spice\|lairs>.svg` | numbers on each player's islet |
 
 ## Already covered by existing assets
 

@@ -24,7 +24,7 @@ test('six players set up, roll, and play a paired turn', async ({ page: host, br
   await joinBots(host, ['Eli', 'Fay']);
   await expect(host.locator('.seat:not(.empty-seat)')).toHaveCount(SEATS);
   await startGame(host, partner);
-  await expect(host.locator('.player-line')).toHaveCount(SEATS);
+  await expect(host.locator('.islet')).toHaveCount(SEATS);
   await Promise.all([playSetup(host), playSetup(partner)]);
 
   await expect(host.locator('.hud-turn strong')).toHaveText("Ada's turn");
@@ -44,7 +44,7 @@ test('five players set up, roll, and play a paired turn', async ({ browser }) =>
   const { page, ids } = await sharedSandbox(browser);
   const seats = NAMES.slice(0, 5).map((name, i) => ({ id: ids[i]!, name, color: `hsl(${i * 70} 50% 40%)` }));
   await loadState(page, createGame(seats, 'grandIsland', 1), 'five players');
-  await expect(page.locator('.player-line')).toHaveCount(seats.length);
+  await expect(page.locator('.islet')).toHaveCount(seats.length);
   await playSetup(page, true);
   await expect(page.locator('.hud-turn strong')).toHaveText("Ada's turn");
   await roll(page);

@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { GAME_RULES } from '@hex/rules';
+import { paintOf } from './art';
 import type { Snapshot } from './types';
 
-const CHAT_MAX = 200;
+export const CHAT_MAX = 200;
 const DICE_TOTALS = Array.from({ length: GAME_RULES.diceSides * 2 - 1 }, (_, i) => i + 2);
 
 export function Chat({ snapshot, send }: { snapshot: Snapshot; send: (command: object) => void }) {
@@ -15,7 +16,7 @@ export function Chat({ snapshot, send }: { snapshot: Snapshot; send: (command: o
     <strong className="chat-title">Chat</strong>
     <ol className="chat-messages scroll" aria-label="Chat">{messages.map(message => {
       const seat = snapshot.seats.find(s => s.id === message.from);
-      return <li key={message.id}><b style={{ color: seat?.color }}>{seat?.name ?? 'Player'}</b> {message.text}</li>;
+      return <li key={message.id}>{seat && <span className="player-dot" style={{ background: paintOf(snapshot.seats, seat.id) }}/>}<b>{seat?.name ?? 'Player'}</b> {message.text}</li>;
     })}<li ref={end} aria-hidden/></ol>
     <form className="chat-form" onSubmit={event => { event.preventDefault(); post(text); setText(''); }}>
       <input aria-label="Chat message" maxLength={CHAT_MAX} value={text} placeholder="Say something"

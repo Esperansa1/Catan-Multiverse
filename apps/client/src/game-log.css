@@ -1,0 +1,50 @@
+/* What the table waits for, above the dice: brass when it is this player, a plain sign otherwise */
+.turn-prompt {
+  position: absolute; z-index: 4; right: 16px; bottom: 74px; display: flex; max-width: min(320px, calc(100% - 32px)); padding: 3px 10px;
+  border: 2px solid #4a2c0b; border-radius: 8px; background: #804a1b; color: #fff7e0; font-size: 13px; line-height: 18px; pointer-events: none;
+}
+.turn-prompt [role=status] { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.turn-prompt b { margin-left: 8px; font-weight: 600; }
+/* The last seconds on paper, as on the islet: red on brass cannot be read */
+.turn-prompt .countdown-urgent { padding: 0 6px; border-radius: 6px; background: var(--token); color: #b02a12; animation: none; }
+.turn-prompt-mine { background: var(--brass); color: var(--brass-ink); font-size: 14px; font-weight: 700; box-shadow: 0 0 0 2px #ffe066; }
+/* Upright, the water beside the dice is free and that above them is the bank's */
+@media (max-width: 620px) {
+  .turn-prompt { left: 8px; right: auto; bottom: 48px; max-width: calc(100% - 146px); font-size: 13px; padding: 1px 8px; }
+  .turn-prompt:has(+ .dice-display .event-die) { max-width: calc(100% - 200px); }
+}
+/* On its side, the dice stand below the table's buttons: a narrow sign of a few lines fits between them */
+@media (max-height: 640px) and (min-width: 621px) {
+  .turn-prompt { display: block; left: 8px; right: auto; bottom: 90px; max-width: 124px; padding: 1px 8px; font-size: 12px; line-height: 15px; }
+  .turn-prompt [role=status] { white-space: normal; overflow-wrap: anywhere; }
+}
+@media (max-height: 370px) and (min-width: 621px) { .turn-prompt { left: 136px; bottom: 4px; max-width: 300px; } }
+
+/* The game log: flags on a rope, held together by a wooden bar */
+.game-log { position: absolute; z-index: 8; width: max-content; min-width: 176px; max-width: min(300px, calc(100% - 16px)); cursor: grab; }
+.game-log[hidden] { display: none; }
+.game-log:active { cursor: grabbing; }
+.log-handle {
+  display: flex; align-items: center; gap: 6px; height: 32px; padding: 0 14px 0 8px; border: 2px solid #4a2c0b; border-radius: 8px; background: #804a1b; color: #fff7e0;
+  box-shadow: 0 4px 0 rgb(0 0 0 / 30%); font-size: 13px; font-weight: 600; cursor: inherit; touch-action: none;
+}
+.game-log .log-entries {
+  position: relative; list-style: none; margin: 0 0 0 14px; padding: 12px 8px 4px 0; max-height: 178px; overflow: hidden auto; display: grid; justify-items: start; gap: 4px;
+  background: repeating-linear-gradient(160deg, #d8b476 0 5px, #a87b3d 5px 8px) 0 0 / 5px 100% no-repeat local;
+}
+:is(.log-entries, .log-news) li { --flag: #f0e3c6; margin-left: 4px; padding: 4px 26px 4px 10px; border-left: 7px solid var(--player-color); background: var(--flag); color: var(--parchment-ink); font-size: 13px; line-height: 1.4; clip-path: polygon(0 0, 100% 0, calc(100% - 11px) 50%, 100% 100%, 0 100%); }
+/* A turn's start lies under its events, so the gap below it parts the turns */
+:is(.log-entries, .log-news) .log-turn { --flag: #5b3512; color: #fff7e0; font-weight: 600; }
+.log-entries .log-turn { margin-bottom: 8px; }
+.log-turn .log-name { color: inherit; }
+:is(.log-entries, .log-news) .log-roll { --flag: #d9bf8a; font-weight: 600; }
+:is(.log-entries, .log-news) .log-private { font-style: italic; }
+.log-entries .log-room { --player-color: #4a2c0b; color: #6b5230; font-size: 12px; }
+.log-name { font-weight: 700; }
+.log-cards { display: inline-flex; gap: 1px; vertical-align: middle; }
+.log-cards img { width: 14px; height: 20px; object-fit: contain; }
+/* The newest events while the log is closed; under the prompts, so it never hides a choice */
+.log-news { position: absolute; z-index: 6; width: min(300px, calc(100% - 16px)); margin: 0; padding: 0; list-style: none; display: grid; justify-items: start; gap: 4px; pointer-events: none; }
+/* One line each, so they keep to the spot that was measured for them; the open log has the whole text */
+.log-news li { box-sizing: border-box; max-width: 100%; margin: 0; padding-block: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; animation: log-news var(--enter) var(--ease); }
+@keyframes log-news { from { opacity: 0; translate: -16px; } }

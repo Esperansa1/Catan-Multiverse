@@ -66,9 +66,9 @@ test('the host changes every lobby setting, the others see it read-only, and the
     third!.send({ type: 'ready', value: true });
     await startGame(host, guest);
     // The settings reached the game: target, discard limit, timer and the hidden bank.
-    await expect(host.locator('.player-line.current [role="timer"]')).toBeVisible();
+    await expect(host.locator('.islet.current [role="timer"]')).toBeVisible();
     for (const page of [host, guest]) {
-      await expect(page.locator('.bank-card[data-bank-resource] strong').first()).toHaveText('?');
+      await expect(page.locator('.islet-bank [data-bank-resource] .islet-count').first()).toHaveText('?');
       await page.getByRole('button', { name: 'Table menu' }).first().click();
       await expect(page.getByText('First to 3 points · Discard above 5 cards')).toBeVisible();
     }

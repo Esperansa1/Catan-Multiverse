@@ -1,4 +1,4 @@
-import { useRef, useState, type CSSProperties, type PointerEvent, type WheelEvent } from 'react';
+import { useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent, type WheelEvent } from 'react';
 
 const CAMERA = { minZoom: .65, maxZoom: 2.5, zoomStep: 1.18, dragThreshold: 5 } as const;
 const HOME = { x: 0, y: 0, zoom: 1 };
@@ -14,6 +14,16 @@ export function useCamera(onDrag: () => void) {
   const drag = useRef<{ x: number; y: number; panX: number; panY: number; moved: boolean } | null>(null);
   /** True until the click that ends a drag has passed, so it does not also click the board. */
   const justDragged = useRef(false);
+
+  /** Pixels the board has at home, before zooming. */
+  const [size, setSize] = useState({ width: 1200, height: 800 });
+  useLayoutEffect(() => {
+    const box = element.current!;
+    const measure = () => { const { offsetWidth: width, offsetHeight: height } = box; if (width && height) setSize(was => was.width === width && was.height === height ? was : { width, height }); };
+    measure();
+    const observer = new ResizeObserver(measure); observer.observe(box);
+    return () => observer.disconnect();
+  }, []);
 
   const apply = (next: typeof camera) => {
     latest.current = next;
@@ -58,7 +68,7 @@ export function useCamera(onDrag: () => void) {
   const onWheel = (event: WheelEvent<HTMLElement>) => { event.preventDefault(); if (event.deltaY < 0) zoomIn(); else zoomOut(); };
 
   return {
-    element, justDragged, zoomIn, zoomOut, reset: () => moveTo(HOME),
+    element, size, justDragged, zoomIn, zoomOut, reset: () => moveTo(HOME),
     style: { '--pan-x': `${camera.x}px`, '--pan-y': `${camera.y}px`, '--zoom': camera.zoom } as CSSProperties,
     /** Listeners for the area that is dragged and scrolled. */
     listeners: { onPointerDown, onPointerMove, onPointerUp, onPointerCancel: onPointerUp, onWheel }

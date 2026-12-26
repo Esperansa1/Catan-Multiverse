@@ -62,7 +62,10 @@ export const GAME_ART = {
   settings: `${ASSET_ROOT}/icon_settings.svg`,
   wildcard: `${ASSET_ROOT}/icon_question_mark.svg`,
   largestArmy: `${ASSET_ROOT}/icon_largest_army.svg`,
-  longestRoad: `${ASSET_ROOT}/icon_longest_road.svg`
+  largestArmyHeld: `${ASSET_ROOT}/icon_largest_army_highlight.svg`,
+  longestRoad: `${ASSET_ROOT}/icon_longest_road.svg`,
+  longestRoadHeld: `${ASSET_ROOT}/icon_longest_road_highlight.svg`,
+  hourglass: `${ASSET_ROOT}/icon_hourglass.svg`
 } as const;
 export const DICE_ASSETS = Object.fromEntries(
   [1, 2, 3, 4, 5, 6].map(value => [value, `${ASSET_ROOT}/dice_${value}.svg`])

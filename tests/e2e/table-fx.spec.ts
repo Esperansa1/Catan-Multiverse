@@ -129,17 +129,17 @@ test('low-time warning ticks at 10 and 5 seconds only for the player who must ac
   await joinTable(guest, host.url(), 'Bea');
   await joinBots(host, ['Cam']);
   await startGame(host, guest);
-  // The turn timer sits in the current player's row, for every viewer.
-  await expect(guest.locator('.player-line.current [role="timer"]')).toBeVisible();
-  await expect(host.locator('[role="timer"]')).toHaveCount(1);
-  const timer = host.locator('.player-line.current [role="timer"]');
+  // The turn timer sits on the current player's islet, for every viewer.
+  await expect(guest.locator('.islet.current [role="timer"]')).toBeVisible();
+  await expect(host.locator('.islet [role="timer"]')).toHaveCount(1);
+  const timer = host.locator('.islet.current [role="timer"]');
   await expect(timer).toBeVisible();
   const seconds = async () => Number((await timer.getAttribute('aria-label'))!.match(/(\d+) seconds/)![1]);
   // Jump each page's clock to just before the 10-second mark, then the 5-second mark.
   for (const [mark, expected] of [[10, 2], [5, 4]] as const) {
     const jump = (await seconds() - mark + 0.5) * 1000;
     for (const page of [host, guest]) await page.clock.fastForward(jump);
-    await expect(host.locator('.player-line.current .countdown-urgent')).toBeVisible();
+    await expect(host.locator('.islet.current .countdown-urgent')).toBeVisible();
     await expect.poll(() => warnings(host)).toBe(expected);
   }
   expect(await warnings(guest)).toBe(0);

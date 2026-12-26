@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 import { pointsBreakdown, sumHand, summarizeGame, type GameRecord, type GameSummary } from '@hex/rules';
+import { SEAT_PAINT, paintOf } from './art';
 import { DiceStats } from './Chat';
 
 const AWARD_NAMES = { longestRoad: 'the longest road', largestArmy: 'the largest army' } as const;
@@ -41,7 +42,7 @@ export function EndScreen({ replayId, record, requestReplay, canRematch, rematch
           <thead><tr><th scope="col">Player</th><th scope="col">Points</th><th scope="col">From</th>
             <th scope="col" title="Cards received from dice rolls">Rolled</th><th scope="col" title="Cards in hand at the end">Held</th></tr></thead>
           <tbody>{ranked.map(p => <tr key={p.id} data-player={p.id}>
-            <th scope="row"><span className="player-dot" style={{ background: p.color }}/>{p.name}</th>
+            <th scope="row"><span className="player-dot" style={{ background: paintOf(final.players, p.id) }}/>{p.name}</th>
             <td className="end-points">{p.victoryPoints}</td>
             <td className="end-breakdown">{pointsBreakdown(final, p).map(line => `${line.label} ${line.points}`).join(' · ')}</td>
             <td>{summary.produced[p.id] ?? 0}</td>
@@ -80,7 +81,7 @@ function PointsChart({ summary }: { summary: GameSummary }) {
   return <svg className="points-chart" viewBox={`0 0 ${width} ${height}`} role="img"
     aria-label={`Points per player over ${summary.turns} turns`}>
     <line className="points-target" x1={pad} x2={width - pad} y1={y(summary.final.targetScore)} y2={y(summary.final.targetScore)}/>
-    {summary.final.players.map(p => <polyline key={p.id} fill="none" stroke={p.color} strokeWidth={2}
+    {summary.final.players.map((p, seat) => <polyline key={p.id} fill="none" stroke={SEAT_PAINT[seat]} strokeWidth={2}
       points={summary.points.map(sample => `${x(sample.turn)},${y(sample.points[p.id] ?? 0)}`).join(' ')}/>)}
   </svg>;
 }

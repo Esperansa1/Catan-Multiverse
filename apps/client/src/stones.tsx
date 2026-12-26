@@ -1,15 +1,13 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { CK_RULES, TRACKS, type CkState, type Track } from '@hex/rules';
 import type { VisibleGame } from './types';
-import { BoardImage, art, seatOf } from './art';
+import { BoardImage, SEAT_PAINT, art, seatOf } from './art';
 
 /** City improvements as three rows of stepping stones beside the island: one stone a level, one marker a player. */
 export const TRACK_LABEL: Record<Track, string> = { trade: 'Trade', politics: 'Politics', science: 'Science' };
 const TRACK_PAINT: Record<Track, { stone: string; dark: string }> = {
   trade: { stone: '#e8ae2c', dark: '#6b4005' }, politics: { stone: '#4a8be0', dark: '#143468' }, science: { stone: '#3fae6a', dark: '#0f4527' }
 };
-/** Marker colours in seat order, matching the pieces. */
-const SEAT_PAINT = ['#f21c1c', '#19d936', '#ff8a24', '#1c94ff', '#8a2cff', '#17cfe6'] as const;
 /** Board units. `x` is the middle of the first icon past the island's right corner, `y` the first row below the island's middle. */
 const STONES = { x: -.08, y: 1.3, row: .7, first: .46, pitch: .39, rise: .035, rx: .18, ry: .135, icon: .36 } as const;
 /** Markers stand in two lines on a stone, so everyone keeps one place on it. */

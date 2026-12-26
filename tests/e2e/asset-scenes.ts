@@ -1,3 +1,4 @@
+import { COLORS } from '../../apps/server/src/config';
 import { expect, type Locator, type Page } from '@playwright/test';
 import { MAPS, ck, createGame, legalActions, applyAction, legalShipEdges, pick, seaState, seededRandom, sumHand,
   type EpState, type GameState } from '@hex/rules';
@@ -18,8 +19,6 @@ export interface Scene { name: string; build: (ids: string[]) => GameState }
 
 const SEED = 7;
 const NAMES = ['Ada', 'Bea', 'Cam', 'Dov', 'Eli', 'Fay'];
-// Seat order of COLORS in apps/server/src/config.ts.
-const COLORS = ['#d36b4c', '#548f83', '#c79a4a', '#7379ad', '#9a6bb5', '#4aa6b8'];
 
 /** A game just past setup, on the first player's action phase, with a few cards of each kind in every hand. */
 function start(ids: string[], expansion: GameState['expansions'][number], scenario: string): GameState {

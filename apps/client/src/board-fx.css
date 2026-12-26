@@ -17,6 +17,15 @@
 }
 .placement-ring { fill: rgb(255 253 242 / 35%); stroke: var(--brass); stroke-width: .05; }
 
+/* Robber spot: the whole hex, with a rope laid in it under the number; a light strand on a dark one shows on every terrain. */
+.robber-spot { fill: transparent; stroke-linejoin: round; cursor: pointer; }
+.robber-rope { fill: none; stroke: #4a2c0b; stroke-width: .1; }
+.robber-rope + .robber-rope { stroke: var(--token); stroke-width: .055; stroke-dasharray: .13 .05; }
+.robber-spot:hover, .robber-spot-selected { fill: rgb(255 253 242 / 38%); }
+/* Drawn over the numbers, so it only lights its rope */
+.action-targets .robber-spot:hover { fill: transparent; }
+:is(.robber-spot:hover, .robber-spot-selected) .robber-rope + .robber-rope { stroke: #ffe066; stroke-dasharray: none; }
+
 /* Translucent preview of the piece at a hovered or selected spot. */
 .placement-ghost { opacity: .7; }
 

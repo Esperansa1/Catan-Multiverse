@@ -6,16 +6,11 @@ import type { VisibleGame } from './types';
 
 const KNIGHT_COPY = { title: 'Play Knight', question: 'Play Knight and move the robber?', confirm: 'Play Knight', cancel: 'Cancel' } as const;
 
-/** Several players have a building on the robber's hex: pick whom to rob. */
-export function RobberVictims({ players, rob, cancel }: { players: VisibleGame['players']; rob: (id: string) => void; cancel: () => void }) {
-  return <div className="phase-popover robber-victims" role="dialog" aria-label="Choose a player to rob">
-    <p>Choose a player to rob</p>
-    <div className="robber-victim-list">{players.map(player =>
-      <button key={player.id} className="btn-secondary" aria-label={`Rob ${player.name}`}
-        onClick={() => rob(player.id)}>
-        <span className="player-avatar" style={{ '--player-color': player.color } as CSSProperties}>{player.name[0]?.toUpperCase()}</span>
-        {player.name}<small>{player.resourceCount} {player.resourceCount === 1 ? 'card' : 'cards'}</small></button>)}</div>
-    <button className="text-link" onClick={cancel}>Pick another hex</button>
+/** The players that can be robbed are chosen on their islets; this says so. */
+export function RobberVictims({ cancel }: { cancel: () => void }) {
+  return <div className="phase-popover robber-victims" role="status">
+    <p>Click a glowing islet to rob</p>
+    <button className="btn-secondary" onClick={cancel}>Pick another hex</button>
   </div>;
 }
 
@@ -23,14 +18,13 @@ export function DiscardPrompt({ cardTypes, staged, owed, keep, confirm }: {
   cardTypes: VisibleGame['cardTypes']; staged: Hand; owed?: number; keep: (card: string) => void; confirm: () => void;
 }) {
   return <div className="phase-popover discard-controls" role="dialog" aria-label="Discard cards">
-    <p><strong>{COPY.discardCards} ({sumHand(staged)}/{owed})</strong></p>
-    <p className="discard-hint">Click cards in your hand to choose them. Click a chosen card to put it back.</p>
+    <p><strong>{COPY.discardCards} ({sumHand(staged)}/{owed})</strong><small>Click cards in your hand. Click one here to put it back.</small></p>
     <div className="discard-staged">{cardTypes.filter(card => amount(staged, card.id) > 0).map(card =>
       <button key={card.id} className="resource" aria-label={`Keep ${cardLabel(card.id)}`}
         onClick={() => keep(card.id)}>
         <img src={cardAsset(card.id)} alt=""/><strong>{amount(staged, card.id)}</strong></button>)}</div>
-    <button className="btn-primary discard-confirm" aria-label="Confirm discard" disabled={sumHand(staged) !== owed}
-      onClick={confirm}><Check/></button>
+    <button className="btn-primary" aria-label="Confirm discard" disabled={sumHand(staged) !== owed}
+      onClick={confirm}><Check/>Discard</button>
   </div>;
 }
 

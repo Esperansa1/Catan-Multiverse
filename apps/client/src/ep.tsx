@@ -2,8 +2,8 @@ import { EP_RULES, type EpState } from '@hex/rules';
 import type { ReactElement } from 'react';
 import { Anchor, Coins, Dices, Footprints, House, PackageMinus, PackagePlus, Swords, Undo2 } from 'lucide-react';
 import { TRADE, locate, type ActionSpec, type Point, type Slot } from './actions';
-import { registerClientModule, type ModuleContext } from './modules';
-import { Piece, SCALE, art, headingOf, seatOf, type Heading } from './art';
+import { registerClientModule, type Info, type ModuleContext } from './modules';
+import { Piece, SCALE, art, headingOf, paintOf, seatOf, type Heading } from './art';
 
 /** Client side of Explorers & Pirates: one module for all five scenarios. */
 const CARD_ART = { gold: { label: 'Gold', asset: art('gold_card') } };
@@ -15,6 +15,7 @@ const BERTH: Record<Heading, { aside: Point; holds: [Point, Point] }> = {
 };
 const CARGO_ART = { settler: 'cargo_settler', crew: 'cargo_crew', fish: 'cargo_fish', spice: 'cargo_spice' } as const;
 const MISSION_LABEL = { lairs: 'Pirate lairs', fish: 'Fish', spice: 'Spices' } as const;
+const MISSION_ICON = { lairs: 'lair', fish: 'cargo_fish', spice: 'cargo_spice' } as const;
 const ABILITY_LABEL = { pirate: 'Pirate Bonus', swift: 'Swift Voyage', gold: 'Fast Gold' } as const;
 const REGION_COLOR = { parrot: '#3f9d4a', goose: '#e08a2a' } as const;
 const state = (ctx: ModuleContext): EpState & { unexplored: number; features: { lairs: boolean; fish: boolean; spice: boolean } } =>
@@ -25,7 +26,6 @@ const tileArt = (ctx: ModuleContext): Record<string, string> => { const s = stat
 
 function EpLayer({ ctx }: { ctx: ModuleContext }) {
   const { game } = ctx; const s = state(ctx);
-  const color = (owner: string) => game.players.find(p => p.id === owner)?.color ?? '#888';
   const layers: ReactElement[] = [];
   for (const [id, region] of Object.entries(s.region)) { const h = game.board.hexes[id]; if (h && h.terrain === 'fog') layers.push(<circle key={`f${id}`} cx={h.x} cy={h.y} r=".16" fill={REGION_COLOR[region]} stroke="#fff" strokeWidth=".03" pointerEvents="none"/>); }
   for (const [id, n] of Object.entries(s.shoals)) { const h = game.board.hexes[id]; if (h) layers.push(<g key={`sh${id}`} pointerEvents="none">
@@ -33,7 +33,7 @@ function EpLayer({ ctx }: { ctx: ModuleContext }) {
     {s.hauls.includes(id) && <Piece x={h.x + .42} y={h.y + .3} name="cargo_fish" size={SCALE.cargo}/>}</g>); }
   for (const [id, f] of Object.entries(s.farms)) { const h = game.board.hexes[id]; if (h) layers.push(<g key={`fm${id}`} pointerEvents="none">
     <text x={h.x} y={h.y - .02} textAnchor="middle" fontSize=".14" fontWeight="700" fill="#fff" stroke="#4a2c0b" strokeWidth=".025" paintOrder="stroke">{ABILITY_LABEL[f.ability]}{f.bonus ? ` ${f.bonus}` : ''}</text>
-    {f.crews.map((c, i) => <circle key={c} cx={h.x - .25 + i * .2} cy={h.y + .25} r=".08" fill={color(c)} stroke="#111" strokeWidth=".02"/>)}</g>); }
+    {f.crews.map((c, i) => <circle key={c} cx={h.x - .25 + i * .2} cy={h.y + .25} r=".08" fill={paintOf(game.players, c)} stroke="#111" strokeWidth=".02"/>)}</g>); }
   for (const [id, l] of Object.entries(s.lairs)) { const h = game.board.hexes[id]; if (h && !l.resolved) layers.push(<g key={`l${id}`} pointerEvents="none"><Piece x={h.x} y={h.y - .1} name="lair" size={SCALE.lair}/>
     <text x={h.x} y={h.y + .5} textAnchor="middle" fontSize=".2" fill="#fff" fontWeight="700" stroke="#111" strokeWidth=".025" paintOrder="stroke">{Object.values(l.crews).reduce((a, b) => a + b, 0)}/{EP_RULES.lairCrews}</text></g>); }
   const ownerAt = (v: string) => seatOf(game.players, game.players.find(p => p.settlements.includes(v) || p.cities.includes(v))?.id);
@@ -119,19 +119,18 @@ const actions: ActionSpec = {
   locate: (ctx, id) => typeof id !== 'string' ? undefined : id.startsWith('ship:') ? shipPoint(ctx, id.slice('ship:'.length)) : id.startsWith('harbor:') ? ctx.game.board.vertices[anchorOf(id)] : undefined
 };
 
-function EpPanel({ ctx }: { ctx: ModuleContext }) {
-  const s = state(ctx); const g = ctx.game; const me = ctx.viewerId;
-  const name = (id: string) => g.players.find(p => p.id === id)?.name ?? id;
-  const missions = (Object.keys(MISSION_LABEL) as (keyof typeof MISSION_LABEL)[]).filter(m => s.features[m]);
-  return <div className="ck-panel">
-    <div className="rail-header"><span className="section-kicker">Explorers &amp; Pirates</span></div>
-    <p className="ck-small">Unexplored hexes {s.unexplored} · pirate {s.pirate ? `${name(s.pirate.owner)}'s` : 'not on the board'} · your ships {s.ships.filter(x => x.owner === me).length}/{EP_RULES.supply.ships}</p>
-    {missions.map(m => <p key={m} className="ck-small">{MISSION_LABEL[m]}: {g.players.map(p => `${p.name} ${s.tracks[m][p.id] ?? 0}`).join(' · ')}{s.bonus[m] ? ` · bonus ${name(s.bonus[m]!)}` : ''}</p>)}
-  </div>;
+/** Missions, the pirate and the fleet, as numbers on each player's islet. */
+function playerInfo(ctx: ModuleContext, id: string): Info[] {
+  const s = state(ctx); const own = seatOf(ctx.game.players, id);
+  return [...(Object.keys(MISSION_LABEL) as (keyof typeof MISSION_LABEL)[]).filter(m => s.features[m]).map((m): Info => ({ icon: art(MISSION_ICON[m]), value: s.tracks[m][id] ?? 0,
+    label: `${MISSION_LABEL[m]}${s.bonus[m] === id ? ' · holds the bonus' : ''}`, ...(s.bonus[m] === id ? { tone: 'good' } : {}) })),
+  { icon: art(`ep_ship_falling_${own}`), value: s.ships.filter(x => x.owner === id).length, label: `Ships built, of ${EP_RULES.supply.ships}` },
+  ...(s.pirate?.owner === id ? [{ icon: art('pirate_ship'), label: 'Commands the pirate ship' }] : [])];
 }
+const bankInfo = (ctx: ModuleContext): Info[] => [{ icon: art('tile_fog'), value: state(ctx).unexplored, label: 'Unexplored hexes' }];
 
 registerClientModule({
   id: 'explorersPirates', cardArt: CARD_ART, actions, tileArt, noDevelopment: true,
-  boardLayers: ctx => <EpLayer ctx={ctx}/>, sidebarPanels: ctx => <EpPanel ctx={ctx}/>,
+  boardLayers: ctx => <EpLayer ctx={ctx}/>, playerInfo, bankInfo,
   purchases: [{ command: 'buyShip', label: 'Ship', icon: ctx => art(`ep_ship_falling_${seat(ctx)}`), cost: EP_RULES.cost.ship! }]
 });

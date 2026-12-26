@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { LocateFixed, Minus, Plus } from 'lucide-react';
 import { COST, GAME_RULES, amount, emptyHand, sumHand, type GameRecord, type Hand } from '@hex/rules';
 import { ActionAnchors, ActionPrompt, ActionTargets, DEVELOPMENT, TRADE, begin, cancelPick, menusFor, pickIsStale } from './actions';
@@ -10,14 +10,19 @@ import { DevelopmentPicker, developmentReady, type DevelopmentChoice } from './D
 import { clientModulesFor, type ModuleContext, type SpotChoice, type SpotKind } from './modules';
 import { EndScreen } from './EndScreen';
 import { FlyingCards } from './FlyingCards';
+import { GameLog } from './GameLog';
+import { TurnPrompt } from './TurnPrompt';
+import { IsletBubbles } from './Bubbles';
+import { Islets, playerInfo } from './Islets';
 import { ReplayViewer } from './ReplayViewer';
 import { PlacementMenu } from './PlacementMenu';
-import { Sidebar } from './Sidebar';
+import { seaLayout } from './seaLayout';
 import { playSound, setSoundEnabled, soundEnabled } from './sound';
 import { DiceStatsPanel, GuidePanel, TableMenu } from './TableMenu';
 import { DiscardPrompt, KnightConfirm, RobberVictims } from './TablePrompts';
 import { TopBar } from './TopBar';
-import { TradeOffer, TradePanel, type TradeDraft } from './TradePanel';
+import { TradeOffer } from './TradeOffer';
+import { TradePanel, type TradeDraft } from './TradePanel';
 import { useCamera } from './useCamera';
 import { center } from './useRoom';
 import type { BuildMode, FlyingCard, PendingPlacement, SelfPlayer, Snapshot, VisibleGame } from './types';
@@ -48,6 +53,7 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
 
   const [pending, setPending] = useState<PendingPlacement | null>(null);
   const [robberHex, setRobberHex] = useState<string | null>(null);
+  const [robbed, setRobbed] = useState(false); // the choice is on its way to the server
   const [discard, setDiscard] = useState<Hand>(emptyHand(game.expansions));
   const [tradeOpen, setTradeOpen] = useState(false);
   const [draft, setDraftState] = useState<TradeDraft>({ give: emptyHand(game.expansions), receive: emptyHand(game.expansions), receiveAny: false });
@@ -68,8 +74,16 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
   const [rollsSeen, setRollsSeen] = useState(rollCount);
   // Opening the chart marks every roll seen; a table reset clears the counts.
   if ((statsOpen && rollsSeen !== rollCount) || rollCount < rollsSeen) setRollsSeen(rollCount);
+  const [logOpen, setLogOpen] = useState(false);
+  const [writing, setWriting] = useState(false);
+  const lastEntry = game.log.at(-1)?.id ?? 0;
+  const [entriesSeen, setEntriesSeen] = useState(lastEntry);
+  if ((logOpen && entriesSeen !== lastEntry) || lastEntry < entriesSeen) setEntriesSeen(lastEntry);
   const [knightConfirm, setKnightConfirm] = useState<{ x: number; top: number } | null>(null);
   const camera = useCamera(() => { if (pending) setPending(null); });
+  const hasInfo = game.players.some(player => playerInfo(ctx, player.id).length > 0);
+  const layout = useMemo(() => seaLayout(Object.values(game.board.vertices), game.players.length, hasInfo, camera.size),
+    [game.board.vertices, game.players.length, hasInfo, camera.size]);
   const robberCandidates = (hex: string) => opponents.filter(player =>
     (player.resourceCount ?? 0) > 0 && game.board.hexes[hex]!.vertices.some(vertex =>
       player.settlements.includes(vertex) || player.cities.includes(vertex)));
@@ -154,7 +168,7 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
     if (kind === 'robber') {
       const candidates = robberCandidates(id);
       // Several neighbours: the robber waits on the hex until the viewer picks whom to rob.
-      if (candidates.length > 1) setRobberHex(id);
+      if (candidates.length > 1) { setRobberHex(id); setRobbed(false); camera.reset(); } // so every islet is on screen
       else act({ type: 'moveRobber', hex: id, victim: candidates[0]?.id });
     }
     setPending(null);
@@ -257,21 +271,29 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
   // An open menu follows the game: a reply that arrives late changes what it offers.
   const shownPending = pending?.choices ? { ...pending, choices: choicesAt(pending.id).all } : pending;
   const soonest = Math.min(game.deadline ?? Infinity, ...game.pending.map(decision => decision.deadline ?? Infinity));
+  const deadline = Number.isFinite(soonest) ? soonest : undefined;
+
+  // The islets of the players that can be robbed are the buttons.
+  const movedRobber = game.phase === 'robber' && isTurn ? robberHex : null;
+  const rob = movedRobber && !robbed ? { players: robberCandidates(movedRobber).map(player => player.id),
+    pick: (victim: string) => { act({ type: 'moveRobber', hex: movedRobber, victim }); setRobbed(true); } } : undefined;
 
   return <main className="game-screen" onContextMenu={event => event.preventDefault()} onDragStart={event => event.preventDefault()}>
     <TopBar snapshot={snapshot} game={game} mapName={mapName} audioOn={audioOn} toggleAudio={toggleAudio} toggleMenu={toggleMenu}
-      guideOpen={guideOpen} toggleGuide={toggleGuide} statsOpen={statsOpen} toggleStats={toggleStats} unseenRolls={rollCount > rollsSeen}/>
+      guideOpen={guideOpen} toggleGuide={toggleGuide} statsOpen={statsOpen} toggleStats={toggleStats} unseenRolls={rollCount > rollsSeen}
+      logOpen={logOpen} toggleLog={() => setLogOpen(value => !value)} unseenEvents={lastEntry > entriesSeen}/>
+    {/* Spoken by screen readers while the log is closed: the last public event, and the last one only this player may know. */}
+    <p className="last-event sr-only" role="status">{game.lastEvent}</p>
+    <p className="sr-only" role="status">{game.log.filter(entry => entry.to).at(-1)?.text}</p>
     <section className="board-stage" {...camera.listeners}>
-      {paused && <div className="pause-banner">Game paused while a player is disconnected. {isHost && 'Choose their seat to allow a replacement.'}</div>}
       {/* Prompts stack in one column so a module prompt never covers the robber or discard choices. */}
       <div className="phase-popovers">
       {game.partnerOf !== undefined && isTurn && game.phase === 'action' && <div className="phase-popover partner-prompt" role="status">
-        <p>You are the paired player this turn. Build or trade with the bank, then end your turn. There is no roll and no player trading.</p>
+        <p>Paired turn: build or trade with the bank, then end your turn.</p>
       </div>}
       {freeRoadsNow(game, isTurn) && <div className="phase-popover" role="status" aria-label="Free roads">
         {freeRoadStatus(Math.max(freeRoadTotal.current, game.freeRoads) - game.freeRoads + 1, Math.max(freeRoadTotal.current, game.freeRoads))}</div>}
-      {game.phase === 'robber' && isTurn && robberHex && <RobberVictims players={robberCandidates(robberHex)} cancel={() => setRobberHex(null)}
-        rob={victim => { act({ type: 'moveRobber', hex: robberHex, victim }); setRobberHex(null); }}/>}
+      {rob && <RobberVictims cancel={() => setRobberHex(null)}/>}
       {game.phase === 'discard' && owedDiscard && <DiscardPrompt cardTypes={game.cardTypes} staged={discard} owed={owedDiscard.count}
         keep={card => setDiscard(hand => ({ ...hand, [card]: amount(hand, card) - 1 }))} confirm={() => act({ type: 'discard', cards: discard })}/>}
       <div className="module-prompts"><ActionPrompt ctx={ctx} show="list"/></div>
@@ -279,7 +301,7 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
       <ActionPrompt ctx={ctx} show="cards"/>
       {error && <div className="game-error" role="alert">{error}</div>}
       <div ref={camera.element} className="board-camera" style={camera.style}>
-        <Board board={game.board} players={game.players} legal={game.legal} mode={mode}
+        <Board board={movedRobber ? { ...game.board, robber: movedRobber } : game.board} players={game.players} legal={rob ? { ...game.legal, robberHexes: [] } : game.legal} mode={mode}
           selected={pending?.choices ? null : pending} viewerId={snapshot.viewerId}
           onVertex={id => selectPlacement(mode === 'city' ? 'city' : 'settlement', id)}
           onEdge={id => selectPlacement('road', id)}
@@ -287,15 +309,19 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
           onPlace={(kind, id) => place({ kind, id })}
           onOwnedSettlement={id => selectPlacement('city', id)}
           suggest={suggest} onSuggest={(_kind, id) => openMenu(id)}
-          tileArt={Object.assign({}, ...modules.map(module => module.tileArt?.(ctx)))}
-          layers={<>{modules.map(module => <g key={module.id}>{module.boardLayers?.(ctx)}</g>)}
+          frame={layout.frame} tileArt={Object.assign({}, ...modules.map(module => module.tileArt?.(ctx)))}
+          layers={<><Islets ctx={ctx} layout={layout} isHost={isHost} send={send} clockOffset={clockOffset} justDragged={camera.justDragged} writing={writing} toggleWriting={() => setWriting(value => !value)} rob={rob}
+            deadline={paused ? undefined : deadline} alert={isTurn || game.pending.some(decision => decision.player === snapshot.viewerId && decision.deadline !== undefined)}/>
+            {modules.map(module => <g key={module.id}>{module.boardLayers?.(ctx)}</g>)}
             {!mode && <ActionAnchors ctx={ctx} menus={menus} onOpen={openMenu}/>}<ActionTargets ctx={ctx}/></>}/>
+        <IsletBubbles ctx={ctx} layout={layout} send={send} writing={writing} close={() => setWriting(false)}/>
       </div>
       <div className="board-zoom" onPointerDown={event => event.stopPropagation()}>
         <button aria-label="Zoom in" title={withShortcut('Zoom in', 'zoomIn')} onClick={camera.zoomIn}><Plus/></button>
         <button aria-label="Zoom out" title={withShortcut('Zoom out', 'zoomOut')} onClick={camera.zoomOut}><Minus/></button>
         <button aria-label="Reset board view" title={withShortcut('Reset board view', 'resetView')} onClick={camera.reset}><LocateFixed/></button>
       </div>
+      <TurnPrompt game={game} viewerId={snapshot.viewerId} robbing={!!rob} deadline={paused ? undefined : deadline} clockOffset={clockOffset}/>
       <button className={`dice-display ${game.phase === 'roll' && isTurn && !paused ? 'dice-rollable' : ''}`}
         key={`${game.dice?.join('-') ?? 'idle'}-${game.lastEvent}`}
         aria-label={game.phase === 'roll' && isTurn ? 'Roll dice' : 'Dice result'}
@@ -308,9 +334,7 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
         {dice[2] !== undefined && <img className="event-die" src={eventDieArt(dice[2])} alt="Event die"/>}
       </button>
     </section>
-    <Sidebar snapshot={snapshot} game={game} isHost={isHost} ctx={ctx} send={send} clockOffset={clockOffset}
-      deadline={Number.isFinite(soonest) ? soonest : undefined}
-      alert={isTurn || game.pending.some(decision => decision.player === snapshot.viewerId && decision.deadline !== undefined)}/>
+    <GameLog game={game} roomId={snapshot.roomId} open={logOpen}/>
     {!snapshot.spectator && <Dock snapshot={snapshot} game={game} self={self} isTurn={isTurn} mode={mode} setMode={setMode}
       tradeOpen={tradeOpen} toggleTrade={toggleTrade}
       confirmKnight={card => { const box = card.getBoundingClientRect();

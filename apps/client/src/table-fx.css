@@ -10,10 +10,9 @@
 /* Knight confirmation */
 /* Fixed above the clicked card (the dock clips overflow); x is clamped so it stays on screen. */
 .knight-confirm {
-  position: fixed; display: grid; gap: 12px; width: max-content; max-width: calc(100vw - 16px);
+  position: fixed; z-index: 11; display: grid; gap: 8px; width: max-content; max-width: calc(100vw - 16px);
   left: clamp(8px, calc(var(--anchor-x) - 130px), calc(100vw - 268px)); bottom: calc(100vh - var(--anchor-top) + 10px); top: auto;
 }
-.knight-confirm p { margin: 0; }
 .knight-confirm-actions { display: flex; gap: 8px; }
 
 /* Guide: keyboard shortcuts beside the HUD icons, like the table menu */
@@ -34,15 +33,8 @@
 .volume-field { display: flex; flex: 1; min-width: 0; align-items: center; gap: 8px; color: var(--text-2); font-size: 13px; }
 .volume-field input { flex: 1; min-width: 0; width: 100%; accent-color: var(--brass); }
 .volume-field input:disabled { opacity: .45; }
-.player-name .countdown-urgent { animation: countdown-throb 1s ease-in-out infinite; }
+.countdown-urgent { animation: countdown-throb 1s ease-in-out infinite; }
 @keyframes countdown-throb { 50% { background: rgb(224 112 90 / 28%); } }
-
-/* Phase prompts share the board's lower-left corner as one stack instead of overlapping */
-.phase-popovers { position: absolute; z-index: 7; left: 56px; bottom: 112px; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; max-height: calc(100% - 200px); overflow-y: auto; pointer-events: none; }
-.phase-popovers > *, .module-prompts > * { pointer-events: auto; }
-.module-prompts { display: flex; flex-direction: column; gap: 8px; }
-.module-prompts:empty { display: none; }
-.phase-popovers .phase-popover { position: static; }
 
 /* A crowded dock (expansion commands) gets two rows: the hand on top, commands below */
 .game-screen:has(.dock-actions > button:nth-of-type(11)) { grid-template-rows: minmax(0, 1fr) auto; }

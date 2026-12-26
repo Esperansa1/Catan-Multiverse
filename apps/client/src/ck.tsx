@@ -73,7 +73,7 @@ function Voyage({ ctx }: { ctx: ModuleContext }) {
     {fight === 'clash' && <g transform={`translate(${tower.x - .42} ${tower.y - .1})`}><path className="voyage-burst" d="M0 -.6L.14 -.2L.52 -.34L.26 0L.58 .26L.16 .2L0 .6L-.14 .2L-.56 .28L-.26 0L-.54 -.32L-.14 -.2Z"/></g>}
     <g className="voyage-sign" transform={`translate(${sign.x} ${sign.y})`}>
       <path d={`M.3 ${VOYAGE.sign.height}V${VOYAGE.sign.height + .34}M${VOYAGE.sign.width - .3} ${VOYAGE.sign.height}V${VOYAGE.sign.height + .34}`} stroke="#4a2c0b" strokeWidth=".1"/>
-      <rect y=".06" width={VOYAGE.sign.width} height={VOYAGE.sign.height} rx=".1" fill="#4a2c0b"/><rect width={VOYAGE.sign.width} height={VOYAGE.sign.height} rx=".1" fill="#a86a2b" stroke="#4a2c0b" strokeWidth=".04"/>
+      <rect y=".06" width={VOYAGE.sign.width} height={VOYAGE.sign.height} rx=".1" fill="#4a2c0b"/><rect width={VOYAGE.sign.width} height={VOYAGE.sign.height} rx=".1" fill="#804a1b" stroke="#4a2c0b" strokeWidth=".04"/>
       {([['barbarian', 'Barbarians', barbarians, !held], ['knight_level1_grey', 'Knights', knights, held]] as const).map(([name, text, count, ahead], row) => {
         const y = .28 + row * .46;
         return <g key={text}><BoardImage x={.26} y={y} href={art(name)} size={.42}/><text x=".5" y={y + .06} fontSize=".165">{text}</text>
@@ -180,6 +180,7 @@ const actions: ActionSpec = {
 registerClientModule({
   id: 'citiesKnights', cardArt: CARD_ART, actions, noDevelopment: true,
   boardLayers: ctx => <CkLayer ctx={ctx}/>,
+  playerInfo: (ctx, id) => [{ icon: art('progress_back_politics'), value: state(ctx).progressCounts[id] ?? 0, label: 'Progress cards' }],
   hand: ctx => state(ctx).progress.map(id => ({ at: `card:${id}`, label: progressLabel(id), asset: art(`progress_${trackOfCard(id)}`), named: true })),
   purchases: [{ command: 'recruitKnight', label: 'Knight', icon: ctx => knightArt(ctx, 1), cost: CK_RULES.knightCost }]
 });

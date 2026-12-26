@@ -58,8 +58,8 @@ Every existing unit and browser test must still pass after this phase.
 
 ### Client (`apps/client`)
 
-- Split `main.tsx` into `Menu`, `Lobby`, `Table`, `Dock`, `Sidebar`, `TradePanel`, `PlacementMenu` and `useRoom` (the connection and snapshot hook).
-- Add a `ClientModule` registry where modules contribute board SVG layers, build buttons, sidebar panels, decision prompts and card art.
+- Split `main.tsx` into `Menu`, `Lobby`, `Table`, `Dock`, `Islets`, `GameLog`, `TradePanel`, `PlacementMenu` and `useRoom` (the connection and snapshot hook).
+- Add a `ClientModule` registry where modules contribute board SVG layers, build buttons, numbers for the islets, decision prompts and card art.
 - Draw the board from the state's own hexes instead of the hardcoded sea ring.
 - Add a game log panel.
 
@@ -79,7 +79,7 @@ Every existing unit and browser test must still pass after this phase.
 Plan changed after reading the official sources: CATAN's 2021 "paired players' turn" rule officially replaces the old special building phase for all 5–6 player games, and the 2020 base book has no 5–6 rules. We build the paired rule. Spec: `docs/rules/base-5-6.md`.
 
 - **Rules:** a rules spec (done). A `pairedTurns` setting that is on for 5–6 players and uses the turn-step hook (`nextTurn`) and a new trade hook, with a second player taking a shortened turn after the first. Larger board (30 hexes), 24-card bank, 34-card development deck.
-- **Server and client:** 6 seats and 6 colours, the larger map frame, a sidebar that fits 6 players, and a prompt for the paired player's turn.
+- **Server and client:** 6 seats and 6 colours, the larger map frame, room for 6 players around the map, and a prompt for the paired player's turn.
 - **Assets needed:** two more player colours (roads, settlements, cities). Generated as colour shifts of the existing pieces (city art reuses the gold city).
 - **Done when:** a full 5-player and 6-player game passes in a browser test, and the random-play test passes at 5–6 players.
 

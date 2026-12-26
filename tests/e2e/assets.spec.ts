@@ -84,7 +84,7 @@ test('the barbarians land, then a tied defender picks one of three cards', async
   const cards = await page.locator('.module-cards button').count();
   await choice.getByRole('button', { name: 'Politics' }).click();
   await expect(choice).toHaveCount(0);
-  await expect.poll(async () => await page.locator('.module-cards button').count() > cards || /victory point/.test(await page.locator('.event-scroll').innerText())).toBe(true);
+  await expect.poll(async () => await page.locator('.module-cards button').count() > cards || /victory point/.test(await page.locator('.last-event').textContent())).toBe(true);
   await page.emulateMedia({ reducedMotion: 'reduce' });
 });
 

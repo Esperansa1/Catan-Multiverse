@@ -57,7 +57,7 @@ const MODES: Record<Expansion, Mode> = {
       await page.locator('[data-suggest-spot="edge"]').first().click();
       await expect(page.getByRole('dialog', { name: /Place road|Choose an action/ })).toBeVisible();
       await page.keyboard.press('Escape');
-      const ownerId = await page.locator('.player-line.self').getAttribute('data-player-hand');
+      const ownerId = await page.locator('.islet.self').getAttribute('data-player-hand');
       await page.locator(`svg.board g[data-vertex-id][data-owner-id="${ownerId}"]`).first().click();
       await expect(page.getByRole('dialog', { name: 'Place city' })).toBeVisible();
       await page.keyboard.press('Escape');
@@ -67,7 +67,7 @@ const MODES: Record<Expansion, Mode> = {
     room: ['tradersBarbarians', 3],
     async beforeRoll(page) {
       await expect(page.locator('.tb-layer')).toHaveCount(1);
-      await expect(page.locator('.ck-panel')).toBeVisible();
+      await expect(page.locator('.islet .islet-info')).toHaveCount(3);
     }
   },
   explorersPirates: {
@@ -75,7 +75,7 @@ const MODES: Record<Expansion, Mode> = {
     async beforeRoll(page) {
       // The unexplored hexes show, and none of their contents.
       await expect(page.locator('.ep-layer')).toHaveCount(1);
-      await expect(page.locator('.ck-panel')).toContainText('Unexplored hexes 32');
+      await expect(page.locator('.islet-bank').getByRole('img', { name: 'Unexplored hexes: 32' })).toBeVisible();
       expect(await page.locator('.ep-layer circle[fill="#3f9d4a"]').count()).toBe(16);
       expect(await page.locator('.ep-layer circle[fill="#e08a2a"]').count()).toBe(16);
     }

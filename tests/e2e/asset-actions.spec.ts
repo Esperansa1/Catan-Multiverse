@@ -113,9 +113,9 @@ test('ships, the lake and gold offer their options where they are', async ({ bro
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: /^Trade/ }).first().click();
   await expect(page.locator('.trade-extra').first()).toBeVisible();
-  await expect(page.locator('.trade-panel-actions')).toBeInViewport({ ratio: 1 });
+  await expect(page.locator('.tray-actions')).toBeInViewport({ ratio: 1 });
   await expect(async () => {
-    const [row, buttons] = [(await page.locator('.trade-extra').last().boundingBox())!, (await page.locator('.trade-panel-actions').boundingBox())!];
+    const [row, buttons] = [(await page.locator('.trade-extra').last().boundingBox())!, (await page.locator('.tray-actions').boundingBox())!];
     expect(row.y + row.height, 'the gold rows are not behind the buttons').toBeLessThanOrEqual(buttons.y);
   }).toPass({ timeout: 5_000 });
   await picture(page, 'trade-gold');

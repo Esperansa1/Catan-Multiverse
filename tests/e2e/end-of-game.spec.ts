@@ -3,9 +3,9 @@ import { advance, hostTable, joinBots, joinTable } from './lobby';
 
 const BATCH = 1000;
 const MAX_BATCHES = 60;
-/** Points per player id: from the live sidebar, or from the results table (which is read from the game record). */
-const livePoints = (page: Page) => page.locator('.player-line[data-player-hand]').evaluateAll(lines =>
-  Object.fromEntries(lines.map(line => [line.getAttribute('data-player-hand'), line.querySelector('.vp-badge')?.textContent])));
+/** Points per player id: from the live table, or from the results table (which is read from the game record). */
+const livePoints = (page: Page) => page.locator('.islet[data-player-hand]').evaluateAll(lines =>
+  Object.fromEntries(lines.map(line => [line.getAttribute('data-player-hand'), line.querySelector('.islet-points')?.textContent])));
 const resultPoints = (page: Page) => page.locator('.end-scores tbody tr[data-player]').evaluateAll(rows =>
   Object.fromEntries(rows.map(row => [row.getAttribute('data-player'), row.querySelector('.end-points')?.textContent])));
 
@@ -34,6 +34,12 @@ test('a finished game shows results, replays to its end, rematches, and replays 
     await expect(watcher.locator('.game-dock')).toHaveCount(0);
     // A spectator sees nobody's cards.
     expect(await watcher.locator('[data-self-resource]').count()).toBe(0);
+    // They read the chat at the bank, and have no line to write.
+    await watcher.locator('.islet-bank').getByRole('button', { name: 'Chat' }).click();
+    await expect(watcher.locator('.chat-box')).toHaveText('Nobody has said anything yet.');
+    await expect(watcher.getByLabel('Chat message')).toHaveCount(0);
+    await watcher.locator('.islet-talk').click();
+    await expect(watcher.locator('.chat-box')).toHaveCount(0);
 
     // A player reloads mid-game and takes their seat back; the clocks restart, and the record must replay that too.
     await bea.reload();
@@ -64,8 +70,16 @@ test('a finished game shows results, replays to its end, rematches, and replays 
     await expect(host.getByRole('img', { name: /Points per player/ })).toBeVisible();
     await expect(watcher.getByRole('button', { name: 'Rematch' })).toHaveCount(0);
 
+    // The ways on are in sight without scrolling, and on a phone the replay keeps its way out on the screen.
+    const size = host.viewportSize()!;
+    await host.setViewportSize({ width: 1366, height: 768 });
+    await expect(host.getByRole('button', { name: 'Rematch' })).toBeInViewport({ ratio: 1 });
+
     // The replay ends where the live game ended, and can go back to the deal.
     await host.getByRole('button', { name: 'Watch the replay' }).click();
+    await host.setViewportSize({ width: 390, height: 844 });
+    for (const name of ['Close replay', 'Last step']) await expect(host.getByRole('button', { name })).toBeInViewport({ ratio: 1 });
+    await host.setViewportSize(size);
     const replay = host.getByRole('dialog', { name: 'Replay' });
     await expect(replay.locator('.replay-status')).toHaveText(winner, { timeout: 60_000 });
     await expect(replay.locator('.replay-board'), 'the sea stays off the replay controls').toHaveCSS('overflow', 'hidden');

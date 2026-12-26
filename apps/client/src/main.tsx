@@ -14,6 +14,8 @@ import '@fontsource-variable/fraunces';
 import './style.css';
 import './board-fx.css';
 import './table-fx.css';
+import './islets.css';
+import './game-log.css';
 
 const queryRoom = () => new URLSearchParams(location.search).get('room');
 

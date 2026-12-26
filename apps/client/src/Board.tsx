@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { Board as BoardModel, Player } from '@hex/rules';
-import { BoardImage, HEX, HexArt } from './art';
+import { BoardImage, HEX, HexArt, HexSpot, hexPoints } from './art';
 import { GAME_ART, PLAYER_PIECE_ASSETS, PORT_ASSETS, TERRAIN, TERRAIN_ASSETS } from './constants';
 
 type VisiblePlayer = Omit<Player, 'hand' | 'development' | 'newDevelopment'> & {
@@ -27,6 +27,8 @@ interface Props {
   layers?: ReactNode;
   /** Art of expansion hexes by hex id, drawn under the number tokens and pieces. */
   tileArt?: Record<string, string>;
+  /** What the drawing shows when more than the island belongs to it; by default the island and its harbours. */
+  frame?: { x: number; y: number; width: number; height: number };
 }
 /** For a board that is only looked at. */
 export const NO_LEGAL: Props['legal'] = { settlements: [], roads: [], cities: [], robberHexes: [] };
@@ -41,14 +43,8 @@ const CITY_SPOT_RING = .36;
 /** The sea is one sheet of water reaching this far past the board, so panning and zooming out never show its edge. */
 const SEA_REACH = 40;
 const COAST = { shallow: '#2f9cc4', shallowWidth: .85, surf: '#8fd3e6', surfWidth: .34 } as const;
-const point = (x: number, y: number) => `${x},${y}`;
 // Sea inside the map draws like the surrounding frame water, without a land tile border.
 const isSea = (hex: { terrain: string }) => hex.terrain === 'sea';
-const hexPoints = (x: number, y: number) =>
-  Array.from({ length: 6 }, (_, index) => {
-    const angle = Math.PI * (index / 3 - 1 / 6);
-    return point(x + Math.cos(angle), y + Math.sin(angle));
-  }).join(' ');
 /** One entry per harbor: its two corners, and where its ship lies out at sea. */
 function harborsOf(board: BoardModel) {
   const partners = (id: string) => board.vertices[id]!.edges.map(e => board.edges[e]!)
@@ -75,7 +71,7 @@ const NUMBER_TOKEN = {
   numberSize: .42, dotsY: .57, dotRadius: .027, dotSpacing: .105
 } as const;
 
-export function Board({ board, players, legal, mode, selected, viewerId, onVertex, onEdge, onHex, onOwnedSettlement, onPlace, suggest, onSuggest, layers, tileArt = {} }: Props) {
+export function Board({ board, players, legal, mode, selected, viewerId, onVertex, onEdge, onHex, onOwnedSettlement, onPlace, suggest, onSuggest, layers, tileArt = {}, frame }: Props) {
   const [hovered, setHovered] = useState<{ kind: PlacementKind; id: string } | null>(null);
   // A spot shows its ghost piece while hovered or selected.
   const previewing = (kind: PlacementKind, id: string) =>
@@ -97,8 +93,8 @@ export function Board({ board, players, legal, mode, selected, viewerId, onVerte
   const maxX = Math.max(...corners.map(vertex => vertex.x)) + 2.2;
   const minY = Math.min(...corners.map(vertex => vertex.y)) - 1.9;
   const maxY = Math.max(...corners.map(vertex => vertex.y)) + 1.9;
-  return <svg className={`board ${selected ? 'board-has-selection' : ''}`} viewBox={`${minX} ${minY} ${maxX - minX} ${maxY - minY}`}
-    aria-label="Game board" role="img">
+  return <svg className={`board ${selected ? 'board-has-selection' : ''}`} viewBox={frame ? `${frame.x} ${frame.y} ${frame.width} ${frame.height}` : `${minX} ${minY} ${maxX - minX} ${maxY - minY}`}
+    aria-label="Game board" role="group">
     <defs>
       <pattern id="sea-lines" width="2.4" height="1.6" patternUnits="userSpaceOnUse">
         <path d="M.2 .4Q.35 .28 .5 .4T.8 .4M1.5 1.15Q1.65 1.03 1.8 1.15T2.1 1.15M1.35 .3Q1.45 .22 1.55 .3M.35 1.3Q.45 1.22 .55 1.3" fill="none" stroke="#b7e4ee" strokeWidth=".025" strokeLinecap="round" opacity=".28"/>
@@ -135,6 +131,9 @@ export function Board({ board, players, legal, mode, selected, viewerId, onVerte
       const hot = hex.number === 6 || hex.number === 8;
       const dotCount = NUMBER_DOTS[hex.number ?? 0] ?? 0;
       return <g key={hex.id} data-hex-id={hex.id}>
+        {clickable && <g className={`robber-spot ${selected?.kind === 'robber' && selected.id === hex.id ? 'robber-spot-selected' : ''}`}
+          data-legal-placement="robber" onClick={() => onHex(hex.id)} {...spotEvents('robber', hex.id)}>
+          <HexSpot x={hex.x} y={hex.y}/></g>}
         {hex.number && <g className="number-token" pointerEvents="none"
           shapeRendering="geometricPrecision" textRendering="optimizeLegibility">
           <rect x={hex.x - NUMBER_TOKEN.width / 2} y={hex.y + NUMBER_TOKEN.top}
@@ -148,9 +147,6 @@ export function Board({ board, players, legal, mode, selected, viewerId, onVerte
             cy={hex.y + NUMBER_TOKEN.dotsY} r={NUMBER_TOKEN.dotRadius}
             fill={hot ? '#c8192c' : '#173c26'}/>)}
         </g>}
-        {clickable && <circle className={`placement-marker ${selected?.kind === 'robber' && selected.id === hex.id ? 'placement-marker-selected' : ''}`}
-          data-legal-placement="robber" cx={hex.x} cy={hex.y} r=".3"
-          onClick={() => onHex(hex.id)} {...spotEvents('robber', hex.id)}/>}
         {clickable && previewing('robber', hex.id) && <image className="placement-ghost" pointerEvents="none"
           href={GAME_ART.robber} x={hex.x + ROBBER_OFFSET.x} y={hex.y + ROBBER_OFFSET.y}
           width={PIECE_SIZE.robber} height={PIECE_SIZE.robber}/>}
@@ -171,10 +167,9 @@ export function Board({ board, players, legal, mode, selected, viewerId, onVerte
       const angle = Math.atan2(end.y - start.y, end.x - start.x) * 180 / Math.PI - 90;
       return <g key={edge.id} data-edge-id={edge.id} data-owner-id={owner?.id}>
         {owner && <g className="board-road" data-road-piece={edge.id} pointerEvents="none"
-          transform={`translate(${midpoint.x} ${midpoint.y}) rotate(${angle})`}>
+          transform={`translate(${midpoint.x} ${midpoint.y}) rotate(${angle}) scale(${PIECE_SIZE.roadWidth} ${PIECE_SIZE.roadLength})`}>
           <image href={pieceArt(owner).road}
-            x={-PIECE_SIZE.roadWidth / 2} y={-PIECE_SIZE.roadLength / 2}
-            width={PIECE_SIZE.roadWidth} height={PIECE_SIZE.roadLength}
+            x="-.5" y="-.5" width="1" height="1"
             preserveAspectRatio="none"/>
         </g>}
         {isLegal && <circle className={`placement-marker ${isSelected ? 'placement-marker-selected' : ''}`}
@@ -183,10 +178,9 @@ export function Board({ board, players, legal, mode, selected, viewerId, onVerte
         {suggested && <circle className="suggest-spot" data-suggest-spot="edge" cx={midpoint.x} cy={midpoint.y} r=".23"
           onClick={() => onSuggest?.('edge', edge.id)}/>}
         {(isLegal || suggested) && previewing('road', edge.id) && <g className="placement-ghost" pointerEvents="none"
-          transform={`translate(${midpoint.x} ${midpoint.y}) rotate(${angle})`}>
+          transform={`translate(${midpoint.x} ${midpoint.y}) rotate(${angle}) scale(${PIECE_SIZE.roadWidth} ${PIECE_SIZE.roadLength})`}>
           <image href={viewerArt.road}
-            x={-PIECE_SIZE.roadWidth / 2} y={-PIECE_SIZE.roadLength / 2}
-            width={PIECE_SIZE.roadWidth} height={PIECE_SIZE.roadLength}
+            x="-.5" y="-.5" width="1" height="1"
             preserveAspectRatio="none"/>
         </g>}
       </g>;

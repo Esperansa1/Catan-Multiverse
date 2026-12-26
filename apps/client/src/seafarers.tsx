@@ -1,13 +1,13 @@
-import type { Board, Hand, WonderState } from '@hex/rules';
+import type { Board, ClothState, Hand, WonderState } from '@hex/rules';
 import { SEA_RULES, WONDER_RULES } from '@hex/rules';
 import { Footprints, Landmark } from 'lucide-react';
 import { label, type ActionSpec } from './actions';
-import { registerClientModule, type ModuleContext } from './modules';
+import { registerClientModule, type Info, type ModuleContext } from './modules';
 import { Piece, SCALE, art, headingOf, seatOf } from './art';
 
 /** Client side of Seafarers: ships, pirate, gold choice and scenario commands. */
 const TOKEN_RADIUS = .18;
-interface SeaView { pirate: string | null; tokens: { edge: string; kind: string }[]; fogRemaining: number; vpTokens: Record<string, number>; extra: Record<string, unknown> & { wonders?: WonderState } }
+interface SeaView { pirate: string | null; tokens: { edge: string; kind: string }[]; fogRemaining: number; vpTokens: Record<string, number>; extra: Record<string, unknown> & { wonders?: WonderState; cloth?: ClothState } }
 
 const sea = (ctx: ModuleContext) => ctx.game.moduleState.seafarers as SeaView | undefined;
 const mid = (board: Board, edge: string) => {
@@ -57,19 +57,22 @@ const actions: ActionSpec = {
   locate: (ctx, id) => { const pirate = sea(ctx)?.pirate; return id === null && pirate ? ctx.game.board.hexes[pirate] : undefined; }
 };
 
-function SeaPanel({ ctx }: { ctx: ModuleContext }) {
-  const view = sea(ctx); if (!view) return null;
-  const mine = view.vpTokens[ctx.viewerId] ?? 0;
-  return <div className="sea-panel">
-    <div className="rail-header"><span className="section-kicker">Seafarers</span></div>
-    {view.fogRemaining > 0 && <p>Unexplored fog: {view.fogRemaining}</p>}
-    {mine > 0 && <p>Your bonus tokens: {mine}</p>}
-    {Object.keys(view.extra).length > 0 && <details><summary>Scenario state</summary><pre className="sea-extra">{JSON.stringify(view.extra, null, 1)}</pre></details>}
-  </div>;
+/** Bonus tokens, and what the scenario counts, on each player's islet. */
+function playerInfo(ctx: ModuleContext, id: string): Info[] {
+  const view = sea(ctx); if (!view) return [];
+  const { cloth, wonders } = view.extra;
+  return [{ icon: art(`island_bonus_${seatOf(ctx.game.players, id)}`), value: view.vpTokens[id] ?? 0, label: 'Bonus tokens' },
+    ...(cloth ? [{ icon: art('card_cloth'), value: cloth.held[id] ?? 0, label: 'Cloth' }] : []),
+    ...(wonders ? [{ icon: art('track_icon_politics'), value: wonders.levels[id] ?? 0, label: wonders.claimed[id] ? `Levels of the ${label(wonders.claimed[id])}` : 'No wonder claimed yet' }] : [])];
+}
+function bankInfo(ctx: ModuleContext): Info[] {
+  const view = sea(ctx); const cloth = view?.extra.cloth;
+  return [...(view && view.fogRemaining > 0 ? [{ icon: art('tile_fog'), value: view.fogRemaining, label: 'Unexplored hexes' }] : []),
+    ...(cloth ? [{ icon: art('card_cloth'), value: cloth.supply, label: 'Cloth in the supply' }] : [])];
 }
 
 registerClientModule({
   id: 'seafarers', actions,
-  boardLayers: ctx => <SeaLayer ctx={ctx}/>, sidebarPanels: ctx => <SeaPanel ctx={ctx}/>,
+  boardLayers: ctx => <SeaLayer ctx={ctx}/>, playerInfo, bankInfo,
   purchases: [{ command: 'buildShip', label: 'Ship', icon: shipArt, cost: SEA_RULES.shipCost }]
 });

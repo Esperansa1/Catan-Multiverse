@@ -6,19 +6,21 @@ import { loadState, openSandbox, sharedSandbox } from './lobby';
 test('one player can open and reset a sandbox table', async ({ page }) => {
   await openSandbox(page);
   await expect(page.locator('.hud-location small')).toHaveText('SANDBOX MAP');
+  await page.getByRole('button', { name: 'Game log', exact: true }).click();
   await expect(page.locator('.log-entries li').first()).toBeVisible();
+  await page.getByRole('button', { name: 'Game log', exact: true }).click();
   // One continuous sheet of water, not a ring of sea tiles.
   await expect(page.locator('svg.board [data-sea]')).toHaveCount(1);
   await expect(page.locator('svg.board polygon[fill="#0875ad"]')).toHaveCount(0);
-  await expect(page.locator('.player-line')).toHaveCount(3);
+  await expect(page.locator('.islet')).toHaveCount(3);
   await expect(page.getByRole('button', { name: 'Trade', exact: true })).toBeEnabled();
   await expect(page.locator('.resource-grid .resource strong').first()).toHaveText('4');
 
-  const ownerId = await page.locator('.player-line').first().getAttribute('data-player-hand');
+  const ownerId = await page.locator('.islet').first().getAttribute('data-player-hand');
   await page.locator(`svg.board g[data-vertex-id][data-owner-id="${ownerId}"]`).first().click();
   await expect(page.getByRole('dialog', { name: 'Place city' })).toBeVisible();
   await page.getByRole('button', { name: 'Confirm city' }).click();
-  await expect(page.locator('svg.board image[href$="city_red.svg"]')).not.toHaveCount(0);
+  await expect(page.locator('svg.board [data-vertex-id] image[href$="city_red.svg"]')).not.toHaveCount(0);
 
   await page.getByRole('button', { name: 'Table menu' }).first().click();
   const menu = page.getByRole('dialog', { name: 'Table menu' });
@@ -29,7 +31,7 @@ test('one player can open and reset a sandbox table', async ({ page }) => {
   await menu.getByRole('button', { name: 'Refill resources' }).click();
   await expect(page.locator('.resource-grid .resource strong').first()).toHaveText('4');
   await menu.getByRole('button', { name: 'Reset table' }).click();
-  await expect(page.locator('svg.board image[href$="city_red.svg"]')).toHaveCount(0);
+  await expect(page.locator('svg.board [data-vertex-id] image[href$="city_red.svg"]')).toHaveCount(0);
   const tiles = () => page.locator('svg.board .hex-terrain, svg.board image').evaluateAll(nodes => nodes.map(n => n.getAttribute('href') ?? n.getAttribute('fill')).join());
   const before = await tiles();
   await menu.getByRole('button', { name: 'Shuffle map' }).click();
@@ -41,7 +43,7 @@ test('one player can open and reset a sandbox table', async ({ page }) => {
   await trade.getByRole('button', { name: 'Give Brick' }).click();
   await trade.getByRole('button', { name: 'Receive Lumber' }).click();
   await trade.getByRole('button', { name: 'Offer to everyone' }).click();
-  await expect(page.locator('.event-scroll p')).toContainText('traded with Cedar');
+  await expect(page.locator('.last-event')).toContainText('traded with Cedar');
   await expect(trade).toHaveCount(0);
   await page.getByRole('button', { name: 'Table menu' }).first().click();
   await menu.getByRole('button', { name: 'Refill resources' }).click();
@@ -57,12 +59,12 @@ test('one player can open and reset a sandbox table', async ({ page }) => {
   await expect(trade.getByRole('button', { name: 'Trade with bank' })).toBeDisabled();
   await trade.getByRole('button', { name: 'Remove Wool from request' }).click();
   await trade.getByRole('button', { name: 'Trade with bank' }).click();
-  await expect(page.locator('.event-scroll p')).toContainText('traded with the bank');
+  await expect(page.locator('.last-event')).toContainText('traded with the bank');
   await page.getByRole('button', { name: 'Trade', exact: true }).click();
   await trade.getByRole('button', { name: 'Give Grain' }).click();
   await trade.getByRole('button', { name: 'Request any resource' }).click();
   await trade.getByRole('button', { name: 'Offer to everyone' }).click();
-  await expect(page.locator('.event-scroll p')).toContainText('traded with Cedar');
+  await expect(page.locator('.last-event')).toContainText('traded with Cedar');
   await page.getByRole('button', { name: 'Table menu' }).first().click();
   await menu.getByRole('button', { name: 'Next roll' }).click();
   await expect(page.getByRole('button', { name: /Roll dice/ })).toBeEnabled();
@@ -113,8 +115,38 @@ test('a 7: cards to discard are staged and put back, then the robber chooses bet
 
   await page.locator(`[data-hex-id="${hex.id}"] [data-legal-placement="robber"]`).click();
   await page.getByRole('button', { name: 'Confirm robber' }).click();
-  const picker = page.getByRole('dialog', { name: 'Choose a player to rob' });
-  await expect(picker.getByRole('button', { name: /^Rob / })).toHaveCount(2);
-  await picker.getByRole('button', { name: /^Rob / }).first().click();
+  await expect(page.locator('.islets').getByRole('button', { name: /^Rob / })).toHaveCount(2);
+  await page.getByRole('button', { name: /^Rob / }).first().click();
   await expect(page.locator('.log-entries')).toContainText('stole a card from');
+});
+
+test('the game log opens from its button and moves where it is dragged', async ({ page }) => {
+  await openSandbox(page);
+  await page.getByRole('button', { name: 'Game log', exact: true }).click();
+  const log = page.locator('.game-log'), at = async () => { const box = (await log.boundingBox())!; return { x: Math.round(box.x), y: Math.round(box.y) }; };
+  const drag = async (from: { x: number; y: number }, to: { x: number; y: number }) => {
+    await page.mouse.move(from.x, from.y); await page.mouse.down(); await page.mouse.move(to.x, to.y, { steps: 4 }); await page.mouse.up();
+  };
+  const start = await at(), moved = { x: start.x + 200, y: start.y + 70 };
+  await drag({ x: start.x + 60, y: start.y + 60 }, { x: moved.x + 60, y: moved.y + 60 });
+  await expect.poll(at).toEqual(moved);
+  // Closed and opened again, it is where it was left.
+  await page.getByRole('button', { name: 'Game log', exact: true }).click();
+  await expect(log).toBeHidden();
+  await page.getByRole('button', { name: 'Game log', exact: true }).click();
+  expect(await at()).toEqual(moved);
+  // It cannot leave the table, and the arrow keys move it too.
+  await drag({ x: moved.x + 20, y: moved.y + 10 }, { x: -300, y: -300 });
+  await expect.poll(at).toEqual({ x: 0, y: 0 });
+  await page.getByRole('button', { name: 'Move the game log' }).press('ArrowRight');
+  await expect.poll(async () => (await at()).x).toBeGreaterThan(0);
+});
+
+test('small screens keep the dock and every islet in view', async ({ page }) => {
+  await openSandbox(page);
+  for (const [width, height] of [[844, 390], [375, 553], [320, 460], [390, 844]] as const) {
+    await page.setViewportSize({ width, height });
+    await expect(page.getByRole('button', { name: 'Next turn' })).toBeInViewport({ ratio: .95 }); // the tests' stand-in font is wider than the real one
+    for (const islet of await page.locator('.islet .islet-sign, .islet-bank').all()) await expect(islet).toBeInViewport({ ratio: .9 });
+  }
 });

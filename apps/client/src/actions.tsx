@@ -1,5 +1,6 @@
 import type { CSSProperties, ReactElement } from 'react';
 import type { Action, Hand } from '@hex/rules';
+import { HexSpot } from './art';
 import { cardAsset, cardLabel } from './constants';
 import { clientModulesFor, type ModuleContext } from './modules';
 
@@ -142,8 +143,10 @@ export function ActionAnchors({ ctx, menus, onOpen }: { ctx: ModuleContext; menu
 export function ActionTargets({ ctx }: { ctx: ModuleContext }) {
   return <g className="action-targets">{openChoices(ctx).flatMap(({ pick, list, key }) => optionsOf(list, key).map(value => {
     const point = locate(ctx, value);
-    return point && <circle key={`${pick.command}${String(value)}`} className="placement-marker" data-legal-placement="action" data-command={pick.command} data-spot={String(value)}
-      cx={point.x} cy={point.y} r={MARKER} onClick={() => begin(ctx, pick.command, { ...pick.chosen, [key!]: value })}/>;
+    const spot = { 'data-legal-placement': 'action', 'data-command': pick.command, 'data-spot': String(value), onClick: () => begin(ctx, pick.command, { ...pick.chosen, [key!]: value }) };
+    return point && (ctx.game.board.hexes[String(value)]
+      ? <g key={`${pick.command}${String(value)}`} className="robber-spot" {...spot}><HexSpot x={point.x} y={point.y}/></g>
+      : <circle key={`${pick.command}${String(value)}`} className="placement-marker" cx={point.x} cy={point.y} r={MARKER} {...spot}/>);
   }))}</g>;
 }
 

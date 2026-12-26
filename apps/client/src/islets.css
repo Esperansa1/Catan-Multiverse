@@ -1,0 +1,84 @@
+/* Home islets and the bank; units are board units. Inside `.islet-html` a pixel is a hundredth of one. */
+.islets text { fill: #fff7e0; font-weight: 700; font-family: 'Figtree Variable', sans-serif; }
+/* Darker than the wood elsewhere: the small light letters need it */
+.islet-sign { fill: #804a1b; stroke: #4a2c0b; stroke-width: .04; }
+.islet-sign-edge { fill: #4a2c0b; }
+.islet-badge { fill: var(--token); stroke: var(--token-edge); stroke-width: .018; }
+.islets .islet-count { fill: var(--token-ink); font-variant-numeric: tabular-nums; }
+.islet-pole { fill: none; stroke: #4a2c0b; stroke-width: .07; stroke-linecap: round; }
+.islet-flag { stroke: #2b1a0a; stroke-width: .04; stroke-linejoin: round; }
+text.islet-points { fill: #fff; stroke: #1d1207; stroke-width: .06; paint-order: stroke; }
+.islets .islet-good text { fill: #ffe066; }
+.islets .islet-bad text { fill: #ffc2b0; }
+/* Whose turn it is: a rope of floats around the islet, and a light sign with dark ink */
+.islet-turn { fill: none; stroke: #ffe066; stroke-width: .07; stroke-dasharray: .26 .13; animation: islet-turn 3s linear 3; }
+@keyframes islet-turn { to { stroke-dashoffset: -.78; } }
+.islet.current .islet-sign { fill: #f0dcae; }
+.islet.current .islet-name, .islet.current .islet-sign ~ g text, .islet.current .islet-info text { fill: var(--parchment-ink); }
+.islet.current .islet-good text { fill: #7a5200; }
+.islet.current .islet-bad text { fill: #a02a12; }
+/* Whom to rob: strong without motion, because reduced motion stops it at the base style */
+.islet-rob { fill: #ffe066; fill-opacity: .45; stroke: #fff; stroke-width: .11; animation: islet-rob 1.1s ease-in-out infinite; }
+@keyframes islet-rob { 50% { fill-opacity: .05; stroke: #ffe066; stroke-width: .05; } }
+.robbing .islet:not(.robbable), .robbing .islet-bank { opacity: .6; }
+.islet-hit { fill: transparent; stroke-width: .07; cursor: pointer; outline: none; }
+.islet-hit:focus-visible { stroke: #fff; }
+.medal { stroke: #2b1a0a; stroke-width: .035; stroke-linejoin: round; stroke-linecap: round; }
+.medal circle { fill: #ffd447; }
+.medal-ribbon { fill: #1f5fbf; }
+.medal-shield { fill: #c3202f; }
+.medal-army .medal-ribbon { fill: #ffd447; }
+.medal-sign { fill: none; stroke-width: .05; }
+.medal-army .medal-sign { stroke: #fff7e0; }
+.islet.offline .islet-home { opacity: .55; }
+.islet-talk { cursor: pointer; outline: none; }
+.islet-talk path { fill: var(--token); stroke: #4a2c0b; stroke-width: .035; }
+.islet-talk circle { fill: #4a2c0b; }
+.islet-talk .islet-unread { fill: #e0564a; stroke: #fff; stroke-width: .03; }
+.islet-talk:hover path, .islet-talk:focus-visible path { fill: #ffe066; }
+.islet-html { overflow: visible; pointer-events: none; }
+.islet-replace { cursor: pointer; outline: none; }
+.islet-replace .islet-sign { fill: var(--brass); }
+.islets .islet-replace text { fill: var(--brass-ink); }
+.islet-replace:hover .islet-sign, .islet-replace:focus-visible .islet-sign { fill: var(--brass-hover); }
+.islet-replace:focus-visible .islet-sign { stroke: #fff; }
+.islet-timer { display: flex; align-items: center; justify-content: center; gap: 4px; width: 100%; height: 100%; border: 4px solid #4a2c0b; border-radius: 23px; background: var(--token); color: var(--parchment-ink); font: 700 25px/1 'Figtree Variable', sans-serif; }
+.islet-timer img { width: 24px; height: 24px; }
+.islet-timer .countdown-urgent { color: #b02a12; }
+/* Speech bubbles grow away from the flag, or below the sign on the islets at the top */
+/* Only the chat box takes the pointer: speech may lie over an islet or a corner that is wanted */
+.islet-bubbles { position: absolute; inset: 0; pointer-events: none; }
+.bubble-room { position: absolute; transform-origin: 0 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start; }
+.bubble-room.bubble-below { justify-content: flex-start; }
+.bubble { position: relative; min-width: calc(var(--tail) + 40px); max-width: 100%; padding: 12px 16px; border: 4px solid #4a2c0b; border-radius: 16px; background: var(--token); color: var(--parchment-ink); font: 600 24px/1.3 'Figtree Variable', sans-serif; overflow-wrap: anywhere; animation: fade-in var(--enter) var(--ease) both; }
+.bubble:after { content: ''; position: absolute; left: clamp(16px, var(--tail), 320px); bottom: -13px; width: 18px; height: 18px; border: solid #4a2c0b; border-width: 0 4px 4px 0; background: var(--token); rotate: 45deg; }
+.bubble-below .bubble:after { bottom: auto; top: -13px; border-width: 4px 0 0 4px; }
+.chat-box { width: 300px; pointer-events: auto; }
+.chat-box .chat-messages { display: block; margin: 0; max-height: 190px; font-size: 22px; user-select: text; }
+.chat-box .chat-messages b, .log-name { color: color-mix(in srgb, var(--player-color) 62%, black); }
+.chat-box .chat-messages:not(:empty) { margin-bottom: 8px; }
+.chat-line { display: flex; gap: 8px; }
+.chat-line input { flex: 1; min-width: 0; height: 40px; padding: 0 10px; border: 3px solid #b99d6c; border-radius: 8px; background: #fff; }
+.chat-line button { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 8px; background: var(--brass); color: var(--brass-ink); }
+.chat-line button svg.lucide { width: 24px; height: 24px; }
+/* An islet up close: the same sign and parchment, at a size to read. */
+.islet-card { position: fixed; z-index: 11; width: max-content; max-width: min(330px, calc(100vw - 16px)); border: 3px solid #4a2c0b; border-radius: 12px; overflow: hidden;
+  background: var(--token); color: var(--parchment-ink); font-size: 15px; line-height: 1.25; box-shadow: 0 5px 0 #4a2c0b; pointer-events: none; animation: fade-in var(--enter) var(--ease) both; }
+.islet-card.pinned { pointer-events: auto; cursor: pointer; }
+.islet-card header { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-bottom: 3px solid #4a2c0b; background: #804a1b; color: #fff7e0; }
+.islet-card header > svg, .islet-card header > img { flex: none; width: 52px; height: 36px; font: 700 .42px 'Figtree Variable', sans-serif; }
+.islet-card header p { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.islet-card header strong { display: block; font-size: 17px; }
+.islet-card header strong:first-letter, .islet-card li span:first-letter { text-transform: uppercase; }
+.islet-card ul { display: grid; gap: 4px 16px; margin: 0; padding: 8px 14px 10px; list-style: none; }
+.islet-card li { display: flex; align-items: center; gap: 8px; min-height: 28px; }
+.islet-card li > img, .islet-card li > svg { flex: none; width: 26px; height: 28px; object-fit: contain; }
+.islet-card b { font-size: 17px; font-variant-numeric: tabular-nums; }
+.islet-card li span { display: block; }
+.islet-card-good { color: #7a5200; }
+.islet-card-bad { color: #a02a12; }
+.islet-card-bank ul { grid-template-columns: 1fr 1fr; }
+@media (max-height: 480px) {
+  .islet-card { max-width: min(430px, calc(100vw - 16px)); }
+  .islet-card ul:has(li:nth-child(6)) { grid-template-columns: 1fr 1fr; }
+}

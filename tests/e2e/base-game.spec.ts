@@ -44,7 +44,7 @@ test('three browsers share a private room: lobby, setup, chat, a roll, dice stat
     for (const [step, player] of [0, 1, 2, 2, 1, 0].entries()) {
       const page = pages[player]!;
       await expect(page.locator('.hud-turn strong')).toHaveText(`${names[player]}'s turn`);
-      await expect(page.locator('.player-line.current')).toContainText(names[player]!);
+      await expect(page.locator('.islet.current')).toContainText(names[player]!);
       const spot = page.locator('[data-legal-placement="settlement"]').first();
       await expect(spot).toBeVisible();
       if (step === 0) {
@@ -82,14 +82,16 @@ test('three browsers share a private room: lobby, setup, chat, a roll, dice stat
     // The table before the first roll: whose turn it is, the log, the players' panels with the viewer's last, and the supply.
     await expect(ada.getByRole('button', { name: /Roll dice/ })).toBeEnabled();
     await expect(ada.locator('.dice-rollable')).toBeVisible();
-    await expect(bea.locator('.player-line.current')).toContainText('Ada');
+    await expect(bea.locator('.islet.current')).toContainText('Ada');
     await expect(bea.locator('.dice-rollable')).toHaveCount(0);
     await expect(ada.locator('.status-box, .board-footer')).toHaveCount(0);
+    await expect(ada.locator('.game-log')).toBeHidden();
+    await ada.getByRole('button', { name: 'Game log', exact: true }).click();
     await expect(ada.locator('.log-entries .log-name').first()).toBeVisible();
     await expect(ada.locator('.log-entries .log-cards img').first()).toBeVisible();
-    await expect(ada.locator('.player-line.self')).toHaveCount(1);
-    const panels = await ada.locator('.player-line').evaluateAll(lines => lines.map(line => line.getBoundingClientRect().top));
-    expect(await ada.locator('.player-line.self').evaluate(line => line.getBoundingClientRect().top)).toBe(Math.max(...panels));
+    await ada.getByRole('button', { name: 'Game log', exact: true }).click();
+    await expect(ada.locator('.game-log')).toBeHidden();
+    await expect(ada.locator('.islet.self')).toHaveCount(1);
     await expect(ada.locator('.command-button .supply-badge')).toHaveText(['13', '3', '4']);
     await expect(ada.locator('svg.board image[href$="settlement_red.svg"]')).not.toHaveCount(0);
     const handBounds = await ada.locator('.hand-panel').boundingBox(), actionBounds = await ada.locator('.dock-actions').boundingBox();
@@ -100,7 +102,7 @@ test('three browsers share a private room: lobby, setup, chat, a roll, dice stat
       return width / height;
     });
     expect(cardRatio).toBeCloseTo(292 / 406, 1);
-    const ownId = await ada.locator('.player-line.self').getAttribute('data-player-hand');
+    const ownId = await ada.locator('.islet.self').getAttribute('data-player-hand');
     await ada.locator(`svg.board g[data-vertex-id][data-owner-id="${ownId}"]`).first().click();
     await expect(ada.getByRole('dialog', { name: 'Place city' })).toBeVisible();
     await expect(ada.locator('.placement-cost .missing')).not.toHaveCount(0);
@@ -119,9 +121,21 @@ test('three browsers share a private room: lobby, setup, chat, a roll, dice stat
       await page.keyboard.press('Escape');
       await expect(page.getByRole('dialog', { name: 'Dice rolls' })).toHaveCount(0);
     }
+    // Chat: Cam writes on their own islet. Ada sees a bubble there, and finds the message again when writing.
+    await cam.getByRole('button', { name: 'Chat' }).click();
     await cam.getByLabel('Chat message').fill('Trade?');
     await cam.getByRole('button', { name: 'Send' }).click();
+    await expect(ada.locator('.bubble')).toHaveText('Trade?');
+    await expect(ada.locator('foreignObject .bubble'), 'Safari draws it in the wrong place there').toHaveCount(0);
+    expect(await ada.locator('.bubble').evaluate(bubble => { const { x, y, width, height } = bubble.getBoundingClientRect(); return bubble.contains(document.elementFromPoint(x + width / 2, y + height / 2)); }), 'what lies under a bubble can be clicked').toBe(false);
+    await expect(ada.locator('.islet-unread')).toHaveCount(1);
+    await ada.getByRole('button', { name: 'Chat' }).click();
     await expect(ada.getByRole('list', { name: 'Chat' })).toContainText('Trade?');
+    await expect(ada.locator('.islet-unread')).toHaveCount(0);
+    await ada.keyboard.press('Escape');
+    await expect(ada.locator('.islet-talk')).toBeFocused();
+    await expect(ada.locator('.chat-box')).toHaveCount(0);
+    await cam.keyboard.press('Escape');
     await settleRoll(ada);
 
     const camera = () => ada.locator('.board-camera').evaluate(element => getComputedStyle(element).transform);
@@ -151,6 +165,16 @@ test('three browsers share a private room: lobby, setup, chat, a roll, dice stat
     await expect(offer).toBeVisible();
     const beaStage = (await bea.locator('.board-stage').boundingBox())!, panel = (await offer.boundingBox())!;
     expect(panel.x + panel.width).toBeLessThanOrEqual(beaStage.x + beaStage.width);
+    // Chatting goes on meanwhile: no offer lies over what somebody says or writes.
+    await ada.getByRole('button', { name: 'Chat', exact: true }).click();
+    await ada.getByLabel('Chat message').fill('Brick for that?');
+    const speechClear = (page: Page) => page.evaluate(() => { const offer = document.querySelector('.offer-bubble')!.getBoundingClientRect(), all = [...document.querySelectorAll('.islet-bubbles .bubble')].map(said => said.getBoundingClientRect());
+      return all.length > 0 && all.every(said => said.right <= offer.left || offer.right <= said.left || said.bottom <= offer.top || offer.bottom <= said.top); });
+    await expect.poll(() => speechClear(ada)).toBe(true);
+    await ada.getByLabel('Chat message').press('Enter');
+    await expect(bea.locator('.bubble', { hasText: 'Brick for that?' })).toBeVisible();
+    await expect.poll(() => speechClear(bea)).toBe(true);
+    await ada.getByLabel('Chat message').press('Escape');
     await bea.getByRole('button', { name: 'Reject' }).click();
     await played(ada, () => ada.getByRole('button', { name: 'Cancel trade offer' }).click());
 

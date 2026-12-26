@@ -50,13 +50,13 @@ export const flights = (page: Page) => page.$$eval('.resource-flight img', image
 export const hand = (page: Page) => page.$$eval('[data-self-resource]', elements =>
   Object.fromEntries(elements.map(element => [(element as HTMLElement).dataset.selfResource!, Number(element.querySelector('strong')!.textContent)])));
 
-export const lastLogId = (page: Page) => page.locator('.log-entries li[data-log-id]').last().getAttribute('data-log-id');
+export const lastLogId = (page: Page) => page.locator('.log-entries li[data-log-id]').first().getAttribute('data-log-id');
 
 /** Do something and wait until the server's answer reaches the page's log. */
 export async function played(page: Page, act: () => Promise<unknown>): Promise<void> {
   const before = await lastLogId(page);
   await act();
-  await page.waitForFunction(before => [...document.querySelectorAll('.log-entries li[data-log-id]')].at(-1)?.getAttribute('data-log-id') !== before, before);
+  await page.waitForFunction(before => document.querySelector('.log-entries li[data-log-id]')?.getAttribute('data-log-id') !== before, before);
 }
 
 /** Click the first spot (or the given one) for a piece, and confirm it. */
@@ -69,10 +69,10 @@ export async function playSetup(page: Page, sandbox = false): Promise<void> {
   // Where a starting ship is the only choice, its button opens the spots.
   const ship = page.getByRole('button', { name: /^Ship/ }).and(page.locator(':enabled'));
   const done = page.locator('.log-entries').getByText('Setup complete');
-  const others = page.locator('.player-line.current:not(.self)');
+  const others = page.locator('.islet.current:not(.self)');
   while (true) {
     if (sandbox && !await done.count() && await others.count()) await advance(page, 100, true);
-    await spot.or(ship).or(done).first().waitFor(); // at once, where `expect` would retry after a pause
+    await spot.or(ship).or(done).first().waitFor({ state: 'attached' }); // the log may be closed; at once, where `expect` would retry after a pause
     if (await done.count()) return;
     const piece = await spot.count() ? await spot.getAttribute('data-legal-placement') : undefined;
     if (piece === 'settlement' || piece === 'road') await played(page, () => spot.dblclick({ force: true })); // places without a confirm step; no need to wait for it to hold still
@@ -112,7 +112,7 @@ const MAX_PLAYERS = 6;
 /** Open a sandbox table; returns the player ids for a state on it, the viewer's first. */
 export async function sandboxSeats(page: Page): Promise<string[]> {
   await openSandbox(page);
-  const owner = (await page.locator('.player-line.self').getAttribute('data-player-hand'))!;
+  const owner = (await page.locator('.islet.self').getAttribute('data-player-hand'))!;
   return Array.from({ length: MAX_PLAYERS }, (_, i) => i ? `${owner}:demo:${i - 1}` : owner);
 }
 
@@ -143,7 +143,7 @@ export const skipAnimations = (page: Page) => page.evaluate(() => document.getAn
 export async function loadState(page: Page, state: GameState, name: string): Promise<void> {
   state.lastEvent = `Prepared table: ${name}`;
   await page.evaluate(loaded => (window as unknown as { hexSend: (m: object) => void }).hexSend({ type: 'e2eState', state: loaded }), state);
-  await expect(page.locator('.event-scroll p'), 'the server loads the state (needs HEX_E2E_HOOKS=1)').toHaveText(state.lastEvent);
+  await expect(page.locator('.last-event'), 'the server loads the state (needs HEX_E2E_HOOKS=1)').toHaveText(state.lastEvent);
 }
 
 /** Let the server play up to `steps` random moves for the whole table, or only until this page's next turn, and wait for the result. */

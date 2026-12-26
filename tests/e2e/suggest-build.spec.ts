@@ -40,7 +40,7 @@ test('clicking an empty edge, an empty corner or your settlement suggests a buil
   await page.keyboard.press('Escape');
 
   // Own settlement: the city menu.
-  const ownerId = await page.locator('.player-line').first().getAttribute('data-player-hand');
+  const ownerId = await page.locator('.islet').first().getAttribute('data-player-hand');
   await page.locator(`svg.board g[data-vertex-id][data-owner-id="${ownerId}"]`).first().click();
   await expect(page.getByRole('dialog', { name: 'Place city' })).toBeVisible();
   await page.keyboard.press('Escape');

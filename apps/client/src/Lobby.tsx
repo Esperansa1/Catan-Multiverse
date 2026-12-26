@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ArrowRight, Check, ChevronLeft, ChevronRight, Copy, Pencil, Plus } from 'lucide-react';
 import { GAME_RULES, HOUSE_RULES as HOUSE_RULE_LIMITS, SETTING_LIMITS, TURN_TIMER_SECONDS, type LobbySettings } from '@hex/rules';
+import { paintOf } from './art';
 import { Chat } from './Chat';
 import { COPY, HOUSE_RULE_ASSETS, MODE_ASSETS, NAME_MAX } from './constants';
 import { MapPreview } from './MapPreview';
@@ -17,6 +18,8 @@ const HOUSE_RULES = [
   { id: 'balancedDice', name: 'Balanced dice', detail: 'Rolls come from a shuffled deck of all 36 dice results' },
   { id: 'hideBank', name: 'Hide bank cards', detail: 'Players see only whether a bank pile is empty' }
 ] as const;
+/** Outlined like the points on an islet's flag, to read on every seat colour. */
+const INITIAL = { color: '#fff', WebkitTextStroke: '3px #1d1207', paintOrder: 'stroke' } as const;
 const range = (players: number[]) => players.length > 1 ? `${Math.min(...players)}–${Math.max(...players)} players` : `${players[0]} players`;
 const timerLabel = (ms: number) => ms ? `${Math.round(ms / 1000)} s` : 'Off';
 
@@ -62,7 +65,7 @@ export function Lobby({ snapshot, isHost, error, send }: Props) {
       <section className="lobby-column lobby-players" aria-label="Players">
         <div className="lobby-heading"><h2>Players</h2><small>{snapshot.seats.length}/{seatLimit}</small></div>
         <div className="seat-list">{snapshot.seats.map(seat => <div className="seat" key={seat.id}>
-          <span className="seat-avatar" style={{ background: seat.color }}>{seat.name[0]?.toUpperCase()}</span>
+          <span className="seat-avatar" style={{ background: paintOf(snapshot.seats, seat.id), ...INITIAL }}>{seat.name[0]?.toUpperCase()}</span>
           {renaming !== null && seat.id === snapshot.viewerId
             ? <form className="rename-form" onSubmit={event => { event.preventDefault(); if (renaming.trim()) send({ type: 'rename', name: renaming }); setRenaming(null); }}>
               <input aria-label="Your name" autoFocus maxLength={NAME_MAX} value={renaming} onChange={event => setRenaming(event.target.value)}

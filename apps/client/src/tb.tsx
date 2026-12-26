@@ -3,7 +3,7 @@ import type { ReactElement } from 'react';
 import { ArrowUpCircle, Coins, Fish, Footprints, Swords, Warehouse } from 'lucide-react';
 import { DEVELOPMENT, TRADE, label, locate, type ActionSpec, type Slot } from './actions';
 import { BUILD_ASSETS, GAME_ART, cardAsset } from './constants';
-import { registerClientModule, type HandCard, type ModuleContext } from './modules';
+import { registerClientModule, type HandCard, type Info, type ModuleContext } from './modules';
 import { Piece, SCALE, art, seatOf } from './art';
 
 /** Client side of Traders & Barbarians: one module that draws the active scenario and says where its actions are clicked. */
@@ -131,20 +131,31 @@ function hand(ctx: ModuleContext): HandCard[] {
   return [];
 }
 
-function TbPanel({ ctx }: { ctx: ModuleContext }) {
-  const s = state(ctx); const g = ctx.game; const me = ctx.viewerId; const scenario = g.scenarioId;
-  const name = (id: string) => g.players.find(p => p.id === id)?.name ?? id;
-  let info: ReactElement | null = null;
-  if (scenario === 'fishermen') info = <p className="ck-small">Boot {s.boot ? name(s.boot) : 'in the supply'} · {s.stackCount} tokens left. Click the lake to spend fish.</p>;
-  if (scenario === 'rivers') info = <p className="ck-small"><img className="ck-track-icon" src={art('coin')} alt=""/>Gold {s.gold[me] ?? 0} · wealthiest {s.wealth.wealthy ? name(s.wealth.wealthy) : 'nobody'} · poor {s.wealth.poor.map(name).join(', ')}</p>;
-  if (scenario === 'caravans') info = <p className="ck-small">Wagons left {s.supply} · bids {Object.keys(s.bids).length}{s.bids[me] ? ` (yours ${s.bids[me].votes})` : ''}</p>;
-  if (scenario === 'barbarianAttack') info = <p className="ck-small">Gold {s.gold[me] ?? 0} · prisoners {s.prisoners[me] ?? 0} · barbarians in supply {s.reserve} · conquered {s.conquered.length}</p>;
-  if (scenario === 'tradersBarbarians') { const w = s.wagons[me]; const lv = TRADERS_RULES.levels[w?.level ?? 0]!;
-    info = <p className="ck-small">Gold {s.gold[me] ?? 0} · wagon level {(w?.level ?? 0) + 1}/5 · {lv.mp} MP{s.turn.mp !== undefined ? ` (${s.turn.mp} left)` : ''} · carrying {w?.load ?? 'nothing'} · delivered {w?.delivered ?? 0} · cards {s.cards.length}</p>; }
-  return <div className="ck-panel">
-    <div className="rail-header"><span className="section-kicker">{ctx.snapshot.expansions.find(e => e.id === 'tradersBarbarians')?.name ?? 'Traders & Barbarians'}</span></div>
-    {info}
-  </div>;
+/** What each scenario counts per player, on their islet. */
+function playerInfo(ctx: ModuleContext, id: string): Info[] {
+  const s = state(ctx); const own = seatOf(ctx.game.players, id);
+  const gold: Info = { icon: art('coin'), value: s.gold?.[id] ?? 0, label: 'Gold' };
+  switch (ctx.game.scenarioId) {
+    case 'fishermen': return [{ icon: art('fish_token_1'), value: s.fishCounts[id] ?? 0, label: 'Fish tokens' }, ...(s.boot === id ? [{ icon: art('old_boot'), label: 'Has the old boot' }] : [])];
+    case 'rivers': return [s.wealth.wealthy === id ? { ...gold, label: 'Gold · the wealthiest settler', tone: 'good' } : s.wealth.poor.includes(id) ? { ...gold, label: 'Gold · a poor settler', tone: 'bad' } : gold];
+    case 'caravans': return [{ icon: art(`wagon_${own}`), value: s.bids[id]?.votes ?? '–', label: 'Votes bid for the next wagon' }];
+    case 'barbarianAttack': return [gold, { icon: art('barbarian'), value: s.prisoners[id] ?? 0, label: 'Prisoners' }];
+    case 'tradersBarbarians': { const wagon = s.wagons[id]; const level = wagon?.level ?? 0;
+      return [gold, { icon: art(`wagon_${own}`), value: `${level + 1}/${TRADERS_RULES.levels.length}`, label: `Wagon level, ${TRADERS_RULES.levels[level]!.mp} movement points${wagon?.load ? `, carrying ${wagon.load}` : ''}` },
+        { icon: art('commodity_marble'), value: wagon?.delivered ?? 0, label: 'Goods delivered' },
+        ...(ctx.game.players[ctx.game.turn]?.id === id && s.turn.mp !== undefined ? [{ icon: art('bridge_grey'), value: s.turn.mp, label: 'Movement points left this turn' }] : [])]; }
+    default: return [];
+  }
+}
+/** What is left in the supply, on the bank's islet. */
+function bankInfo(ctx: ModuleContext): Info[] {
+  const s = state(ctx);
+  switch (ctx.game.scenarioId) {
+    case 'fishermen': return [{ icon: art('fish_token_1'), value: s.stackCount, label: 'Fish tokens left' }];
+    case 'caravans': return [{ icon: art('wagon_grey'), value: s.supply, label: 'Wagons left' }];
+    case 'barbarianAttack': return [{ icon: art('barbarian'), value: s.reserve, label: 'Barbarians in the supply' }, { icon: art('tile_castle'), value: s.conquered.length, label: 'Conquered hexes' }];
+    default: return [];
+  }
 }
 
-registerClientModule({ id: 'tradersBarbarians', actions, hand, tileArt, boardLayers: ctx => <TbLayer ctx={ctx}/>, sidebarPanels: ctx => <TbPanel ctx={ctx}/> });
+registerClientModule({ id: 'tradersBarbarians', actions, hand, tileArt, boardLayers: ctx => <TbLayer ctx={ctx}/>, playerInfo, bankInfo });
