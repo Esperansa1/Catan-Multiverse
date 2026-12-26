@@ -65,12 +65,11 @@ try {
   /** Seconds of processor time all processes of the browser have used: scripts, layout and painting. */
   const whole = await browser.newBrowserCDPSession();
   const cpu = async () => (await whole.send('SystemInfo.getProcessInfo')).processInfo.reduce((sum, { cpuTime }) => sum + cpuTime, 0);
-  /** Share of one processor core the browser uses while nobody does anything. */
-  const idle = async () => { await pause(1500); const from = await cpu(); await pause(IDLE_MS); return round((await cpu() - from) * 1e5 / IDLE_MS); };
+  /** Share of one processor core the browser uses while nobody does anything, `settled` ms after the last thing happened. */
+  const idle = async (settled = 10_000) => { await pause(settled); const from = await cpu(); await pause(IDLE_MS); return round((await cpu() - from) * 1e5 / IDLE_MS); };
 
   await page.goto(CLIENT_URL, { waitUntil: 'networkidle' });
   result['menu: first visit, KB'] = round(loaded / 1024, 0);
-  result['menu: idle CPU, % of a core'] = await idle();
   loaded = 0;
   await page.reload({ waitUntil: 'networkidle' });
   result['menu: second visit, KB'] = round(loaded / 1024, 0);
@@ -98,18 +97,23 @@ try {
   result['client script per move, ms'] = round((to.ScriptDuration - from.ScriptDuration) * 1000 / moves, 2);
   result['client main thread per move, ms'] = round((to.TaskDuration - from.TaskDuration) * 1000 / moves, 2);
   result['client CPU with painting per move, ms'] = round((toCpu - fromCpu) * 1000 / moves, 1);
-  result['table, just moved: idle CPU, % of a core'] = await idle();
+  result['table, just after a move: CPU, % of a core'] = await idle(1500);
+  result['table, waiting: CPU, % of a core'] = await idle();
 
   await page.goto(CLIENT_URL);
   await page.getByRole('button', { name: /Sandbox/ }).click();
   await page.locator('.board-camera svg.board').waitFor();
-  result['my turn: idle CPU, % of a core'] = await idle();
+  await page.keyboard.press('e');
+  await page.locator('.dice-rollable').waitFor();
+  result['my turn to roll, waiting: CPU, % of a core'] = await idle();
+  await page.keyboard.press(' ');
+  result['my turn, waiting: CPU, % of a core'] = await idle();
   await page.keyboard.press('r');
   await page.locator('[data-legal-placement="road"]').first().waitFor();
-  result['choosing a road spot: idle CPU, % of a core'] = await idle();
+  result['choosing a road spot, waiting: CPU, % of a core'] = await idle();
   await page.keyboard.press('Escape'); await page.keyboard.press('3');
   await page.locator('.tabletop[data-ready]').waitFor();
-  result['3D table: idle CPU, % of a core'] = await idle();
+  result['3D table, waiting: CPU, % of a core'] = await idle();
   await Promise.all(players.map(player => player.room.leave()));
 } finally { await browser.close(); }
 console.log(JSON.stringify(result, null, 2));

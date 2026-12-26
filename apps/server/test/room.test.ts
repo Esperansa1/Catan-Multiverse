@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Client } from '@colyseus/core';
-import { TURN_TIMER_SECONDS, legalActions, type GameState } from '@hex/rules';
+import { TURN_TIMER_SECONDS, legalActions, pick, playerView, seededRandom, type GameState } from '@hex/rules';
+import { completeSnapshot, type SentSnapshot } from '../../client/src/snapshot.js';
 import { COLORS, SERVER } from '../src/config.js';
 import { GameRoom } from '../src/room.js';
 
@@ -24,6 +25,8 @@ function openRoom() {
       errors, name: options.name,
       get token() { return (got.get('identity') as { token: string }).token; },
       get view() { return got.get('snapshot') as Snapshot; },
+      /** Called with every snapshot, as it was sent. */
+      onSnapshot: (listen: (sent: SentSnapshot) => void) => { const { send } = client; client.send = ((type: string, data: SentSnapshot) => { send.call(client, type, data as never); if (type === 'snapshot') listen(data); }) as typeof client.send; },
       send: (message: object) => handle(client, message),
       leave: () => { clients.splice(clients.indexOf(client), 1); room.onLeave(client); }
     };
@@ -128,4 +131,27 @@ it('refuses an action from a player whose turn it is not, and changes nothing', 
   const action = legalActions(game, idOf(ada))[0]!; bea.send({ type: 'action', action });
   expect(bea.errors).toEqual(['Illegal settlement location']); expect(ada.view.game!.setupStep).toBe(0); expect(ada.view.game!.players.every(p => !p.settlements.length)).toBe(true);
   ada.send({ type: 'action', action }); expect(ada.errors).toEqual([]); expect(bea.view.game!.players[0]!.settlements).toHaveLength(1);
+});
+
+describe('a browser that asks for changes only', () => {
+  const wire = (value: unknown) => JSON.parse(JSON.stringify(value));
+  it.each([[undefined, undefined], ['explorersPirates', 'landHo']])('ends up with the same game as one that is sent everything (%s)', (expansion, scenario) => {
+    const { room, start, seats, ada, bea } = table(), random = seededRandom(7); if (expansion) ada.send({ type: 'configure', expansion, scenario });
+    let kept: ReturnType<typeof completeSnapshot> | undefined, whole = 0, sent = 0, revealed = 0;
+    bea.onSnapshot(data => { sent++; if (data.game?.board.edges) whole++; if (kept?.game && data.game?.board.hexes) revealed++; kept = completeSnapshot(data, kept); });
+    bea.send({ type: 'hello', changesOnly: true }); start(seats);
+    const live = () => (room as unknown as { game: GameState }).game;
+    for (let i = 0; i < 400 && live().phase !== 'finished'; i++) {
+      // The test's own move, sent by whoever may make it: a real one goes through the room.
+      const moves = live().players.flatMap(p => legalActions(live(), p.id).map(action => ({ id: p.id, action })));
+      const { id, action } = pick(moves, random); seats.find(seat => idOf(seat) === id)!.send({ type: 'action', action });
+      expect(wire(kept!.game)).toEqual(wire(playerView(live(), idOf(bea))));
+    }
+    expect(kept!.maps.length).toBeGreaterThan(0); expect(whole, 'the edges are sent once').toBe(1); expect(sent).toBeGreaterThan(400);
+    if (expansion) expect(revealed, 'explored hexes arrive').toBeGreaterThan(0); else expect(revealed).toBe(0);
+    // The host's rematch deals a new board: everything again.
+    const edges = kept!.game!.board.edges;
+    (room as unknown as { startGame(): void; publish(): void }).startGame(); (room as unknown as { publish(): void }).publish();
+    expect(kept!.game!.board.edges).not.toBe(edges); expect(wire(kept!.game)).toEqual(wire(playerView(live(), idOf(bea))));
+  });
 });

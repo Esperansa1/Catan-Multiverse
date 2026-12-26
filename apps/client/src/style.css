@@ -138,7 +138,8 @@ svg.lucide { flex: none; width: 16px; height: 16px; stroke-width: 1.5; }
 }
 .placement-marker:hover, .placement-marker-selected { fill: var(--brass); stroke: var(--token); stroke-width: .05; }
 /* Legal spots bob like buoys so open choices read at a glance; units are board units (1 = hex radius). */
-.placement-marker { transform-box: fill-box; animation: marker-bob 1.4s ease-in-out infinite; }
+/* Motion on the board repaints all of it, so it calls for attention and then rests: endless, it kept half a processor core busy. */
+.placement-marker { transform-box: fill-box; animation: marker-bob 1.4s ease-in-out 5; }
 .placement-marker:hover, .placement-marker-selected { animation-play-state: paused; }
 .board-zoom { position: absolute; z-index: 4; left: 8px; bottom: 12px; display: grid; gap: 8px; }
 .board-zoom button { width: 32px; height: 32px; padding: 0; }
@@ -249,7 +250,7 @@ svg.lucide { flex: none; width: 16px; height: 16px; stroke-width: 1.5; }
 .choice-cost .missing { filter: grayscale(1); opacity: .4; }
 /* Pieces with something to do now carry a slow gold ring. */
 .action-anchor { fill: transparent; cursor: pointer; outline: none; }
-.action-anchor-cue { stroke: var(--brass); stroke-width: .045; stroke-dasharray: .16 .1; animation: anchor-turn 9s linear infinite; transform-box: fill-box; transform-origin: center; }
+.action-anchor-cue { stroke: var(--brass); stroke-width: .045; stroke-dasharray: .16 .1; animation: anchor-turn 9s steps(72) 2; transform-box: fill-box; transform-origin: center; }
 .action-anchor:hover, .action-anchor:focus-visible { fill: rgb(255 253 242 / 22%); stroke: var(--token); stroke-width: .05; }
 @keyframes anchor-turn { to { transform: rotate(360deg); } }
 /* Invisible click target on an empty spot that offers a piece outside a build mode. */
@@ -498,13 +499,13 @@ svg.lucide { flex: none; width: 16px; height: 16px; stroke-width: 1.5; }
 .voyage-route { fill: none; stroke: #d8f0f6; stroke-width: .045; stroke-dasharray: .1 .13; stroke-linecap: round; opacity: .65; }
 .voyage-buoy path { fill: #8a5a24; stroke: #2b1a0a; stroke-width: .025; }
 .voyage-buoy ellipse { fill: #e2a650; stroke: #2b1a0a; stroke-width: .025; }
-.voyage-buoy .voyage-buoy-ripple { fill: none; stroke: #d8f0f6; opacity: .5; animation: voyage-ripple 2.6s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+.voyage-buoy .voyage-buoy-ripple { fill: none; stroke: #d8f0f6; opacity: .5; animation: voyage-ripple 2.6s ease-in-out 3; transform-box: fill-box; transform-origin: center; }
 .voyage-buoy-passed path { fill: #7a1626; }
 .voyage-buoy-passed ellipse { fill: #c93347; }
 .voyage-ship { transition: transform 1.3s cubic-bezier(.45, .05, .3, 1); animation: fade-in 500ms both; }
 .voyage-sail .voyage-ship { transition-duration: .9s; }
-.voyage-hull { animation: voyage-rock 3.4s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 85%; }
-.voyage-wake ellipse { fill: #d8f0f6; opacity: .28; animation: voyage-ripple 2.2s ease-in-out infinite; transform-box: fill-box; transform-origin: 100% 50%; }
+.voyage-hull { animation: voyage-rock 3.4s ease-in-out 3; transform-box: fill-box; transform-origin: 50% 85%; }
+.voyage-wake ellipse { fill: #d8f0f6; opacity: .28; animation: voyage-ripple 2.2s ease-in-out 4; transform-box: fill-box; transform-origin: 100% 50%; }
 .voyage-foam { fill: none; stroke: #f1fbfd; stroke-width: .06; stroke-linecap: round; opacity: .85; }
 .voyage-sign text { fill: #fff1cf; }
 .voyage-points { stroke: #10253a; stroke-width: .05; paint-order: stroke; }

@@ -23,12 +23,17 @@ function clearSpot(table: HTMLElement, height: number, wanted: number = LOG.widt
   const home = box(table), stage = box(table.querySelector('.board-stage')!), button = box(table.querySelector('[aria-controls="game-log"]')!);
   const things = Object.entries(COVERED).flatMap(([selector, weight]) => [...table.querySelectorAll(selector)].map(element => ({ weight, ...box(element).toJSON() as DOMRect })));
   const width = Math.min(wanted, stage.width - 2 * SPOT.gap), widest = Math.min(LOG.maxWidth, stage.width - 2 * SPOT.gap);
+  const columns: number[] = []; for (let x = stage.left + SPOT.gap; x + widest <= stage.right; x += SPOT.step) columns.push(x);
+  // Thousands of places are tried on every move: how wide each thing is covered is worked out once per column, and a place is given up as soon as it is worse.
+  const covers = things.map(({ left, right, top, bottom, weight }) => ({ top, bottom, weight, widths: columns.map(x => Math.max(0, Math.min(right, x + width) - Math.max(left, x))) }));
   let best = { x: 0, y: 0, cost: Infinity };
-  for (let y = stage.top + SPOT.gap; y <= Math.max(stage.bottom - height, stage.top + SPOT.gap); y += SPOT.step) for (let x = stage.left + SPOT.gap; x + widest <= stage.right; x += SPOT.step) {
-    let cost = SPOT.far * Math.hypot(x - button.right, y - button.top);
-    for (const { left, right, top, bottom, weight } of things)
-      cost += weight * Math.max(0, Math.min(right, x + width) - Math.max(left, x)) * Math.max(0, Math.min(bottom, y + height) - Math.max(top, y));
-    if (cost < best.cost) best = { x: x - home.left, y: y - home.top, cost };
+  for (let y = stage.top + SPOT.gap; y <= Math.max(stage.bottom - height, stage.top + SPOT.gap); y += SPOT.step) {
+    const row = covers.map(({ top, bottom, weight, widths }) => ({ widths, high: weight * (Math.min(bottom, y + height) - Math.max(top, y)) })).filter(({ high }) => high > 0);
+    columns.forEach((x, i) => {
+      let cost = SPOT.far * Math.hypot(x - button.right, y - button.top);
+      for (let at = 0; at < row.length && cost < best.cost; at++) cost += row[at]!.widths[i]! * row[at]!.high;
+      if (cost < best.cost) best = { x: x - home.left, y: y - home.top, cost };
+    });
   }
   return { x: Math.round(best.x), y: Math.round(best.y) };
 }

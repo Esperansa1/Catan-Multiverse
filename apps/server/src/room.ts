@@ -12,10 +12,15 @@ import { createSandboxGame, demoAcceptsTrade, prepareSandboxRobber, prepareSandb
 
 interface Seat { id: string; token: string; name: string; color: string; connected: boolean; ready: boolean }
 type Incoming = { type: string; [key: string]: unknown };
+/** The large parts of a board, which rarely change. A game that changes one makes a new object of it (editHex, editVertex). */
+const BOARD_PARTS = ['hexes', 'vertices', 'edges', 'frame'] as const;
+/** What a browser that asked for changes only already has. */
+interface Known { board?: GameState['board']; lastLogId: number; lists: boolean }
 /** A finished game, kept so the table can replay it after a rematch. */
 interface FinishedGame { id: number; winner: string; record: GameRecord }
 /** The only source of dice, steals and shuffles in a live game. */
 const serverRandom: Random = { int: max => randomInt(max) };
+const PLAYABLE = EXPANSIONS.filter(entry => isPlayableExpansion(entry.id));
 const mostPlayers = (map: MapDefinition): number => Math.max(...map.supportedPlayers);
 /** One stepper click from the current value, stopping at either end. The client sends the direction only, so quick clicks add up. */
 function stepped(steps: readonly number[], current: number, by: unknown): number {
@@ -48,6 +53,8 @@ export class GameRoom extends Room {
   private nextReplayId = 1;
   /** Session id to spectator id. Spectators have no seat and see only what every player can see. */
   private spectators = new Map<string, string>();
+  /** By session id: browsers that keep the last snapshot, and get only what changed of its large parts. Others get everything. */
+  private known = new Map<string, Known>();
 
   onCreate(options: { sandbox?: boolean }) {
     this.sandbox = options?.sandbox === true;
@@ -111,6 +118,7 @@ export class GameRoom extends Room {
   }
 
   onLeave(client: Client) {
+    this.known.delete(client.sessionId);
     if (this.spectators.delete(client.sessionId)) { this.publish(); return; }
     const id = this.sessions.get(client.sessionId);
     if (!id) return;
@@ -152,7 +160,11 @@ export class GameRoom extends Room {
       const host = id === this.hostId;
       if (message.type === 'getReplay') { this.sendReplay(client, message.id); return; }
       if (message.type === 'action' && this.game) { this.play(this.game, id, message.action); return; }
-      if (message.type === 'hello') { if (!spectator) this.sendIdentity(client, this.seatOf(id)); }
+      if (message.type === 'hello') {
+        if (!spectator) this.sendIdentity(client, this.seatOf(id));
+        // From here on the browser listens; what was sent before may be lost, so it starts with everything.
+        if (message.changesOnly === true) this.known.set(client.sessionId, { lastLogId: 0, lists: false });
+      }
       else if (message.type === 'chat') this.say(id, message.text);
       else if (message.type === 'ready' && !this.game) this.seatOf(id).ready = Boolean(message.value);
       else if (message.type === 'rename' && !this.game) this.rename(id, message.name);
@@ -406,16 +418,31 @@ export class GameRoom extends Room {
       const spectator = this.spectators.has(client.sessionId);
       const viewerId = this.sessions.get(client.sessionId) ?? this.spectators.get(client.sessionId);
       if (!viewerId) continue;
+      const known = this.known.get(client.sessionId), lists = known?.lists ? {} : { maps: MAPS, expansions: PLAYABLE };
+      if (known) known.lists = true;
       client.send('snapshot', {
-        roomId: this.roomId, viewerId, hostId: this.hostId, sandbox: this.sandbox, spectator, replays,
+        ...lists, roomId: this.roomId, viewerId, hostId: this.hostId, sandbox: this.sandbox, spectator, replays,
         seats: this.seats.map(({ id, name, color, connected, ready }) => ({ id, name, color, connected, ready })),
-        mapId: this.mapId, seed: this.seed, maps: MAPS, replacementSeat: this.replacementSeat,
+        mapId: this.mapId, seed: this.seed, replacementSeat: this.replacementSeat,
         maxPlayers: this.maxPlayers, settings: this.settings, defaultTarget: this.defaultTarget(),
         expansion: this.expansion, scenario: this.scenario, timers: this.timers, serverNow: Date.now(),
         chat: this.chat,
-        expansions: EXPANSIONS.filter(entry => isPlayableExpansion(entry.id)),
-        game: this.game ? playerView(this.game, viewerId) : undefined
+        game: this.game && this.gameFor(this.game, viewerId, known)
       });
     }
+  }
+
+  /**
+   * The game as a viewer sees it. A browser that keeps its last snapshot gets the parts of the board that changed and the
+   * new log entries (`logAfter`): the board and the log are nearly all of a snapshot, and most moves touch neither.
+   */
+  private gameFor(game: GameState, viewerId: string, known?: Known) {
+    const view = playerView(game, viewerId);
+    if (!known) return view;
+    const before = known.board, logAfter = before?.edges === game.board.edges ? known.lastLogId : undefined; // a new game has new edges
+    known.board = game.board; known.lastLogId = view.log.at(-1)?.id ?? 0;
+    const board = Object.fromEntries(Object.entries(view.board).filter(([part]) =>
+      !BOARD_PARTS.some(name => name === part && before?.[name] === game.board[name])));
+    return { ...view, board, log: logAfter === undefined ? view.log : view.log.filter(entry => entry.id > logAfter), logAfter };
   }
 }

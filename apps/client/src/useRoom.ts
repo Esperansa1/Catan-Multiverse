@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { Client, Room } from '@colyseus/sdk';
 import type { Action, GameRecord } from '@hex/rules';
 import { DEVELOPMENT_ASSETS, GAME_ART, SERVER_URL } from './constants';
+import { completeSnapshot, type SentSnapshot } from './snapshot';
 import { playSound, type SoundCue } from './sound';
 import type { ConnectionMode, FlyingCard, ResourceMotion, SelfPlayer, Snapshot } from './types';
 
@@ -120,7 +121,9 @@ export function useRoom() {
       history.replaceState(null, '', `?room=${joined.roomId}`);
       joined.onMessage('identity', (data: { token: string; roomId: string }) =>
         localStorage.setItem(STORAGE.token(data.roomId), data.token));
-      joined.onMessage('snapshot', (data: Snapshot) => {
+      let latest: Snapshot | undefined;
+      joined.onMessage('snapshot', (sent: SentSnapshot) => {
+        const data = latest = completeSnapshot(sent, latest);
         viewerIdRef.current = data.viewerId;
         const turnOwner = data.game?.players[data.game.turn]?.id;
         if (turnOwner === data.viewerId && turnOwnerRef.current !== data.viewerId) {
@@ -155,7 +158,7 @@ export function useRoom() {
         setRoom(undefined);
         setError('Connection lost. Rejoin using this room code.');
       });
-      joined.send('command', { type: 'hello' });
+      joined.send('command', { type: 'hello', changesOnly: true });
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not join room');
     }
