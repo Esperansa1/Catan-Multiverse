@@ -31,6 +31,11 @@ test('a dropped connection takes its seat back by itself, and the game goes on',
   await expect(host.locator('.islet', { hasText: 'Bea' })).not.toContainText(/offline/i);
   await expect(guest.locator('.islet.self')).toContainText('Bea');
 
+  // One click says something to the whole table.
+  await guest.getByRole('button', { name: 'Chat', exact: true }).click();
+  await guest.getByRole('group', { name: 'Quick messages' }).getByRole('button', { name: 'Nice move!' }).click();
+  for (const page of [guest, host]) await expect(page.locator('.bubble')).toHaveText('Nice move!');
+
   // Leaving is a choice: nothing brings the player back, and no error is shown.
   await guest.getByRole('button', { name: 'Table menu' }).click();
   await guest.getByRole('button', { name: 'Leave table' }).click();

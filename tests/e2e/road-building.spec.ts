@@ -2,7 +2,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { newSandbox } from './lobby';
 
 /** The dock's road button, labelled Road or Free road. */
-const roadButton = (page: Page) => page.getByTitle(/^(Road|Free road) \(R\)$/);
+const roadButton = (page: Page) => page.getByTitle(/^(Road|Free road) \(R\)/);
 const count = (page: Page, card: string) => page.locator(`[data-self-resource="${card}"] strong`);
 
 /** Trade all four of one resource to the bank for one ore. */
@@ -23,6 +23,7 @@ test('Road Building places two free roads with no brick or lumber in hand', asyn
   await expect(count(page, 'brick')).toHaveText('0');
   await expect(count(page, 'lumber')).toHaveText('0');
   await expect(roadButton(page)).toBeDisabled();
+  await expect(roadButton(page)).toHaveAttribute('title', 'Road (R): You need 1 brick and 1 lumber more');
 
   await page.getByRole('button', { name: 'Road Building' }).click();
   await expect(page.locator('.log-entries')).toContainText('played a Road Building card');

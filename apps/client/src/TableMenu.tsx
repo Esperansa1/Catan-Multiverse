@@ -1,9 +1,11 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { ArrowUpRight, Copy, LogOut, Volume2, VolumeX, X } from 'lucide-react';
+import { SETTING_LIMITS } from '@hex/rules';
 import { DiceStats } from './Chat';
 import { RULES_URL } from './constants';
 import { copyText } from './copyText';
 import { SHORTCUTS } from './Dock';
+import { HelpTopics, helpFor } from './help';
 import { playSound, seaEnabled, setSeaEnabled, setSoundVolume, soundVolume } from './sound';
 import type { BuildMode, Snapshot, VisibleGame } from './types';
 
@@ -67,9 +69,13 @@ export function TableMenu({ snapshot, game, mapName, audioOn, toggleAudio, close
   </Panel>;
 }
 
-export function GuidePanel({ close }: { close: () => void }) {
-  return <Panel label="Guide" className="table-menu guide-panel" close={close}>
-    <span className="section-kicker">Guide</span><h2>Keyboard shortcuts</h2>
+export function GuidePanel({ game, close }: { game: VisibleGame; close: () => void }) {
+  const topics = helpFor(game.expansions[0], game.scenarioId, game.players.length);
+  return <Panel label="Guide" className="table-menu guide-panel scroll" close={close}>
+    <span className="section-kicker">Guide</span><h2>How to play</h2>
+    {game.targetScore <= SETTING_LIMITS.targetScore.max && <p>First to {game.targetScore} points wins.</p>}
+    <HelpTopics topics={topics} open={topics.length - 1}/>
+    <h2>Keyboard shortcuts</h2>
     <dl className="shortcut-list">{SHORTCUTS.map(shortcut => <div key={shortcut.id}>
       <dt>{shortcut.keycaps.map(keycap => <kbd key={keycap}>{keycap}</kbd>)}</dt><dd>{shortcut.label}</dd>
     </div>)}</dl>
@@ -86,5 +92,5 @@ export function DiceStatsPanel({ counts, close }: { counts: Record<number, numbe
     document.addEventListener('pointerdown', dismissPointer);
     return () => document.removeEventListener('pointerdown', dismissPointer);
   }, []);
-  return <Panel label="Dice rolls" className="table-menu dice-stats-panel" close={close}><DiceStats counts={counts}/></Panel>;
+  return <Panel label="Dice rolls" className="table-menu dice-stats-panel" close={close}><DiceStats counts={counts} fair/></Panel>;
 }

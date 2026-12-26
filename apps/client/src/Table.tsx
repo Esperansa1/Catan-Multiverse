@@ -376,7 +376,7 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
       watch={() => setReplayId(shownResults)}
       close={() => { setResultsId(null); setClosedResults(shownResults); }}/>}
     {replayId !== null && records[replayId] && <ReplayViewer record={records[replayId]} snapshot={snapshot} close={() => setReplayId(null)}/>}
-    {guideOpen && <GuidePanel close={() => setGuideOpen(false)}/>}
+    {guideOpen && <GuidePanel game={game} close={() => setGuideOpen(false)}/>}
     {statsOpen && <DiceStatsPanel counts={game.diceCounts} close={() => setStatsOpen(false)}/>}
     {game.phase === 'action' && tradeOpen && <TradePanel game={game} self={self} isTurn={isTurn} draft={draft}
       setDraft={setDraftState} close={() => setTradeOpen(false)} act={act}

@@ -150,3 +150,26 @@ test('small screens keep the dock and every islet in view', async ({ browser }) 
     for (const islet of await page.locator('.islet .islet-sign, .islet-bank').all()) await expect(islet).toBeInViewport({ ratio: .9 });
   }
 });
+
+test('the dice chart marks what fair dice would give', async ({ page }) => {
+  await openSandbox(page);
+  await page.getByRole('button', { name: 'Dice rolls' }).click();
+  const chart = page.getByRole('dialog', { name: 'Dice rolls' });
+  await expect(chart).toContainText('No rolls yet.');
+  await page.keyboard.press('e');
+  await page.locator('.dice-rollable').click();
+  if (!await chart.isVisible()) await page.getByRole('button', { name: 'Dice rolls' }).click(); // a click elsewhere closes it
+  await expect(chart).toContainText('1 roll. The line marks');
+  await expect(chart.locator('.dice-bar-fair')).toHaveCount(11);
+  await expect(chart.locator('.dice-bar-fair').nth(5)).toHaveAttribute('title', /^Fair dice: \d/);
+});
+
+test('the menu explains every expansion', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: /How to play/ }).click();
+  const help = page.locator('.help');
+  await expect(help.getByText('To start, everyone places a settlement')).toBeVisible();
+  await help.getByText('Seafarers', { exact: true }).click();
+  await help.getByText('The Fog Islands').click();
+  await expect(help.getByText('Build a road or ship up to a fog hex')).toBeVisible();
+});

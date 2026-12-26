@@ -57,6 +57,8 @@ text.islet-points { fill: #fff; stroke: #1d1207; stroke-width: .06; paint-order:
 .chat-box .chat-messages { display: block; margin: 0; max-height: 190px; font-size: 22px; user-select: text; }
 .chat-box .chat-messages b, .log-name { color: color-mix(in srgb, var(--player-color) 62%, black); }
 .chat-box .chat-messages:not(:empty) { margin-bottom: 8px; }
+.chat-box .quick-chat { margin: 0 0 8px; }
+.chat-box .quick-chat button { padding: 5px 10px; border: 2px solid #b99d6c; font-size: 16px; }
 .chat-line { display: flex; gap: 8px; }
 .chat-line input { flex: 1; min-width: 0; height: 40px; padding: 0 10px; border: 3px solid #b99d6c; border-radius: 8px; background: #fff; }
 .chat-line button { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 8px; background: var(--brass); color: var(--brass-ink); }

@@ -625,7 +625,37 @@ svg.lucide { flex: none; width: 16px; height: 16px; stroke-width: 1.5; }
   position: fixed; z-index: 40; top: 16px; left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100% - 32px);
   padding: 12px 18px; border: 1px solid var(--brass); border-radius: 12px; background: #1c2a33; color: #fff; font-size: 14px; font-weight: 600; text-align: center;
 }
-.leave-check { margin-top: 8px; }
-.leave-check p { margin: 0 0 8px; }
-.leave-check button + button { margin-left: 8px; }
+.menu-action { margin-top: 8px; }
+.leave-check { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.leave-check p { flex-basis: 100%; margin: 0; font-size: 13px; line-height: 1.5; }
+.leave-check button { flex: 1; }
 .menu-title .btn-primary, .menu-title .btn-secondary { margin-top: 16px; }
+
+/* How to play: topics that open one by one, in the menu and at the table. */
+.help { max-height: max(220px, calc(100vh - 510px)); margin: 0 -8px 18px; padding: 0 8px; overflow-y: auto; }
+.help-topics details { border-top: 1px solid var(--line-strong); }
+.help > .help-topics:last-child > details:last-child, .guide-panel .help-topics details:last-child { border-bottom: 1px solid var(--line-strong); }
+.help-topics summary { padding: 11px 2px; cursor: pointer; font-size: 15px; font-weight: 600; }
+.help-topics ul { list-style: disc; margin: 0 0 14px; padding-left: 20px; font-size: 14px; line-height: 1.5; }
+.help-topics li + li { margin-top: 8px; }
+.help-topics .help-topics { margin: 0 0 12px 14px; }
+.guide-panel { max-height: calc(100% - 16px); overflow-y: auto; }
+.guide-panel .help-topics { margin-bottom: 20px; }
+.guide-panel .help-topics summary { font-size: 14px; }
+.guide-panel .help-topics ul { font-size: 13px; color: var(--text-2); }
+
+/* One-click messages. */
+.quick-chat { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.quick-chat button { padding: 4px 10px; border: 1px solid var(--line-strong); border-radius: 999px; background: transparent; color: inherit; font-size: 12px; cursor: pointer; }
+.quick-chat button:hover { background: rgb(128 128 128 / 22%); }
+
+/* What fair dice would have given, across each bar. */
+.dice-bar-space { position: relative; flex: 1; display: flex; align-items: flex-end; width: 100%; min-height: 0; }
+.dice-bar-fair { position: absolute; left: -2px; right: -2px; height: 3px; margin-bottom: -1px; border-radius: 2px; background: #e0705a; }
+.dice-note { display: block; margin-top: 8px; color: var(--text-2); font-size: 12px; }
+
+/* On a phone the panels open under the row of buttons, not behind it. */
+@media (max-width: 620px) {
+  .table-menu:not(.end-screen) { top: 60px; left: 8px; }
+  .guide-panel { max-height: calc(100% - 68px); }
+}

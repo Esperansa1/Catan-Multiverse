@@ -50,6 +50,7 @@ test('table interactions: ghosts, selection pause, double-click, shortcuts, soun
   await page.keyboard.press('h');
   const guide = page.locator('.guide-panel');
   await expect(guide).toBeVisible();
+  await expect(guide.getByText('On your turn, roll first.')).toBeVisible(); // the rules of the game on the table lie open
   for (const key of ['Space', 'E', 'T', 'D', 'R', 'S', 'C', 'Enter', 'Esc', 'M', 'V', 'H']) await expect(guide.locator('kbd', { hasText: new RegExp(`^${key}$`) }).first()).toBeVisible();
   await page.keyboard.press('Escape');
 
