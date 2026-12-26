@@ -24,6 +24,13 @@ const LEAN = .45;
 const MARGIN = { left: 48, right: 8, top: 8, bottom: 8 } as const;
 /** Narrower than this for its height, a stage shows the mat first, and the player slides to the rest of the table. */
 const UPRIGHT = 1.1;
+/**
+ * Drawn this many times finer than the screen, which the browser then shrinks: small numbers and prints stay clear from afar. Never more
+ * than `pixels` in all, and only as fine as the screen once `patience` moving frames in a row took longer than `slow` milliseconds.
+ */
+const SHARP = { scale: 2, pixels: 16e6, slow: 40, patience: 8 } as const;
+/** Graphics drawn by the processor, as in the browser tests, have no room for that. */
+const SOFTWARE = /swiftshader|llvmpipe|softpipe|basic render/i;
 
 const easeOut = (t: number) => 1 - (1 - t) ** 3;
 
@@ -48,7 +55,14 @@ export interface Table3D {
 /** Draws on `canvas`, and keeps `plane`, which shows the board's frame at `pixels` a unit, lying on the tiles. Throws where there is no WebGL. */
 export function createTable(canvas: HTMLCanvasElement, plane: HTMLElement, pixels: number): Table3D {
   const renderer = new WebGLRenderer({ canvas, antialias: true });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  const gl = renderer.getContext(), card = gl.getExtension('WEBGL_debug_renderer_info');
+  let coarse = SOFTWARE.test(String(gl.getParameter(card ? card.UNMASKED_RENDERER_WEBGL : gl.RENDERER))), drawn = 0, late = 0;
+  /** Gives the canvas its pixels for the stage it has. */
+  const fit = () => {
+    const plain = Math.min(devicePixelRatio, 2);
+    renderer.setPixelRatio(coarse ? plain : Math.max(plain, Math.min(SHARP.scale, Math.sqrt(SHARP.pixels / (stage.width * stage.height)))));
+    renderer.setSize(stage.width, stage.height, false);
+  };
   renderer.toneMapping = NeutralToneMapping; renderer.toneMappingExposure = 1.05;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = PCFShadowMap;
   const scene = new Scene(), camera = new PerspectiveCamera(), caster = new Raycaster(); renderer.setClearColor(ROOM_COLOR);
@@ -96,7 +110,9 @@ export function createTable(canvas: HTMLCanvasElement, plane: HTMLElement, pixel
   function render() {
     frame = 0;
     const now = ready(); if (!now) return;
-    const busy = advance(performance.now());
+    const time = performance.now(), gap = time - drawn, busy = advance(time);
+    late = drawn && gap > SHARP.slow ? late + 1 : 0; drawn = busy ? time : 0;
+    if (!coarse && late >= SHARP.patience) { coarse = true; fit(); }
     // Numbers and cardboard figures face the player wherever they walk to.
     const lean = -(Math.PI / 2 - now.view.tilt) * LEAN;
     for (const thing of facing) { thing.rotation.y = now.view.turn; if (thing.userData.faces) thing.children[0]!.rotation.x = lean; }
@@ -126,8 +142,7 @@ export function createTable(canvas: HTMLCanvasElement, plane: HTMLElement, pixel
     show: (board, tileArt, players, size) => {
       const key = JSON.stringify([players, Object.values(board.hexes).map(hex => [hex.id, hex.terrain, hex.number]), Object.values(board.vertices).filter(v => v.port).map(v => [v.id, v.port]), tileArt]);
       if (key === printed && size.width === stage.width && size.height === stage.height) return;
-      if (size.width !== stage.width || size.height !== stage.height) renderer.setSize(size.width, size.height, false);
-      stage = size;
+      const resized = size.width !== stage.width || size.height !== stage.height; stage = size; if (resized) fit();
       if (key !== printed) { printed = key; origin = frameOf(board); build(board, tileArt, players); }
       settle();
     },

@@ -1,4 +1,4 @@
-import { CanvasTexture, Mesh, SRGBColorSpace, type Camera, type Material, type Object3D, type Scene, type Texture } from 'three';
+import { CanvasTexture, Mesh, SRGBColorSpace, ShaderChunk, type Camera, type Material, type Object3D, type Scene, type Texture } from 'three';
 import type { Pictures } from './tabletopPieces';
 
 /** What every part of the 3D table (tabletopScene.ts) is built with. */
@@ -17,6 +17,9 @@ export interface Shop {
   /** Things that turn with the player who walks around the table. */
   facing: Set<Object3D>;
 }
+/** Graphics cards pick a smaller, blurrier copy of a picture that lies slanted or far off. This has them pick a finer one, in halvings of its size: numbers stay crisp. */
+const FINER = -.7;
+ShaderChunk.map_fragment = ShaderChunk.map_fragment.replace('texture2D( map, vMapUv )', `texture2D( map, vMapUv, ${FINER} )`);
 const PICTURE = 512;
 const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
