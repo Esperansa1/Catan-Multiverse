@@ -355,7 +355,7 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
         {dice[2] !== undefined && <img className="event-die" src={eventDieArt(dice[2])} alt="Event die"/>}
       </button>
     </section>
-    <GameLog game={game} roomId={snapshot.roomId} open={logOpen}/>
+    <GameLog game={game} roomId={snapshot.roomId} open={logOpen} writing={writing}/>
     {!snapshot.spectator && <Dock snapshot={snapshot} game={game} self={self} isTurn={isTurn} mode={mode} setMode={setMode}
       tradeOpen={tradeOpen} toggleTrade={toggleTrade}
       confirmKnight={card => { const box = card.getBoundingClientRect();

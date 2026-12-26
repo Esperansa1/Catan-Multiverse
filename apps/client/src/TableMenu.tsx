@@ -70,7 +70,7 @@ export function TableMenu({ snapshot, game, mapName, audioOn, toggleAudio, close
 }
 
 export function GuidePanel({ game, close }: { game: VisibleGame; close: () => void }) {
-  const topics = helpFor(game.expansions[0], game.scenarioId, game.players.length);
+  const topics = helpFor(game.expansions[0], game.scenarioId, game.players.length, game.settings.discardLimit);
   return <Panel label="Guide" className="table-menu guide-panel scroll" close={close}>
     <span className="section-kicker">Guide</span><h2>How to play</h2>
     {game.targetScore <= SETTING_LIMITS.targetScore.max && <p>First to {game.targetScore} points wins.</p>}

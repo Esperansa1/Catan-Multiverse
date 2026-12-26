@@ -53,13 +53,13 @@ export const canBuild = (game: VisibleGame, isTurn: boolean, build: Build) =>
 export const canEndTurn = (game: VisibleGame, isTurn: boolean) => game.phase === 'action' && isTurn && !game.pending.length;
 const listCards = new Intl.ListFormat('en');
 /** What stands between the viewer and a dock command that is greyed out, for its tooltip and for screen readers. */
-export function whyNot(game: VisibleGame, isTurn: boolean, self: SelfPlayer | undefined, cost?: Hand, left = 1): string {
+export function whyNot(game: VisibleGame, isTurn: boolean, self: SelfPlayer | undefined, cost?: Hand, left = 1, noneLeft = 'None left in your supply'): string {
   if (game.phase === 'finished') return 'The game is over';
   if (!self) return 'You are watching';
   if (!isTurn) return 'Wait for your turn';
   if (game.phase === 'roll') return 'Roll the dice first';
   if (game.phase !== 'action' || game.pending.length) return 'Finish the current step first';
-  if (!left) return 'None left in your supply';
+  if (!left) return noneLeft;
   const missing = Object.entries(cost ?? {}).filter(([card, n]) => n > amount(self.hand, card)).map(([card, n]) => `${n - amount(self.hand, card)} ${cardLabel(card).toLowerCase()}`);
   if (missing.length) return `You need ${listCards.format(missing)} more`;
   return cost ? 'No free place for it now' : 'Not possible now';
@@ -74,8 +74,8 @@ export function Dock({ snapshot, game, self, isTurn, mode, setMode, tradeOpen, t
   const supply = { road: GAME_RULES.maxRoads - (self?.roads.length ?? 0), settlement: GAME_RULES.maxSettlements - (self ? hooksFor(game).settlementPieces(game as unknown as GameState, self) : 0),
     city: GAME_RULES.maxCities - (self?.cities.length ?? 0) };
   /** A greyed-out button says why. */
-  const dimmed = (open: boolean, title: string, cost?: Hand, left?: number) => {
-    const reason = open ? undefined : whyNot(game, isTurn, self, cost, left);
+  const dimmed = (open: boolean, title: string, cost?: Hand, left?: number, noneLeft?: string) => {
+    const reason = open ? undefined : whyNot(game, isTurn, self, cost, left, noneLeft);
     return { disabled: !open, title: reason ? `${title}: ${reason}` : title, 'aria-description': reason };
   };
   const held = (card: string) => amount(self?.hand ?? {}, card) - amount(discard?.staged ?? {}, card);
@@ -84,7 +84,7 @@ export function Dock({ snapshot, game, self, isTurn, mode, setMode, tradeOpen, t
       <button className={`command-button ${tradeOpen ? 'selected' : ''}`}
         {...dimmed(canTrade(game, isTurn) || menus.has(TRADE), withShortcut('Trade', 'trade'))}
         onClick={toggleTrade}><img src={GAME_ART.trade} alt=""/><strong>Trade</strong></button>
-      {!modules.some(module => module.noDevelopment) && <button className="command-button" {...dimmed(!!buyCard || canBuyDevelopment(game, isTurn, self), withShortcut('Development', 'development'), COST.development, game.developmentRemaining)}
+      {!modules.some(module => module.noDevelopment) && <button className="command-button" {...dimmed(!!buyCard || canBuyDevelopment(game, isTurn, self), withShortcut('Development', 'development'), COST.development, game.developmentRemaining, 'The deck is empty')}
         onClick={() => buyCard ? begin(ctx, buyCard.command) : act({ type: 'buyDevelopment' })}>
         <img src={GAME_ART.developmentBack} alt=""/><strong>Development</strong><CostTip cost={COST.development}/></button>}
       {(['road', 'settlement', 'city'] as const).map(build => {

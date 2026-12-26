@@ -33,6 +33,9 @@ test('a dropped connection takes its seat back by itself, and the game goes on',
 
   // One click says something to the whole table.
   await guest.getByRole('button', { name: 'Chat', exact: true }).click();
+  // The newest events fly somewhere else: not over what is being read and written.
+  const chat = (await guest.locator('.chat-box').boundingBox())!;
+  for (const flag of await guest.locator('.log-news li').all()) { const box = await flag.boundingBox(); if (box) expect(box.x >= chat.x + chat.width || box.x + box.width <= chat.x || box.y >= chat.y + chat.height || box.y + box.height <= chat.y).toBe(true); }
   await guest.getByRole('group', { name: 'Quick messages' }).getByRole('button', { name: 'Nice move!' }).click();
   for (const page of [guest, host]) await expect(page.locator('.bubble')).toHaveText('Nice move!');
 

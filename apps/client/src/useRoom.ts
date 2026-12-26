@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Client, CloseCode, Room } from '@colyseus/sdk';
+import { Client, CloseCode, ErrorCode, Room } from '@colyseus/sdk';
 import type { Action, GameRecord } from '@hex/rules';
 import { DEVELOPMENT_ASSETS, GAME_ART, SERVER_URL } from './constants';
 import { completeSnapshot, type SentSnapshot } from './snapshot';
@@ -15,7 +15,10 @@ const RECONNECT = { firstWaitMs: 400, longestWaitMs: 5000, giveUpMs: 5 * 60_000,
 /** An error message goes away by itself after this long. */
 const ERROR_MS = 7000;
 /** The server is there and says no: the room is gone, or the seat was given to someone else. Trying again cannot help. */
-const refused = (cause: unknown) => { const code = Number((cause as { code?: unknown } | undefined)?.code); return code >= 520 && code < 530 || code === CloseCode.WITH_ERROR; };
+const codeOf = (cause: unknown) => Number((cause as { code?: unknown } | undefined)?.code);
+const refused = (cause: unknown) => { const code = codeOf(cause); return code >= ErrorCode.MATCHMAKE_NO_HANDLER && code <= ErrorCode.APPLICATION_ERROR || code === CloseCode.WITH_ERROR; };
+/** Games live in the server's memory only. */
+const GONE = 'This table is closed. The server was restarted, or nobody was at the table for a while.';
 const pause = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 const client = new Client(SERVER_URL);
 const TURN_TITLE_PREFIX = 'Your turn · ';
@@ -124,7 +127,7 @@ export function useRoom() {
     const check = () => {
       if (document.hidden || !room.connection.isOpen) return;
       window.clearTimeout(waiting);
-      waiting = window.setTimeout(() => room.connection.close(), RECONNECT.answerMs);
+      waiting = window.setTimeout(() => room.connection.close(CloseCode.MAY_TRY_RECONNECT), RECONNECT.answerMs); // with this code the SDK does not wait for the other side to say goodbye
       room.ping(() => window.clearTimeout(waiting));
     };
     document.addEventListener('visibilitychange', check);
@@ -168,12 +171,12 @@ export function useRoom() {
         setReconnecting(false);
         enter(joined, mine, watching);
         return;
-      } catch (cause) { if (refused(cause)) reason = ` ${(cause as Error).message}.`; }
+      } catch (cause) { if (refused(cause)) reason = codeOf(cause) === ErrorCode.MATCHMAKE_INVALID_ROOM_ID ? GONE : `Connection lost. ${(cause as Error).message}. Rejoin using this room code.`; }
     }
     if (mine !== visit.current) return;
     setReconnecting(false);
     setRoom(undefined);
-    setError(`Connection lost.${reason} Rejoin using this room code.`);
+    setError(reason || 'Connection lost. Rejoin using this room code.');
   }
 
   /** Listens to a room that let the player in. */
