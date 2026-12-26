@@ -1,7 +1,9 @@
 import { CylinderGeometry, DoubleSide, Group, Mesh, MeshStandardMaterial, PlaneGeometry, Quaternion, Vector3, type BufferGeometry, type Texture } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { SEAT_PAINT, art, seatOf, type StandingPiece } from './art';
+import { buildMark, MARK } from './tabletopMarks';
 import { MODELS, assemble } from './tabletopModels';
+import type { Shop } from './tabletopShop';
 
 /** Where the pieces of the 3D table stand, and how they are put together from their models (tabletopModels.ts). */
 const UNOWNED = '#a9a398';
@@ -10,7 +12,9 @@ const PAINT: Record<string, string> = Object.fromEntries(SEAT_PAINT.map((paint, 
 /** Which corner or edge of the board a piece keeps to, whatever its flat drawing is moved aside by. Others stand where they are drawn. */
 const AT_CORNER = /^(settlement|city|wall|metropolis|harbor_settlement|knight_level\d)$/, ON_EDGE = /^(road|ship|ep_ship|bridge)$/;
 /** Pieces with a front, which they turn to the player who walks around the table. Buildings, ships and wagons stay as they stand. */
-const FACES = /^(knight|tb_knight|robber|merchant|barbarian$|lair|island_bonus|fish_token|commodity|cargo)/;
+const FACES = /^(knight|defender|tb_knight|robber|merchant|barbarian$|lair|island_bonus|fish_token|commodity|cargo)/;
+/** Marks for a choice are simply there, not put down by hand. */
+const STILL = /^(spot|rope|cue)/;
 /** Goods stand on whatever carries them when it is this near: in line with a ship on its deck, or in the open bed of a wagon. */
 const CARGO = /^(cargo|commodity)/, REACH = .32, DECK = .125, BED = { x: .155, height: .13 } as const;
 /** A piece this near the middle of an edge, or a corner, is on it. Figures stand on the road there, wagons straddle it. */
@@ -46,6 +50,8 @@ export function placeOf(piece: StandingPiece, spots: Spots, all: readonly Standi
 export interface Pictures {
   /** The art as a texture, and how far its lowest painted pixel is from its lower edge, as a part of its height. */
   figure: (href: string, ready: (padding: number) => void) => Texture;
+  /** `Shop.picture`, for signs and counters. */
+  print: Shop['picture'];
 }
 /** What a table has built so far. It goes with its table, so an old one leaves nothing behind. */
 const shelves = new WeakMap<Pictures, Map<string, BufferGeometry | MeshStandardMaterial>>();
@@ -55,9 +61,9 @@ function shared<T extends BufferGeometry | MeshStandardMaterial>(pictures: Pictu
   const made = make(); made.dispose = () => {}; shelf.set(key, made); return made;
 }
 /** The one shape and the one material of a solid piece, the same for all equal pieces of this table: for an `InstancedMesh` too. */
-export function pieceShape({ name, seat, opacity = 1 }: Pick<StandingPiece, 'name' | 'seat' | 'opacity'>, pictures: Pictures, aboard = false) {
+export function pieceShape({ name, seat, paint, opacity = 1 }: Pick<StandingPiece, 'name' | 'seat' | 'paint' | 'opacity'>, pictures: Pictures, aboard = false) {
   const kind = kindOf(name), eased = kind.startsWith('knight_level') ? opacity < 1 : kind.startsWith('commodity') && aboard;
-  return { geometry: shared(pictures, `${kind}:${seat}:${eased}`, () => assemble(MODELS[kind]!(eased), PAINT[seat ?? ''] ?? UNOWNED)),
+  return { geometry: shared(pictures, `${kind}:${seat}:${paint}:${eased}`, () => assemble(MODELS[kind]!(eased), PAINT[seat ?? ''] ?? paint ?? UNOWNED)),
     material: shared(pictures, 'wood', () => new MeshStandardMaterial({ vertexColors: true, roughness: .55 })) };
 }
 
@@ -66,7 +72,9 @@ export function pieceShape({ name, seat, opacity = 1 }: Pick<StandingPiece, 'nam
  * With `href`, or without a model, it is a cardboard figure of that picture, which also leans back (`userData.leans`).
  */
 export function buildPiece(piece: StandingPiece, pictures: Pictures, aboard = false, href?: string): Group {
+  if (MARK.test(piece.name)) return buildMark(piece, pictures);
   const group = new Group(), kind = kindOf(piece.name), { opacity = 1, size } = piece;
+  group.userData.still = STILL.test(kind);
   const add = (geometry: BufferGeometry, material: MeshStandardMaterial, solid = true) => { const mesh = new Mesh(geometry, material); mesh.castShadow = mesh.receiveShadow = solid; group.add(mesh); return mesh; };
   if (MODELS[kind] && !href) {
     const { geometry, material } = pieceShape(piece, pictures, aboard);

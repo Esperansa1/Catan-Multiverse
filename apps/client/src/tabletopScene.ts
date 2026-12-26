@@ -6,7 +6,6 @@ import { aim, hull, layOnTable } from './tabletopCamera';
 import { diceCup } from './tabletopDice';
 import { layHand } from './tabletopHand';
 import { buildHarbors } from './tabletopHarbors';
-import { layMarks } from './tabletopMarks';
 import type { Sitter } from './tabletopPeople';
 import { buildPiece, placeOf, type Spots } from './tabletopPieces';
 import { ROOM_COLOR, furnish } from './tabletopRoom';
@@ -53,7 +52,7 @@ export interface Table3D {
   stand: (pieces: ReadonlyMap<string, StandingPiece>) => void;
   throwDice: ReturnType<typeof diceCup>['throwDice']; inviteRoll: ReturnType<typeof diceCup>['invite']; setSign: ReturnType<typeof postSign>['set'];
   liftCard: ReturnType<typeof layHand>['lift']; flyCard: ReturnType<typeof layHand>['fly'];
-  setSeats: ReturnType<typeof laySeats>['set']; setHand: ReturnType<typeof layHand>['set']; setMarks: ReturnType<typeof layMarks>['set'];
+  setSeats: ReturnType<typeof laySeats>['set']; setHand: ReturnType<typeof layHand>['set'];
   /** Where the piece under a point of the stage stands, or nothing. */
   pieceAt: (x: number, y: number) => { x: number; y: number } | undefined;
   dispose: () => void;
@@ -75,7 +74,7 @@ export function createTable(canvas: HTMLCanvasElement, plane: HTMLElement, pixel
   const scene = new Scene(), camera = new PerspectiveCamera(), caster = new Raycaster(); renderer.setClearColor(ROOM_COLOR);
   let view: CameraView | undefined, stage = { width: 0, height: 0 }, seating: Seating | undefined, frame = 0, closed = false;
   const { shop, advance, close } = openShop(scene, camera, draw), { facing, discard, move, stop } = shop;
-  const room = furnish(shop), layTiles = tileMaker(shop), dice = diceCup(shop), sign = postSign(shop), seats = laySeats(shop), hand = layHand(shop), marks = layMarks(shop);
+  const room = furnish(shop), layTiles = tileMaker(shop), dice = diceCup(shop), sign = postSign(shop), seats = laySeats(shop), hand = layHand(shop);
 
   // The board: rebuilt only when a tile, a number, a harbour or the number of players is another one.
   let printed = '', spots: Spots = { corners: [], edges: [] }, ground = new Group(); scene.add(ground);
@@ -85,7 +84,7 @@ export function createTable(canvas: HTMLCanvasElement, plane: HTMLElement, pixel
     spots = { corners: Object.values(board.vertices), edges: Object.values(board.edges).map(edge => { const a = board.vertices[edge.a]!, b = board.vertices[edge.b]!;
       return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, angle: -Math.atan2(b.y - a.y, b.x - a.x) }; }) };
     seating = seatingOf(board, players);
-    for (const part of [seats, hand, marks]) part.place(seating);
+    for (const part of [seats, hand]) part.place(seating);
     room.show(seating); dice.place(seating.dice); sign.place(seating.dice);
   };
 
@@ -96,15 +95,15 @@ export function createTable(canvas: HTMLCanvasElement, plane: HTMLElement, pixel
     for (const [id, { group }] of standing) if (!pieces.has(id)) { discard(group); stop(group); standing.delete(id); }
     const all = [...pieces.values()];
     for (const [id, piece] of pieces) {
-      const look = `${piece.name}:${piece.seat}:${piece.opacity}:${piece.size}`, to = placeOf(piece, spots, all); let known = standing.get(id);
+      const look = `${piece.name}:${piece.seat}:${piece.opacity}:${piece.size}:${piece.text}:${piece.paint}:${piece.depth}`, to = placeOf(piece, spots, all); let known = standing.get(id);
       if (known && known.look !== look) { discard(known.group); stop(known.group); standing.delete(id); known = undefined; }
       const group = known?.group ?? buildPiece(piece, shop.pictures, to.height > 0);
       if (!known) { scene.add(group); if (group.userData.faces) facing.add(group); else group.rotation.y = to.angle; }
       else if (known.x === to.x && known.y === to.y && known.height === to.height) continue;
-      const from = known ? group.position.clone() : new Vector3(to.x, to.height, to.y), ghost = piece.opacity !== undefined && piece.opacity < 1;
+      const from = known ? group.position.clone() : new Vector3(to.x, to.height, to.y), still = group.userData.still || (piece.opacity !== undefined && piece.opacity < 1);
       standing.set(id, { group, look, x: to.x, y: to.y, height: to.height });
       // The first deal, and a piece only being considered, are simply there; later ones are put down by hand.
-      if (!dealt || (ghost && !known)) { group.position.set(to.x, to.height, to.y); continue; }
+      if (!dealt || (still && !known)) { group.position.set(to.x, to.height, to.y); continue; }
       move(group, MOVE.duration, t => { const e = easeOut(t); if (!group.userData.faces) group.rotation.y = to.angle;
         group.position.set(from.x + (to.x - from.x) * e, to.height + (known ? Math.sin(Math.PI * e) : 1 - e) * MOVE.lift, from.z + (to.y - from.z) * e); });
     }
@@ -172,7 +171,7 @@ export function createTable(canvas: HTMLCanvasElement, plane: HTMLElement, pixel
       const hit = caster.ray.intersectPlane(new Plane(new Vector3(0, 1, 0)), new Vector3()); return hit ? { x: hit.x, y: hit.z, turn: 0, width: 0, depth: 0 } : undefined;
     },
     follow: (element, block) => { followers.set(element, block); if (ready()) pin(element, block); return () => { followers.delete(element); }; },
-    stand, throwDice: dice.throwDice, inviteRoll: dice.invite, setSign: sign.set, liftCard: hand.lift, flyCard: hand.fly, setSeats: seats.set, setHand: hand.set, setMarks: marks.set,
+    stand, throwDice: dice.throwDice, inviteRoll: dice.invite, setSign: sign.set, liftCard: hand.lift, flyCard: hand.fly, setSeats: seats.set, setHand: hand.set,
     pieceAt: (x, y) => {
       caster.setFromCamera(new Vector2(x / stage.width * 2 - 1, 1 - y / stage.height * 2), camera);
       let hit = caster.intersectObjects([...standing.values()].map(({ group }) => group))[0]?.object ?? null;

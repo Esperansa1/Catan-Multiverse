@@ -1,4 +1,4 @@
-import { BoxGeometry, BufferGeometry, Color, ConeGeometry, CylinderGeometry, ExtrudeGeometry, Float32BufferAttribute, IcosahedronGeometry, LatheGeometry, Shape, SphereGeometry, Vector2, Vector3 } from 'three';
+import { TorusGeometry, BoxGeometry, BufferGeometry, Color, ConeGeometry, CylinderGeometry, ExtrudeGeometry, Float32BufferAttribute, IcosahedronGeometry, LatheGeometry, Shape, SphereGeometry, Vector2, Vector3 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 /**
@@ -298,13 +298,29 @@ function lair(): Part[] {
   ];
 }
 
+/** A ring that lies on the board; with six `sides` it follows a hex. */
+const ring = (radius: number, thick: number, y: number, sides = 32) => new TorusGeometry(radius, thick, 6, sides).rotateZ(Math.PI / 6).rotateX(-Math.PI / 2).scale(1, .7, 1).translate(0, y, 0);
+/** Places to choose: an empty corner or edge, the one chosen, a whole hex, and a piece that can do something now. */
+const CHOICES: Record<string, () => Part[]> = {
+  spot: () => [[disc(.19, .03), CREAM], [ring(.19, .03, .03), GOLD]], spot_chosen: () => [[disc(.21, .05), GOLD], [ring(.21, .035, .05), CREAM]],
+  rope: () => [[ring(.77, .065, .03, 6), '#4a2c0b'], [ring(.77, .045, .07, 6), '#fff3a0']], cue: () => [[ring(.34, .024, .03), LIT]]
+};
+/** What the tracks of Cities & Knights are made of. */
+const TRACK: Record<string, () => Part[]> = {
+  stone: () => [[disc(.185, .05), 'foot'], [disc(.165, .03, 0, .045), 'paint']], buoy: () => [[disc(.12, .06), '#2b1a0a'], [disc(.105, .03, 0, .055), 'paint']],
+  climber: () => [[disc(.058, .11, 0, 0, 0, 14, .036), 'paint'], [ball(.05, 0, .14), 'paint']],
+  watchtower: () => [[disc(.46, .05), '#c9a568'], [disc(.24, .5, 0, .04, 0, 10, .19), '#b4b9c2'], [disc(.26, .1, 0, .52, 0, 10, .26), '#d3d7dd'],
+    ...Array.from({ length: 6 }, (_, i): Part => { const a = i / 3 * Math.PI; return [box(.08, .09, .08, Math.sin(a) * .21, .62, Math.cos(a) * .21), '#d3d7dd']; }),
+    [disc(.075, .16, 0, .05, .2, 10, .07), '#4a2c0b'], [box(.03, .5, .03, 0, .6), WOOD.dark], [box(.28, .16, .02, .15, .93), '#c8192c']]
+};
+
 /** Every piece there is a model for, by the name the board gives it. `eased` is a knight at rest, or goods without their counter. */
 export const MODELS: Record<string, (eased: boolean) => Part[]> = {
   settlement, city, road, robber, ship, ep_ship: tradeShip, pirate_ship: pirateShip, barbarian_ship: barbarianShip, wall, metropolis, harbor_settlement: harborSettlement, bridge,
-  knight_level1: resting => knight(1, resting), knight_level2: resting => knight(2, resting), knight_level3: resting => knight(3, resting), tb_knight: rider, barbarian, merchant, wagon, lair, island_bonus: flagpole,
+  knight_level1: resting => knight(1, resting), knight_level2: resting => knight(2, resting), knight_level3: resting => knight(3, resting), defender: () => knight(1, false), tb_knight: rider, barbarian, merchant, wagon, lair, island_bonus: flagpole,
   ...Object.fromEntries(FISH_ROWS.map((rows, i) => [`fish_token_${i + 1}`, () => fishToken(rows)])),
   ...Object.fromEntries(Object.entries(GOODS).map(([kind, goods]) => [`commodity_${kind}`, (bare: boolean) => bare ? goods() : [...counter(.18), ...moved(goods(), 0, COIN, 0)]])),
-  cargo_crew: crew, cargo_settler: settler, cargo_fish: crate, cargo_spice: spice
+  cargo_crew: crew, cargo_settler: settler, cargo_fish: crate, cargo_spice: spice, ...CHOICES, ...TRACK
 };
 
 /** One shape of all the parts, painted with this seat colour. */

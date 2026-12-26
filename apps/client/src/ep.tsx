@@ -3,7 +3,7 @@ import type { ReactElement } from 'react';
 import { Anchor, Coins, Dices, Footprints, House, PackageMinus, PackagePlus, Swords, Undo2 } from 'lucide-react';
 import { TRADE, locate, type ActionSpec, type Point, type Slot } from './actions';
 import { registerClientModule, type Info, type ModuleContext } from './modules';
-import { Piece, SCALE, art, headingOf, paintOf, seatOf, type Heading } from './art';
+import { Piece, SCALE, Standing, art, headingOf, paintOf, seatOf, type Heading } from './art';
 
 /** Client side of Explorers & Pirates: one module for all five scenarios. */
 const CARD_ART = { gold: { label: 'Gold', asset: art('gold_card') } };
@@ -27,15 +27,15 @@ const tileArt = (ctx: ModuleContext): Record<string, string> => { const s = stat
 function EpLayer({ ctx }: { ctx: ModuleContext }) {
   const { game } = ctx; const s = state(ctx);
   const layers: ReactElement[] = [];
-  for (const [id, region] of Object.entries(s.region)) { const h = game.board.hexes[id]; if (h && h.terrain === 'fog') layers.push(<circle key={`f${id}`} cx={h.x} cy={h.y} r=".16" fill={REGION_COLOR[region]} stroke="#fff" strokeWidth=".03" pointerEvents="none"/>); }
+  for (const [id, region] of Object.entries(s.region)) { const h = game.board.hexes[id]; if (h && h.terrain === 'fog') layers.push(<Standing key={`f${id}`} name="counter" x={h.x} y={h.y} size={.34} paint={REGION_COLOR[region]}><circle cx={h.x} cy={h.y} r=".16" fill={REGION_COLOR[region]} stroke="#fff" strokeWidth=".03" pointerEvents="none"/></Standing>); }
   for (const [id, n] of Object.entries(s.shoals)) { const h = game.board.hexes[id]; if (h) layers.push(<g key={`sh${id}`} pointerEvents="none">
-    <circle cx={h.x} cy={h.y + .2} r=".22" fill="#fffdf2" stroke="#6f6246" strokeWidth=".03"/><text x={h.x} y={h.y + .28} textAnchor="middle" fontSize=".22" fill="#1f2a22" fontWeight="700">{n}</text>
+    <Standing name="counter" x={h.x} y={h.y + .2} size={.46} text={String(n)}><circle cx={h.x} cy={h.y + .2} r=".22" fill="#fffdf2" stroke="#6f6246" strokeWidth=".03"/><text x={h.x} y={h.y + .28} textAnchor="middle" fontSize=".22" fill="#1f2a22" fontWeight="700">{n}</text></Standing>
     {s.hauls.includes(id) && <Piece x={h.x + .42} y={h.y + .3} name="cargo_fish" size={SCALE.cargo}/>}</g>); }
   for (const [id, f] of Object.entries(s.farms)) { const h = game.board.hexes[id]; if (h) layers.push(<g key={`fm${id}`} pointerEvents="none">
-    <text x={h.x} y={h.y - .02} textAnchor="middle" fontSize=".14" fontWeight="700" fill="#fff" stroke="#4a2c0b" strokeWidth=".025" paintOrder="stroke">{ABILITY_LABEL[f.ability]}{f.bonus ? ` ${f.bonus}` : ''}</text>
-    {f.crews.map((c, i) => <circle key={c} cx={h.x - .25 + i * .2} cy={h.y + .25} r=".08" fill={paintOf(game.players, c)} stroke="#111" strokeWidth=".02"/>)}</g>); }
+    <Standing name="sign" x={h.x} y={h.y - .05} size={.17} text={`${ABILITY_LABEL[f.ability]}${f.bonus ? ` ${f.bonus}` : ''}`}><text x={h.x} y={h.y - .02} textAnchor="middle" fontSize=".14" fontWeight="700" fill="#fff" stroke="#4a2c0b" strokeWidth=".025" paintOrder="stroke">{ABILITY_LABEL[f.ability]}{f.bonus ? ` ${f.bonus}` : ''}</text></Standing>
+    {f.crews.map((c, i) => <Standing key={c} name="climber" x={h.x - .25 + i * .2} y={h.y + .25} size={.16} seat={seatOf(game.players, c)}><circle cx={h.x - .25 + i * .2} cy={h.y + .25} r=".08" fill={paintOf(game.players, c)} stroke="#111" strokeWidth=".02"/></Standing>)}</g>); }
   for (const [id, l] of Object.entries(s.lairs)) { const h = game.board.hexes[id]; if (h && !l.resolved) layers.push(<g key={`l${id}`} pointerEvents="none"><Piece x={h.x} y={h.y - .1} name="lair" size={SCALE.lair}/>
-    <text x={h.x} y={h.y + .5} textAnchor="middle" fontSize=".2" fill="#fff" fontWeight="700" stroke="#111" strokeWidth=".025" paintOrder="stroke">{Object.values(l.crews).reduce((a, b) => a + b, 0)}/{EP_RULES.lairCrews}</text></g>); }
+    <Standing name="sign" x={h.x} y={h.y + .42} size={.2} text={`${Object.values(l.crews).reduce((a, b) => a + b, 0)}/${EP_RULES.lairCrews}`}><text x={h.x} y={h.y + .5} textAnchor="middle" fontSize=".2" fill="#fff" fontWeight="700" stroke="#111" strokeWidth=".025" paintOrder="stroke">{Object.values(l.crews).reduce((a, b) => a + b, 0)}/{EP_RULES.lairCrews}</text></Standing></g>); }
   const ownerAt = (v: string) => seatOf(game.players, game.players.find(p => p.settlements.includes(v) || p.cities.includes(v))?.id);
   for (const v of Object.keys(s.harbors)) { const p = game.board.vertices[v]; if (p) layers.push(<Piece key={`hb${v}`} x={p.x} y={p.y} name="harbor_settlement" size={SCALE.harborSettlement} seat={ownerAt(v)}/>); }
   for (const ship of s.ships) {

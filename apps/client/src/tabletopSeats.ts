@@ -28,7 +28,7 @@ const COLOR = { sign: '#804a1b', signLit: '#f0dcae', ink: '#fff7e0', inkLit: '#2
 const FONT = "'Figtree Variable', sans-serif";
 /** The tray of a place: a glowing band outside, the seat's colour, and the sand the pieces stand on. */
 const TRAY = { corner: .24, band: .08, rim: .1, bevel: .02, low: .05, middle: .08, top: .09 } as const;
-const SIGN = { width: 2.5, margin: .09, flag: .62, row: .29, head: .47, inRow: 3, thickness: .07, corner: .08 } as const;
+const SIGN = { width: 2.5, margin: .09, flag: .62, row: .29, head: .47, inRow: 3, thickness: .07, corner: .08, lift: .42 } as const;
 const TAG = { width: .44, height: .31, thickness: .035 } as const;
 const TAB = { width: .92, height: .33 } as const;
 const MEDAL = .4;
@@ -140,7 +140,7 @@ export function laySeats({ scene, picture, pictures, facing, discard, draw, move
     return (count: number) => { for (const many of all) many.count = Math.max(0, Math.min(spots.length, count)); };
   };
 
-  interface SignFacts { flag: { paint: string; text: string; over?: string }; name: string; stats: readonly Info[]; lit: boolean; faded: boolean }
+  interface SignFacts { flag: { paint: string; text: string; over?: string; picture?: string }; name: string; stats: readonly Info[]; lit: boolean; faded: boolean }
   const signRows = (stats: number) => Math.max(1, Math.ceil(stats / SIGN.inRow));
   /** A leaning wooden sign. Things put in `board` lean with it; its upper edge is at `height`. */
   const sign = (upright: Group, place: Place, area: { width: number; depth: number }, rows: number, scale: number) => {
@@ -154,6 +154,7 @@ export function laySeats({ scene, picture, pictures, facing, discard, draw, move
       const middle = SIGN.margin + SIGN.flag / 2; ink.textAlign = 'center'; ink.lineJoin = 'round'; ink.strokeStyle = '#1d1207';
       const flagText = (text: string, y: number, size: number) => { fit(ink, text, SIGN.flag - .08, size, .1); ink.lineWidth = size * .16; ink.strokeText(text, middle, y); ink.fillStyle = '#fff'; ink.fillText(text, middle, y); };
       if (flag.over) flagText(flag.over, height / 2 - .1, .17);
+      if (flag.picture) ink.drawImage(icon(flag.picture), middle - .23, height / 2 - .23, .46, .46);
       flagText(flag.text, height / 2 + (flag.over ? .28 : .18), flag.over ? .42 : .52);
       // A long name takes two lines before it is cut short.
       ink.textAlign = 'left'; ink.fillStyle = dark; ink.font = `700 .2px ${FONT}`;
@@ -166,11 +167,13 @@ export function laySeats({ scene, picture, pictures, facing, discard, draw, move
         const text = fit(ink, String(value), cell - .3, .24, .1); ink.fillText(text, x + .28, y + .085);
       });
     });
-    board.add(solid(slab(rounded(SIGN.width, height, SIGN.corner), SIGN.thickness).translate(0, height / 2 + .04, 0), [new MeshStandardMaterial({ map: face.texture, roughness: .8 }), looks.edge]));
+    board.add(solid(slab(rounded(SIGN.width, height, SIGN.corner), SIGN.thickness).translate(0, height / 2 + SIGN.lift, 0), [new MeshStandardMaterial({ map: face.texture, roughness: .8 }), looks.edge]));
+    // On posts, so the houses in front of it hide nothing.
     const foot = solid(slab(rounded(SIGN.width * .8, .1, .04), .3).translate(0, .05, -.12), looks.post);
+    for (const side of [-1, 1]) board.add(solid(new CylinderGeometry(.05, .06, SIGN.lift + .1, 10).translate(side * SIGN.width * .34, (SIGN.lift + .1) / 2, -.03), looks.post));
     const group = stand(upright, signSpot(place, area, 0), WOOD_TOP, scale, board, foot);
     group.userData.walk = (turn: number) => { const { x, y } = signSpot(place, area, turn); group.position.x = x; group.position.z = y; };
-    return { board, height: height + .04, drop: face.drop, show: (facts: SignFacts) => { now = facts; face.again(); } };
+    return { board, height: height + SIGN.lift, drop: face.drop, show: (facts: SignFacts) => { now = facts; face.again(); } };
   };
   /** The Chat button: a small speech bubble that stands on the table. */
   const talkSign = (upright: Group, at: { x: number; y: number }, scale: number) => {
@@ -265,7 +268,7 @@ export function laySeats({ scene, picture, pictures, facing, discard, draw, move
     const name = sign(upright, place, AREA.bank, signRows(first.stats.length), scale), talk = talkSign(upright, talkSpot(place, AREA.bank), scale);
     return { flat, upright, drop: () => { name.drop(); talk.drop(); }, show: (facts: BankFacts) => {
       facts.piles.forEach((one, i) => piles[i]!(one)); talk.show(facts.talk);
-      name.show({ flag: facts.goal ? { paint: COLOR.brass, over: 'First to', text: String(facts.goal) } : { paint: COLOR.brass, text: '' }, name: 'Bank', stats: facts.stats, lit: false, faded: false });
+      name.show({ flag: facts.goal ? { paint: COLOR.brass, over: 'First to', text: String(facts.goal) } : { paint: COLOR.brass, text: '', picture: GAME_ART.resourceBack }, name: 'Bank', stats: facts.stats, lit: false, faded: false });
     } };
   };
 

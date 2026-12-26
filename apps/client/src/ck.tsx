@@ -1,10 +1,10 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useContext, useLayoutEffect, useRef, useState } from 'react';
 import { CK_RULES, PROGRESS, TRACKS, progressLabel, type Board, type CkState, type Track } from '@hex/rules';
 import { Footprints, Swords, Zap } from 'lucide-react';
 import type { ActionSpec, Slot } from './actions';
 import { DICE_ASSETS, GAME_ART } from './constants';
 import { registerClientModule, type ModuleContext } from './modules';
-import { BoardImage, Piece, SCALE, art, seatOf } from './art';
+import { BoardImage, Piece, SCALE, StandContext, Standing, art, seatOf } from './art';
 import { Stones, TRACK_LABEL } from './stones';
 
 /** Client side of Cities & Knights: the pieces, the barbarian voyage, and what each piece offers when clicked. */
@@ -25,16 +25,18 @@ const VOYAGE = {
   sail: 900, fight: 3200
 } as const;
 const VOYAGE_HELP = `The ship sails one step each time the event die shows a ship. After ${CK_RULES.barbarianSteps} steps the barbarians attack: their strength is the number of cities, against all active knights together.`;
-function voyageLane(board: Board) {
+/** On the 3D table the voyage lies on a board of its own, behind the harbour ships. */
+const VOYAGE_PLANK = { above: 1.72, depth: .84, past: 2.15, sign: { x: 1.02, width: 2, height: .8 }, tower: { x: -.35 } } as const;
+function voyageLane(board: Board, solid: boolean) {
   const xs = Object.values(board.vertices).map(v => v.x), top = Math.min(...Object.values(board.vertices).map(v => v.y));
   const left = Math.min(...xs), right = Math.max(...xs); const from = left + VOYAGE.startInset, to = right - VOYAGE.endInset;
   const stops = Array.from({ length: CK_RULES.barbarianSteps + 1 }, (_, i) => { const t = i / CK_RULES.barbarianSteps;
-    return { x: from + (to - from) * t, y: top - VOYAGE.above + VOYAGE.dip * t * t }; });
+    return { x: from + (to - from) * t, y: solid ? top - VOYAGE_PLANK.above : top - VOYAGE.above + VOYAGE.dip * t * t }; });
   return { stops, left, right, top };
 }
 function Voyage({ ctx }: { ctx: ModuleContext }) {
   const view = state(ctx); const attack = view.lastAttack; const number = attack?.number ?? 0;
-  const { stops, left, right, top } = voyageLane(ctx.game.board);
+  const solid = !!useContext(StandContext), { stops, left, right, top } = voyageLane(ctx.game.board, solid);
   // The rules put the ship back at the start in the same roll that lands it, so the landing is played out here.
   const [fight, setFight] = useState<'sail' | 'clash' | null>(null); const seen = useRef(number);
   useLayoutEffect(() => {
@@ -47,46 +49,52 @@ function Voyage({ ctx }: { ctx: ModuleContext }) {
   const step = fight ? CK_RULES.barbarianSteps : view.ship; const at = stops[step]!;
   const barbarians = fight && attack ? attack.barbarians : ctx.game.players.reduce((n, p) => n + p.cities.length, 0);
   const knights = fight && attack ? attack.knights : Object.values(view.knights).reduce((n, k) => n + (k.active ? k.level : 0), 0);
-  const held = knights >= barbarians;
-  const tower = { x: right + VOYAGE.tower.x, y: top + VOYAGE.tower.y }, sign = { x: right + VOYAGE.sign.x, y: top + VOYAGE.sign.y };
+  const held = knights >= barbarians, defenders = ctx.game.players.filter(p => (view.defender[p.id] ?? 0) > 0);
+  const lane = top - VOYAGE_PLANK.above, tower = solid ? { x: right + VOYAGE_PLANK.tower.x, y: lane } : { x: right + VOYAGE.tower.x, y: top + VOYAGE.tower.y };
+  const sign = solid ? { x: right + VOYAGE_PLANK.sign.x - VOYAGE.sign.width / 2, y: lane - VOYAGE.sign.height / 2 } : { x: right + VOYAGE.sign.x, y: top + VOYAGE.sign.y };
   const banner = { x: (left + right) / 2, y: top + 2.6 };
   return <g className={`voyage ${fight ? `voyage-${fight}` : ''}`} role="img" data-voyage-step={step}
     aria-label={`Barbarian ship at step ${step} of ${CK_RULES.barbarianSteps}. Barbarians ${barbarians}, knights ${knights}.`}>
     <title>{VOYAGE_HELP}</title>
-    <polyline className="voyage-route" points={[...stops, tower].map(p => `${p.x},${p.y + .3}`).join(' ')}/>
-    {stops.slice(0, -1).map((p, i) => <g key={i} className={i < step ? 'voyage-buoy voyage-buoy-passed' : 'voyage-buoy'} transform={`translate(${p.x} ${p.y + .3})`}>
-      <ellipse className="voyage-buoy-ripple" cy=".05" rx=".2" ry=".085"/><path d="M-.12 -.06V.03A.12 .055 0 0 0 .12 .03V-.06Z"/><ellipse cy="-.06" rx=".12" ry=".055"/></g>)}
-    <g className="voyage-tower" transform={`translate(${tower.x} ${tower.y})`}>
+    {solid && <Standing name="plank" x={(left + right + VOYAGE_PLANK.past) / 2} y={lane} size={right + VOYAGE_PLANK.past - left} depth={VOYAGE_PLANK.depth} paint="#2f7fa8"/>}
+    {!solid && <polyline className="voyage-route" points={[...stops, tower].map(p => `${p.x},${p.y + .3}`).join(' ')}/>}
+    {stops.slice(0, -1).map((p, i) => <Standing key={i} name="buoy" x={p.x} y={p.y} size={.24} paint={i < step ? '#c93347' : '#e2a650'}><g className={i < step ? 'voyage-buoy voyage-buoy-passed' : 'voyage-buoy'} transform={`translate(${p.x} ${p.y + .3})`}>
+      <ellipse className="voyage-buoy-ripple" cy=".05" rx=".2" ry=".085"/><path d="M-.12 -.06V.03A.12 .055 0 0 0 .12 .03V-.06Z"/><ellipse cy="-.06" rx=".12" ry=".055"/></g></Standing>)}
+    <Standing name="watchtower" {...tower} size={1.2}><g className="voyage-tower" transform={`translate(${tower.x} ${tower.y})`}>
       <ellipse cy=".34" rx=".62" ry=".24" fill="#0b4f7c" opacity=".35"/><ellipse cy=".28" rx=".56" ry=".21" fill="#b98d4c"/><ellipse cy=".23" rx=".54" ry=".19" fill="#ecd394"/>
       <g stroke="#2b2f3a" strokeWidth=".04" strokeLinejoin="round">
         <path d="M-.24 -.36L0 -.28V.3L-.24 .2Z" fill="#c9ccd3"/><path d="M0 -.28L.24 -.36V.2L0 .3Z" fill="#868c99"/>
         <path d="M-.32 -.4L0 -.3V-.44L-.32 -.55Z" fill="#dfe2e7"/><path d="M0 -.3L.32 -.4V-.55L0 -.44Z" fill="#9aa0ac"/><path d="M-.32 -.55L0 -.66L.32 -.55L0 -.44Z" fill="#6d7380"/>
         <path d="M.06 .27V.05Q.12 -.04 .18 .01V.23Z" fill="#4a2c0b"/><path d="M0 -.55V-1.02" fill="none"/><path d="M.01 -1.02L.36 -.92L.01 -.8Z" fill="#c8192c"/>
       </g>
-    </g>
+    </g></Standing>
     {/* Remounted once a landing is over, so the ship appears at the start instead of sailing backwards. */}
-    <g key={fight ? number - 1 : number} className="voyage-ship" style={{ transform: `translate(${at.x}px, ${at.y}px)` }} data-voyage-ship>
+    <Standing key={fight ? number - 1 : number} name="barbarian_ship" x={at.x} y={at.y} size={VOYAGE.ship}><g className="voyage-ship" style={{ transform: `translate(${at.x}px, ${at.y}px)` }} data-voyage-ship>
       <g className="voyage-wake"><ellipse cx="-.1" cy=".42" rx=".62" ry=".13"/><ellipse cx="-.28" cy=".46" rx=".5" ry=".09"/></g>
       <g className="voyage-hull"><BoardImage x={0} y={0} href={art('barbarian_ship')} size={VOYAGE.ship}/></g>
       <path className="voyage-foam" d="M-.5 .42Q-.38 .33 -.26 .42T-.02 .43T.22 .42T.48 .39"/>
-    </g>
-    {fight === 'clash' && <g transform={`translate(${tower.x - .42} ${tower.y - .1})`}><path className="voyage-burst" d="M0 -.6L.14 -.2L.52 -.34L.26 0L.58 .26L.16 .2L0 .6L-.14 .2L-.56 .28L-.26 0L-.54 -.32L-.14 -.2Z"/></g>}
-    <g className="voyage-sign" transform={`translate(${sign.x} ${sign.y})`}>
+    </g></Standing>
+    {fight === 'clash' && !solid && <g transform={`translate(${tower.x - .42} ${tower.y - .1})`}><path className="voyage-burst" d="M0 -.6L.14 -.2L.52 -.34L.26 0L.58 .26L.16 .2L0 .6L-.14 .2L-.56 .28L-.26 0L-.54 -.32L-.14 -.2Z"/></g>}
+    <Standing name="board" x={right + VOYAGE_PLANK.sign.x} y={lane + .1} size={VOYAGE_PLANK.sign.width} depth={VOYAGE_PLANK.sign.height}
+      text={`${held ? '' : '*'}Barbarians\t${barbarians}\n${held ? '*' : ''}Knights\t${knights}`}><g className="voyage-sign" transform={`translate(${sign.x} ${sign.y})`}>
       <path d={`M.3 ${VOYAGE.sign.height}V${VOYAGE.sign.height + .34}M${VOYAGE.sign.width - .3} ${VOYAGE.sign.height}V${VOYAGE.sign.height + .34}`} stroke="#4a2c0b" strokeWidth=".1"/>
       <rect y=".06" width={VOYAGE.sign.width} height={VOYAGE.sign.height} rx=".1" fill="#4a2c0b"/><rect width={VOYAGE.sign.width} height={VOYAGE.sign.height} rx=".1" fill="#804a1b" stroke="#4a2c0b" strokeWidth=".04"/>
       {([['barbarian', 'Barbarians', barbarians, !held], ['knight_level1_grey', 'Knights', knights, held]] as const).map(([name, text, count, ahead], row) => {
         const y = .28 + row * .46;
         return <g key={text}><BoardImage x={.26} y={y} href={art(name)} size={.42}/><text x=".5" y={y + .06} fontSize=".165">{text}</text>
           <text x={VOYAGE.sign.width - .14} y={y + .12} fontSize=".34" textAnchor="end" className={ahead ? 'voyage-ahead' : ''} data-strength={text}>{count}</text></g>; })}
-    </g>
+    </g></Standing>
     {/* Points won by beating the barbarians alone, kept under the sign. */}
-    {ctx.game.players.filter(p => (view.defender[p.id] ?? 0) > 0).map((p, i) => <g key={p.id} role="img" aria-label={`${p.name}: defender points ${view.defender[p.id]}`}
+    {solid && defenders.length > 0 && <Standing name="plank" x={right + VOYAGE.defenders.x + (defenders.length - 1) / 2 * VOYAGE.defenders.gap} y={top + VOYAGE.defenders.y + .08} size={defenders.length * VOYAGE.defenders.gap + .15} depth={.75}/>}
+    {defenders.map((p, i) => <g key={p.id} role="img" aria-label={`${p.name}: defender points ${view.defender[p.id]}`}
       transform={`translate(${right + VOYAGE.defenders.x + i * VOYAGE.defenders.gap} ${top + VOYAGE.defenders.y})`}><title>{`${p.name}: ${view.defender[p.id]} points for defending the island`}</title>
-      <BoardImage x={0} y={0} href={art(`knight_level1_${seatOf(ctx.game.players, p.id)}`)} size={VOYAGE.defenders.size}/><text className="voyage-points" x="0" y=".32" fontSize=".2" textAnchor="middle">+{view.defender[p.id]}</text></g>)}
-    {fight === 'clash' && <g transform={`translate(${banner.x} ${banner.y})`}><g className="voyage-banner" role="status">
+      <Standing name="defender" x={right + VOYAGE.defenders.x + i * VOYAGE.defenders.gap} y={top + VOYAGE.defenders.y} size={VOYAGE.defenders.size} seat={seatOf(ctx.game.players, p.id)}><BoardImage x={0} y={0} href={art(`knight_level1_${seatOf(ctx.game.players, p.id)}`)} size={VOYAGE.defenders.size}/></Standing>
+      <Standing name="sign" x={right + VOYAGE.defenders.x + i * VOYAGE.defenders.gap} y={top + VOYAGE.defenders.y + .3} size={.17} text={`+${view.defender[p.id]}`}><text className="voyage-points" x="0" y=".32" fontSize=".2" textAnchor="middle">+{view.defender[p.id]}</text></Standing></g>)}
+    {fight === 'clash' && <Standing name="board" {...banner} size={VOYAGE.banner.width} depth={VOYAGE.banner.height} paint={held ? '#1f6b43' : '#8f1d2c'}
+      text={`${held ? 'The knights held!' : 'The barbarians won!'}\nKnights ${knights} against barbarians ${barbarians}`}><g transform={`translate(${banner.x} ${banner.y})`}><g className="voyage-banner" role="status">
       <rect x={-VOYAGE.banner.width / 2} y={-VOYAGE.banner.height / 2} width={VOYAGE.banner.width} height={VOYAGE.banner.height} rx=".16" fill={held ? '#1f6b43' : '#8f1d2c'} stroke="#f3cc78" strokeWidth=".07"/>
       <text y="-.08" textAnchor="middle" fontSize=".52">{held ? 'The knights held!' : 'The barbarians won!'}</text>
-      <text y=".45" textAnchor="middle" fontSize=".32">{`Knights ${knights} against barbarians ${barbarians}`}</text></g></g>}
+      <text y=".45" textAnchor="middle" fontSize=".32">{`Knights ${knights} against barbarians ${barbarians}`}</text></g></g></Standing>}
   </g>;
 }
 

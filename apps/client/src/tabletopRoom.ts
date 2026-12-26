@@ -73,7 +73,7 @@ export function furnish(shop: Shop) {
       const { width, height } = table, { thickness, corner, frame, apron, leg } = TABLE;
       const plain = (color: string, roughness = .95) => new MeshStandardMaterial({ color, roughness }), dark = new MeshStandardMaterial({ map: wood, color: '#a57a5a', roughness: .6 });
       for (const [layer, color] of [RUG.color, RUG.trim, RUG.color].entries()) { const inset = layer ? .5 + layer * .3 : 0;
-        lay(rounded(width + 2 * (RUG.reach - inset), height + 2 * (RUG.reach - inset), RUG.corner - inset / 2), .06, FLOOR.y + .06 + layer * .02, centre, plain(color)); }
+        lay(rounded(width + 2 * (RUG.reach - inset), height + 2 * (RUG.reach - inset), RUG.corner - inset / 2), .06, FLOOR.y + .06 + layer * .02, centre, plain(color)).receiveShadow = false; }
       const below = new Mesh(new PlaneGeometry(width * 256 / 144, height * 256 / 144), new MeshBasicMaterial({ map: shade, transparent: true, depthWrite: false }));
       below.rotation.x = -Math.PI / 2; below.position.set(centre.x, FLOOR.y + .14, centre.z); set.add(below);
 

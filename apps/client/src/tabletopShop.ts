@@ -39,7 +39,7 @@ export function openShop(scene: Scene, camera: Camera, draw: () => void) {
     return texture;
   };
   const paddings = new Map<string, number>();
-  const pictures: Pictures = { figure: (href, ready) => {
+  const pictures: Pictures = { print: picture, figure: (href, ready) => {
     if (paddings.has(href)) ready(paddings.get(href)!);
     else void file(href).then(() => { if (paddings.has(href)) { ready(paddings.get(href)!); draw(); } });
     return picture(href, PICTURE, PICTURE, [href], (ink, [image]) => {

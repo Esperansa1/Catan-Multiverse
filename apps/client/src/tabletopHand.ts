@@ -18,7 +18,7 @@ export interface HandFacts {
 export interface Flight { asset: string; from: Block; to: Block; delay: number; duration: number }
 
 /** A picture's pixels: the front of the card, then its back beside it. */
-const FACE = { width: 292, height: 407, edge: '#e9dfc6', frame: '#414042', name: 'rgb(30 18 8 / 86%)' } as const;
+const FACE = { width: 292, height: 407, edge: '#e9dfc6', paper: '#f3ead2', name: 'rgb(30 18 8 / 86%)' } as const;
 const CORNER = .045;
 /** How many cards of a pile are drawn, and how each lies behind the one before it. */
 const FAN = { most: 5, turn: -.045, aside: .028 } as const;
@@ -44,10 +44,12 @@ export function layHand({ scene, picture, move, stop, draw }: Shop) {
   const materials = new Map<string, MeshStandardMaterial>();
   const paper = ({ asset, name, disabled }: Pick<TableCard, 'asset' | 'name' | 'disabled'>) => {
     const key = `card:${asset}:${name ?? ''}`, known = materials.get(key + disabled); if (known) return known;
-    const { width, height, edge, frame } = FACE;
+    const { width, height, edge, paper } = FACE;
     const map = picture(key, width * 2, height, [asset, GAME_ART.resourceBack], (ink, [front, back]) => {
-      ink.fillStyle = frame; ink.fillRect(0, 0, width * 2, height);
-      if (front) ink.drawImage(front, 0, 0, width, height); if (back) ink.drawImage(back, width, 0, width, height);
+      ink.fillStyle = paper; ink.fillRect(0, 0, width * 2, height);
+      // Round tokens are held like cards too: they keep their shape on a plain card.
+      if (front) { const scale = Math.min(width / front.width, height / front.height), round = front.width / front.height > .9; if (round) ink.drawImage(front, (width - front.width * scale) / 2, (height - front.height * scale) / 2, front.width * scale, front.height * scale); else ink.drawImage(front, 0, 0, width, height); }
+      if (back) ink.drawImage(back, width, 0, width, height);
       ink.fillStyle = edge; ink.fillRect(width - 4, 0, 8, height);
       if (!name) return;
       ink.font = "700 44px 'Figtree Variable', sans-serif"; ink.textAlign = 'center';
