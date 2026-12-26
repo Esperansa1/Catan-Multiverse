@@ -3,7 +3,6 @@
 /* Warm dark chrome around a full-color board. The board, cards and dice carry the color. */
 :root {
   --bg-deep: #2b1d12;
-  --bg: #352416;
   --card: #45301d;
   --raised: #563d25;
   --raised-hover: #64482c;
@@ -25,7 +24,6 @@
   --parchment: #e9d9b8;
   --parchment-ink: #2a1a0c;
   --positive: #4cc38a;
-  --negative: #e5484d;
   --sea: #075f92;
   --sign: #804a1b;
   --token: #fffdf2;
@@ -67,22 +65,20 @@ svg.lucide { flex: none; width: 16px; height: 16px; stroke-width: 1.5; }
 }
 .btn-primary { border: 1px solid transparent; background: var(--brass); color: var(--brass-ink); }
 .btn-primary:hover:not(:disabled) { background: var(--brass-hover); }
-.btn-secondary { border: 1px solid var(--line-strong); background: var(--raised); color: var(--text); }
+.btn-secondary { border: 1px solid var(--line-strong); }
 .btn-secondary:hover:not(:disabled) { background: var(--raised-hover); }
 .btn-primary:active:not(:disabled), .btn-secondary:active:not(:disabled) { transform: scale(.98); }
 .text-link { display: inline-flex; align-items: center; gap: 4px; color: var(--text-2); font-size: 13px; text-decoration: none; }
 .text-link:hover { color: var(--text); }
 .field { display: grid; gap: 8px; margin: 0 0 16px; color: var(--text-2); font-size: 13px; }
-.field input, .field select, .seed-label input {
+.field input, .field select {
   width: 100%; height: 40px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: 8px;
   background: var(--raised); color: var(--text); font-size: 14px; outline: none;
 }
 .field input::placeholder { color: var(--text-3); }
 .field input:focus { border-color: var(--brass); }
 .icon-button {
-  display: grid; place-items: center; width: 32px; height: 32px; padding: 0;
-  border: 0; border-radius: 8px; background: transparent; color: var(--text-2);
-  transition: background-color var(--fast) var(--ease), color var(--fast) var(--ease);
+  padding: 0; transition: background-color var(--fast) var(--ease), color var(--fast) var(--ease);
 }
 .icon-button:hover { background: var(--raised); color: var(--text); }
 
@@ -99,7 +95,7 @@ svg.lucide { flex: none; width: 16px; height: 16px; stroke-width: 1.5; }
 /* Main menu */
 .menu-screen {
   isolation: isolate; position: relative; display: flex; flex-direction: column;
-  width: 100%; min-height: 100svh; overflow: hidden; background: var(--bg-deep); color: var(--text);
+  width: 100%; min-height: 100svh; overflow: hidden; color: var(--text);
 }
 .menu-topline, .menu-footer {
   position: relative; z-index: 3; display: flex; justify-content: space-between; gap: 24px;
@@ -117,14 +113,14 @@ svg.lucide { flex: none; width: 16px; height: 16px; stroke-width: 1.5; }
 .main-menu { display: grid; gap: 8px; }
 .menu-choice {
   display: flex; align-items: center; gap: 16px; width: 100%; min-height: 64px; padding: 12px 16px;
-  border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--text);
+  border: 1px solid var(--line); border-radius: 12px; color: var(--text);
   text-align: left; transition: background-color var(--fast) var(--ease), border-color var(--fast) var(--ease);
 }
-.menu-choice:hover { background: var(--raised); border-color: var(--line-strong); }
+.menu-choice:hover { border-color: var(--line-strong); }
 .menu-choice.featured { border-color: transparent; background: var(--brass); color: var(--brass-ink); }
 .menu-choice.featured:hover { background: var(--brass-hover); }
 .choice-icon {
-  display: grid; place-items: center; width: 36px; height: 36px; border-radius: 8px;
+  display: grid; place-items: center; border-radius: 8px;
   background: var(--raised); color: var(--text-2);
 }
 .menu-choice.featured .choice-icon { background: rgb(31 27 22 / 12%); color: var(--brass-ink); }
@@ -135,7 +131,7 @@ svg.lucide { flex: none; width: 16px; height: 16px; stroke-width: 1.5; }
 .menu-choice > svg.lucide:last-child { color: var(--text-3); }
 .menu-choice.featured > svg.lucide:last-child { color: var(--brass-ink); }
 .menu-subpanel {
-  padding: 24px; border: 1px solid var(--line); border-radius: 16px; background: var(--card);
+  padding: 24px; border: 1px solid var(--line); border-radius: 16px;
   animation: rise-in var(--enter) var(--ease) both;
 }
 .back-button { display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0; background: transparent; color: var(--text-2); font-size: 13px; }
@@ -153,7 +149,7 @@ svg.lucide { flex: none; width: 16px; height: 16px; stroke-width: 1.5; }
 .preview-island .board { position: absolute; inset: 4%; width: 92%; height: 92%; overflow: visible; }
 
 /* Lobby: players, setup and chat in three walnut columns */
-.lobby-screen { min-height: 100svh; background: var(--bg-deep); color: var(--text); }
+.lobby-screen { min-height: 100svh; color: var(--text); }
 .lobby-top {
   height: 64px; display: flex; align-items: center; justify-content: space-between;
   padding: 0 clamp(24px, 5vw, 80px); border-bottom: 1px solid var(--line);
@@ -274,9 +270,9 @@ label.setting-row { grid-template-columns: minmax(150px, 1fr) minmax(0, 2fr); }
   grid-template-rows: minmax(0, 1fr) 104px;
   height: 100svh; min-height: 640px; overflow: hidden;
   --islet-room: 29.5%; --dice-room: 190px; --tray-height: 126px;
-  background: var(--bg-deep); color: var(--text); user-select: none; -webkit-user-select: none;
+  color: var(--text); user-select: none; -webkit-user-select: none;
 }
-/* Top-left icon column; the rest of the top bar stays for status text. */
+/* Top-left icon column. The rest of the top bar is hidden, but tests read it. */
 .hud-top { position: absolute; top: 8px; left: 8px; z-index: 10; display: grid; gap: 8px; pointer-events: none; }
 .hud-top > :not(.hud-menu) { display: none; }
 .hud-menu, .board-zoom button {
@@ -289,7 +285,7 @@ label.setting-row { grid-template-columns: minmax(150px, 1fr) minmax(0, 2fr); }
 .board-stage {
   /* clip, not hidden: focusing an islet off the screen must not scroll the board away from its dice and buttons */
   grid-column: 1; grid-row: 1; position: relative; min-width: 0; min-height: 0; overflow: clip;
-  background: #0875ad; cursor: grab; touch-action: none;
+  cursor: grab; touch-action: none;
 }
 .board-stage:active { cursor: grabbing; }
 .board-camera {
@@ -320,12 +316,9 @@ label.setting-row { grid-template-columns: minmax(150px, 1fr) minmax(0, 2fr); }
 }
 .dice-display img { width: 52px; height: 52px; filter: drop-shadow(0 4px 4px rgb(0 0 0 / 35%)); }
 .dice-display:disabled { cursor: default; opacity: 1; }
-.dice-rollable { border-color: var(--brass); background: rgb(43 29 18 / 40%); cursor: pointer; }
-.dice-rollable:hover { background: rgb(43 29 18 / 60%); }
 .game-error {
   position: absolute; z-index: 7; padding: 12px 16px; border: 1px solid var(--line-strong);
-  border-radius: 12px; background: var(--card); color: var(--text); font-size: 13px;
-  box-shadow: 0 8px 24px rgb(0 0 0 / 35%);
+  border-radius: 12px; color: var(--text); font-size: 13px;
 }
 .game-error { top: 16px; left: 50%; transform: translateX(-50%); border-color: rgb(229 72 77 / 40%); color: #f2a7a9; }
 
@@ -379,7 +372,6 @@ label.setting-row { grid-template-columns: minmax(150px, 1fr) minmax(0, 2fr); }
 }
 .command-button img { width: 32px; height: 32px; object-fit: contain; }
 .command-button strong { font-size: 11px; font-weight: 500; white-space: nowrap; }
-.command-button small { display: none; }
 .command-button:disabled { filter: grayscale(1); opacity: .4; cursor: default; }
 .command-primary { background: var(--brass); color: var(--brass-ink); }
 .command-primary:hover:not(:disabled) { background: var(--brass-hover); }
@@ -432,8 +424,8 @@ label.setting-row { grid-template-columns: minmax(150px, 1fr) minmax(0, 2fr); }
 
 /* Panels over the board */
 .table-menu {
-  border: 1px solid var(--line-strong); border-radius: 16px; background: var(--card); color: var(--text);
-  box-shadow: 0 16px 40px rgb(0 0 0 / 45%); animation: rise-in var(--enter) var(--ease) both;
+  border: 1px solid var(--line-strong); border-radius: 16px; color: var(--text);
+  animation: rise-in var(--enter) var(--ease) both;
 }
 .table-menu { position: absolute; z-index: 9; top: 8px; left: 56px; width: min(340px, calc(100vw - 16px)); padding: 20px; }
 .table-menu h2 { margin: 4px 0 4px; font-size: 20px; font-weight: 500; }
@@ -731,7 +723,6 @@ label.setting-row { grid-template-columns: minmax(150px, 1fr) minmax(0, 2fr); }
 /* Unseen rolls since the chart was last opened */
 .hud-dot { position: absolute; top: 4px; right: 4px; width: 8px; height: 8px; border-radius: 50%; background: #e0705a; box-shadow: 0 0 0 2px var(--bg-deep); }
 
-.command-button, .btn-primary, .btn-secondary { border-radius: 8px; }
 .btn-secondary { background: var(--card); color: var(--text); }
 .ready, .seat strong.ready { color: var(--positive); }
 

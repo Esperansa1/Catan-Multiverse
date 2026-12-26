@@ -117,7 +117,7 @@ export function Islets({ ctx, layout, isHost, send, deadline, clockOffset, alert
         <text className="islet-name" x={SIGN.x + .14} y={SIGN.y + .32} fontSize={sign.size}>{sign.text}</text>
         {!replaceable && [...knights, roads].map((stat, i, all) => <Stat key={stat.label} {...stat} x={i === all.length - 1 ? 1.1 : .42} y={.65} size={.34} text={.25}/>)}
         <InfoSign info={extra}/>
-        {!player.connected && <text className="islet-offline" x="1.45" y="-.74" fontSize=".23" textAnchor="end">Offline</text>}
+        {!player.connected && <text x="1.45" y="-.74" fontSize=".23" textAnchor="end">Offline</text>}
         {current && player.connected && deadline !== undefined && <Html x={.62} y={-1.2} width={1.06} height={.46}><div className="islet-timer"><img src={GAME_ART.hourglass} alt=""/>
           <Countdown deadline={deadline} offset={clockOffset} label="Time left" alert={alert}/></div></Html>}
         {robbable && <BoardImage href={GAME_ART.robber} x={1} y={-1} size={.72}/>}

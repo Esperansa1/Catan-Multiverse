@@ -1,4 +1,4 @@
-export type SoundCue = 'tap' | 'turn' | 'dice' | 'build' | 'settlement' | 'city' | 'trade' | 'robber' | 'robbed' | 'card' | 'cardLand' | 'warning' | 'error';
+export type SoundCue = 'tap' | 'turn' | 'dice' | 'build' | 'settlement' | 'city' | 'trade' | 'robber' | 'robbed' | 'card' | 'cardLand' | 'warning';
 
 const SOUND_SETTINGS = {
   volume: 0.11, noteSeconds: 0.12, stepSeconds: 0.075, fadeSeconds: 0.18,
@@ -17,7 +17,7 @@ const RECORDED: Partial<Record<SoundCue, { file: string; repeats: number; gapSec
 /** Synthesized fallbacks; settlement and city are low triangle thumps when their files are unavailable. */
 const NOTES: Record<Exclude<SoundCue, 'dice'>, readonly number[]> = {
   tap: [440], turn: [523, 659, 784], build: [330, 440], settlement: [196], city: [165, 147], trade: [587, 784],
-  robber: [311, 220], robbed: [247, 196], card: [523, 698], cardLand: [880], warning: [988, 988], error: [220, 196]
+  robber: [311, 220], robbed: [247, 196], card: [523, 698], cardLand: [880], warning: [988, 988]
 };
 const TRIANGLE_CUES: ReadonlySet<SoundCue> = new Set(['robber', 'robbed', 'settlement', 'city']);
 let context: AudioContext | undefined;

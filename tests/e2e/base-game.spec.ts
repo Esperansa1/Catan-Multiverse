@@ -79,12 +79,11 @@ test('three browsers share a private room: lobby, setup, chat, a roll, dice stat
       }
     }
 
-    // The table before the first roll: whose turn it is, the log, the players' panels with the viewer's last, and the supply.
+    // The table before the first roll: whose turn it is, the log, the players' islets, and the supply.
     await expect(ada.getByRole('button', { name: /Roll dice/ })).toBeEnabled();
     await expect(ada.locator('.dice-rollable')).toBeVisible();
     await expect(bea.locator('.islet.current')).toContainText('Ada');
     await expect(bea.locator('.dice-rollable')).toHaveCount(0);
-    await expect(ada.locator('.status-box, .board-footer')).toHaveCount(0);
     await expect(ada.locator('.game-log')).toBeHidden();
     await ada.getByRole('button', { name: 'Game log', exact: true }).click();
     await expect(ada.locator('.log-entries .log-name').first()).toBeVisible();

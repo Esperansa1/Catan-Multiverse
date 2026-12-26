@@ -13,7 +13,6 @@ const COUNT_SIZE = .28;
 const FISH_OFFSHORE = .5;
 const offshore = ({ x, y }: { x: number; y: number }) => { const far = 1 + FISH_OFFSHORE / Math.hypot(x, y); return { x: x * far, y: y * far }; };
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 const state = (ctx: ModuleContext): any => ctx.game.moduleState.tradersBarbarians;
 const mine = (ctx: ModuleContext) => ctx.game.pending.some(d => d.player === ctx.viewerId && d.kind.startsWith('tb'));
 /** Special hexes of the active scenario. A river crosses producing hexes, so there it is a band over the terrain. */

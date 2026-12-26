@@ -15,12 +15,12 @@ const SEEDS: Record<string, number> = {
 const MAX_STEPS = 60_000;
 
 /** Play random moves through a recorder, as a live room would, with timers running out and clocks restarting now and then. */
-export function recordGame(testCase: Case, seed: number, maxSteps: number, seen?: Set<string>) {
+export function recordGame(testCase: Case, seed: number, maxSteps: number) {
   const random = seededRandom(seed * 97);
   let now = 1_000_000;
   const start = stampDeadlines(createCase(testCase, seed, TIMERS), undefined, now);
   const recorder = new GameRecorder(start, random);
-  const live = playRandomly(start, random, maxSteps, seen, (s, actor, action, step) => {
+  const live = playRandomly(start, random, maxSteps, undefined, (s, actor, action, step) => {
     now += STEP_MS;
     const due = nextDeadline(s);
     if (step % 37 === 36 && due !== undefined) {

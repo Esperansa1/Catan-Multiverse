@@ -1,15 +1,14 @@
-import { COST, Development, Hand, Terrain, amount } from '@hex/rules';
+import { Development, Terrain, amount } from '@hex/rules';
 import { clientCardArt } from './modules';
 import type { VisibleGame } from './types';
 
 export const COPY = {
-  title: 'Hex Harbor',
   create: 'Create a private table', join: 'Join a table',
   ready: 'Ready to sail',
   setupSettlement: 'Place a settlement', setupRoad: 'Place a road', roll: 'Roll the dice',
   discard: 'Discard half your cards', robber: 'Move the robber', action: 'Trade and build', finished: 'Game over',
   discardCards: 'Discard cards',
-  freeRoad: 'Free road', freeRoadsLeft: 'left'
+  freeRoad: 'Free road'
 } as const;
 /** Status line while Road Building roads are being placed, e.g. "Place your free roads (1 of 2)". */
 export const freeRoadStatus = (next: number, total: number) => `Place your free ${total === 1 ? 'road' : 'roads'} (${next} of ${total})`;
@@ -82,8 +81,6 @@ export const TERRAIN_ASSETS: Partial<Record<Terrain, string>> = {
 };
 export const cardLabel = (id: string): string => (RESOURCE_LABELS as Record<string, string>)[id] ?? clientCardArt(id)?.label ?? id;
 export const cardAsset = (id: string): string => (RESOURCE_ASSETS as Record<string, string>)[id] ?? clientCardArt(id)?.asset ?? GAME_ART.resourceBack;
-export const costLabel = (cost: Hand) => Object.entries(cost).filter(([, n]) => n).map(([id, n]) => `${n > 1 ? `${n} ` : ''}${cardLabel(id).toLowerCase()}`).join(' · ');
-export const BUILD_COST_LABELS = { road: costLabel(COST.road), settlement: costLabel(COST.settlement), city: costLabel(COST.city) };
 export const TERRAIN = {
   brick: { label: 'Hills', color: '#b46d55' }, lumber: { label: 'Forest', color: '#598673' },
   wool: { label: 'Pasture', color: '#a4b77e' }, grain: { label: 'Fields', color: '#d7b867' },

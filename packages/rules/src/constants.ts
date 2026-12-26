@@ -10,8 +10,8 @@ export const GAME_RULES = {
   freeRoadsCard: 2, baseDiceCount: 2, cityPoints: 2, awardPoints: 2
 } as const;
 export const BOARD_GEOMETRY = { radius: 2, coordinatePrecision: 10000, harborOffset: 0.4, frameDepth: 1 } as const;
-/** Timer presets offered in the lobby. Zero turns the timer off. */
-export const TIMER_PRESETS = { off: { turnMs: 0, decisionMs: 0 }, relaxed: { turnMs: 180_000, decisionMs: 60_000 }, brisk: { turnMs: 75_000, decisionMs: 30_000 } } as const;
+/** Zero turns a timer off. */
+export const NO_TIMERS = { turnMs: 0, decisionMs: 0 } as const;
 export const TIMER_LIMITS = { maxTurnMs: 600_000, maxDecisionMs: 300_000 } as const;
 /** Turn timer steps offered in the lobby, in seconds; zero is off. The decision timer follows from the turn timer. */
 export const TURN_TIMER_SECONDS = [0, 30, 60, 90, 120, 180] as const;

@@ -48,7 +48,7 @@ function ChoiceMenu({ pending, self }: { pending: PendingPlacement; self?: SelfP
   return <div ref={menu} className="placement-menu choice-menu" role="dialog" aria-label="Choose an action" data-count={choices.length}>
     {choices.map(choice => <button key={choice.id} disabled={!choice.allowed} aria-label={choice.label} onClick={choice.confirm}>
       <span className="choice-icon">{typeof choice.icon === 'string' ? <img src={choice.icon} alt=""/> : choice.icon}</span>
-      <span className="choice-label">{choice.label}</span>
+      <span>{choice.label}</span>
       {choice.note ? <small>{choice.note}</small> : choice.cost && <span className="choice-cost">{Object.entries(choice.cost).flatMap(([card, n]) => Array.from({ length: n }, (_, i) =>
         <img key={`${card}${i}`} className={amount(self?.hand ?? {}, card) > i ? '' : 'missing'} src={cardAsset(card)} alt={cardLabel(card)}/>))}</span>}
     </button>)}

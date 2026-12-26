@@ -1,7 +1,7 @@
 import { cardIdsFor, isCardId, isResource } from './cards.js';
 import { hooksFor } from './base.js';
 import type { Action, Development, GameSettings, GameState, TimerSettings } from './model.js';
-import { DECISION_TIMER, GAME_RULES, SETTING_LIMITS, TIMER_LIMITS, TURN_TIMER_SECONDS } from './constants.js';
+import { DECISION_TIMER, GAME_RULES, SETTING_LIMITS, TIMER_LIMITS } from './constants.js';
 
 const DEVELOPMENTS: readonly Development[] = ['knight', 'roadBuilding', 'yearPlenty', 'monopoly', 'victoryPoint'];
 const bad = (what: string): never => { throw new Error(`Invalid ${what}`); };
@@ -65,7 +65,6 @@ export function timersForTurn(seconds: number): TimerSettings {
   const turnMs = seconds * 1000;
   return { turnMs, decisionMs: turnMs && Math.min(turnMs, Math.max(DECISION_TIMER.minMs, Math.round(turnMs * DECISION_TIMER.turnShare))) };
 }
-export const isTurnTimerStep = (seconds: unknown): seconds is number => TURN_TIMER_SECONDS.includes(seconds as never);
 
 export const DEFAULT_SETTINGS: GameSettings = { discardLimit: GAME_RULES.discardThreshold, friendlyRobber: false, balancedDice: false, hideBank: false };
 /** Host settings from the lobby. `targetScore` is undefined when the host keeps the mode's own target. */
