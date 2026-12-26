@@ -299,6 +299,7 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
     discard: game.phase === 'discard' && owedDiscard ? { staged: discard, stage: card => setDiscard(hand =>
       sumHand(hand) < (owedDiscard.count ?? 0) ? { ...hand, [card]: amount(hand, card) + 1 } : hand) } : undefined,
     chooseDevelopment: card => { setDevelopmentChoice(card); setDevelopmentPick([]); setTradeOpen(false); setPending(null); } });
+  const confirmDiscard = () => act({ type: 'discard', cards: discard });
   const mayRoll = game.phase === 'roll' && isTurn, roll = mayRoll && !paused ? () => act({ type: 'roll' }) : undefined;
   const pairedTurn = game.partnerOf !== undefined && isTurn && game.phase === 'action' ? 'Paired turn: build or trade with the bank, then end your turn.' : undefined;
   const freeRoads = freeRoadsNow(game, isTurn) ? freeRoadStatus(Math.max(freeRoadTotal.current, game.freeRoads) - game.freeRoads + 1, Math.max(freeRoadTotal.current, game.freeRoads)) : undefined;
@@ -336,8 +337,8 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
       {!tabletop && freeRoads && <div className="phase-popover" role="status" aria-label="Free roads">
         {freeRoads}</div>}
       {rob && <RobberVictims tabletop={tabletop} cancel={() => setRobberHex(null)}/>}
-      {game.phase === 'discard' && owedDiscard && <DiscardPrompt cardTypes={game.cardTypes} staged={discard} owed={owedDiscard.count}
-        keep={card => setDiscard(hand => ({ ...hand, [card]: amount(hand, card) - 1 }))} confirm={() => act({ type: 'discard', cards: discard })}/>}
+      {!tabletop && game.phase === 'discard' && owedDiscard && <DiscardPrompt cardTypes={game.cardTypes} staged={discard} owed={owedDiscard.count}
+        keep={card => setDiscard(hand => ({ ...hand, [card]: amount(hand, card) - 1 }))} confirm={confirmDiscard}/>}
       <div className="module-prompts"><ActionPrompt ctx={ctx} show="list"/></div>
       </div>
       <ActionPrompt ctx={ctx} show="cards"/>
@@ -375,7 +376,8 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
     <GameLog game={game} roomId={snapshot.roomId} open={logOpen} quiet={tabletop}/>
     {!snapshot.spectator && <Dock snapshot={snapshot} game={game} self={self} isTurn={isTurn} mode={mode} setMode={setMode}
       tradeOpen={tradeOpen} toggleTrade={toggleTrade}
-      act={act} ctx={ctx} menus={menus} cards={tabletop ? undefined : held} roll={tabletop ? roll : undefined}/>}
+      act={act} ctx={ctx} menus={menus} cards={tabletop ? undefined : held} roll={tabletop ? roll : undefined}
+      discard={tabletop && game.phase === 'discard' && owedDiscard ? { chosen: sumHand(discard), owed: owedDiscard.count ?? 0, confirm: confirmDiscard, putBack: () => setDiscard(emptyHand(game.expansions)) } : undefined}/>}
     {knightConfirm && <KnightConfirm at={knightConfirm} cancel={() => setKnightConfirm(null)}
       play={() => { setKnightConfirm(null); act({ type: 'playDevelopment', card: 'knight' }); }}/>}
     {shownPending && shownPending.choices?.length !== 0 && <PlacementMenu pending={shownPending} game={game} self={self} allowed={pendingAllowed} confirm={confirmPlacement}/>}

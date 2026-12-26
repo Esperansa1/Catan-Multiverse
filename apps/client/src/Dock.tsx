@@ -14,6 +14,8 @@ interface Props {
   cards?: HeldCards;
   /** On the 3D table: rolls the dice, while the viewer may. Its button takes the place of the one that ends the turn. */
   roll?: () => void;
+  /** On the 3D table: the discard the viewer owes. Its two buttons take the place of ones that wait meanwhile. */
+  discard?: { chosen: number; owed: number; confirm: () => void; putBack: () => void };
 }
 
 /** A card in the viewer's hand, or a pile of equal ones, and what a click on it does. The flat dock and the 3D table show the same ones. */
@@ -93,15 +95,16 @@ export const canEndTurn = (game: VisibleGame, isTurn: boolean) => game.phase ===
 const CostTip = ({ cost }: { cost: Hand }) => <span className="cost-tip" aria-hidden>{Object.entries(cost).filter(([, n]) => n > 0)
   .flatMap(([card, n]) => Array.from({ length: n }, (_, i) => <img key={`${card}-${i}`} src={cardAsset(card)} alt=""/>))}</span>;
 
-export function Dock({ snapshot, game, self, isTurn, mode, setMode, tradeOpen, toggleTrade, act, ctx, menus, cards, roll }: Props) {
+export function Dock({ snapshot, game, self, isTurn, mode, setMode, tradeOpen, toggleTrade, act, ctx, menus, cards, roll, discard }: Props) {
   const modules = clientModulesFor(game.expansions);
   const buyCard = menus.get(DEVELOPMENT)?.[0];
   const supply = supplyOf(game, self);
   return <section className="game-dock">
     <div className="dock-actions">
-      <button className={`command-button ${tradeOpen ? 'selected' : ''}`}
+      {discard ? <button className="command-button" title="Take the chosen cards back into your hand" disabled={!discard.chosen} onClick={discard.putBack}><img src={GAME_ART.resourceBack} alt=""/><strong>Put back</strong></button>
+      : <button className={`command-button ${tradeOpen ? 'selected' : ''}`}
         disabled={!canTrade(game, isTurn) && !menus.has(TRADE)} title={withShortcut('Trade', 'trade')}
-        onClick={toggleTrade}><img src={GAME_ART.trade} alt=""/><strong>Trade</strong></button>
+        onClick={toggleTrade}><img src={GAME_ART.trade} alt=""/><strong>Trade</strong></button>}
       {!modules.some(module => module.noDevelopment) && <button className="command-button" disabled={!buyCard && !canBuyDevelopment(game, isTurn, self)}
         title={withShortcut('Development', 'development')} onClick={() => buyCard ? begin(ctx, buyCard.command) : act({ type: 'buyDevelopment' })}>
         <img src={GAME_ART.developmentBack} alt=""/><strong>Development</strong><CostTip cost={COST.development}/></button>}
@@ -125,6 +128,8 @@ export function Dock({ snapshot, game, self, isTurn, mode, setMode, tradeOpen, t
           <img src={icon(ctx)} alt=""/><strong>{label}</strong><CostTip cost={cost}/></button>;
       })}
       {roll ? <button className="command-button command-primary" title={withShortcut('Roll dice', 'roll')} onClick={roll}><img src={DICE_ASSETS[GAME_RULES.diceSides]} alt=""/><strong>Roll</strong></button>
+      : discard ? <button className="command-button command-primary" title="Click the cards in your hand to discard, then confirm" aria-label="Confirm discard" disabled={discard.chosen !== discard.owed} onClick={discard.confirm}>
+        <img src={GAME_ART.resourceBack} alt=""/><strong>Discard</strong><em className="supply-badge">{discard.chosen}/{discard.owed}</em></button>
       : <button className="command-button command-primary" disabled={!canEndTurn(game, isTurn)}
         title={withShortcut(snapshot.sandbox ? 'Next turn' : 'End turn', 'endTurn')}
         onClick={() => act({ type: 'endTurn' })}>

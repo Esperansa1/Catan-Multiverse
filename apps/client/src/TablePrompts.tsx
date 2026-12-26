@@ -6,10 +6,10 @@ import type { VisibleGame } from './types';
 
 const KNIGHT_COPY = { title: 'Play Knight', question: 'Play Knight and move the robber?', confirm: 'Play Knight', cancel: 'Cancel' } as const;
 
-/** The players that can be robbed are chosen on their islets, or at their places around the 3D table; this says so. */
+/** The players that can be robbed are chosen on their islets; this says so. Around the 3D table they are chosen at their places, and the sign says it. */
 export function RobberVictims({ tabletop, cancel }: { tabletop: boolean; cancel: () => void }) {
-  return <div className="phase-popover robber-victims" role="status">
-    <p>Click a glowing {tabletop ? 'place' : 'islet'} to rob</p>
+  return <div className={tabletop ? undefined : 'phase-popover robber-victims'} role="status">
+    <p className={tabletop ? 'sr-only' : undefined}>Click a glowing {tabletop ? 'place' : 'islet'} to rob</p>
     <button className="btn-secondary" onClick={cancel}>Pick another hex</button>
   </div>;
 }

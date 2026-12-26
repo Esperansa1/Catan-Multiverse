@@ -99,6 +99,22 @@ test('dice, cards, players and bank lie on the table, and only buttons on the sc
   await page.keyboard.press('Escape');
 });
 
+test('cards to discard are chosen on the table, put back and confirmed with buttons', async () => {
+  const state = createSandboxGame({ id: ids[0]!, name: 'Ada', color: '#d36b4c' }, 'classic', 1);
+  Object.assign(state, { phase: 'discard', dice: [3, 4], pending: [{ id: 'd', kind: 'discard', player: ids[0], count: 3 }] });
+  await loadState(page, state, 'a discard'); await show3D();
+  const card = page.locator('.table-hand [data-self-resource="brick"]'), confirm = page.getByRole('button', { name: 'Confirm discard' });
+  await expect(page.locator('.phase-popover')).toHaveCount(0);
+  await card.click();
+  await expect(confirm).toHaveText('Discard1/3');
+  await page.getByRole('button', { name: 'Put back' }).click();
+  await expect(confirm).toHaveText('Discard0/3');
+  await expect(confirm).toBeDisabled();
+  for (let i = 0; i < 3; i++) await card.click();
+  await confirm.click();
+  await expect(confirm).toHaveCount(0);
+});
+
 test('a browser without 3D says so and keeps the flat board', async () => {
   const plain = await browser.newPage();
   await plain.addInitScript(() => {
