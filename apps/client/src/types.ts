@@ -13,11 +13,11 @@ export interface Snapshot {
   maxPlayers: number; settings: LobbySettings; defaultTarget: number;
   chat: ChatMessage[]; diceCounts: Record<number, number>;
   /** True for a viewer who joined to watch: no seat, no hand, no actions. */
-  spectator: boolean; spectators: number;
+  spectator: boolean;
   /** Finished games of this room, newest last; fetch one with `getReplay`. */
   replays: ReplaySummary[];
 }
-export interface ReplaySummary { id: number; endedAt: number; winner: string }
+export interface ReplaySummary { id: number; winner: string }
 export interface ChatMessage { id: number; from: string; text: string }
 /** Board interaction mode; modules add their own (`ship`, `moveShip`, `pirate`). */
 export type BuildMode = 'settlement' | 'road' | 'city' | 'robber' | (string & {}) | null;

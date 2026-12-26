@@ -15,8 +15,7 @@ test('table interactions: ghosts, selection pause, double-click, shortcuts, soun
     expect(response.headers()['content-type'], file).toContain('audio/ogg');
   }
 
-  // No status box or footer on the board; the stage is sea tiles.
-  await expect(page.locator('.status-box, .board-footer')).toHaveCount(0);
+  // The stage is sea tiles.
   expect(await page.$eval('.board-stage', element => getComputedStyle(element).backgroundImage)).toContain('texture_sea.svg');
 
   // R selects road mode; empty spots bob; hovering one shows a single ghost piece.

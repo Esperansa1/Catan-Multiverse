@@ -19,9 +19,8 @@ export const CK_RULES = {
   /** A player draws from a track's deck when the red die is at most level + this. */
   drawRange: 1, redDie: 1, eventDie: 2, resourcesPerHarvest: 2,
   cityYield: { wool: ['wool', 'cloth'], lumber: ['lumber', 'paper'], ore: ['ore', 'coin'] } as Record<string, string[]>,
-  tradeRate: 2, merchantRate: 2, unusedTrackHandCount: 2, wedding: 2, guildDues: 2, monopolyResource: 2, monopolyCommodity: 1,
-  noNumberSwap: [2, 6, 8, 12] as readonly number[], freeRoads: 2, freePromotes: 2,
-  hidden: ['decks', 'progress'] as const
+  tradeRate: 2, merchantRate: 2, wedding: 2, guildDues: 2, monopolyResource: 2, monopolyCommodity: 1,
+  noNumberSwap: [2, 6, 8, 12] as readonly number[], freeRoads: 2, freePromotes: 2
 } as const;
 
 /** Progress cards by track, with copies of each and the name shown to players. `vp` cards are played into the player area when drawn. */

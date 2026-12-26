@@ -139,7 +139,7 @@ function upgradeCity({ s, p, hooks }: Turn, action: ActionOf<'upgradeCity'>): vo
   log(s, `${p.name} upgraded a city.`);
 }
 
-/** Dice given with the action are read only without a random source (tests and replays). */
+/** Dice given with the action are read only without a random source (tests). */
 function givenDice(dice: number[] | undefined): number[] {
   const { baseDiceCount, diceSides } = GAME_RULES;
   if (!Array.isArray(dice) || dice.length < baseDiceCount || dice.length > baseDiceCount + 1 || !dice.every(n => Number.isInteger(n) && n >= 1 && n <= diceSides)) fail('Invalid dice');
@@ -184,7 +184,7 @@ function moveRobber({ s, p, onTurn, hooks, random }: Turn, action: ActionOf<'mov
     const target = player(s, action.victim);
     stealCard(s, p, target, random ? randomCard(target.hand, random) : action.stolen);
   }
-  s.phase = s.afterRobberPhase; s.robberVictims = [];
+  s.phase = s.afterRobberPhase;
 }
 
 const tradeable = (s: GameState, id: CardId) => bankCards(s).includes(id);

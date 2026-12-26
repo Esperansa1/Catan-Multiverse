@@ -43,7 +43,7 @@ export function ReplayViewer({ record, snapshot, close }: Props) {
   }, [checkpoints, index, every, record, snapshot.viewerId]);
 
   const ctx: ModuleContext | undefined = view && { snapshot: { ...snapshot, game: view }, game: view, viewerId: snapshot.viewerId,
-    self: undefined, isTurn: false, act: ignore, mode: null, setMode: ignore, selection: null, setSelection: ignore };
+    isTurn: false, act: ignore, mode: null, setMode: ignore, selection: null, setSelection: ignore };
   const status = view?.phase === 'finished' ? `${view.players.find(p => p.id === view.winner)?.name} wins`
     : view ? `${view.players[view.turn]?.name}'s turn` : failure ? `This replay could not be built: ${failure}` : 'Replaying the game…';
   const go = (next: number) => setIndex(Math.min(total, Math.max(0, next)));

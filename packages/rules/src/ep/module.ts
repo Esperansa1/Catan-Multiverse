@@ -5,7 +5,7 @@ import type { Action, GameState, Player } from '../model.js';
 import type { Random } from '../random.js';
 import { active, shuffled } from '../util.js';
 import { applyCommand, cleanPayload } from './commands.js';
-import { EP, EP_RULES, MISSIONS, SCENARIO_FEATURES, cardsOf, ep, freshTurn, gold, missionPoints, type EpState, type HiddenTile, type Region } from './common.js';
+import { EP, EP_RULES, SCENARIO_FEATURES, cardsOf, ep, freshTurn, gold, missionPoints, type EpState, type HiddenTile, type Region } from './common.js';
 import { resolveLairs } from './events.js';
 import { legalCommands } from './legal.js';
 import { layout, hexKey, REGION_OF } from './map.js';
@@ -94,7 +94,7 @@ export class ExplorersPiratesModule extends BaseRuleModule {
 
   projectState(s: GameState, _viewerId: string): unknown {
     const { hidden, lairNumbers: _lairNumbers, before: _before, ...open } = structuredClone(ep(s));
-    return { ...open, unexplored: Object.keys(hidden).length, features: this.features, missions: MISSIONS };
+    return { ...open, unexplored: Object.keys(hidden).length, features: this.features };
   }
 }
 export const EP_SCENARIO_IDS = Object.keys(SCENARIO_FEATURES);

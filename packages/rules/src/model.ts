@@ -4,7 +4,6 @@ export type { CardId, Hand, Resource } from './cards.js';
 
 /** `fog` is an unexplored hex space: it has edges and corners but no terrain until a module reveals it. */
 export type Terrain = Resource | 'desert' | 'sea' | 'gold' | 'fog';
-export type Building = 'settlement' | 'city';
 export type Development = 'knight' | 'roadBuilding' | 'yearPlenty' | 'monopoly' | 'victoryPoint';
 export type BasePhase = 'setupSettlement' | 'setupRoad' | 'roll' | 'discard' | 'robber' | 'action' | 'finished';
 /** Modules may add their own steps (for example a special building phase). */
@@ -40,7 +39,7 @@ export interface TimerSettings { turnMs: number; decisionMs: number }
 export interface GameSettings { discardLimit: number; friendlyRobber: boolean; balancedDice: boolean; hideBank: boolean }
 export interface GameState {
   board: Board; players: Player[]; phase: Phase; turn: number; setupStep: number; setupVertex?: string;
-  dice?: number[]; pending: PendingDecision[]; nextPendingId: number; robberVictims: string[];
+  dice?: number[]; pending: PendingDecision[]; nextPendingId: number;
   bank: Hand; deck: Development[]; offers: TradeOffer[]; nextOfferId: number;
   longestRoad?: string; largestArmy?: string; winner?: string; lastEvent: string;
   log: LogEntry[]; nextLogId: number;
@@ -60,7 +59,7 @@ export type Action =
   | { type: 'placeSettlement'; vertex: string }
   | { type: 'placeRoad'; edge: string }
   | { type: 'upgradeCity'; vertex: string }
-  /** `dice` is honored only when the engine is given no random source (tests and replays). */
+  /** `dice` is honored only when the engine is given no random source (tests). */
   | { type: 'roll'; dice?: number[] }
   | { type: 'discard'; cards: Hand }
   | { type: 'moveRobber'; hex: string; victim?: string; stolen?: CardId }

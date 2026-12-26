@@ -85,6 +85,5 @@ registerScenarioRules('wondersOfCatan', {
     const claimed = state.claimed[playerId];
     if (!claimed) return WONDER_IDS.filter(w => !taken(s, w) && requirementMet(s, p, w)).map(wonder => act('claimWonder', { wonder }));
     return (state.levels[playerId] ?? 0) < WONDER_RULES.levels && hasCards(p.hand, WONDER_RULES.costs[claimed]) ? [act('buildWonder', {})] : [];
-  },
-  project(s, _viewer, view) { view.wonders = structuredClone(wonders(s)); }
+  }
 });

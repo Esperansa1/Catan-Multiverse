@@ -146,7 +146,7 @@ function explorers(ids: string[]): GameState {
   return s;
 }
 
-/** Every seat colour appears in the six-player Cities & Knights scenes. */
+/** Every seat colour appears in the first, six-player scene. */
 export const SCENES: Scene[] = [
   { name: 'cities-knights-ship', build: ids => citiesKnights(ids, 1) },
   { name: 'cities-knights-trade', build: ids => citiesKnights(ids.slice(0, 4), 4) },

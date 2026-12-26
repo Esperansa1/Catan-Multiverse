@@ -32,7 +32,7 @@ test('one player can open and reset a sandbox table', async ({ page }) => {
   await expect(page.locator('.resource-grid .resource strong').first()).toHaveText('4');
   await menu.getByRole('button', { name: 'Reset table' }).click();
   await expect(page.locator('svg.board [data-vertex-id] image[href$="city_red.svg"]')).toHaveCount(0);
-  const tiles = () => page.locator('svg.board .hex-terrain, svg.board image').evaluateAll(nodes => nodes.map(n => n.getAttribute('href') ?? n.getAttribute('fill')).join());
+  const tiles = () => page.locator('svg.board image').evaluateAll(nodes => nodes.map(n => n.getAttribute('href')).join());
   const before = await tiles();
   await menu.getByRole('button', { name: 'Shuffle map' }).click();
   await expect.poll(tiles).not.toBe(before);

@@ -56,7 +56,7 @@ export function Stones({ game, view, viewerId }: { game: VisibleGame; view: Pick
     const next = { ...step, count: ++count.current }; setClimb(next);
     const timer = setTimeout(() => setClimb(null), news(next) ? CLIMB_SHOWN.news : CLIMB_SHOWN.step);
     return () => clearTimeout(timer);
-  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [key]);
 
   const corners = Object.values(board.vertices); const xs = corners.map(v => v.x), ys = corners.map(v => v.y);
   const right = Math.max(...xs), bottom = Math.max(...ys), middle = { x: (Math.min(...xs) + right) / 2, y: (Math.min(...ys) + bottom) / 2 };

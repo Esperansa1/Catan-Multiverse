@@ -257,7 +257,7 @@ export class BarbarianAttackModule extends BaseRuleModule {
     }
     return out;
   }
-  projectState(s: GameState): unknown { const { deck, discard, ...open } = structuredClone(bs(s)); return { ...open, deckCount: deck.length + discard.length }; }
+  projectState(s: GameState): unknown { const { deck, discard, ...open } = structuredClone(bs(s)); return open; }
 }
 export const barbarianAttackModule = new BarbarianAttackModule();
 

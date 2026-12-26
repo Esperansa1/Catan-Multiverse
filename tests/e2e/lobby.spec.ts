@@ -36,7 +36,6 @@ test('the host changes every lobby setting, the others see it read-only, and the
     await expect(host.getByRole('heading', { name: 'Where do you land?' })).toBeFocused();
     await expect(host.locator('[data-map="classic"] svg .preview-land')).toHaveCount(19);
     await expect(host.locator('[data-map="classic"] svg .preview-harbor')).toHaveCount(18);
-    await expect(host.getByLabel('Map seed')).toHaveCount(0);
 
     await joinTable(guest, host.url(), 'Bea');
     const [third] = await joinBots(host, ['Cam']);

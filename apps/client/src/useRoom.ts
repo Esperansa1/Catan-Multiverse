@@ -143,7 +143,7 @@ export function useRoom() {
       }))));
       joined.onMessage('error', (data: { message: string }) => setError(data.message));
       joined.onMessage('replay', (data: { id: number; record: GameRecord }) => setRecords(current => ({ ...current, [data.id]: data.record })));
-      joined.onMessage('gameCue', (data: { action: Action['type']; actorId: string; victimId?: string }) => {
+      joined.onMessage('gameCue', (data: { action: Action['type']; victimId?: string }) => {
         const cues: Partial<Record<Action['type'], SoundCue>> = {
           roll: 'dice', placeRoad: 'build', placeSettlement: 'settlement', upgradeCity: 'city',
           offerTrade: 'trade', respondTrade: 'trade', acceptTrade: 'trade', bankTrade: 'trade',
@@ -156,10 +156,8 @@ export function useRoom() {
         setError('Connection lost. Rejoin using this room code.');
       });
       joined.send('command', { type: 'hello' });
-      return joined.roomId;
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not join room');
-      return undefined;
     }
   }
   return { room, snapshot, error, setError, flights, clockOffset, send, act, leave, connect, records, requestReplay };

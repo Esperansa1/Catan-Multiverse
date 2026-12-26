@@ -46,7 +46,7 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
   const owedDiscard = game.pending.find(decision => decision.kind === 'discard' && decision.player === snapshot.viewerId);
   const [mode, setMode] = useState<BuildMode>(null);
   const [selection, setSelection] = useState<string | null>(null);
-  const ctx: ModuleContext = { snapshot, game, viewerId: snapshot.viewerId, self, isTurn, act, mode, setMode, selection, setSelection };
+  const ctx: ModuleContext = { snapshot, game, viewerId: snapshot.viewerId, isTurn, act, mode, setMode, selection, setSelection };
 
   const menus = menusFor(ctx);
   useEffect(() => { if (pickIsStale(ctx)) cancelPick(ctx); });

@@ -6,7 +6,7 @@ import { addPending } from '../pending.js';
 import type { Random } from '../random.js';
 import { productionDice } from '../base.js';
 import { GAME_RULES } from '../constants.js';
-import { active, fail, fromActive, player, shuffled } from '../util.js';
+import { active, fail, fromActive, shuffled } from '../util.js';
 import { applyCommand, settlesDecision } from './commands.js';
 import { barbarianAttack, drawProgress, enforceHandLimit } from './events.js';
 import { legalCommands } from './legal.js';
@@ -98,12 +98,9 @@ export class CitiesKnightsModule extends BaseRuleModule {
 
   projectState(s: GameState, viewerId: string): unknown {
     const { decks, progress, ...open } = structuredClone(ck(s));
-    const reveal = s.pending.find(d => d.kind === 'ckTake' && d.player === viewerId);
-    const victim = reveal ? player(s, (reveal.data as { victim: string }).victim) : undefined;
     return {
       ...open, progressCounts: Object.fromEntries(Object.entries(progress).map(([id, cards]) => [id, cards.length])),
-      deckCounts: Object.fromEntries(TRACKS.map(t => [t, decks[t].length])), progress: progress[viewerId] ?? [],
-      reveal: victim ? ((reveal!.data as { kind: string }).kind === 'cards' ? { hand: { ...victim.hand } } : { progress: [...(progress[victim.id] ?? [])] }) : undefined
+      deckCounts: Object.fromEntries(TRACKS.map(t => [t, decks[t].length])), progress: progress[viewerId] ?? []
     };
   }
 }

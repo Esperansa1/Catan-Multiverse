@@ -80,14 +80,14 @@ describe('Exploring', () => {
 
 describe('Pirate lairs', () => {
   function lairGame() {
-    const s = ready('pirateLairs'); const { edge, start } = nearFog(s);
+    const s = ready('pirateLairs'); const { edge } = nearFog(s);
     const fog = s.board.edges[edge]!; const hex = s.board.vertices[fog.a]!.hexes.concat(s.board.vertices[fog.b]!.hexes).find(h => s.board.hexes[h]!.terrain === 'fog')!;
     s.board.hexes[hex]!.terrain = 'gold'; delete st(s).hidden[hex]; st(s).lairs[hex] = { crews: {}, captured: false, resolved: false }; st(s).lairNumbers[hex] = 8;
-    return { s, hex, edge, start };
+    return { s, hex, edge };
   }
   it('captures a lair with three crews, rewards the involved players and opens the hex', () => {
-    const { s, hex, edge } = lairGame(); const e = st(s);
-    const a = addShip(s, 'p0', edge, ['crew', 'crew']), b = addShip(s, 'p1', edge, ['crew']); void e;
+    const { s, hex, edge } = lairGame();
+    const a = addShip(s, 'p0', edge, ['crew', 'crew']), b = addShip(s, 'p1', edge, ['crew']);
     s.board.hexes[hex]!.number = null;
     let t = applyAction(s, 'p0', ext('unloadCrew', { ship: a.id, hex }), seededRandom(1));
     t = applyAction(t, 'p0', ext('unloadCrew', { ship: a.id, hex }), seededRandom(1));

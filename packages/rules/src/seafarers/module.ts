@@ -1,7 +1,7 @@
 import { amount, hasCards, isResource, RESOURCES, sumHand, type Hand } from '../cards.js';
 import { DEVELOPMENT_LABELS } from '../constants.js';
 import { finishSetupPiece } from '../engine.js';
-import { BaseRuleModule, type RuleHooks } from '../extensions.js';
+import { BaseRuleModule } from '../extensions.js';
 import { gain, pay, randomCard, stealCard, transfer } from '../hands.js';
 import type { Action, Development, GameState, Player, Terrain } from '../model.js';
 import { addPending } from '../pending.js';
@@ -11,8 +11,7 @@ import { scenarioConfig, scenarioMapBlueprint, SEAFARERS_SCENARIOS, type EdgeTok
 
 /** Quantities of the Seafarers rules, kept in one place. */
 export const SEA_RULES = {
-  maxShips: 15, shipCost: { lumber: 1, wool: 1 } as Hand, goldPerSettlement: 1, goldPerCity: 2,
-  shipsPerMovePerTurn: 1, devCardsOnEdges: 4
+  maxShips: 15, shipCost: { lumber: 1, wool: 1 } as Hand, goldPerSettlement: 1, goldPerCity: 2
 } as const;
 export const SEAFARERS = 'seafarers' as const;
 
@@ -205,13 +204,9 @@ export interface ScenarioRules {
   legalActions?(s: GameState, playerId: string): Action[];
   apply?(s: GameState, actorId: string, command: string, payload: Record<string, unknown>, random?: Random): boolean;
   validate?(command: string, payload: Record<string, unknown>): Record<string, unknown> | undefined;
-  project?(s: GameState, viewerId: string, view: Record<string, unknown>): void;
   afterProduction?(s: GameState, total: number): void;
   /** False while this player may not move the pirate (cloth: until a village trades with them). */
   canMovePirate?(s: GameState, p: Player): boolean;
-  /** Replaces the base roll (pirate fleet). */
-  rollTotal?(s: GameState, dice: number[]): number | undefined;
-  nextTurn?(s: GameState): ReturnType<NonNullable<RuleHooks['nextTurn']>>;
   endOfTurn?(s: GameState): void;
 }
 const EXTRAS = new Map<string, ScenarioRules>();
@@ -268,7 +263,6 @@ class SeafarersModule extends BaseRuleModule {
     extrasFor(s).initialize?.(s, random);
   }
 
-  rollTotal(s: GameState, dice: number[]): number | undefined { return extrasFor(s).rollTotal?.(s, dice); }
   setupOrder(s: GameState): number[] | undefined { return extrasFor(s).setupOrder?.(s); }
   targetScore(s: GameState): number { return scenarioConfig(s.scenarioId).target; }
   awards(s: GameState) { const c = scenarioConfig(s.scenarioId); return { longestRoad: c.longestRoad, largestArmy: c.largestArmy }; }
@@ -331,16 +325,12 @@ class SeafarersModule extends BaseRuleModule {
     extrasFor(s).afterAction?.(s, actorId, action, random);
   }
 
-  projectState(s: GameState, viewerId: string): unknown {
+  projectState(s: GameState): unknown {
     const sea = seaState(s);
     const view: Record<string, unknown> = { ...structuredClone(sea) };
     delete view.fog; delete view.info;
     view.fogRemaining = sea.fog?.terrain.length ?? 0;
     view.tokens = sea.tokens.map(t => ({ edge: t.edge, kind: t.kind, port: t.port }));
-    const viewer = s.players.find(p => p.id === viewerId);
-    // A spectator has no ships to move.
-    view.shipMoves = viewer ? Object.fromEntries(movableShips(s, viewer).map(from => [from, shipTargets(s, viewer, from)])) : {};
-    extrasFor(s).project?.(s, viewerId, view);
     return view;
   }
 
@@ -403,7 +393,7 @@ class SeafarersModule extends BaseRuleModule {
           const target = player(s, victim);
           stealCard(s, p, target, random ? randomCard(target.hand, random) : data.stolen as string);
         }
-        s.phase = s.afterRobberPhase; s.robberVictims = []; break;
+        s.phase = s.afterRobberPhase; break;
       }
       case 'chooseGold': {
         const owed = s.pending.find(d => d.kind === 'gold' && d.player === actorId);
