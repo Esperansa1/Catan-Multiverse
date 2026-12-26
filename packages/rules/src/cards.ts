@@ -28,9 +28,11 @@ export function registerCardType(type: CardType): void {
 }
 for (const id of RESOURCES) registerCardType({ id, kind: 'resource', bank: BASE_BANK_PER_RESOURCE, terrain: id });
 
-/** Card types in play for a game: base cards plus those of its expansions. */
-// Called many times per action; the answer only changes when a card type is registered.
 const typesByExpansions = new Map<string, readonly CardType[]>();
+/**
+ * Card types in play for a game: base cards plus those of its expansions.
+ * Cached: this is called many times per action, and the answer only changes when a card type is registered.
+ */
 export function cardTypesFor(expansions: readonly string[]): readonly CardType[] {
   const key = `${cardTypes.size}|${expansions.join()}`;
   let types = typesByExpansions.get(key);

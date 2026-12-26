@@ -1,5 +1,4 @@
-import type { EpState } from '@hex/rules';
-import { EP_RULES } from '@hex/rules';
+import { EP_RULES, type EpState } from '@hex/rules';
 import type { ReactElement } from 'react';
 import { Anchor, Coins, Dices, Footprints, House, PackageMinus, PackagePlus, Swords, Undo2 } from 'lucide-react';
 import { TRADE, locate, type ActionSpec, type Slot } from './actions';
@@ -22,7 +21,6 @@ const tileArt = (ctx: ModuleContext): Record<string, string> => { const s = stat
 
 function EpLayer({ ctx }: { ctx: ModuleContext }) {
   const { game } = ctx; const s = state(ctx);
-  const mid = (edge: string) => locate(ctx, edge);
   const color = (owner: string) => game.players.find(p => p.id === owner)?.color ?? '#888';
   const layers: ReactElement[] = [];
   for (const [id, region] of Object.entries(s.region)) { const h = game.board.hexes[id]; if (h && h.terrain === 'fog') layers.push(<circle key={`f${id}`} cx={h.x} cy={h.y} r=".16" fill={REGION_COLOR[region]} stroke="#fff" strokeWidth=".03" pointerEvents="none"/>); }
@@ -37,9 +35,9 @@ function EpLayer({ ctx }: { ctx: ModuleContext }) {
   const ownerAt = (v: string) => seatOf(game.players, game.players.find(p => p.settlements.includes(v) || p.cities.includes(v))?.id);
   for (const v of Object.keys(s.harbors)) { const p = game.board.vertices[v]; if (p) layers.push(<Piece key={`hb${v}`} x={p.x} y={p.y} name="harbor_settlement" size={SCALE.harborSettlement} seat={ownerAt(v)}/>); }
   for (const ship of s.ships) {
-    const m = shipPoint(ctx, ship.id); if (!m) continue; const y = m.y;
-    layers.push(<g key={ship.id}><Piece x={m.x} y={y} name="ep_ship" size={SCALE.epShip} seat={seatOf(game.players, ship.owner)}/>
-      {ship.cargo.map((c, i) => <Piece key={i} x={m.x + .12 + i * SCALE.cargo * .6} y={y - .16} name={CARGO_ART[c]} size={SCALE.cargo}
+    const m = shipPoint(ctx, ship.id); if (!m) continue;
+    layers.push(<g key={ship.id}><Piece x={m.x} y={m.y} name="ep_ship" size={SCALE.epShip} seat={seatOf(game.players, ship.owner)}/>
+      {ship.cargo.map((c, i) => <Piece key={i} x={m.x + .12 + i * SCALE.cargo * .6} y={m.y - .16} name={CARGO_ART[c]} size={SCALE.cargo}
         seat={c === 'settler' || c === 'crew' ? seatOf(game.players, ship.owner) : undefined}/>)}</g>);
   }
   const pirate = s.pirate && game.board.hexes[s.pirate.hex]; if (pirate && s.pirate) layers.push(<g key="pirate"><title>{`Pirate ship of ${game.players.find(p => p.id === s.pirate!.owner)?.name}`}</title>
@@ -120,7 +118,7 @@ const actions: ActionSpec = {
 function EpPanel({ ctx }: { ctx: ModuleContext }) {
   const s = state(ctx); const g = ctx.game; const me = ctx.viewerId;
   const name = (id: string) => g.players.find(p => p.id === id)?.name ?? id;
-  const missions = (Object.keys(MISSION_LABEL) as (keyof typeof MISSION_LABEL)[]).filter(m => s.features[m === 'lairs' ? 'lairs' : m === 'fish' ? 'fish' : 'spice']);
+  const missions = (Object.keys(MISSION_LABEL) as (keyof typeof MISSION_LABEL)[]).filter(m => s.features[m]);
   return <div className="ck-panel">
     <div className="rail-header"><span className="section-kicker">Explorers &amp; Pirates</span></div>
     <p className="ck-small">Unexplored hexes {s.unexplored} · pirate {s.pirate ? `${name(s.pirate.owner)}'s` : 'not on the board'} · your ships {s.ships.filter(x => x.owner === me).length}/{EP_RULES.supply.ships}</p>

@@ -1,7 +1,7 @@
 import { expect } from 'vitest';
 import {
-  EP_RULES, GAME_RULES, GameState, MAPS, PUBLIC_STATE_FIELDS, SEAFARERS_SCENARIOS, amount, applyAction, cardIdsFor, createGame, legalActions, pick, playerView, seededRandom, startingBank, sumHand,
-  type Action, type EpState, type Expansion, type Random
+  BARB_RULES, EP_RULES, GAME_RULES, GameState, MAPS, PUBLIC_STATE_FIELDS, SEAFARERS_SCENARIOS, amount, applyAction, cardIdsFor, createGame, legalActions, pick, playerView, seededRandom, startingBank, sumHand,
+  type Action, type BarbState, type EpState, type Expansion, type Random
 } from '../src/index.js';
 
 export const people = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `p${i}`, name: `Player ${i}`, color: `#00${i}` }));
@@ -42,7 +42,7 @@ export function expectCardsConserved(state: GameState): void {
   if (problems.length) expect(problems).toEqual([]);
 }
 
-/** Pieces stay within their supply, and no spot holds two of them. */
+/** Pieces stay within their supply, no spot holds two of them, and every barbarian is in the supply, on the coast or a prisoner. */
 function expectPiecesLegal(state: GameState): void {
   const problems: string[] = [];
   const twice = (ids: string[]) => new Set(ids).size !== ids.length;
@@ -61,6 +61,11 @@ function expectPiecesLegal(state: GameState): void {
     const aboard = ep.ships.filter(x => x.owner === p.id).flatMap(x => x.cargo);
     const waiting = Object.entries(ep.harbors).filter(([v]) => p.settlements.includes(v)).flatMap(([, pieces]) => pieces);
     if (ep.supply[p.id]!.settlers + [...aboard, ...waiting].filter(c => c === 'settler').length !== EP_RULES.supply.settlers) problems.push(`${p.id} settlers`);
+  }
+  const barbarians = state.scenarioId === 'barbarianAttack' ? state.moduleState.tradersBarbarians as BarbState : undefined;
+  if (barbarians) {
+    const { reserve, barb, prisoners } = barbarians;
+    if (reserve < 0 || [reserve, ...Object.values(barb), ...Object.values(prisoners)].reduce((a, b) => a + b) !== BARB_RULES.barbarians) problems.push('barbarians');
   }
   if (twice(state.players.flatMap(p => [...p.settlements, ...p.cities]))) problems.push('shared corner');
   if (twice([...roads, ...ships])) problems.push('shared edge');

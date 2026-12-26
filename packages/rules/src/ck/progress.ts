@@ -1,14 +1,13 @@
-import { amount, sumHand } from '../cards.js';
-import type { GameState, Player } from '../model.js';
-import type { Random } from '../random.js';
-import { handCards } from '../cards.js';
+import { amount, hasCards, sumHand } from '../cards.js';
 import { GAME_RULES } from '../constants.js';
-import { editHex, fail, log, ownsVertex } from '../util.js';
-import {
-  CK_RULES, ck, commodities, gain, knightCount, knightsOf, move, pay, pending, recruitSpots, resources, startRelocation, syncKnights, act, reach, level
-} from './state.js';
+import { gain, moveCards, pay, randomCard } from '../hands.js';
+import type { Hex, GameState, Player } from '../model.js';
+import type { Payload } from '../payload.js';
+import { addPending } from '../pending.js';
+import type { Random } from '../random.js';
+import { editHex, fail, isLand, ownsVertex } from '../util.js';
+import { CK_RULES, ck, commodities, knightsOf, resources, startRelocation, wallsOf } from './state.js';
 
-type Payload = Record<string, unknown>;
 interface Card {
   /** Concrete plays available to the player now (payloads without the card id). */
   options(s: GameState, p: Player): Payload[];
@@ -17,8 +16,14 @@ interface Card {
   roll?: boolean;
 }
 const others = (s: GameState, p: Player) => s.players.filter(x => x.id !== p.id);
-const buildingHexes = (s: GameState, p: Player) => Object.values(s.board.hexes).filter(h => h.vertices.some(v => ownsVertex(p, v)));
-const landHexes = (s: GameState) => Object.values(s.board.hexes).filter(h => h.terrain !== 'sea' && h.terrain !== 'fog');
+const hasBuildingAt = (p: Player, hex: Hex) => hex.vertices.some(v => ownsVertex(p, v));
+const buildingHexes = (s: GameState, p: Player) => Object.values(s.board.hexes).filter(h => hasBuildingAt(p, h));
+const landHexes = (s: GameState) => Object.values(s.board.hexes).filter(h => isLand(h.terrain));
+const anyCard = (s: GameState) => [...resources(s), ...commodities(s)];
+const holdsCommodity = (s: GameState, p: Player) => commodities(s).some(c => amount(p.hand, c) > 0);
+const besideRoad = (s: GameState, p: Player, vertex: string) => s.board.vertices[vertex]!.edges.some(id => p.roads.includes(id));
+/** Another player named in a card's payload. */
+const chosenPlayer = (s: GameState, p: Player, payload: Payload) => others(s, p).find(x => x.id === payload.player);
 const harvest = (terrain: string): Card => ({
   options: () => [{}],
   apply(s, p) {
@@ -27,7 +32,7 @@ const harvest = (terrain: string): Card => ({
   }
 });
 /** Roads with a loose end: one end touches none of the owner's other roads, buildings or knights. */
-export function openRoads(s: GameState): { owner: Player; edge: string }[] {
+function openRoads(s: GameState): { owner: Player; edge: string }[] {
   const out: { owner: Player; edge: string }[] = [];
   for (const owner of s.players) for (const edge of owner.roads) {
     const e = s.board.edges[edge]!;
@@ -37,10 +42,10 @@ export function openRoads(s: GameState): { owner: Player; edge: string }[] {
   }
   return out;
 }
-const total = (s: GameState, p: Player) => sumHand(p.hand);
-const steal = (s: GameState, from: Player, to: Player, random?: Random): void => {
-  const cards = handCards(from.hand); if (!cards.length) return;
-  const id = cards[random ? random.int(cards.length) : 0]!; move(from.hand, to.hand, id, 1);
+const total = (p: Player) => sumHand(p.hand);
+const steal = (from: Player, to: Player, random?: Random): void => {
+  const card = randomCard(from.hand, random);
+  if (card) moveCards(from.hand, to.hand, card, 1);
 };
 
 export const CARDS: Record<string, Card> = {
@@ -70,41 +75,44 @@ export const CARDS: Record<string, Card> = {
   irrigation: harvest('grain'),
   mining: harvest('ore'),
   medicine: {
-    options: (s, p) => p.cities.length < GAME_RULES.maxCities && amount(p.hand, 'grain') >= 1 && amount(p.hand, 'ore') >= 2 ? p.settlements.map(vertex => ({ vertex })) : [],
+    options: (_s, p) => p.cities.length < GAME_RULES.maxCities && hasCards(p.hand, CK_RULES.medicineCost) ? p.settlements.map(vertex => ({ vertex })) : [],
     apply(s, p, payload) {
       const v = payload.vertex as string; if (!p.settlements.includes(v) || p.cities.length >= GAME_RULES.maxCities) fail('Cannot upgrade here');
       pay(s, p, CK_RULES.medicineCost); p.settlements.splice(p.settlements.indexOf(v), 1); p.cities.push(v);
     }
   },
-  roadBuilding: { options: (s, p) => p.roads.length < GAME_RULES.maxRoads ? [{}] : [], apply(s, p) { s.freeRoads = Math.min(CK_RULES.freeRoads, GAME_RULES.maxRoads - p.roads.length); } },
+  roadBuilding: { options: (_s, p) => p.roads.length < GAME_RULES.maxRoads ? [{}] : [], apply(s, p) { s.freeRoads = Math.min(CK_RULES.freeRoads, GAME_RULES.maxRoads - p.roads.length); } },
   smithing: { options: (s, p) => knightsOf(s, p.id).length ? [{}] : [], apply(s) { ck(s).turn.freePromotes = CK_RULES.freePromotes; } },
   commercialHarbor: {
     options: (s, p) => {
-      const targets = others(s, p).filter(x => commodities(s).some(c => amount(x.hand, c) > 0));
+      const targets = others(s, p).filter(x => holdsCommodity(s, x));
       return targets.length ? resources(s).filter(r => amount(p.hand, r) >= targets.length).map(give => ({ give })) : [];
     },
     apply(s, p, payload) {
-      const card = payload.give as string; const targets = others(s, p).filter(x => commodities(s).some(c => amount(x.hand, c) > 0));
+      const card = payload.give as string; const targets = others(s, p).filter(x => holdsCommodity(s, x));
       if (!resources(s).includes(card) || amount(p.hand, card) < targets.length || !targets.length) fail('Cannot make these offers');
-      for (const t of targets) { move(p.hand, t.hand, card, 1); pending(s, 'ckHarbor', t.id, { from: p.id, card }); }
+      for (const t of targets) { moveCards(p.hand, t.hand, card, 1); addPending(s, 'ckHarbor', t.id, { data: { from: p.id, card } }); }
     }
   },
   guildDues: {
-    options: (s, p) => others(s, p).filter(x => x.victoryPoints > p.victoryPoints && total(s, x) > 0).map(x => ({ player: x.id })),
-    apply(s, p, payload) { const v = s.players.find(x => x.id === payload.player); if (!v || v.id === p.id || v.victoryPoints <= p.victoryPoints || !total(s, v)) fail('Choose a player with more points'); pending(s, 'ckTake', p.id, { victim: v.id, kind: 'cards' }, Math.min(CK_RULES.guildDues, total(s, v))); }
+    options: (s, p) => others(s, p).filter(x => x.victoryPoints > p.victoryPoints && total(x) > 0).map(x => ({ player: x.id })),
+    apply(s, p, payload) {
+      const v = chosenPlayer(s, p, payload); if (!v || v.victoryPoints <= p.victoryPoints || !total(v)) fail('Choose a player with more points');
+      addPending(s, 'ckTake', p.id, { count: Math.min(CK_RULES.guildDues, total(v)), data: { victim: v.id, kind: 'cards' } });
+    }
   },
   merchant: {
-    options: (s, p) => buildingHexes(s, p).filter(h => h.terrain !== 'sea' && h.terrain !== 'fog').map(h => ({ hex: h.id })),
-    apply(s, p, payload) { const h = s.board.hexes[payload.hex as string]; if (!h || !h.vertices.some(v => ownsVertex(p, v)) || h.terrain === 'sea' || h.terrain === 'fog') fail('Choose a land hex next to your building'); ck(s).merchant = { hex: h.id, owner: p.id }; }
+    options: (s, p) => buildingHexes(s, p).filter(h => isLand(h.terrain)).map(h => ({ hex: h.id })),
+    apply(s, p, payload) { const h = s.board.hexes[payload.hex as string]; if (!h || !hasBuildingAt(p, h) || !isLand(h.terrain)) fail('Choose a land hex next to your building'); ck(s).merchant = { hex: h.id, owner: p.id }; }
   },
-  merchantFleet: { options: s => [...resources(s), ...commodities(s)].map(resource => ({ resource })), apply(s, _p, payload) { const r = payload.resource as string; if (![...resources(s), ...commodities(s)].includes(r)) fail('Choose a card type'); ck(s).turn.fleet = r; } },
+  merchantFleet: { options: s => anyCard(s).map(resource => ({ resource })), apply(s, _p, payload) { const r = payload.resource as string; if (!anyCard(s).includes(r)) fail('Choose a card type'); ck(s).turn.fleet = r; } },
   resourceMonopoly: {
     options: s => resources(s).map(resource => ({ resource })),
-    apply(s, p, payload) { const r = payload.resource as string; if (!resources(s).includes(r)) fail('Choose a resource'); for (const x of others(s, p)) move(x.hand, p.hand, r, CK_RULES.monopolyResource); }
+    apply(s, p, payload) { const r = payload.resource as string; if (!resources(s).includes(r)) fail('Choose a resource'); for (const x of others(s, p)) moveCards(x.hand, p.hand, r, CK_RULES.monopolyResource); }
   },
   tradeMonopoly: {
     options: s => commodities(s).map(resource => ({ resource })),
-    apply(s, p, payload) { const r = payload.resource as string; if (!commodities(s).includes(r)) fail('Choose a commodity'); for (const x of others(s, p)) move(x.hand, p.hand, r, CK_RULES.monopolyCommodity); }
+    apply(s, p, payload) { const r = payload.resource as string; if (!commodities(s).includes(r)) fail('Choose a commodity'); for (const x of others(s, p)) moveCards(x.hand, p.hand, r, CK_RULES.monopolyCommodity); }
   },
   diplomacy: {
     options: s => openRoads(s).map(r => ({ edge: r.edge })),
@@ -116,17 +124,17 @@ export const CARDS: Record<string, Card> = {
   },
   espionage: {
     options: (s, p) => others(s, p).filter(x => (ck(s).progress[x.id] ?? []).length > 0).map(x => ({ player: x.id })),
-    apply(s, p, payload) { const v = s.players.find(x => x.id === payload.player); if (!v || v.id === p.id || !(ck(s).progress[v.id] ?? []).length) fail('Choose a player with progress cards'); pending(s, 'ckTake', p.id, { victim: v.id, kind: 'progress' }, 1); }
+    apply(s, p, payload) { const v = chosenPlayer(s, p, payload); if (!v || !(ck(s).progress[v.id] ?? []).length) fail('Choose a player with progress cards'); addPending(s, 'ckTake', p.id, { count: 1, data: { victim: v.id, kind: 'progress' } }); }
   },
   encouragement: {
     options: (s, p) => knightsOf(s, p.id).length ? [{}] : [],
     apply(s, p) { for (const [v, k] of knightsOf(s, p.id)) if (!k.active) { k.active = true; ck(s).turn.activated.push(v); } }
   },
   intrigue: {
-    options: (s, p) => Object.keys(ck(s).knights).filter(v => ck(s).knights[v]!.owner !== p.id && s.board.vertices[v]!.edges.some(id => p.roads.includes(id))).map(vertex => ({ vertex })),
+    options: (s, p) => Object.keys(ck(s).knights).filter(v => ck(s).knights[v]!.owner !== p.id && besideRoad(s, p, v)).map(vertex => ({ vertex })),
     apply(s, p, payload) {
       const v = payload.vertex as string; const k = ck(s).knights[v];
-      if (!k || k.owner === p.id || !s.board.vertices[v]!.edges.some(id => p.roads.includes(id))) fail('Choose an enemy knight next to your route');
+      if (!k || k.owner === p.id || !besideRoad(s, p, v)) fail('Choose an enemy knight next to your route');
       startRelocation(s, v);
     }
   },
@@ -134,23 +142,21 @@ export const CARDS: Record<string, Card> = {
     options: s => ck(s).attacked ? landHexes(s).filter(h => h.id !== s.board.robber).map(h => ({ hex: h.id })) : [],
     apply(s, p, payload, random) {
       const h = s.board.hexes[payload.hex as string];
-      if (!ck(s).attacked || !h || h.id === s.board.robber || h.terrain === 'sea' || h.terrain === 'fog') fail('Cannot move the robber there');
-      s.board.robber = h!.id;
-      for (const x of others(s, p)) if (h!.vertices.some(v => ownsVertex(x, v))) steal(s, x, p, random);
+      if (!ck(s).attacked || !h || h.id === s.board.robber || !isLand(h.terrain)) fail('Cannot move the robber there');
+      s.board.robber = h.id;
+      for (const x of others(s, p)) if (hasBuildingAt(x, h)) steal(x, p, random);
     }
   },
   treason: {
     options: (s, p) => others(s, p).filter(x => knightsOf(s, x.id).length).map(x => ({ player: x.id })),
-    apply(s, p, payload) { const v = s.players.find(x => x.id === payload.player); if (!v || v.id === p.id || !knightsOf(s, v.id).length) fail('Choose a player with a knight'); pending(s, 'ckTreason', v.id, { thief: p.id }); }
+    apply(s, p, payload) { const v = chosenPlayer(s, p, payload); if (!v || !knightsOf(s, v.id).length) fail('Choose a player with a knight'); addPending(s, 'ckTreason', v.id, { data: { thief: p.id } }); }
   },
   wedding: {
     options: () => [{}],
-    apply(s, p) { for (const x of others(s, p)) if (x.victoryPoints > p.victoryPoints && total(s, x) > 0) pending(s, 'ckCards', x.id, { mode: 'give', to: p.id }, Math.min(CK_RULES.wedding, total(s, x))); }
+    apply(s, p) { for (const x of others(s, p)) if (x.victoryPoints > p.victoryPoints && total(x) > 0) addPending(s, 'ckCards', x.id, { count: Math.min(CK_RULES.wedding, total(x)), data: { mode: 'give', to: p.id } }); }
   },
   sabotage: {
     options: () => [{}],
-    apply(s, p) { for (const x of others(s, p)) if (x.victoryPoints >= p.victoryPoints && Math.floor(total(s, x) / 2) > 0) pending(s, 'ckCards', x.id, { mode: 'discard' }, Math.floor(total(s, x) / 2)); }
+    apply(s, p) { for (const x of others(s, p)) if (x.victoryPoints >= p.victoryPoints && total(x) >= 2) addPending(s, 'ckCards', x.id, { count: Math.floor(total(x) / 2), data: { mode: 'discard' } }); }
   }
 };
-export const wallsOf = (s: GameState, p: Player): number => p.cities.filter(c => ck(s).walls.includes(c)).length;
-export { act, knightCount, level, log, reach, recruitSpots, syncKnights };

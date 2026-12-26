@@ -1,11 +1,12 @@
-import { amount } from '../cards.js';
-import { baseBlueprint, placeTokens, registerMapDefinition, rng, shuffle } from '../board.js';
+import { hasCards } from '../cards.js';
+import { baseBlueprint, placeTokens, registerMapDefinition, rng, shuffle, type MapBlueprint } from '../board.js';
 import { BASE_NUMBERS, EXTENDED_NUMBERS } from '../constants.js';
 import { BaseRuleModule } from '../extensions.js';
 import type { Action, GameState, Player, Terrain } from '../model.js';
-import type { MapBlueprint } from '../board.js';
+import { gain, pay } from '../hands.js';
+import { str, type Payload } from '../payload.js';
 import { active, fail, log, ownsVertex, pieceOwnerAt, player } from '../util.js';
-import { TB, act, str, tbState, type Payload } from './common.js';
+import { TB, act, buildingWeight, tbState } from './common.js';
 import { applyGold, giveGold, goldActions, goldOf as goldIn, newGold, validateGold, type GoldState } from './gold.js';
 
 /** Rivers of Catan. Layout, costs and gold amounts follow the book's pictures and tables. */
@@ -50,7 +51,6 @@ export function bridgeSites(s: GameState, p: Player): string[] {
   const linked = (v: string) => ownsVertex(p, v) || (!pieceOwnerAt(s, v) && s.board.vertices[v]!.edges.some(id => p.roads.includes(id) || bridgesOf(s, p).includes(id)));
   return st.rivers.flatMap(r => r.sites).filter(e => !st.bridges[e] && [s.board.edges[e]!.a, s.board.edges[e]!.b].some(linked));
 }
-const affordable = (p: Player, cost: Record<string, number>) => Object.entries(cost).every(([id, n]) => amount(p.hand, id) >= n);
 
 function riversBlueprint(seed: number, players: number): MapBlueprint {
   const base = baseBlueprint(seed, players); const random = rng(seed ^ 0x71e5);
@@ -99,10 +99,7 @@ export class RiversModule extends BaseRuleModule {
   afterProduction(s: GameState, total: number): void {
     const st = rs(s); if (!RIVER_RULES.doubleNumbers.includes(total) || total === 12 || s.board.robber === st.twoHex) return;
     const hex = s.board.hexes[st.twoHex]!; const card = hex.terrain as string;
-    for (const p of s.players) {
-      const n = hex.vertices.filter(v => p.settlements.includes(v)).length + 2 * hex.vertices.filter(v => p.cities.includes(v)).length;
-      const got = Math.min(n, amount(s.bank, card)); s.bank[card] = amount(s.bank, card) - got; p.hand[card] = amount(p.hand, card) + got;
-    }
+    for (const p of s.players) gain(s, p, card, buildingWeight(p, hex.vertices));
   }
   afterAction(s: GameState, actorId: string, action: Action): void {
     const st = rs(s); const p = player(s, actorId);
@@ -112,27 +109,22 @@ export class RiversModule extends BaseRuleModule {
   }
 
   validateCommand(command: string, payload: unknown): unknown {
-    const raw = (payload ?? {}) as Payload; const out: Payload = {};
-    if (command === 'bridge') out.edge = str(raw.edge);
-    else return validateGold(command, raw) ?? fail('Unknown command');
-    return out;
+    const raw = (payload ?? {}) as Payload;
+    return command === 'bridge' ? { edge: str(raw.edge) } : validateGold(command, raw) ?? fail('Unknown command');
   }
   applyExtensionAction(s: GameState, actorId: string, command: string, payload: unknown): void {
     const data = (payload ?? {}) as Payload; const p = player(s, actorId); const st = rs(s);
     if (active(s).id !== actorId || s.phase !== 'action') fail('Not your action phase');
-    switch (command) {
-      case 'bridge': {
-        const edge = str(data.edge); if (!bridgeSites(s, p).includes(edge) || !affordable(p, RIVER_RULES.bridgeCost)) fail('Cannot build a bridge there');
-        for (const [id, n] of Object.entries(RIVER_RULES.bridgeCost)) { p.hand[id] = amount(p.hand, id) - n; s.bank[id] = amount(s.bank, id) + n; }
-        st.bridges[edge] = actorId; give(s, p, RIVER_RULES.bridgeGold); log(s, `${p.name} built a bridge.`); break;
-      }
-      default: if (!applyGold(s, st, p, command, data)) fail('Unknown command');
-    }
+    if (command === 'bridge') {
+      const edge = str(data.edge); if (!bridgeSites(s, p).includes(edge) || !hasCards(p.hand, RIVER_RULES.bridgeCost)) fail('Cannot build a bridge there');
+      pay(s, p, RIVER_RULES.bridgeCost); st.bridges[edge] = actorId;
+      give(s, p, RIVER_RULES.bridgeGold); log(s, `${p.name} built a bridge.`);
+    } else if (!applyGold(s, st, p, command, data)) fail('Unknown command');
   }
   legalActions(s: GameState, playerId: string): Action[] {
     if (active(s).id !== playerId || s.phase !== 'action') return [];
     const p = player(s, playerId); const st = rs(s); const out: Action[] = [];
-    if (affordable(p, RIVER_RULES.bridgeCost)) for (const edge of bridgeSites(s, p)) out.push(act('bridge', { edge }));
+    if (hasCards(p.hand, RIVER_RULES.bridgeCost)) for (const edge of bridgeSites(s, p)) out.push(act('bridge', { edge }));
     out.push(...goldActions(s, st, p));
     return out;
   }

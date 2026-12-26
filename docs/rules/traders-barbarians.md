@@ -24,7 +24,7 @@ Source: the 2025 CATAN Traders & Barbarians rulebook (linked in `AGENTS.md`). Th
 
 ## Barbarian Attack (target 12)
 - Castle ring map: 12 coastal hexes (a number each except the castle and desert). Barbarians sit on the 2 and the 12. After each building (not in setup) the builder rolls up to three times (sevens and repeats rerolled); a hex with fewer than 3 barbarians gets one; at 3 it is conquered (no production, no building on it, buildings touching only conquered hexes score 0 and lose their port).
-- Development cards are played at once: Capture, Knighthood (castle edge), Swift Knight (any edge), Treason (2 gold, move 2 barbarians). Knights stand on edges and move 3 edges (5 for a wheat) once per turn; a castle knight must move.
+- Development cards are played at once: Capture, Knighthood (castle edge), Swift Knight (any edge), Treason (2 gold, move 2 barbarians from two different coastal hexes to two others that are not conquered; the supply fills in when the coast has too few). Knights stand on edges and move 3 edges (5 for a wheat) once per turn; a castle knight must move.
 - At the end of a turn, clockwise from the 4, a coastal hex with more knights than barbarians is won: barbarians become prisoners shared among involved players (dice and 3 gold as the book says), one die roll removes knights of one edge orientation for 3 gold each. 2 prisoners = 1 VP. A 7 discards then steals from a chosen player; there is no robber.
 
 ## Traders & Barbarians (target 13)

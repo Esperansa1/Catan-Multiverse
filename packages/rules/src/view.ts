@@ -3,7 +3,7 @@ import { cardTypesFor, sumHand } from './cards.js';
 import { bankCards, bankRater, legalCityVertices, legalRoadEdges, legalSettlementVertices, roadLength } from './engine.js';
 import { legalActions } from './legal.js';
 import { hooksFor } from './base.js';
-import { copy } from './util.js';
+import { copy, visiblePoints } from './util.js';
 
 /** Fields copied to every viewer. Anything not listed here never leaves the server. */
 export const PUBLIC_STATE_FIELDS = [
@@ -47,7 +47,7 @@ export function playerView(s: GameState, viewerId: string) {
     players: s.players.map(p => p.id === viewerId ? { ...p } : {
       id: p.id, name: p.name, color: p.color, playedKnights: p.playedKnights, roads: p.roads, settlements: p.settlements, cities: p.cities,
       pieces: p.pieces, connected: p.connected,
-      victoryPoints: s.phase === 'finished' ? p.victoryPoints : p.victoryPoints - p.development.filter(d => d === 'victoryPoint').length,
+      victoryPoints: s.phase === 'finished' ? p.victoryPoints : visiblePoints(p),
       resourceCount: sumHand(p.hand), developmentCount: p.development.length
     }),
     offers: s.offers.map(offer => ({ ...offer, responses: Object.fromEntries(

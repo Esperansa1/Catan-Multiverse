@@ -1,10 +1,12 @@
-import { amount, RESOURCES, sumHand, type Hand } from '../cards.js';
+import { amount, hasCards, isResource, RESOURCES, sumHand, type Hand } from '../cards.js';
 import { DEVELOPMENT_LABELS } from '../constants.js';
 import { finishSetupPiece } from '../engine.js';
-import { BaseRuleModule } from '../extensions.js';
+import { BaseRuleModule, type RuleHooks } from '../extensions.js';
+import { gain, pay, randomCard, stealCard, transfer } from '../hands.js';
 import type { Action, Development, GameState, Player, Terrain } from '../model.js';
+import { addPending } from '../pending.js';
 import { shuffle, type Random } from '../random.js';
-import { active, editHex, editVertex, fail, hexEdges, isLand, isSetup, log, ownerAt, ownsVertex, player } from '../util.js';
+import { active, editHex, editVertex, fail, hexEdges, isLand, isLandEdge, isSetup, log, ownerAt, ownsVertex, player } from '../util.js';
 import { scenarioConfig, scenarioMapBlueprint, SEAFARERS_SCENARIOS, type EdgeTokenKind, type PortType, type ScenarioConfig, type ScenarioMapInfo } from './scenarios.js';
 
 /** Quantities of the Seafarers rules, kept in one place. */
@@ -36,7 +38,8 @@ export interface SeaState {
 
 export const seaState = (s: Pick<GameState, 'moduleState'>): SeaState => s.moduleState[SEAFARERS] as SeaState;
 export const ships = (p: Player): string[] => p.pieces.ships ?? [];
-const edgeOf = (s: GameState, hexId: string, side: number): string => {
+export const act = (command: string, payload: unknown): Action => ({ type: 'extension', module: SEAFARERS, command, payload });
+export const edgeOf = (s: GameState, hexId: string, side: number): string => {
   const hex = s.board.hexes[hexId]!; const a = hex.vertices[side]!, b = hex.vertices[(side + 1) % 6]!;
   return `e:${[a, b].sort().join('|')}`;
 };
@@ -61,6 +64,8 @@ function computeRegions(s: GameState): Record<string, string> {
   }
   return regions;
 }
+/** Hexes an island needs before a settlement may start there, on the maps that ask for a large island. */
+const LARGE_ISLAND_HEXES = 5;
 const regionSize = (sea: SeaState, region: string) => Object.values(sea.regions).filter(r => r === region).length;
 function startRegions(s: GameState, config: ScenarioConfig): string[] {
   const sea = seaState(s);
@@ -69,7 +74,10 @@ function startRegions(s: GameState, config: ScenarioConfig): string[] {
   const biggest = Math.max(...names.map(n => regionSize(sea, n)));
   return names.filter(n => config.start === 'largest' ? regionSize(sea, n) === biggest : regionSize(sea, n) >= LARGE_ISLAND_HEXES);
 }
-const LARGE_ISLAND_HEXES = 5;
+const largestRegion = (sea: SeaState): string => {
+  const names = [...new Set(Object.values(sea.regions))];
+  return names.sort((a, b) => regionSize(sea, b) - regionSize(sea, a))[0] ?? '';
+};
 
 // ---- ships --------------------------------------------------------------------------------
 
@@ -123,9 +131,9 @@ export const shipTargets = (s: GameState, p: Player, from: string): string[] => 
 // ---- tokens, ports, fog --------------------------------------------------------------------------------
 
 const bankTotal = (s: GameState) => RESOURCES.reduce((n, r) => n + amount(s.bank, r), 0);
-function addPending(s: GameState, playerId: string, count: number): void {
+function oweGold(s: GameState, playerId: string, count: number): void {
   const need = Math.min(count, bankTotal(s));
-  if (need > 0) s.pending.push({ id: s.nextPendingId++, kind: 'gold', player: playerId, count: need });
+  if (need > 0) addPending(s, 'gold', playerId, { count: need });
 }
 /** A port token goes next to a coastal settlement or city of the player, one edge from any other port. */
 function placePorts(s: GameState, p: Player): void {
@@ -133,7 +141,7 @@ function placePorts(s: GameState, p: Player): void {
   const held = sea.heldPorts[p.id] ?? [];
   while (held.length) {
     const spot = [...p.settlements, ...p.cities].flatMap(v => s.board.vertices[v]!.edges).map(id => s.board.edges[id]!).find(e =>
-      e.hexes.some(h => isLand(s.board.hexes[h]!.terrain)) && (e.hexes.length === 1 || e.hexes.some(h => !isLand(s.board.hexes[h]!.terrain)))
+      isLandEdge(s, e.id) && (e.hexes.length === 1 || e.hexes.some(h => !isLand(s.board.hexes[h]!.terrain)))
       && !s.board.vertices[e.a]!.port && !s.board.vertices[e.b]!.port);
     if (!spot) break;
     const type = held.shift()!;
@@ -165,8 +173,8 @@ function revealFog(s: GameState, p: Player, edge: string): void {
     if (terrain === 'sea') { log(s, `${p.name} discovered open sea.`); continue; }
     hex.number = sea.fog.numbers.shift() ?? null;
     log(s, `${p.name} discovered ${terrain === 'gold' ? 'a gold field' : `${terrain} land`} (${hex.number ?? 'no number'}).`);
-    if (terrain === 'gold') addPending(s, p.id, 1);
-    else if (amount(s.bank, terrain) > 0) { s.bank[terrain] = amount(s.bank, terrain) - 1; p.hand[terrain] = amount(p.hand, terrain) + 1; }
+    if (terrain === 'gold') oweGold(s, p.id, 1);
+    else if (amount(s.bank, terrain) > 0) gain(s, p, terrain, 1);
   }
 }
 function afterShipChange(s: GameState, p: Player, edge: string): void {
@@ -199,11 +207,11 @@ export interface ScenarioRules {
   validate?(command: string, payload: Record<string, unknown>): Record<string, unknown> | undefined;
   project?(s: GameState, viewerId: string, view: Record<string, unknown>): void;
   afterProduction?(s: GameState, total: number): void;
-  /** Extra cards a player may steal from a player when the pirate lands (cloth). */
+  /** False while this player may not move the pirate (cloth: until a village trades with them). */
   canMovePirate?(s: GameState, p: Player): boolean;
   /** Replaces the base roll (pirate fleet). */
   rollTotal?(s: GameState, dice: number[]): number | undefined;
-  nextTurn?(s: GameState): ReturnType<NonNullable<import('../extensions.js').RuleHooks['nextTurn']>>;
+  nextTurn?(s: GameState): ReturnType<NonNullable<RuleHooks['nextTurn']>>;
   endOfTurn?(s: GameState): void;
 }
 const EXTRAS = new Map<string, ScenarioRules>();
@@ -223,6 +231,9 @@ const seaHexes = (s: GameState) => Object.values(s.board.hexes).filter(h => h.te
 
 // ---- the module --------------------------------------------------------------------------------
 
+const MAX_GOLD_CHOICES = 40;
+const FOG_RESOLUTION = 1_000_000;
+/** Every way to take this many resources. */
 function goldChoices(count: number): Hand[] {
   const out: Hand[] = [];
   const build = (left: number, from: number, hand: Hand) => {
@@ -232,8 +243,6 @@ function goldChoices(count: number): Hand[] {
   build(count, 0, {});
   return out;
 }
-const MAX_GOLD_CHOICES = 40;
-const FOG_RESOLUTION = 1_000_000;
 
 class SeafarersModule extends BaseRuleModule {
   readonly id = SEAFARERS;
@@ -282,14 +291,14 @@ class SeafarersModule extends BaseRuleModule {
       if (hex.terrain !== 'gold' || hex.number !== total || hex.id === s.board.robber) continue;
       for (const p of s.players) {
         const owed = hex.vertices.reduce((n, v) => n + (p.cities.includes(v) ? SEA_RULES.goldPerCity : p.settlements.includes(v) ? SEA_RULES.goldPerSettlement : 0), 0);
-        if (owed) addPending(s, p.id, owed);
+        if (owed) oweGold(s, p.id, owed);
       }
     }
     // One decision per player, however many gold hexes paid.
     const merged = new Map<string, number>();
     for (const d of s.pending.filter(d => d.kind === 'gold')) merged.set(d.player, (merged.get(d.player) ?? 0) + (d.count ?? 0));
     s.pending = s.pending.filter(d => d.kind !== 'gold');
-    for (const [playerId, count] of merged) addPending(s, playerId, count);
+    for (const [playerId, count] of merged) oweGold(s, playerId, count);
     extrasFor(s).afterProduction?.(s, total);
   }
 
@@ -306,7 +315,7 @@ class SeafarersModule extends BaseRuleModule {
     const p = player(s, actorId);
     if (action.type === 'placeSettlement') {
       const region = regionOfVertex(s, action.vertex);
-      if (isSetupAfter(s)) { if (region) sea.homes[p.id] = [...new Set([...(sea.homes[p.id] ?? []), region])]; }
+      if (isSetup(s)) { if (region) sea.homes[p.id] = [...new Set([...(sea.homes[p.id] ?? []), region])]; }
       else if (region) {
         const config = scenarioConfig(s.scenarioId);
         const home = config.homeFromSetup ? sea.homes[p.id] ?? [] : [largestRegion(sea)];
@@ -344,7 +353,7 @@ class SeafarersModule extends BaseRuleModule {
       case 'movePirate': return { hex: raw.hex === null ? null : str(raw.hex), ...(raw.victim ? { victim: str(raw.victim) } : {}), ...(raw.take === 'cloth' ? { take: 'cloth' } : {}) };
       case 'chooseGold': {
         const cards = (raw.cards ?? {}) as Record<string, unknown>; const out: Hand = {};
-        for (const [id, n] of Object.entries(cards)) { if (!(RESOURCES as readonly string[]).includes(id) || !Number.isSafeInteger(n) || (n as number) < 0 || (n as number) > 99) fail('Invalid cards'); if (n) out[id] = n as number; }
+        for (const [id, n] of Object.entries(cards)) { if (!isResource(id) || !Number.isSafeInteger(n) || (n as number) < 0 || (n as number) > 99) fail('Invalid cards'); if (n) out[id] = n as number; }
         return { cards: out };
       }
       default: for (const rules of EXTRAS.values()) { const clean = rules.validate?.(command, raw); if (clean) return clean; } return fail('Unknown command');
@@ -360,8 +369,7 @@ class SeafarersModule extends BaseRuleModule {
         const setup = s.phase === 'setupRoad';
         if (!onTurn || !(setup || s.phase === 'action' || (s.phase === 'roll' && s.freeRoads > 0)) || !legalShipEdges(s, p).includes(edge)) fail('Illegal ship location');
         if (!setup) {
-          if (s.freeRoads > 0) s.freeRoads--;
-          else { for (const [id, n] of Object.entries(SEA_RULES.shipCost)) { if (amount(p.hand, id) < n) fail('Insufficient cards'); } for (const [id, n] of Object.entries(SEA_RULES.shipCost)) { p.hand[id] = amount(p.hand, id) - n; s.bank[id] = amount(s.bank, id) + n; } }
+          if (s.freeRoads > 0) s.freeRoads--; else pay(s, p, SEA_RULES.shipCost);
         }
         (p.pieces.ships ??= []).push(edge); sea.built.push(edge);
         log(s, `${p.name} built a ship.`);
@@ -393,11 +401,7 @@ class SeafarersModule extends BaseRuleModule {
           extrasFor(s).stealCloth!(s, p, player(s, victim));
         } else if (victim) {
           const target = player(s, victim);
-          const stolen = random ? pickCard(target.hand, random) : data.stolen as string;
-          if (!stolen || amount(target.hand, stolen) < 1) fail('Invalid stolen card');
-          target.hand[stolen] = amount(target.hand, stolen) - 1; p.hand[stolen] = amount(p.hand, stolen) + 1;
-          log(s, `${p.name} stole a card from ${target.name}.`);
-          log(s, `${p.name} took 1 ${stolen} from ${target.name}.`, [p.id, target.id]);
+          stealCard(s, p, target, random ? randomCard(target.hand, random) : data.stolen as string);
         }
         s.phase = s.afterRobberPhase; s.robberVictims = []; break;
       }
@@ -407,8 +411,8 @@ class SeafarersModule extends BaseRuleModule {
         const cards = data.cards as Hand;
         const need = Math.min(owed!.count ?? 0, bankTotal(s));
         if (sumHand(cards) !== need) fail('Wrong number of cards');
-        for (const [id, n] of Object.entries(cards)) if (amount(s.bank, id) < n) fail('Bank lacks resource');
-        for (const [id, n] of Object.entries(cards)) { s.bank[id] = amount(s.bank, id) - n; p.hand[id] = amount(p.hand, id) + n; }
+        if (!hasCards(s.bank, cards)) fail('Bank lacks resource');
+        transfer(s.bank, p.hand, cards);
         s.pending = s.pending.filter(d => d.id !== owed!.id);
         log(s, `${p.name} chose gold resources.`); break;
       }
@@ -418,18 +422,17 @@ class SeafarersModule extends BaseRuleModule {
 
   legalActions(s: GameState, playerId: string): Action[] {
     const p = player(s, playerId), sea = seaState(s);
-    const act = (command: string, payload: unknown): Action => ({ type: 'extension', module: SEAFARERS, command, payload });
     const out: Action[] = [];
     const owed = s.pending.find(d => d.kind === 'gold' && d.player === playerId);
     if (owed) {
       const need = Math.min(owed.count ?? 0, bankTotal(s));
-      const choices = goldChoices(need).filter(c => Object.entries(c).every(([id, n]) => amount(s.bank, id) >= n)).slice(0, MAX_GOLD_CHOICES);
+      const choices = goldChoices(need).filter(c => hasCards(s.bank, c)).slice(0, MAX_GOLD_CHOICES);
       return choices.map(cards => act('chooseGold', { cards }));
     }
     if (s.pending.some(d => d.kind === 'gold')) return [];
     if (active(s).id === playerId) {
       const setup = s.phase === 'setupRoad';
-      const canPay = setup || s.freeRoads > 0 || Object.entries(SEA_RULES.shipCost).every(([id, n]) => amount(p.hand, id) >= n);
+      const canPay = setup || s.freeRoads > 0 || hasCards(p.hand, SEA_RULES.shipCost);
       if (canPay && (setup || s.phase === 'action' || (s.phase === 'roll' && s.freeRoads > 0))) for (const edge of legalShipEdges(s, p)) out.push(act('buildShip', { edge }));
       for (const from of movableShips(s, p)) for (const to of shipTargets(s, p, from)) out.push(act('moveShip', { from, to }));
       if (s.phase === 'robber' && scenarioConfig(s.scenarioId).pirate && extrasFor(s).canMovePirate?.(s, p) !== false) {
@@ -446,14 +449,5 @@ class SeafarersModule extends BaseRuleModule {
     out.push(...(extrasFor(s).legalActions?.(s, playerId) ?? []));
     return out;
   }
-}
-const isSetupAfter = (s: GameState) => isSetup(s);
-const largestRegion = (sea: SeaState): string => {
-  const names = [...new Set(Object.values(sea.regions))];
-  return names.sort((a, b) => regionSize(sea, b) - regionSize(sea, a))[0] ?? '';
-};
-function pickCard(hand: Hand, random: Random): string {
-  const cards = Object.entries(hand).flatMap(([id, n]) => Array<string>(n).fill(id));
-  return cards[random.int(cards.length)]!;
 }
 export const seafarersModule = new SeafarersModule();

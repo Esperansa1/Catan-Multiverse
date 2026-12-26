@@ -1,8 +1,9 @@
-import { amount, hasCards, type Hand } from '../cards.js';
+import { hasCards, type Hand } from '../cards.js';
 import { roadLength } from '../engine.js';
-import type { Action, GameState, Player } from '../model.js';
+import { pay } from '../hands.js';
+import type { GameState, Player } from '../model.js';
 import { active, fail, log, ownsVertex, player } from '../util.js';
-import { cornerOf, registerScenarioRules, seaState, SEAFARERS } from './module.js';
+import { act, cornerOf, registerScenarioRules, seaState } from './module.js';
 
 export type WonderId = 'greatWall' | 'greatBridge' | 'grandTheater' | 'grandCastle' | 'grandMonument';
 /** Every level of a wonder costs the same five cards, and so does starting it. */
@@ -72,9 +73,7 @@ registerScenarioRules('wondersOfCatan', {
     if (command === 'buildWonder') {
       const wonder = state.claimed[actorId] ?? fail('Claim a wonder first');
       if ((state.levels[actorId] ?? 0) >= WONDER_RULES.levels) fail('The wonder is complete');
-      const cost: Hand = WONDER_RULES.costs[wonder];
-      if (!hasCards(p.hand, cost)) fail('Insufficient cards');
-      for (const [id, n] of Object.entries(cost)) { p.hand[id] = amount(p.hand, id) - n; s.bank[id] = amount(s.bank, id) + n; }
+      pay(s, p, WONDER_RULES.costs[wonder]);
       state.levels[actorId] = (state.levels[actorId] ?? 0) + 1;
       log(s, `${p.name} built level ${state.levels[actorId]} of the ${wonder}.`); return true;
     }
@@ -83,7 +82,6 @@ registerScenarioRules('wondersOfCatan', {
   legalActions(s, playerId) {
     if (active(s).id !== playerId || s.phase !== 'action') return [];
     const p = player(s, playerId), state = wonders(s);
-    const act = (command: string, payload: unknown): Action => ({ type: 'extension', module: SEAFARERS, command, payload });
     const claimed = state.claimed[playerId];
     if (!claimed) return WONDER_IDS.filter(w => !taken(s, w) && requirementMet(s, p, w)).map(wonder => act('claimWonder', { wonder }));
     return (state.levels[playerId] ?? 0) < WONDER_RULES.levels && hasCards(p.hand, WONDER_RULES.costs[claimed]) ? [act('buildWonder', {})] : [];

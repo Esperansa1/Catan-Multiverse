@@ -1,5 +1,5 @@
-import { registerMapDefinition, MAPS } from '../board.js';
-import { EXPANSIONS, registerRuleModule } from '../extensions.js';
+import { registerMapDefinition } from '../board.js';
+import { registerRuleModule } from '../extensions.js';
 import { seafarersModule } from './module.js';
 import { scenarioConfig, scenarioMapBlueprint, SEAFARERS_LARGE_SCENARIOS, SEAFARERS_PLAYER_COUNTS, SEAFARERS_SCENARIOS } from './scenarios.js';
 import './rules.js';
@@ -21,7 +21,4 @@ SEAFARERS_SCENARIOS.forEach((scenario, index) => {
     supportedPlayers: SEAFARERS_LARGE_SCENARIOS.includes(scenario) ? [...SEAFARERS_PLAYER_COUNTS, 5, 6] : [...SEAFARERS_PLAYER_COUNTS], expansions: ['seafarers'], scenario
   }, (seed, players) => scenarioMapBlueprint(scenario, players, seed).blueprint);
 });
-void MAPS;
-// The expansion becomes selectable only when every scenario passes its tests: see ROADMAP Phase 2.
 export const SEAFARERS_PLAYABLE = true;
-void EXPANSIONS;

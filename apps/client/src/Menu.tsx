@@ -1,6 +1,6 @@
 import { ArrowLeft, ArrowRight, ArrowUpRight, BookOpen, ChevronRight, Hexagon, LogIn, Ship } from 'lucide-react';
 import { GAME_RULES } from '@hex/rules';
-import { COPY } from './constants';
+import { COPY, NAME_MAX, RULES_URL } from './constants';
 import { PreviewIsland } from './PreviewIsland';
 import { STORAGE } from './useRoom';
 import type { ConnectionMode } from './types';
@@ -39,11 +39,11 @@ export function Menu({ name, setName, roomCode, setRoomCode, panel, setPanel, er
         {panel === 'rules' ? <>
           <h2>How to play</h2>
           <p>Place two settlements and roads, then take turns rolling, trading, and building. The first player to {GAME_RULES.targetScore} victory points wins.</p>
-          <a className="btn-secondary menu-confirm" href="https://www.catan.com/sites/default/files/2021-06/catan_base_rules_2020_200707.pdf" target="_blank" rel="noreferrer">Read the full rules<ArrowUpRight/></a>
+          <a className="btn-secondary menu-confirm" href={RULES_URL} target="_blank" rel="noreferrer">Read the full rules<ArrowUpRight/></a>
         </> : <>
           <h2>{panel === 'host' ? 'Host a game' : 'Join a game'}</h2>
           <label className="field">Your name<input value={name} onChange={event => setName(event.target.value)}
-            maxLength={24} placeholder="Captain's name" autoFocus/></label>
+            maxLength={NAME_MAX} placeholder="Captain's name" autoFocus/></label>
           {panel === 'join' && <label className="field">Room code<input value={roomCode}
             onChange={event => setRoomCode(event.target.value)}
             placeholder="Paste an invite code"/></label>}

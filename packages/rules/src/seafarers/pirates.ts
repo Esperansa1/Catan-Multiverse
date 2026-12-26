@@ -1,8 +1,10 @@
-import { amount, handCards, sumHand } from '../cards.js';
-import type { Action, GameState, Player } from '../model.js';
+import { sumHand } from '../cards.js';
+import { moveCards, randomCard, stealCard } from '../hands.js';
+import type { GameState, Player } from '../model.js';
+import { addPending } from '../pending.js';
 import type { Random } from '../random.js';
-import { active, fail, log, ownsVertex, player } from '../util.js';
-import { cornerOf, regionOfVertex, registerScenarioRules, seaState, SEAFARERS, ships } from './module.js';
+import { active, fail, log, neighbor, ownsVertex, player } from '../util.js';
+import { act, cornerOf, edgeOf, regionOfVertex, registerScenarioRules, seaState, ships } from './module.js';
 
 /** Quantities of The Pirate Islands. */
 export const PIRATE_RULES = { lairs: 3, retreatLoss: 2, tieLoss: 1, attackDie: 6 } as const;
@@ -44,9 +46,8 @@ function distanceTo(s: GameState, target: string, blocked: ReadonlySet<string>):
   for (let i = 0; i < queue.length; i++) {
     const v = queue[i]!;
     for (const id of s.board.vertices[v]!.edges) {
-      const e = s.board.edges[id]!;
-      if (blocked.has(id) || !e.hexes.some(h => s.board.hexes[h]!.terrain === 'sea')) continue;
-      const w = e.a === v ? e.b : e.a;
+      if (blocked.has(id) || !s.board.edges[id]!.hexes.some(h => s.board.hexes[h]!.terrain === 'sea')) continue;
+      const w = neighbor(s, id, v);
       if (!dist.has(w)) { dist.set(w, dist.get(v)! + 1); queue.push(w); }
     }
   }
@@ -59,26 +60,21 @@ function nextTarget(s: GameState, p: Player): string | undefined {
   const bh = mine.beachheads[color]!;
   return lineReaches(s, p, bh) || ownsVertex(p, bh) ? mine.fortresses[color]!.vertex : bh;
 }
-function stealRandom(s: GameState, from: Player, random?: Random): string | undefined {
-  const cards = handCards(from.hand);
-  return cards.length ? cards[random ? random.int(cards.length) : 0] : undefined;
-}
 function attack(s: GameState, strength: number, random?: Random): void {
-  const mine = state(s); const hex = s.board.hexes[seaState(s).pirate ?? '']; if (!hex) return;
+  const hex = s.board.hexes[seaState(s).pirate ?? '']; if (!hex) return;
   for (const p of s.players) {
     const homes = hex.vertices.filter(v => ownsVertex(p, v));
     if (!homes.length) continue;
     const defence = warshipsOf(s, p);
     if (strength > defence) {
       let owed = 1 + homes.filter(v => p.cities.includes(v)).length;
-      while (owed-- > 0) { const card = stealRandom(s, p, random); if (!card) break; p.hand[card] = amount(p.hand, card) - 1; s.bank[card] = amount(s.bank, card) + 1; }
+      while (owed-- > 0) { const card = randomCard(p.hand, random); if (!card) break; moveCards(p.hand, s.bank, card, 1); }
       log(s, `The pirates attacked ${p.name} with strength ${strength} and took cards.`);
     } else if (defence > strength) {
-      s.pending.push({ id: s.nextPendingId++, kind: 'gold', player: p.id, count: 1 });
+      addPending(s, 'gold', p.id, { count: 1 });
       log(s, `${p.name} repelled the pirates and may take a card.`);
     } else log(s, `${p.name} held off the pirates.`);
   }
-  void mine;
 }
 function conquer(s: GameState, p: Player, random?: Random, testDie?: number): void {
   const mine = state(s); const color = mine.colors[p.id]; const fortress = color ? mine.fortresses[color] : undefined;
@@ -111,8 +107,7 @@ registerScenarioRules('pirateIslands', {
       const color = colors[i]!; mine.colors[p.id] = color;
       const start = info.corners[`${color}_start`]!, ship = info.sides[`${color}_ship`]!, fort = info.corners[`${color}_fort`]!, bh = info.corners[`${color}_bh`]!;
       p.settlements.push(cornerOf(s, start.hex, start.corner));
-      const hex = s.board.hexes[ship.hex]!;
-      p.pieces.ships = [`e:${[hex.vertices[ship.side]!, hex.vertices[(ship.side + 1) % 6]!].sort().join('|')}`];
+      p.pieces.ships = [edgeOf(s, ship.hex, ship.side)];
       mine.fortresses[color] = { vertex: cornerOf(s, fort.hex, fort.corner), lairs: PIRATE_RULES.lairs };
       mine.beachheads[color] = cornerOf(s, bh.hex, bh.corner);
     });
@@ -143,7 +138,7 @@ registerScenarioRules('pirateIslands', {
     if (ship) { owned.push(ship); log(s, `${p.name} turned a ship into a warship.`); } else log(s, `${p.name} had no ship to turn into a warship.`);
     return true;
   },
-  shipLocked: (s, p, edge) => !touchesMain(s, edge),
+  shipLocked: (s, _p, edge) => !touchesMain(s, edge),
   // Around the main island ships are free. The western line is one unbranched path that always gets closer to its goal.
   shipEdgeAllowed(s, p, edge, mine) {
     if (touchesMain(s, edge)) return true;
@@ -162,7 +157,7 @@ registerScenarioRules('pirateIslands', {
     const mine = state(s); const p = player(s, playerId);
     for (const f of Object.values(mine.fortresses)) {
       if (f.owner) continue;
-      const near = [f.vertex, ...s.board.vertices[f.vertex]!.edges.map(id => { const e = s.board.edges[id]!; return e.a === f.vertex ? e.b : e.a; })];
+      const near = [f.vertex, ...s.board.vertices[f.vertex]!.edges.map(id => neighbor(s, id, f.vertex))];
       if (near.includes(vertex)) return false;
     }
     if (s.phase === 'setupSettlement') return true;
@@ -181,9 +176,8 @@ registerScenarioRules('pirateIslands', {
   // With no robber, a 7 lets the roller take a card from any other player.
   legalActions(s, playerId) {
     if (s.phase !== 'robber' || active(s).id !== playerId) return [];
-    const act = (payload: unknown): Action => ({ type: 'extension', module: SEAFARERS, command: 'stealAny', payload });
     const victims = s.players.filter(p => p.id !== playerId && sumHand(p.hand) > 0);
-    return victims.length ? victims.map(v => act({ victim: v.id })) : [act({})];
+    return victims.length ? victims.map(v => act('stealAny', { victim: v.id })) : [act('stealAny', {})];
   },
   validate: (command, payload) => command === 'stealAny' ? (typeof payload.victim === 'string' ? { victim: payload.victim } : {}) : undefined,
   apply(s, actorId, command, payload, random) {
@@ -193,11 +187,7 @@ registerScenarioRules('pirateIslands', {
     const open = s.players.some(p => p.id !== actorId && sumHand(p.hand) > 0);
     if (open !== Boolean(victim) || (victim && (victim.id === actorId || sumHand(victim.hand) === 0))) fail('Choose a player to rob');
     if (victim) {
-      const card = random ? stealRandom(s, victim, random) : (payload.stolen as string | undefined) ?? stealRandom(s, victim);
-      if (!card || amount(victim.hand, card) < 1) fail('Invalid stolen card');
-      victim.hand[card!] = amount(victim.hand, card!) - 1; thief.hand[card!] = amount(thief.hand, card!) + 1;
-      log(s, `${thief.name} stole a card from ${victim.name}.`);
-      log(s, `${thief.name} took 1 ${card} from ${victim.name}.`, [thief.id, victim.id]);
+      stealCard(s, thief, victim, random ? randomCard(victim.hand, random) : (payload.stolen as string | undefined) ?? randomCard(victim.hand));
     }
     s.phase = s.afterRobberPhase; s.robberVictims = []; return true;
   },

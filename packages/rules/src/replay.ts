@@ -1,7 +1,7 @@
 import { hooksFor } from './base.js';
 import { sumHand } from './cards.js';
 import { GAME_RULES } from './constants.js';
-import { applyAction } from './engine.js';
+import { applyAction } from './actions.js';
 import { EXPANSIONS } from './extensions.js';
 import type { Action, GameState, Player } from './model.js';
 import type { Random } from './random.js';

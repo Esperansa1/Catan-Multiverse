@@ -3,8 +3,7 @@ import { sumHand } from '@hex/rules';
 import { GAME_ART, bankLabel, cardAsset, cardLabel } from './constants';
 import { Chat } from './Chat';
 import { Countdown } from './Countdown';
-import { clientModulesFor } from './modules';
-import type { ModuleContext } from './modules';
+import { clientModulesFor, type ModuleContext } from './modules';
 import type { SelfPlayer, Snapshot, VisibleGame } from './types';
 
 interface Props {

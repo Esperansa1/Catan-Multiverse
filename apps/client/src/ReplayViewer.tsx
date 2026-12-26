@@ -1,13 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, X } from 'lucide-react';
 import { playerView, replayInput, type GameRecord, type GameState } from '@hex/rules';
-import { Board } from './Board';
+import { Board, NO_LEGAL } from './Board';
 import { clientModulesFor, type ModuleContext } from './modules';
 import type { Snapshot, VisibleGame } from './types';
 
 /** Most saved states: a jump replays at most `inputs / MAX_CHECKPOINTS` inputs from the nearest one. */
 const MAX_CHECKPOINTS = 240;
-const NO_LEGAL = { settlements: [], roads: [], cities: [], robberHexes: [] };
 const ignore = () => undefined;
 
 interface Props { record: GameRecord; snapshot: Snapshot; close: () => void }

@@ -12,7 +12,7 @@ interface SeaView { pirate: string | null; tokens: { edge: string; kind: string 
 const sea = (ctx: ModuleContext) => ctx.game.moduleState.seafarers as SeaView | undefined;
 const mid = (board: Board, edge: string) => {
   const e = board.edges[edge]!; const a = board.vertices[e.a]!, b = board.vertices[e.b]!;
-  return { a, b, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+  return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
 };
 
 function SeaLayer({ ctx }: { ctx: ModuleContext }) {
@@ -21,7 +21,7 @@ function SeaLayer({ ctx }: { ctx: ModuleContext }) {
     {view.tokens.map(t => { const m = mid(game.board, t.edge); if (t.kind === 'vp') return <Piece key={t.edge} x={m.x} y={m.y} name="island_bonus" size={SCALE.flag} seat="grey"/>;
       return <g key={t.edge} pointerEvents="none">
       <circle cx={m.x} cy={m.y} r={TOKEN_RADIUS} fill="#f6e7b0" stroke="#7b5928" strokeWidth=".03"/>
-      <text x={m.x} y={m.y + .05} textAnchor="middle" fontSize=".16" fontWeight="800" fill="#4a3412">{t.kind === 'vp' ? 'VP' : t.kind === 'port' ? '⚓' : '?'}</text></g>; })}
+      <text x={m.x} y={m.y + .05} textAnchor="middle" fontSize=".16" fontWeight="800" fill="#4a3412">{t.kind === 'port' ? '⚓' : '?'}</text></g>; })}
     {game.players.flatMap(p => (p.pieces.ships ?? []).map(edge => {
       const m = mid(game.board, edge);
       return <g key={`${p.id}:${edge}`} data-ship-edge={edge} data-owner-id={p.id}>

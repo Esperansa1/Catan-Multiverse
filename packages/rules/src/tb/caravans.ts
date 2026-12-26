@@ -1,9 +1,13 @@
-import { amount, type Hand } from '../cards.js';
+import { hasCards, sumHand, type Hand } from '../cards.js';
 import { baseBlueprint, registerMapDefinition } from '../board.js';
 import { BaseRuleModule } from '../extensions.js';
 import type { Action, GameState, Player } from '../model.js';
-import { isLand, active, fail, log, player } from '../util.js';
-import { TB, act, int, renumber, str, tbState, type Payload } from './common.js';
+import { pay } from '../hands.js';
+import { str, type Payload } from '../payload.js';
+import { addPending, owedDecision, settlePending } from '../pending.js';
+import { renumber } from '../renumber.js';
+import { fail, isLandEdge, log, neighbor, player } from '../util.js';
+import { TB, act, int, tbState } from './common.js';
 
 /** Merchant Trains. Start sites and the wagon count follow the book's pictures and component list. */
 export const CARAVAN_RULES = {
@@ -27,8 +31,7 @@ export function wagonSites(s: GameState): { edge: string; from: string; to: stri
   const st = cs(s); if (st.supply < 1) return [];
   const out = st.starts.filter(x => !wagonOn(st, x.edge));
   for (const h of st.heads) for (const id of s.board.vertices[h]!.edges) {
-    const e = s.board.edges[id]!; if (wagonOn(st, id) || !e.hexes.some(x => isLand(s.board.hexes[x]!.terrain))) continue;
-    out.push({ edge: id, from: h, to: e.a === h ? e.b : e.a });
+    if (!wagonOn(st, id) && isLandEdge(s, id)) out.push({ edge: id, from: h, to: neighbor(s, id, h) });
   }
   return out;
 }
@@ -40,8 +43,6 @@ function placeWagon(s: GameState, edge: string): void {
   if (!meeting) st.heads.push(site.to);
   log(s, 'A wagon joined a merchant train.');
 }
-const holds = (p: Player, cards: Hand) => Object.entries(cards).every(([id, n]) => amount(p.hand, id) >= n);
-const votesOf = (cards: Hand) => Object.values(cards).reduce((a, b) => a + b, 0);
 
 /** Everyone has bid: the most-voted place wins, then the biggest bidder, then the player whose turn it was. */
 function settle(s: GameState): void {
@@ -54,7 +55,7 @@ function settle(s: GameState): void {
   st.bids = {};
   if (!wagonSites(s).length) return;
   if (places.length === 1) { placeWagon(s, places[0]!); return; }
-  s.pending.push({ id: s.nextPendingId++, kind: 'tbWagon', player: chooser });
+  addPending(s, 'tbWagon', chooser);
 }
 
 export class CaravansModule extends BaseRuleModule {
@@ -103,18 +104,16 @@ export class CaravansModule extends BaseRuleModule {
   }
   applyExtensionAction(s: GameState, actorId: string, command: string, payload: unknown): void {
     const data = (payload ?? {}) as Payload; const p = player(s, actorId); const st = cs(s);
-    const owed = (kind: string) => s.pending.find(d => d.kind === kind && d.player === actorId) ?? fail('Nothing to decide');
-    const done = (d: { id: number }) => { s.pending = s.pending.filter(x => x.id !== d.id); };
-    if (command === 'placeWagon') { const d = owed('tbWagon'); placeWagon(s, str(data.edge)); done(d); return; }
-    const d = owed('tbBid');
+    if (command === 'placeWagon') { const d = owedDecision(s, 'tbWagon', actorId); placeWagon(s, str(data.edge)); settlePending(s, d); return; }
+    const d = owedDecision(s, 'tbBid', actorId);
     if (command === 'bid') {
-      const cards = data.cards as Hand; const edge = str(data.edge);
-      if (!votesOf(cards) || !holds(p, cards) || !wagonSites(s).some(x => x.edge === edge)) fail('Invalid bid');
-      for (const [id, n] of Object.entries(cards)) { p.hand[id] = amount(p.hand, id) - n; s.bank[id] = amount(s.bank, id) + n; }
-      st.bids[actorId] = { votes: votesOf(cards), edge }; log(s, `${p.name} bid ${votesOf(cards)} for a wagon.`);
+      const cards = data.cards as Hand; const votes = sumHand(cards); const edge = str(data.edge);
+      if (!votes || !hasCards(p.hand, cards) || !wagonSites(s).some(x => x.edge === edge)) fail('Invalid bid');
+      pay(s, p, cards);
+      st.bids[actorId] = { votes, edge }; log(s, `${p.name} bid ${votes} for a wagon.`);
     } else if (command === 'pass') st.bids[actorId] = null;
     else fail('Unknown command');
-    done(d);
+    settlePending(s, d);
     if (!s.pending.some(x => x.kind === 'tbBid')) settle(s);
   }
   legalActions(s: GameState, playerId: string): Action[] {
@@ -123,7 +122,7 @@ export class CaravansModule extends BaseRuleModule {
       if (d.kind === 'tbWagon') for (const x of wagonSites(s)) out.push(act('placeWagon', { edge: x.edge }));
       if (d.kind !== 'tbBid') continue;
       out.push(act('pass'));
-      const options = ([{ wool: 1 }, { grain: 1 }, { wool: 1, grain: 1 }, { wool: 2 }, { grain: 2 }] as Hand[]).filter(c => holds(p, c));
+      const options = ([{ wool: 1 }, { grain: 1 }, { wool: 1, grain: 1 }, { wool: 2 }, { grain: 2 }] as Hand[]).filter(c => hasCards(p.hand, c));
       for (const cards of options) for (const x of wagonSites(s)) out.push(act('bid', { cards, edge: x.edge }));
     }
     return out;

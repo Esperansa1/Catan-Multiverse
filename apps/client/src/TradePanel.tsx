@@ -1,6 +1,6 @@
 import { useState, type CSSProperties } from 'react';
 import { ArrowDown, ArrowUp, Check, ChevronDown, ChevronUp, Minus, X } from 'lucide-react';
-import { GAME_RULES, amount, emptyHand, hasCards, sumHand, type Hand } from '@hex/rules';
+import { amount, emptyHand, hasCards, sumHand, type Hand } from '@hex/rules';
 import { GAME_ART, bankHas, cardAsset, cardLabel } from './constants';
 import type { MenuItem } from './actions';
 import type { Snapshot, VisibleGame, SelfPlayer } from './types';

@@ -1,19 +1,21 @@
-import { COST, Development, Hand, Terrain } from '@hex/rules';
-import { amount } from '@hex/rules';
+import { COST, Development, Hand, Terrain, amount } from '@hex/rules';
 import { clientCardArt } from './modules';
 import type { VisibleGame } from './types';
 
 export const COPY = {
-  title: 'Hex Harbor', subtitle: 'An island of possibilities',
+  title: 'Hex Harbor',
   create: 'Create a private table', join: 'Join a table',
-  ready: 'Ready to sail', waiting: 'Waiting for the crew',
+  ready: 'Ready to sail',
   setupSettlement: 'Place a settlement', setupRoad: 'Place a road', roll: 'Roll the dice',
   discard: 'Discard half your cards', robber: 'Move the robber', action: 'Trade and build', finished: 'Game over',
-  yourTurn: 'Your turn', answerTrade: 'Answer the trade', discardCards: 'Discard cards', waitDiscard: 'Waiting for discards',
+  discardCards: 'Discard cards',
   freeRoad: 'Free road', freeRoadsLeft: 'left'
 } as const;
 /** Status line while Road Building roads are being placed, e.g. "Place your free roads (1 of 2)". */
 export const freeRoadStatus = (next: number, total: number) => `Place your free ${total === 1 ? 'road' : 'roads'} (${next} of ${total})`;
+export const RULES_URL = 'https://www.catan.com/sites/default/files/2021-06/catan_base_rules_2020_200707.pdf';
+/** Longest player name the server keeps. */
+export const NAME_MAX = 24;
 export const SERVER_URL = import.meta.env.VITE_SERVER_URL || `${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.hostname}:2567`;
 export const RESOURCE_LABELS = { brick: 'Brick', lumber: 'Lumber', wool: 'Wool', grain: 'Grain', ore: 'Ore' } as const;
 const ASSET_ROOT = import.meta.env.BASE_URL.replace(/\/$/, '');

@@ -1,12 +1,14 @@
-import { amount, handCards, sumHand } from '../cards.js';
-import { registerMapDefinition } from '../board.js';
-import { baseBlueprint, rng, shuffle } from '../board.js';
+import { amount, sumHand } from '../cards.js';
+import { baseBlueprint, registerMapDefinition, rng, shuffle } from '../board.js';
 import { BaseRuleModule } from '../extensions.js';
 import type { Action, GameState, Player } from '../model.js';
 import type { Random } from '../random.js';
-import { active, fail, log, player } from '../util.js';
+import { gain, moveCards, randomCard } from '../hands.js';
+import { str, type Payload } from '../payload.js';
+import { renumber } from '../renumber.js';
+import { active, fail, fromActive, log, player, shuffled, visiblePoints } from '../util.js';
 import { legalRoadEdges } from '../engine.js';
-import { TB, act, cornersOf, renumber, fromActive, int, payments, sameList, shuffled, str, takeTokens, tbState, visiblePoints, type Payload } from './common.js';
+import { TB, act, buildingWeight, cornersOf, int, payments, sameList, takeTokens, tbState } from './common.js';
 
 /** Fishing on Catan. Lake and ground numbers are read from the book's component pictures. */
 export const FISH_RULES = {
@@ -42,9 +44,7 @@ const sources = (s: GameState, total: number): string[][] => {
 const touches = (s: GameState, v: string): boolean => {
   const f = fs(s); return s.board.hexes[f.lake]!.vertices.includes(v) || f.grounds.some(g => g.vertices.includes(v));
 };
-const freeRoadPossible = (s: GameState, id: string): boolean => {
-  return legalRoadEdges({ ...s, freeRoads: 1 }, id).length > 0;
-};
+const freeRoadPossible = (s: GameState, id: string): boolean => legalRoadEdges({ ...s, freeRoads: 1 }, id).length > 0;
 
 export class FishermenModule extends BaseRuleModule {
   readonly id = TB;
@@ -68,8 +68,7 @@ export class FishermenModule extends BaseRuleModule {
     const total = dice.reduce((a, b) => a + b, 0); const found = sources(s, total);
     if (!found.length) return;
     for (const p of fromActive(s)) for (const vertices of found) {
-      const n = vertices.filter(v => p.settlements.includes(v)).length + 2 * vertices.filter(v => p.cities.includes(v)).length;
-      for (let i = 0; i < n; i++) draw(s, p);
+      for (let i = buildingWeight(p, vertices); i > 0; i--) draw(s, p);
     }
   }
   afterAction(s: GameState, actorId: string, action: Action): void {
@@ -105,13 +104,13 @@ export class FishermenModule extends BaseRuleModule {
       case 'removeRobber': if (!s.board.robber) stop(); s.board.robber = ''; log(s, `${p.name} removed the robber.`); break;
       case 'steal': {
         const victim = player(s, str(data.victim)); if (victim.id === actorId || !sumHand(victim.hand)) stop();
-        const card = random ? handCards(victim.hand)[random.int(sumHand(victim.hand))] : data.stolen as string;
+        const card = random ? randomCard(victim.hand, random) : data.stolen as string;
         if (!card || amount(victim.hand, card) < 1) stop();
-        victim.hand[card!] = amount(victim.hand, card!) - 1; p.hand[card!] = amount(p.hand, card!) + 1; log(s, `${p.name} fished a card from ${victim.name}.`); break;
+        moveCards(victim.hand, p.hand, card!, 1); log(s, `${p.name} fished a card from ${victim.name}.`); break;
       }
       case 'resource': {
         const r = str(data.resource); if (amount(s.bank, r) < 1 || !(r in p.hand)) stop();
-        s.bank[r] = amount(s.bank, r) - 1; p.hand[r] = amount(p.hand, r) + 1; log(s, `${p.name} took a resource for fish.`); break;
+        gain(s, p, r, 1); log(s, `${p.name} took a resource for fish.`); break;
       }
       case 'road': if (!freeRoadPossible(s, actorId)) stop(); s.freeRoads++; log(s, `${p.name} earned a free road.`); break;
       case 'development': {

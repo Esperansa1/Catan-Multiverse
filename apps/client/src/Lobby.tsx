@@ -2,12 +2,11 @@ import { useState } from 'react';
 import { ArrowRight, Check, ChevronLeft, ChevronRight, Copy, Pencil, Plus } from 'lucide-react';
 import { GAME_RULES, HOUSE_RULES as HOUSE_RULE_LIMITS, SETTING_LIMITS, TURN_TIMER_SECONDS, type LobbySettings } from '@hex/rules';
 import { Chat } from './Chat';
-import { COPY, HOUSE_RULE_ASSETS, MODE_ASSETS } from './constants';
+import { COPY, HOUSE_RULE_ASSETS, MODE_ASSETS, NAME_MAX } from './constants';
 import { MapPreview } from './MapPreview';
 import type { Snapshot } from './types';
 
 const inviteUrl = (id: string) => `${location.origin}${location.pathname}?room=${id}`;
-const NAME_MAX = 24;
 /** The two base-game modes: the classic island for 3–4 and the grand island for 5–6. */
 const BASE_MODES = [
   { id: 'base', name: 'Base game', players: GAME_RULES.minPlayers },
