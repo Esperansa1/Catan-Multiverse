@@ -30,8 +30,8 @@ const UPRIGHT = 1.1;
  * than `pixels` in all, and only as fine as the screen once `patience` moving frames in a row took longer than `slow` milliseconds.
  */
 const SHARP = { scale: 2, pixels: 16e6, slow: 40, patience: 8 } as const;
-/** Graphics drawn by the processor, as in the browser tests, have no room for that. */
-const SOFTWARE = /swiftshader|llvmpipe|softpipe|basic render/i;
+/** Without a graphics card, as in the browser tests, the processor draws: at `SOFT_SCALE` of the screen, or a frame takes most of a second. */
+const SOFTWARE = /swiftshader|llvmpipe|softpipe|basic render/i, SOFT_SCALE = .5;
 
 const easeOut = (t: number) => 1 - (1 - t) ** 3;
 
@@ -62,11 +62,11 @@ export interface Table3D {
 export function createTable(canvas: HTMLCanvasElement, plane: HTMLElement, pixels: number): Table3D {
   const renderer = new WebGLRenderer({ canvas, antialias: true });
   const gl = renderer.getContext(), card = gl.getExtension('WEBGL_debug_renderer_info');
-  let coarse = SOFTWARE.test(String(gl.getParameter(card ? card.UNMASKED_RENDERER_WEBGL : gl.RENDERER))), drawn = 0, late = 0;
+  const software = SOFTWARE.test(String(gl.getParameter(card ? card.UNMASKED_RENDERER_WEBGL : gl.RENDERER))); let coarse = software, drawn = 0, late = 0;
   /** Gives the canvas its pixels for the stage it has. */
   const fit = () => {
     const plain = Math.min(devicePixelRatio, 2);
-    renderer.setPixelRatio(coarse ? plain : Math.max(plain, Math.min(SHARP.scale, Math.sqrt(SHARP.pixels / (stage.width * stage.height)))));
+    renderer.setPixelRatio(software ? SOFT_SCALE : coarse ? plain : Math.max(plain, Math.min(SHARP.scale, Math.sqrt(SHARP.pixels / (stage.width * stage.height)))));
     renderer.setSize(stage.width, stage.height, false);
   };
   renderer.toneMapping = NeutralToneMapping; renderer.toneMappingExposure = 1.05;

@@ -1,6 +1,6 @@
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { createSandboxGame } from '../../apps/server/src/sandbox';
-import { PIXELS, SCENES, picture } from './asset-scenes';
+import { PICTURES, PIXELS, SCENES, picture } from './asset-scenes';
 import { loadState, place, sandboxSeats } from './lobby';
 
 /** The 3D table: the same game as the flat board, drawn by WebGL, with the flat board lying on it to take the clicks. */
@@ -8,8 +8,8 @@ test.describe.configure({ mode: 'default' });
 let browser: Browser, page: Page, ids: string[];
 const crashes: string[] = [];
 test.beforeAll(async ({ playwright }) => {
-  // Its own browser: the shared one loads no images, and a computer without a graphics card has to draw WebGL in software.
-  browser = await playwright.chromium.launch({ args: ['--enable-unsafe-swiftshader'] });
+  // Its own browser: the shared one loads no images. A computer without a graphics card has to draw WebGL in software, which is slow and coarse, so pictures use the card.
+  browser = await playwright.chromium.launch({ args: PICTURES ? ['--ignore-gpu-blocklist', '--enable-gpu'] : ['--enable-unsafe-swiftshader'] });
   page = await browser.newPage({ viewport: { width: 1600, height: 1000 }, deviceScaleFactor: PIXELS });
   page.on('pageerror', error => crashes.push(error.message));
   ids = await sandboxSeats(page);
@@ -84,6 +84,21 @@ test('a click on the body of a tall piece is a click on its spot', async () => {
   await page.keyboard.press('Escape');
 });
 
+test('dice, cards, players and bank lie on the table, and only buttons on the screen', async () => {
+  const state = createSandboxGame({ id: ids[0]!, name: 'Ada', color: '#d36b4c' }, 'classic', 1); state.phase = 'roll'; delete state.dice;
+  await loadState(page, state, 'before the roll'); await show3D();
+  await page.getByRole('button', { name: 'Reset board view' }).click();
+  await expect(page.locator('.table-spot[data-player-hand]')).toHaveCount(state.players.length);
+  await expect(page.locator('.table-spot[data-bank-resource]')).toHaveCount(5);
+  await expect(page.locator('.board-camera svg, .hand-panel, .dice-display, .turn-prompt, .log-flag')).toHaveCount(0);
+  await page.locator('.table-hand').getByRole('button', { name: 'Roll dice' }).click();
+  await expect(page.locator('.table-hand').getByRole('button', { name: 'Dice result' })).toBeVisible();
+  await deal();
+  await page.locator('.table-hand [data-self-resource="grain"]').click();
+  await expect(page.locator('.trade-spot')).toBeVisible();
+  await page.keyboard.press('Escape');
+});
+
 test('a browser without 3D says so and keeps the flat board', async () => {
   const plain = await browser.newPage();
   await plain.addInitScript(() => {
@@ -107,7 +122,7 @@ for (const scene of SCENES) test(`scene: ${scene.name}`, async () => {
   await page.getByRole('button', { name: 'Reset board view' }).click();
   await picture(page, `3d-${scene.name}`, 1500);
   // Chrome paints whatever lies over a moving part of a slanted drawing at an unreadable scale (tabletop.css).
-  expect(await page.locator('.tabletop-plane').evaluate(plane => plane.getAnimations({ subtree: true }).length), 'motion on the slanted board').toBe(0);
+  expect(await page.locator('.tabletop-plane').evaluate(plane => plane.getAnimations({ subtree: true }).map(motion => `${(motion as CSSAnimation).animationName ?? (motion as CSSTransition).transitionProperty} of ${((motion.effect as KeyframeEffect).target as Element).outerHTML.slice(0, 120)}`)), 'motion on the slanted board').toEqual([]);
   // A click on the middle of every spot with a menu reaches that spot, as on the flat board (assets.spec.ts).
   const covered = await page.locator('.tabletop-plane [data-anchor]').evaluateAll(nodes => nodes.flatMap(node => {
     const box = node.getBoundingClientRect(), hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
