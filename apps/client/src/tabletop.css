@@ -7,7 +7,7 @@
 .tabletop:not([data-ready]) .tabletop-plane { visibility: hidden; }
 /* Clipped and without motion, because Chrome takes a moving part of a slanted drawing for boundless and paints what lies over it at a tiny, unreadable scale. The table moves the pieces itself. */
 .tabletop-plane .board { display: block; width: 100%; height: 100%; overflow: hidden; }
-.tabletop-plane .board * { animation: none !important; transition: none !important; }
+.tabletop-plane, .tabletop-plane * { animation: none !important; transition: none !important; }
 /* Only its animation hides it */
 .tabletop-plane .stone-glow { display: none; }
 /* The islets stay upright and in place while the table moves behind them. */
