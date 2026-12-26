@@ -99,17 +99,6 @@ export function legalShipEdges(s: GameState, p: Player): string[] {
   return Object.keys(s.board.edges).filter(edge => shipEdgeLegal(s, p, edge, mine)
     && (s.phase !== 'setupRoad' || s.board.edges[edge]!.a === s.setupVertex || s.board.edges[edge]!.b === s.setupVertex));
 }
-function inLockedLine(s: GameState, p: Player, from: string): boolean {
-  const mine = new Set(ships(p)); const seen = new Set([from]); const stack = [from]; const buildings = new Set<string>();
-  while (stack.length) {
-    const e = s.board.edges[stack.pop()!]!;
-    for (const v of [e.a, e.b]) {
-      if (ownsVertex(p, v)) buildings.add(v);
-      for (const id of s.board.vertices[v]!.edges) if (mine.has(id) && !seen.has(id)) { seen.add(id); stack.push(id); }
-    }
-  }
-  return buildings.size >= 2;
-}
 /** Ships the player may move this turn, by the ship rules. */
 export function movableShips(s: GameState, p: Player): string[] {
   const sea = seaState(s);
@@ -119,7 +108,7 @@ export function movableShips(s: GameState, p: Player): string[] {
     if (sea.built.includes(from) || touchesPirate(s, from) || extrasFor(s).shipLocked?.(s, p, from)) return false;
     const e = s.board.edges[from]!;
     const open = [e.a, e.b].some(v => !ownsVertex(p, v) && !s.board.vertices[v]!.edges.some(id => id !== from && mine.includes(id)));
-    return open && !inLockedLine(s, p, from);
+    return open;
   });
 }
 export const shipTargets = (s: GameState, p: Player, from: string): string[] => {
@@ -370,7 +359,7 @@ class SeafarersModule extends BaseRuleModule {
       case 'moveShip': {
         const from = data.from as string, to = data.to as string;
         if (!movableShips(s, p).includes(from) || !shipTargets(s, p, from).includes(to)) fail('Illegal ship move');
-        p.pieces.ships = ships(p).map(id => id === from ? to : id); sea.moved = true;
+        p.pieces.ships = [...ships(p).filter(id => id !== from), to]; sea.moved = true;
         log(s, `${p.name} moved a ship.`);
         afterShipChange(s, p, to);
         break;

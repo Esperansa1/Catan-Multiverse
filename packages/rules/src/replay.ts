@@ -130,17 +130,15 @@ export interface GameSummary {
 export function summarizeGame(record: GameRecord): GameSummary {
   const points: GameSummary['points'] = [];
   const awards: GameSummary['awards'] = [];
-  const dice: Record<number, number> = {};
   const produced: Record<string, number> = Object.fromEntries(record.initial.players.map(p => [p.id, 0]));
   let previous: GameState | undefined;
   let turns = 0;
   const sample = (s: GameState) => points.push({ turn: turns, points: Object.fromEntries(s.players.map(p => [p.id, p.victoryPoints])) });
   for (const s of replayStates(record)) {
     if (previous) {
-      const rolled = previous.phase === 'roll' && (s.phase !== 'roll' || s.turn !== previous.turn) && s.dice;
-      if (rolled) {
-        const total = hooksFor(s).rollTotal(s, s.dice!);
-        dice[total] = (dice[total] ?? 0) + 1;
+      // A timer rolls and ends the turn in one input, so `dice` may be gone again; a 7 pays nothing but may steal.
+      const rolled = Object.keys(s.diceCounts).find(total => s.diceCounts[+total] !== previous!.diceCounts[+total]);
+      if (rolled && +rolled !== GAME_RULES.robberRoll) {
         for (const p of s.players) {
           const before = previous.players.find(x => x.id === p.id)!;
           produced[p.id] = (produced[p.id] ?? 0) + Math.max(0, sumHand(p.hand) - sumHand(before.hand));
@@ -155,5 +153,5 @@ export function summarizeGame(record: GameRecord): GameSummary {
   const final = previous!;
   sample(final);
   const step = Math.max(1, Math.ceil(points.length / MAX_SAMPLES));
-  return { final, points: points.filter((_, i) => i % step === 0 || i === points.length - 1), awards, dice, produced, turns };
+  return { final, points: points.filter((_, i) => i % step === 0 || i === points.length - 1), awards, dice: final.diceCounts, produced, turns };
 }

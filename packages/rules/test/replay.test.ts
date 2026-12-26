@@ -15,9 +15,14 @@ describe('replay', { timeout: 60_000 }, () => {
     expect(summary.final).toEqual(live);
     expect(summary.points.at(-1)!.points).toEqual(Object.fromEntries(live.players.map(p => [p.id, p.victoryPoints])));
     expect(summary.turns).toBeGreaterThan(200); expect(summary.points.length).toBeLessThanOrEqual(200);
-    expect(Object.values(summary.dice).reduce((a, b) => a + b, 0)).toBeGreaterThan(0);
+    // Also the rolls a turn timer made.
+    expect(Object.values(summary.dice).reduce((a, b) => a + b, 0)).toBe(live.log.filter(entry => / rolled \d+\.$/.test(entry.text)).length);
     expect(Object.keys(summary.dice).every(total => +total >= 2 && +total <= 12)).toBe(true);
     expect(summary.awards.every(entry => entry.turn <= summary.turns)).toBe(true);
+  });
+
+  it.each([5, 6])('a base game with %s players reaches a winner', players => {
+    expect(recordGame(casesFor(players)[0]!, 1, 60_000).live.phase).toBe('finished');
   });
 
   it('fails loudly when a recorded draw does not fit', () => {

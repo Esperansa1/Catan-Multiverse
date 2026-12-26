@@ -2,7 +2,7 @@ import { randomInt, randomUUID } from 'node:crypto';
 import { Client, Room } from '@colyseus/core';
 import {
   Action, DEFAULT_SETTINGS, EXPANSIONS, Expansion, GAME_RULES, GameInput, GameRecord, GameRecorder, GameState, LobbySettings, MAPS, MapDefinition,
-  Random, NO_TIMERS, TURN_TIMER_SECONDS, TimerSettings, applyAction, applyInput, baseModule, createGame, hooksFor, isPlayableExpansion, nextDeadline,
+  Random, NO_TIMERS, TURN_TIMER_SECONDS, TimerSettings, applyAction, applyInput, createGame, hooksFor, isPlayableExpansion, nextDeadline,
   parseAction, parseSettings, parseTimers, playerView, stampDeadlines, timersForTurn
 } from '@hex/rules';
 import { COLORS, GENERATED_NAMES, SERVER } from './config.js';
@@ -42,7 +42,6 @@ export class GameRoom extends Room {
   private timeout?: ReturnType<typeof setTimeout>;
   private chat: { id: number; from: string; text: string }[] = [];
   private chatCount = 0;
-  private diceCounts: Record<number, number> = {};
   /** Writes down every change to the live game for its replay. Absent in the sandbox and once a game is archived. */
   private recorder?: GameRecorder;
   private finished: FinishedGame[] = [];
@@ -64,11 +63,12 @@ export class GameRoom extends Room {
       this.publish();
       return;
     }
-    if (this.emptyTimer) clearTimeout(this.emptyTimer);
     let seat = this.seats.find(s => s.token === options.token);
     if (seat) this.returnToSeat(seat);
     else seat = this.game ? this.takeOverSeat(this.game, options.name) : this.newSeat(options.name);
+    if (this.emptyTimer) clearTimeout(this.emptyTimer); // only now: a refused visitor leaves the room empty
     this.sessions.set(client.sessionId, seat.id);
+    this.passHost();
     this.sendIdentity(client, seat);
     this.resumeTimers();
     this.publish();
@@ -84,6 +84,7 @@ export class GameRoom extends Room {
       }
     }
     seat.connected = true;
+    if (this.replacementSeat === seat.id) this.replacementSeat = undefined; // the approval ends when the owner is back
     const gamePlayer = this.game?.players.find(p => p.id === seat.id);
     if (gamePlayer) gamePlayer.connected = true;
   }
@@ -105,7 +106,6 @@ export class GameRoom extends Room {
     if (this.seats.length >= this.seatLimit()) throw new Error('Lobby is full');
     const seat: Seat = { id: randomUUID(), token: randomUUID(), name: this.cleanName(name), color: COLORS[this.seats.length]!, connected: true, ready: false };
     this.seats.push(seat);
-    if (!this.hostId) this.hostId = seat.id;
     if (this.sandbox) this.game = createSandboxGame(seat, this.mapId, this.seed);
     return seat;
   }
@@ -120,12 +120,16 @@ export class GameRoom extends Room {
     if (this.game) {
       const gamePlayer = this.game.players.find(p => p.id === id);
       if (gamePlayer) gamePlayer.connected = false;
-    } else if (id === this.hostId) {
-      this.hostId = this.seats.find(s => s.connected)?.id ?? this.hostId;
     }
+    this.passHost();
     this.resumeTimers();
     this.publish();
     if (!this.seats.some(s => s.connected)) this.emptyTimer = setTimeout(() => this.disconnect(), SERVER.emptyRoomLifetimeMs);
+  }
+
+  /** Without its host a table could not start, or replace a missing player: the first connected seat takes over. */
+  private passHost() {
+    if (!this.seats.some(s => s.id === this.hostId && s.connected)) this.hostId = this.seats.find(s => s.connected)?.id ?? this.hostId;
   }
 
   private cleanName(name?: unknown): string {
@@ -211,6 +215,7 @@ export class GameRoom extends Room {
     const index = this.seats.findIndex(s => s.id === playerId && !s.connected && s.id !== hostId);
     if (index < 0) throw new Error('Select an offline seat');
     this.seats.splice(index, 1);
+    this.seats.forEach((seat, i) => { seat.color = COLORS[i]!; }); // the table paints by seat order
   }
 
   private sandboxCommand(game: GameState, id: string, message: Incoming): GameState {
@@ -247,10 +252,6 @@ export class GameRoom extends Room {
       if (!this.recorder) throw new Error('The game is over');
       next = this.recorder.apply(previous, { kind: 'action', actor: id, action, now });
     }
-    if (action.type === 'roll' && next.dice) {
-      const total = baseModule.rollTotal(next, next.dice);
-      this.diceCounts[total] = (this.diceCounts[total] ?? 0) + 1;
-    }
     const motions = resourceMotions(previous, next, action, id, tradePartner);
     this.game = next;
     this.schedule();
@@ -282,7 +283,6 @@ export class GameRoom extends Room {
       this.expansions(), this.scenario, randomInt(1, SERVER.maxMapSeed), this.timers, this.settings);
     this.game = stampDeadlines(dealt, undefined, Date.now());
     this.recorder = new GameRecorder(this.game, serverRandom);
-    this.diceCounts = {};
     this.replacementSeat = undefined;
     this.schedule();
   }
@@ -383,7 +383,7 @@ export class GameRoom extends Room {
       try {
         this.game = this.advance(this.game, { kind: 'expire', now: Date.now() });
       } catch (error) {
-        // Known gap (Barbarian Attack): a turn the rules cannot force to end stays open instead of stopping the server.
+        // A turn the rules cannot force to end is a rules bug: it stays open instead of stopping the server.
         console.error('Timer expiry failed', error);
         this.publish();
         return;
@@ -412,7 +412,7 @@ export class GameRoom extends Room {
         mapId: this.mapId, seed: this.seed, maps: MAPS, replacementSeat: this.replacementSeat,
         maxPlayers: this.maxPlayers, settings: this.settings, defaultTarget: this.defaultTarget(),
         expansion: this.expansion, scenario: this.scenario, timers: this.timers, serverNow: Date.now(),
-        chat: this.chat, diceCounts: this.diceCounts,
+        chat: this.chat,
         expansions: EXPANSIONS.filter(entry => isPlayableExpansion(entry.id)),
         game: this.game ? playerView(this.game, viewerId) : undefined
       });

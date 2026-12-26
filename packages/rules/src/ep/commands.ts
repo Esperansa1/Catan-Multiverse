@@ -7,7 +7,7 @@ import type { Random } from '../random.js';
 import { active, fail, log, player } from '../util.js';
 import { EP_RULES, SCENARIO_FEATURES, advance, ep, fits, optional, take, type EpState, type Piece, type Ship } from './common.js';
 import { exploreFrom, placePirate } from './events.js';
-import { addShip, battleReady, canSettle, cargoOf, ends, farmCrews, firstSetupRound, harborsOf, isCoastal, linked, movePoints, reachable, removeShip, shipOf, shipSpots, touches } from './sea.js';
+import { addShip, battleReady, canSettle, cargoOf, ends, farmCrews, firstSetupRound, harborHolder, harborsOf, isCoastal, linked, movePoints, reachable, removeShip, shipOf, shipSpots, touches } from './sea.js';
 
 /** One command being applied by player `p`; `data` holds its checked payload. */
 interface Command { s: GameState; p: Player; state: EpState; data: Payload; random?: Random }
@@ -43,11 +43,15 @@ function buyShip(c: Command): void {
   if (!shipSpots(s, harborsOf(s, p)).includes(edge)) fail('Illegal ship location');
   pay(s, p, EP_RULES.cost.ship!); addShip(s, p, edge, []); log(s, `${p.name} built a ship.`);
 }
-function recall(c: Command): void { removeShip(c.s, namedShip(c)); log(c.s, `${c.p.name} recalled a ship.`); }
+function recall(c: Command): void {
+  const ship = namedShip(c); if (c.state.supply[c.p.id]!.ships > 0 || ship.cargo.length) fail('That ship cannot be recalled');
+  removeShip(c.s, ship); log(c.s, `${c.p.name} recalled a ship.`);
+}
 function buyPiece(c: Command, piece: 'settler' | 'crew'): void {
   const { s, p, state } = c; const supply = state.supply[p.id]!; const stock = piece === 'settler' ? 'settlers' : 'crews';
   if (supply[stock] < 1) fail('None left in the supply');
-  const cargo = cargoOf(s, p, field(c, 'target'));
+  const target = field(c, 'target'), cargo = cargoOf(s, p, target);
+  if (!harborsOf(s, p).some(v => target === harborHolder(v) || linked(s, harborHolder(v), target))) fail('That ship is not at one of your harbor settlements');
   if (!fits(cargo, piece)) fail('No room there');
   pay(s, p, EP_RULES.cost[piece]!); cargo.push(piece); supply[stock]--;
   log(s, `${p.name} bought a ${piece}.`);
@@ -143,7 +147,7 @@ function chase(c: Command): void {
 
 // ---- gold -----------------------------------------------------------------------------------------
 
-const isTradeable = (p: Player, card: string) => card !== 'gold' && card in p.hand;
+const isTradeable = (p: Player, card: string) => card !== 'gold' && Object.hasOwn(p.hand, card);
 function goldBuy(c: Command): void {
   const { s, p, state } = c; const card = field(c, 'resource');
   if (!isTradeable(p, card) || state.turn.goldToCard >= EP_RULES.goldToCardPerTurn || amount(s.bank, card) < 1) fail('Cannot buy that');

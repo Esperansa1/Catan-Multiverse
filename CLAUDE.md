@@ -94,6 +94,8 @@ Flow: the client sends intent (`command` message) → `room.ts` runs `parseActio
 - `apps/client/test/actions.test.ts` fails if any legal expansion action cannot be played by clicking.
 - `replay.test.ts` plays every scenario with 3 players to a winner and checks that the rarer commands came up; larger tables get short games in `random-play.test.ts`. Keep the logic in `helpers.ts` and `record.ts`.
 - Browser tests run on an invisible page (`opacity: 0`, set by `tests/e2e/serve.mjs`), because painting took almost half of their CPU. It is painted for `--headed`, `--ui`, `--debug`, `PWDEBUG`, `test:pictures` and failure screenshots.
+- `apps/server/test/room.test.ts` runs the real room with fake connections and a fake clock: seats, host, replacement, timers.
+- Random play also tries, in every game, commands that are not offered and made-up names; both must be refused. A rule still needs a named test for what it refuses.
 - A simulated game that never reaches a winner is a rules bug, not bad luck.
 - `npm run typecheck` does not cover test files.
 
@@ -104,9 +106,8 @@ Flow: the client sends intent (`command` message) → `room.ts` runs `parseActio
 - **Playwright reuses a server already on port 5173**, even another checkout's or one without `HEX_E2E_HOOKS`. Set both `E2E_CLIENT_PORT` and `E2E_SERVER_PORT` to free ports to run beside it.
 - **`PORT` is the game server's port.** A launcher that sets it to the client's port breaks the connection.
 - **`check:assets` reads only `constants.ts`** and skips paths in subfolders such as `/exp/`. `tests/e2e/assets.spec.ts` covers `assets/exp`.
-- **Module decisions need a legal action.** A timer settles a module's `pending` entry by picking one of that player's legal extension actions; without one the game stalls.
+- **Module decisions need a legal action.** A timer settles a module's `pending` entry by picking one of that player's legal extension actions; without one the game stalls. Likewise, a module whose `canEndTurn` can refuse must say in `owedActions` how to get past it.
 - **The 3D table shows only what reports to it.** Draw a piece on the board with `Piece` (or wrap it in `Standing`, `art.tsx`); anything else lies flat on the tiles. CSS motion is off on the slanted board, because Chrome then paints it blurred (`tabletop.css`).
-- **Known gap:** in Barbarian Attack a turn timer cannot end the turn while a knight stands on a castle edge.
 - **Do not edit by hand:** `dist/`, `package-lock.json`, `*.tsbuildinfo`, `test-results/`, `playwright-report/`, `asset-screenshots/`.
 
 ## Limits set by the owner

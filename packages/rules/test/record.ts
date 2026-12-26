@@ -4,7 +4,7 @@ import { createCase, playRandomly, type Case } from './helpers.js';
 
 const TIMERS = { turnMs: 60_000, decisionMs: 20_000 };
 const STEP_MS = 1_000;
-/** Per scenario, the seed from 1 to 40 whose game ends soonest, and uses its rarer commands on the way. If a rules change leaves one unused, try another before suspecting the rules. Most others work too, but a few stall Pirate Islands with every ship spent. */
+/** Per scenario, the seed from 1 to 40 whose game ends soonest, and uses its rarer commands on the way. If a rules change leaves one unused, try another before suspecting the rules. */
 const SEEDS: Record<string, number> = {
   'base': 33, 'C&K': 14, 'Seafarers headingForNewShores': 28, 'Seafarers fourIslands': 12, 'Seafarers fogIslands': 35, 'Seafarers throughTheDesert': 6,
   'Seafarers forgottenTribe': 3, 'Seafarers clothForCatan': 22, 'Seafarers pirateIslands': 21, 'Seafarers wondersOfCatan': 27,
@@ -23,10 +23,8 @@ export function recordGame(testCase: Case, seed: number, maxSteps: number, seen?
   const live = playRandomly(start, random, maxSteps, seen, (s, actor, action, step) => {
     now += STEP_MS;
     const due = nextDeadline(s);
-    if (step % 37 === 36 && due !== undefined) {
-      // Known gap: Barbarian Attack cannot force a turn to end while a knight stands on a castle edge.
-      try { const expired = recorder.apply(s, { kind: 'expire', now: due }); now = due; return expired; } catch { /* play the move instead */ }
-    }
+    // It must always go through: in a live room a timer that throws leaves the table waiting.
+    if (step % 37 === 36 && due !== undefined) { now = due; return recorder.apply(s, { kind: 'expire', now }); }
     if (step % 101 === 100) return recorder.apply(s, { kind: 'restamp', now });
     // A replacement player takes the first seat partway through; later log lines must use the new name.
     if (step === 250) return recorder.apply(s, { kind: 'rename', player: s.players[0]!.id, name: 'Replacement' });

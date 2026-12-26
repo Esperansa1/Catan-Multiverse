@@ -75,7 +75,7 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
   const [replayId, setReplayId] = useState<number | null>(null);
   const latestReplay = snapshot.replays?.at(-1);
   const shownResults = resultsId ?? (game.phase === 'finished' && latestReplay && closedResults !== latestReplay.id ? latestReplay.id : null);
-  const rollCount = Object.values(snapshot.diceCounts ?? {}).reduce((a, b) => a + b, 0);
+  const rollCount = Object.values(game.diceCounts).reduce((a, b) => a + b, 0);
   const [rollsSeen, setRollsSeen] = useState(rollCount);
   // Opening the chart marks every roll seen; a table reset clears the counts.
   if ((statsOpen && rollsSeen !== rollCount) || rollCount < rollsSeen) setRollsSeen(rollCount);
@@ -377,7 +377,7 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
       close={() => { setResultsId(null); setClosedResults(shownResults); }}/>}
     {replayId !== null && records[replayId] && <ReplayViewer record={records[replayId]} snapshot={snapshot} close={() => setReplayId(null)}/>}
     {guideOpen && <GuidePanel close={() => setGuideOpen(false)}/>}
-    {statsOpen && <DiceStatsPanel counts={snapshot.diceCounts ?? {}} close={() => setStatsOpen(false)}/>}
+    {statsOpen && <DiceStatsPanel counts={game.diceCounts} close={() => setStatsOpen(false)}/>}
     {game.phase === 'action' && tradeOpen && <TradePanel game={game} self={self} isTurn={isTurn} draft={draft}
       setDraft={setDraftState} close={() => setTradeOpen(false)} act={act}
       extras={menus.get(TRADE) ?? []} take={item => begin(ctx, item.command, item.chosen)}/>}

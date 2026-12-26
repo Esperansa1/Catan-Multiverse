@@ -30,6 +30,7 @@ export function TradePanel({ game, self, isTurn, draft, setDraft, close, act, ex
       ? { give: from, receive: to, rate, count } : null;
   })();
   const canOffer = isTurn && sumHand(give) > 0 && hasCards(self?.hand ?? {}, give) && (receiveAny || sumHand(receive) > 0);
+  const other = { give: receive, receive: give };
   const reset = () => setDraft(() => ({ give: emptyHand(game.expansions), receive: emptyHand(game.expansions), receiveAny: false }));
   const submit = (target: 'bank' | 'players') => {
     if (!canOffer || (target === 'bank' && !bankTrade)) return;
@@ -46,8 +47,8 @@ export function TradePanel({ game, self, isTurn, draft, setDraft, close, act, ex
   const cardOf = (side: 'give' | 'receive', card: string) => {
     const count = amount(draft[side], card), name = cardLabel(card), giving = side === 'give';
     return <div className="tray-card" key={card}>
-      <button className={count ? 'chosen' : ''} aria-label={`${giving ? 'Give' : 'Receive'} ${name}`} title={name}
-        disabled={giving ? count >= amount(self?.hand ?? {}, card) : receiveAny} onClick={() => bump(side, card, 1)}>
+      <button className={count ? 'chosen' : ''} aria-label={`${giving ? 'Give' : 'Receive'} ${name}`} title={amount(other[side], card) ? `You cannot trade ${name} for ${name}` : name}
+        disabled={amount(other[side], card) > 0 || (giving ? count >= amount(self?.hand ?? {}, card) : receiveAny)} onClick={() => bump(side, card, 1)}>
         <img src={cardAsset(card)} alt=""/>{count > 0 && <strong>{count}</strong>}
       </button>
       {count > 0 && <button className="tray-minus" aria-label={`Remove ${name} from ${giving ? 'offer' : 'request'}`} onClick={() => bump(side, card, -1)}><Minus/></button>}

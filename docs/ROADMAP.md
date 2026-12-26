@@ -234,7 +234,7 @@ Placeholder SVG shapes are the leftover most often repeated in Phases 2–5. As 
 ## Phase 12: Finish the rules leftovers (M)
 
 - Traders & Barbarians variants: Friendly Robber, Harbors, Event Cards, Catan for Two. Gold can be traded between players.
-- Traders & Barbarians, Barbarian Attack: a turn timer must be able to end the turn while a knight stands on a castle edge (found in Phase 11).
+- [x] Traders & Barbarians, Barbarian Attack: a turn timer ends the turn also while a knight stands on a castle edge (found in Phase 11, done December 2026).
 - Explorers & Pirates: the 2-player variant, swapping pieces, removing a piece to make room, and enforced turn phases.
 - Seafarers: a starting card from gold during setup, and the scenarios not yet offered for 5–6 players, if a layout source can be found.
 - Cities & Knights: browser tests for knight actions and a sample of progress cards.

@@ -1,6 +1,6 @@
 import { expect } from 'vitest';
 import {
-  BARB_RULES, EP_RULES, GAME_RULES, GameState, MAPS, PUBLIC_STATE_FIELDS, SEAFARERS_SCENARIOS, amount, applyAction, cardIdsFor, createGame, legalActions, pick, playerView, seededRandom, startingBank, sumHand,
+  BARB_RULES, EP_RULES, GAME_RULES, GameState, MAPS, PUBLIC_STATE_FIELDS, SEAFARERS_SCENARIOS, amount, applyAction, cardIdsFor, createGame, legalActions, parseAction, pick, playerView, seededRandom, startingBank, sumHand,
   type Action, type BarbState, type EpState, type Expansion, type Random
 } from '../src/index.js';
 
@@ -92,6 +92,8 @@ const IDLE = ['endTurn', 'respondTrade', 'offerTrade', 'cancelTrade', 'bankTrade
 const VIEWS_EVERY = 50;
 /** How often random play tries an option of a command it does not choose: each time at first, so that rare ones count, then now and then. */
 const TRIES = 40, TRY_EVERY = 25;
+/** Moves from the start of a game after which commands that are not offered are tried only now and then. */
+const REFUSALS = 150;
 const commandOf = (action: Action) => action.type === 'extension' ? action.command : action.type;
 type Option = { id: string; action: Action };
 const optionsOf = (state: GameState): Option[] => state.players.flatMap(p => legalActions(state, p.id).map(action => ({ id: p.id, action })));
@@ -113,6 +115,34 @@ function expectSampleAccepted(state: GameState, options: Option[], offered: Map<
     if (times < TRIES || times % TRY_EVERY === 0) expectAccepted(state, pick(same, random), random);
   }
 }
+/** Trade steps a player may repeat or take back at any time, although they are not always listed. */
+const REPEATABLE = ['respondTrade', 'offerTrade', 'cancelTrade'];
+/** A command a player is not offered must be refused, also when the player was offered it one move ago or another player is offered it now. */
+function expectRefused(state: GameState, options: Option[], tried: Option[], random: Random): void {
+  const offered = new Set(options.map(({ id, action }) => `${id} ${commandOf(action)}`));
+  for (const { id, action } of tried) {
+    if (offered.has(`${id} ${commandOf(action)}`) || REPEATABLE.includes(action.type)) continue;
+    let accepted = true; try { applyAction(state, id, action, random); } catch { accepted = false; }
+    if (accepted) throw new Error(`Not offered but accepted: ${JSON.stringify(action)} phase ${state.phase} turn ${state.turn} actor ${id} pending ${state.pending.map(d => d.kind)}`);
+  }
+}
+/** A name every object inherits. A lookup that finds it takes a made-up card, ship or corner for a real one. */
+const INHERITED = 'constructor';
+/** An expansion command from the browser with a made-up name in any one of its fields must be refused. */
+function expectNamesChecked(state: GameState, options: Option[], random: Random): void {
+  for (const { id, action } of new Map(options.map(o => [commandOf(o.action), o])).values()) {
+    if (action.type !== 'extension') continue;
+    const payload = (action.payload ?? {}) as Record<string, unknown>;
+    for (const key of Object.keys(payload).filter(key => typeof payload[key] === 'string')) {
+      let accepted = true;
+      try { applyAction(state, id, parseAction({ ...action, payload: { ...payload, [key]: INHERITED } }, state), random); } catch { accepted = false; }
+      if (accepted) throw new Error(`Accepted ${key} "${INHERITED}": ${JSON.stringify(action)} phase ${state.phase} turn ${state.turn} actor ${id}`);
+    }
+  }
+}
+/** One option of each command, as it was and as if the next player sent it, and an end to the turn, whatever is still owed. */
+const attemptsOf = (state: GameState, options: Option[]): Option[] => [{ id: state.players[state.turn]!.id, action: { type: 'endTurn' } }, ...[...new Map(options.map(o => [commandOf(o.action), o])).values()].flatMap(o =>
+  [o, { ...o, id: state.players[(state.players.findIndex(p => p.id === o.id) + 1) % state.players.length]!.id }])];
 type Move = (state: GameState, actor: string, action: Action, step: number) => GameState;
 /**
  * Random legal moves by whoever may act, preferring progress over idling, until the game ends or `steps` run out.
@@ -120,11 +150,12 @@ type Move = (state: GameState, actor: string, action: Action, step: number) => G
  */
 export function playRandomly(state: GameState, random: Random, steps: number, seen = new Set<string>(),
   move: Move = (s, actor, action) => applyAction(s, actor, action, random)): GameState {
-  const offered = new Map<string, number>(), other = seededRandom(steps);
+  const offered = new Map<string, number>(), other = seededRandom(steps); let last: Option[] = [];
   for (let step = 0; step < steps && state.phase !== 'finished'; step++) {
     const options = optionsOf(state);
     if (!options.length) throw new Error(`No legal action in phase ${state.phase} (pending ${state.pending.map(d => d.kind)})`);
     expectSampleAccepted(state, options, offered, other);
+    if (step < REFUSALS || step % TRY_EVERY === 0) { const now = attemptsOf(state, options); expectRefused(state, options, [...now, ...last], other); expectNamesChecked(state, options, other); last = now; } else last = [];
     const productive = options.filter(o => !IDLE.includes(o.action.type));
     const { id, action } = pick(productive.length && random.int(5) ? productive : options, random);
     seen.add(commandOf(action));

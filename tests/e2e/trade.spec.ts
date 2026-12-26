@@ -44,13 +44,18 @@ test('the trade tray lies low over the dock and leaves every islet, the dice and
       for (const at of [...boxes, await box(tray)]) { expect(at.x).toBeGreaterThanOrEqual(0); expect(at.x + at.width).toBeLessThanOrEqual(width); expect(at.y + at.height).toBeLessThanOrEqual(dock.y); }
     }).toPass({ timeout: 5_000 });
   }
+  // A card cannot be traded for the same card.
+  const receive = tray.getByRole('button', { name: 'Receive Ore', exact: true });
+  await expect(receive).toBeEnabled();
+  await tray.getByRole('button', { name: 'Give Ore', exact: true }).click();
+  await expect(receive).toBeDisabled();
   await tray.getByRole('button', { name: 'Close trade' }).click();
 });
 
 test('an offer speaks at the islet of its maker, and an open one is paid with a card the viewer has', async ({ browser }) => {
   const { page, ids } = await sharedSandbox(browser, { width: 1440, height: 900 });
   const state = offerFrom(scene(ids), 2, { give: { wool: 2 }, receiveAny: true });
-  Object.assign(state.players[0]!.hand, { brick: 0, lumber: 0, wool: 1, grain: 0, ore: 1 });
+  Object.assign(state.players[0]!.hand, { brick: 0, lumber: 1, wool: 1, grain: 0, ore: 1 });
   await loadState(page, state, 'an open offer');
   const offer = page.getByRole('status', { name: 'Trade offer' }), accept = offer.getByRole('button', { name: 'Accept' });
   await expect(offer.getByRole('img', { name: '2 Wool' })).toBeVisible();
@@ -66,14 +71,14 @@ test('an offer speaks at the islet of its maker, and an open one is paid with a 
     }
   }).toPass({ timeout: 5_000 });
 
-  // Commodities cannot pay for an open offer, and neither can a resource the viewer has run out of.
+  // Commodities cannot pay for an open offer, and neither can the offered card itself or a resource the viewer has run out of.
   await expect(offer.getByRole('button', { name: /^Pay with/ })).toHaveCount(2);
-  await expect(offer.getByRole('button', { name: 'Pay with Wool' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(offer.getByRole('button', { name: 'Pay with Lumber' })).toHaveAttribute('aria-pressed', 'true');
   await offer.getByRole('button', { name: 'Pay with Ore' }).click();
   await accept.click();
   await expect(offer).toContainText('Accepted. Cam chooses');
   await expect(accept).toBeDisabled();
-  await offer.getByRole('button', { name: 'Pay with Wool' }).click();
+  await offer.getByRole('button', { name: 'Pay with Lumber' }).click();
   await expect(accept, 'another card is a new answer').toBeEnabled();
   await offer.getByRole('button', { name: 'Reject' }).click();
   await expect(offer).toContainText('You rejected this');

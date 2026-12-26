@@ -109,7 +109,7 @@ export class FishermenModule extends BaseRuleModule {
         moveCards(victim.hand, p.hand, card!, 1); log(s, `${p.name} fished a card from ${victim.name}.`); break;
       }
       case 'resource': {
-        const r = str(data.resource); if (amount(s.bank, r) < 1 || !(r in p.hand)) stop();
+        const r = str(data.resource); if (!Object.hasOwn(p.hand, r) || amount(s.bank, r) < 1) stop();
         gain(s, p, r, 1); log(s, `${p.name} took a resource for fish.`); break;
       }
       case 'road': if (!freeRoadPossible(s, actorId)) stop(); s.freeRoads++; log(s, `${p.name} earned a free road.`); break;
