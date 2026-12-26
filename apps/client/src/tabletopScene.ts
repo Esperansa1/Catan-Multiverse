@@ -2,7 +2,7 @@ import { Group, NeutralToneMapping, PCFShadowMap, PerspectiveCamera, Raycaster, 
 import type { Board } from '@hex/rules';
 import type { StandingPiece } from './art';
 import { frameOf } from './Board';
-import { aim, layOnTable } from './tabletopCamera';
+import { aim, hull, layOnTable } from './tabletopCamera';
 import { diceCup } from './tabletopDice';
 import { layHand } from './tabletopHand';
 import { buildHarbors } from './tabletopHarbors';
@@ -99,7 +99,7 @@ export function createTable(canvas: HTMLCanvasElement, plane: HTMLElement, pixel
     const busy = advance(performance.now());
     // Numbers and cardboard figures face the player wherever they walk to.
     const lean = -(Math.PI / 2 - now.view.tilt) * LEAN;
-    for (const thing of facing) { thing.rotation.y = now.view.turn; if (thing.userData.faces) thing.children[0]!.rotation.x = lean; }
+    for (const thing of facing) { thing.rotation.y = now.view.turn; (thing.userData.walk as ((turn: number) => void) | undefined)?.(now.view.turn); if (thing.userData.faces) thing.children[0]!.rotation.x = lean; }
     renderer.render(scene, camera);
     if (busy) draw();
   }
@@ -109,6 +109,8 @@ export function createTable(canvas: HTMLCanvasElement, plane: HTMLElement, pixel
     const { width, depth, bottom = 0, height = 0 } = block;
     const ends = [-width / 2, width / 2].flatMap(right => [-depth / 2, depth / 2].flatMap(nearer => { const { x, y } = spotIn(block, right, nearer); return [bottom, bottom + height].map(up => new Vector3(x, up, y).project(camera)); }));
     const xs = ends.map(end => (end.x + 1) / 2 * stage.width), ys = ends.map(end => (1 - end.y) / 2 * stage.height), left = Math.min(...xs), top = Math.min(...ys);
+    // Seen at an angle, the box around a block covers its neighbours too: what takes clicks can be cut to the block itself.
+    element.style.setProperty('--block', `polygon(${hull(xs.map((x, i) => [x - left, ys[i]! - top] as const)).map(([x, y]) => `${x.toFixed(1)}px ${y.toFixed(1)}px`).join()})`);
     Object.assign(element.style, { left: `${left}px`, top: `${top}px`, width: `${Math.max(...xs) - left}px`, height: `${Math.max(...ys) - top}px`, visibility: ends.some(end => end.z > 1) ? 'hidden' : '' });
   };
   /** The camera, the flat board and the followers move together at once, so a click right after always finds its spot. */

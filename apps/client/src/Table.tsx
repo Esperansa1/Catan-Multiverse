@@ -13,12 +13,14 @@ import { FlyingCards } from './FlyingCards';
 import { GameLog } from './GameLog';
 import { TurnPrompt } from './TurnPrompt';
 import { IsletBubbles } from './Bubbles';
-import { Islets, playerInfo } from './Islets';
+import { Islets } from './Islets';
+import { playerInfo } from './isletFacts';
 import { ReplayViewer } from './ReplayViewer';
 import { PlacementMenu } from './PlacementMenu';
-import { seaLayout, spreadOut } from './seaLayout';
+import { seaLayout } from './seaLayout';
 import { playSound, setSoundEnabled, soundEnabled } from './sound';
 import { Tabletop } from './Tabletop';
+import { TableSeats } from './TableSeats';
 import { DiceStatsPanel, GuidePanel, TableMenu } from './TableMenu';
 import { DiscardPrompt, KnightConfirm, RobberVictims } from './TablePrompts';
 import { TopBar } from './TopBar';
@@ -91,8 +93,8 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
   const switchView = () => { setPending(null); setNoTabletop(false); setTabletop(!tabletop); localStorage.setItem(VIEW_KEY, tabletop ? '2d' : '3d'); };
   const camera = useCamera(() => { if (pending) setPending(null); }, tabletop);
   const hasInfo = game.players.some(player => playerInfo(ctx, player.id).length > 0);
-  const layout = useMemo(() => { const flat = seaLayout(Object.values(game.board.vertices), game.players.length, hasInfo, camera.size); return tabletop ? spreadOut(flat, camera.size) : flat; },
-    [game.board.vertices, game.players.length, hasInfo, camera.size, tabletop]);
+  const layout = useMemo(() => seaLayout(Object.values(game.board.vertices), game.players.length, hasInfo, camera.size),
+    [game.board.vertices, game.players.length, hasInfo, camera.size]);
   const robberCandidates = (hex: string) => opponents.filter(player =>
     (player.resourceCount ?? 0) > 0 && game.board.hexes[hex]!.vertices.some(vertex =>
       player.settlements.includes(vertex) || player.cities.includes(vertex)));
@@ -177,7 +179,7 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
     if (kind === 'robber') {
       const candidates = robberCandidates(id);
       // Several neighbours: the robber waits on the hex until the viewer picks whom to rob.
-      if (candidates.length > 1) { setRobberHex(id); setRobbed(false); if (!tabletop) camera.reset(); } // so every islet is on screen
+      if (candidates.length > 1) { setRobberHex(id); setRobbed(false); camera.reset(); } // so every islet is on screen
       else act({ type: 'moveRobber', hex: id, victim: candidates[0]?.id });
     }
     setPending(null);
@@ -290,9 +292,8 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
 
   const tileArt: Record<string, string> = Object.assign({}, ...modules.map(module => module.tileArt?.(ctx)));
   const shownBoard = movedRobber ? { ...game.board, robber: movedRobber } : game.board;
-  const islets = <Islets ctx={ctx} layout={layout} isHost={isHost} send={send} clockOffset={clockOffset} justDragged={camera.justDragged} writing={writing} toggleWriting={() => setWriting(value => !value)} rob={rob}
-    deadline={paused ? undefined : deadline} alert={isTurn || game.pending.some(decision => decision.player === snapshot.viewerId && decision.deadline !== undefined)}/>;
-  const { frame } = layout;
+  const seated = { ctx, isHost, send, clockOffset, justDragged: camera.justDragged, writing, toggleWriting: () => setWriting(value => !value), rob,
+    deadline: paused ? undefined : deadline, alert: isTurn || game.pending.some(decision => decision.player === snapshot.viewerId && decision.deadline !== undefined) };
   const board = <Board board={shownBoard} players={game.players} legal={rob ? { ...game.legal, robberHexes: [] } : game.legal} mode={mode}
     selected={pending?.choices ? null : pending} viewerId={snapshot.viewerId}
     onVertex={id => selectPlacement(mode === 'city' ? 'city' : 'settlement', id)}
@@ -301,8 +302,8 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
     onPlace={(kind, id) => place({ kind, id })}
     onOwnedSettlement={id => selectPlacement('city', id)}
     suggest={suggest} onSuggest={(_kind, id) => openMenu(id)}
-    frame={tabletop ? undefined : frame} tileArt={tileArt}
-    layers={<>{!tabletop && islets}
+    frame={tabletop ? undefined : layout.frame} tileArt={tileArt}
+    layers={<>{!tabletop && <Islets {...seated} layout={layout}/>}
       {modules.map(module => <g key={module.id}>{module.boardLayers?.(ctx)}</g>)}
       {!mode && <ActionAnchors ctx={ctx} menus={menus} onOpen={openMenu}/>}<ActionTargets ctx={ctx}/></>}/>;
 
@@ -321,7 +322,7 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
       </div>}
       {freeRoadsNow(game, isTurn) && <div className="phase-popover" role="status" aria-label="Free roads">
         {freeRoadStatus(Math.max(freeRoadTotal.current, game.freeRoads) - game.freeRoads + 1, Math.max(freeRoadTotal.current, game.freeRoads))}</div>}
-      {rob && <RobberVictims cancel={() => setRobberHex(null)}/>}
+      {rob && <RobberVictims tabletop={tabletop} cancel={() => setRobberHex(null)}/>}
       {game.phase === 'discard' && owedDiscard && <DiscardPrompt cardTypes={game.cardTypes} staged={discard} owed={owedDiscard.count}
         keep={card => setDiscard(hand => ({ ...hand, [card]: amount(hand, card) - 1 }))} confirm={() => act({ type: 'discard', cards: discard })}/>}
       <div className="module-prompts"><ActionPrompt ctx={ctx} show="list"/></div>
@@ -329,10 +330,10 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
       <ActionPrompt ctx={ctx} show="cards"/>
       {(error || noTabletop) && <div className="game-error" role="alert">{error || 'This browser cannot show the 3D table, so the flat board is back.'}</div>}
       {tabletop && <Tabletop board={shownBoard} tileArt={tileArt} players={game.players.length} camera={camera} dice={dice} roll={rollCount}
-        fail={() => { setTabletop(false); setNoTabletop(true); }}>{board}</Tabletop>}
-      <div ref={camera.element} className={`board-camera ${tabletop ? 'board-camera-seated' : ''}`} style={camera.style}>
-        {tabletop ? <svg className="board" viewBox={`${frame.x} ${frame.y} ${frame.width} ${frame.height}`} role="group" aria-label="Players">{islets}</svg> : board}
-        <IsletBubbles ctx={ctx} layout={layout} send={send} writing={writing} close={() => setWriting(false)}/>
+        fail={() => { setTabletop(false); setNoTabletop(true); }}
+        parts={<TableSeats {...seated} board={shownBoard}/>}>{board}</Tabletop>}
+      <div ref={camera.element} className="board-camera" style={camera.style}>
+        {!tabletop && <>{board}<IsletBubbles ctx={ctx} layout={layout} send={send} writing={writing} close={() => setWriting(false)}/></>}
       </div>
       <div className="board-zoom" onPointerDown={event => event.stopPropagation()}>
         <button className="view-switch" aria-label={tabletop ? 'Show the flat board' : 'Show the 3D table'} title={withShortcut(tabletop ? 'Flat board' : '3D table', 'tabletop')} onClick={switchView}>{tabletop ? '2D' : '3D'}</button>

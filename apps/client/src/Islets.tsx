@@ -1,16 +1,15 @@
 import { useState, type ReactNode } from 'react';
-import { sumHand } from '@hex/rules';
-import { BoardImage, SEAT_PAINT } from './art';
-import { GAME_ART, PLAYER_PIECE_ASSETS, bankLabel, cardAsset, cardLabel } from './constants';
-import { spotOf } from './Bubbles';
+import { BoardImage } from './art';
+import { GAME_ART, PLAYER_PIECE_ASSETS } from './constants';
 import { Countdown } from './Countdown';
-import { Flag, IsletButton, Medal, onPress, type Award } from './IsletCard';
-import { clientModulesFor, type Info, type ModuleContext } from './modules';
+import { Flag, IsletButton, Medal, onPress } from './IsletCard';
+import { bankFacts, playerFacts, spotOf } from './isletFacts';
+import type { Info, ModuleContext } from './modules';
 import type { SeaLayout } from './seaLayout';
-import type { SelfPlayer } from './types';
+import type { ChatMessage } from './types';
 
-interface Props {
-  ctx: ModuleContext; layout: SeaLayout; isHost: boolean; send: (command: object) => void;
+export interface SeatedProps {
+  ctx: ModuleContext; isHost: boolean; send: (command: object) => void;
   /** Soonest turn or decision deadline; shown on the current player's islet. `alert` beeps for this viewer. */
   deadline?: number; clockOffset: number; alert: boolean;
   /** Whether the viewer's chat box is open, and the toggle for it. */
@@ -30,9 +29,6 @@ const BANK = { room: 3.8, gap: .52, card: .5, badge: .19 } as const;
 const BUTTON = { height: 2.43, withInfo: 2.88 } as const;
 /** Medals hang left of the pole, one below the other. */
 const MEDAL = { x: -.655, y: -1.18, gap: .53 } as const;
-
-export const playerInfo = (ctx: ModuleContext, id: string): Info[] => clientModulesFor(ctx.game.expansions).flatMap(module => module.playerInfo?.(ctx, id) ?? []);
-const bankInfo = (ctx: ModuleContext): Info[] => clientModulesFor(ctx.game.expansions).flatMap(module => module.bankInfo?.(ctx) ?? []);
 
 /** HTML on the board: laid out at 100 pixels a unit, because browsers will not draw text smaller than a pixel. Plain boxes only: Safari misplaces whatever is positioned, animated or scrolls in here. */
 const Html = ({ x, y, width, height, children }: { x: number; y: number; width: number; height: number; children: ReactNode }) =>
@@ -71,19 +67,20 @@ function signName(name: string, you: boolean) {
   const text = full.length > most ? `${full.slice(0, most - 1)}…` : full;
   return { text, size: Math.min(SIGN.name, SIGN.nameRoom / (text.length * SIGN.letter)) };
 }
+/** Whether somebody else has said something since the viewer last had the chat open. */
+export function useUnread(messages: readonly ChatMessage[], viewerId: string, writing: boolean) {
+  const latest = messages.at(-1), [seen, setSeen] = useState(latest?.id ?? 0);
+  if (writing && latest && seen !== latest.id) setSeen(latest.id);
+  return !!latest && latest.id > seen && latest.from !== viewerId;
+}
 /** Each player's home islet and the bank's, lying in the sea around the island. */
-export function Islets({ ctx, layout, isHost, send, deadline, clockOffset, alert, writing, toggleWriting, rob, justDragged }: Props) {
+export function Islets({ ctx, layout, isHost, send, deadline, clockOffset, alert, writing, toggleWriting, rob, justDragged }: SeatedProps & { layout: SeaLayout }) {
   const { game, snapshot, viewerId } = ctx;
-  const noDevelopment = clientModulesFor(game.expansions).some(module => module.noDevelopment);
-  const bank = [...game.cardTypes.map(({ id }) => ({ icon: cardAsset(id), value: bankLabel(game, id), label: cardLabel(id), data: { 'data-bank-resource': id } })),
-    ...noDevelopment ? [] : [{ icon: GAME_ART.developmentBack, value: game.developmentRemaining, label: 'Development cards', data: { 'data-bank-development': '' } }]];
-  const bankExtra = bankInfo(ctx);
+  const { piles: bank, extra: bankExtra, words: bankWords } = bankFacts(ctx);
   const bankGap = Math.min(BANK.gap, BANK.room / bank.length), bankCard = Math.min(BANK.card, bankGap * .9);
   const at = ({ x, y }: { x: number; y: number }) => `translate(${x} ${y}) scale(${layout.scale})`;
 
-  const latestChat = snapshot.chat.at(-1), [chatSeen, setChatSeen] = useState(latestChat?.id ?? 0);
-  if (writing && latestChat && chatSeen !== latestChat.id) setChatSeen(latestChat.id);
-  const unread = !!latestChat && latestChat.id > chatSeen && latestChat.from !== viewerId;
+  const unread = useUnread(snapshot.chat, viewerId, writing);
   const talk = !snapshot.sandbox && <g className="islet-talk" role="button" tabIndex={0} aria-label="Chat" aria-description={unread ? 'New messages' : undefined} aria-expanded={writing}
     onClick={() => { if (!justDragged.current) toggleWriting(); }} onKeyDown={onPress(toggleWriting)}>
     <title>Chat</title><rect x="-1.75" y="-1.2" width="1.3" height="1.5" fill="transparent"/>
@@ -92,19 +89,13 @@ export function Islets({ ctx, layout, isHost, send, deadline, clockOffset, alert
     {unread && <circle className="islet-unread" cx="-.93" cy="-1.21" r=".1"/>}</g>;
 
   const islets = game.players.map((player, seat) => {
-    const isSelf = player.id === viewerId, current = seat === game.turn;
-    const spot = spotOf(ctx, layout, seat);
-    const awards = ([['road', game.longestRoad], ['army', game.largestArmy]] as const).filter(([, holder]) => holder === player.id).map(([award]): Award => award);
-    const resources: Info = { icon: GAME_ART.resourceBack, value: isSelf ? sumHand((player as SelfPlayer).hand) : player.resourceCount ?? 0, label: 'resource cards' };
-    const developments: Info[] = noDevelopment ? [] : [{ icon: GAME_ART.developmentBack, value: isSelf ? (player as SelfPlayer).development.length : player.developmentCount ?? 0, label: 'development cards' }];
-    const knights: Info[] = noDevelopment ? [] : [{ icon: awards.includes('army') ? GAME_ART.largestArmyHeld : GAME_ART.largestArmy, value: player.playedKnights, label: 'Knights played' }];
-    const roads: Info = { icon: awards.includes('road') ? GAME_ART.longestRoadHeld : GAME_ART.longestRoad, value: game.roadLengths?.[player.id] ?? 0, label: 'Connected roads' };
-    const extra = playerInfo(ctx, player.id), points = { value: player.victoryPoints, paint: SEAT_PAINT[seat]! };
+    const { isSelf, current, awards, resources, developments, knights, roads, extra, points, words, label } = playerFacts(ctx, seat);
+    const spot = spotOf(ctx, layout.players, seat);
     const robbable = !!rob?.players.includes(player.id), replaceable = !player.connected && isHost;
     const replace = () => send({ type: 'replaceSeat', playerId: player.id });
     const sign = signName(player.name, isSelf);
     return <g key={player.id} className={`islet ${current ? 'current' : ''} ${isSelf ? 'self' : ''} ${player.connected ? '' : 'offline'} ${robbable ? 'robbable' : ''}`} transform={at(spot)}
-        data-player-hand={player.id} role="group" aria-label={`${player.name}${isSelf ? ' (you)' : ''}${current ? ', taking a turn' : ''}${player.connected ? '' : ', offline'}`}>
+        data-player-hand={player.id} role="group" aria-label={label}>
         {current && <ellipse className="islet-turn" cy=".08" rx="2.06" ry=".98"/>}
         <Sand rx={1.75} ry={.68}/>
         {robbable && <ellipse className="islet-rob" cy=".08" rx="2.06" ry=".98"/>}
@@ -121,8 +112,7 @@ export function Islets({ ctx, layout, isHost, send, deadline, clockOffset, alert
         {current && player.connected && deadline !== undefined && <Html x={.62} y={-1.2} width={1.06} height={.46}><div className="islet-timer"><img src={GAME_ART.hourglass} alt=""/>
           <Countdown deadline={deadline} offset={clockOffset} label="Time left" alert={alert}/></div></Html>}
         {robbable && <BoardImage href={GAME_ART.robber} x={1} y={-1} size={.72}/>}
-        <IsletButton justDragged={justDragged} height={extra.length ? BUTTON.withInfo : BUTTON.height} rob={robbable ? () => rob!.pick(player.id) : undefined}
-          facts={{ title: player.name, points, line: snapshot.sandbox ? `${player.victoryPoints} victory points` : `${player.victoryPoints} of ${game.targetScore} victory points`, awards, info: [resources, ...developments, ...knights, roads, ...extra] }}/>
+        <IsletButton justDragged={justDragged} height={extra.length ? BUTTON.withInfo : BUTTON.height} rob={robbable ? () => rob!.pick(player.id) : undefined} facts={words}/>
         {replaceable && <g className="islet-replace" role="button" tabIndex={0} onClick={() => { if (!justDragged.current) replace(); }} onKeyDown={onPress(replace)}>
           <rect x=".16" y=".2" width="1.6" height=".95" fill="transparent"/>{/* a finger needs more than the sign's height */}<Sign x={.3} y={.45} width={1.28} height={.4}/>
           <text x=".94" y=".73" fontSize=".24" textAnchor="middle">{snapshot.replacementSeat === player.id ? 'Seat open' : 'Replace'}</text></g>}
@@ -136,8 +126,7 @@ export function Islets({ ctx, layout, isHost, send, deadline, clockOffset, alert
         <text x="-1.29" y="-.76" fontSize=".22" textAnchor="middle">First to</text><text x="-1.29" y="-.32" fontSize=".46" textAnchor="middle">{game.targetScore}</text></g>}
       {bank.map(({ data, ...card }, i) => <Card key={card.label} {...card} {...data} label={`${card.label} in the bank`} x={(i - (bank.length - 1) / 2) * bankGap} y={.3} width={bankCard} badge={BANK.badge} middle/>)}
       <InfoSign info={bankExtra}/>
-      <IsletButton justDragged={justDragged} height={bankExtra.length ? BUTTON.withInfo : BUTTON.height}
-        facts={{ title: 'the bank', line: snapshot.sandbox ? 'What is left to take' : `First to ${game.targetScore} points wins`, awards: [], info: [...bank, ...bankExtra] }}/>
+      <IsletButton justDragged={justDragged} height={bankExtra.length ? BUTTON.withInfo : BUTTON.height} facts={bankWords}/>
       {!game.players.some(player => player.id === viewerId) && <g transform="translate(2.75 .2)">{talk}</g>}
     </g>
     {islets}

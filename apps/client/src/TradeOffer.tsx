@@ -26,12 +26,13 @@ function placeSigns(overlay: HTMLElement) {
   const top = offsetTop + GAP, bottom = offsetTop + offsetHeight - GAP; // the tail needs room at the edge
   const boxOf = (element: Element): Box => { const { x, y, width, height } = element.getBoundingClientRect(); return { x: x - origin.x, y: y - origin.y, width, height }; };
   const islets = new Map([...document.querySelectorAll<SVGGElement>('.islet[data-player-hand]')].map(element => [element.dataset.playerHand!, boxOf(element)]));
-  const speech = [...document.querySelectorAll('.islet-bubbles .bubble')].map(boxOf);
+  const speech = [...document.querySelectorAll('.islet-bubbles .bubble, .table-speech')].map(boxOf);
   const signs = ([...overlay.children] as HTMLElement[]).map(element => ({ element, width: element.offsetWidth, height: element.offsetHeight }));
   const onBoard = ({ x, y, width, height }: Box): Box => ({ x: clamp(x, left, right - width), y: clamp(y, top, bottom - height), width, height });
   const placed: Box[] = [];
   for (const { element, width, height } of signs) {
-    const islet = islets.get(element.dataset.at!)!;
+    const islet = islets.get(element.dataset.at!);
+    if (!islet) continue; // the 3D table is still loading
     element.toggleAttribute('data-adrift', !shared(islet, { x: left, y: offsetTop, width: offsetWidth, height: offsetHeight }));
     let box: Box;
     if ('reply' in element.dataset) {
