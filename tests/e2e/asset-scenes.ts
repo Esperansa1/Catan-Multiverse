@@ -1,6 +1,7 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { MAPS, ck, createGame, legalActions, applyAction, legalShipEdges, pick, seaState, seededRandom, sumHand,
   type EpState, type GameState } from '@hex/rules';
+import { headingOf, type Heading } from '../../apps/client/src/art';
 
 /** `npm run test:pictures` saves a picture of every scene, so new art can be judged on a real table. Normal runs skip that work. */
 const PICTURES = process.env.npm_lifecycle_event === 'test:pictures';
@@ -65,10 +66,13 @@ function citiesKnights(ids: string[], eventDie: number): GameState {
   return s;
 }
 
+/** Ships are drawn differently along each, so the ship scenes show all three. */
+const HEADINGS: Heading[] = ['falling', 'rising', 'vertical'];
+
 function seafarers(ids: string[]): GameState {
   const s = start(ids, 'seafarers', 'fogIslands'); const sea = seaState(s);
-  for (let round = 0; round < 3; round++) for (const p of s.players) {
-    const edge = legalShipEdges(s, p).at(-1); if (edge) p.pieces.ships = [...(p.pieces.ships ?? []), edge];
+  for (const heading of HEADINGS) for (const p of s.players) {
+    const legal = legalShipEdges(s, p); const edge = legal.findLast(e => headingOf(s.board, e) === heading) ?? legal.at(-1); if (edge) p.pieces.ships = [...(p.pieces.ships ?? []), edge];
   }
   // One explored gold field; the other fog hexes stay face down.
   const gold = s.board.hexes[hexesOf(s, 'fog')[0]!]!; gold.terrain = 'gold'; gold.number = 9;
@@ -133,9 +137,10 @@ function explorers(ids: string[]): GameState {
   });
   const cargo: EpState['ships'][number]['cargo'][] = [['settler'], ['crew', 'crew'], ['fish'], ['spice', 'spice']];
   const water = Object.values(s.board.edges).filter(e => e.hexes.every(h => s.board.hexes[h]!.terrain === 'sea') && e.hexes.length === 2).map(e => e.id);
-  const spots = spread(water, ids.length + 1);
-  state.ships = ids.map((owner, i) => ({ id: String(i + 1), owner, edge: spots[i]!, cargo: cargo[i % cargo.length]!, used: 0, boosted: false, paid: false, stopped: false }));
-  state.nextShip = ids.length + 1;
+  const spots = HEADINGS.flatMap(heading => spread(water.filter(e => headingOf(s.board, e) === heading), 3));
+  // Each direction shows a full ship, an empty one, and two sharing an edge.
+  state.ships = [...spots, ...spots.filter((_, i) => i % 3 === 2)].map((edge, i) => ({ id: String(i + 1), owner: ids[i % ids.length]!, edge, cargo: i % 3 === 1 ? [] : cargo[i % cargo.length]!, used: 0, boosted: false, paid: false, stopped: false }));
+  state.nextShip = state.ships.length + 1;
   for (const p of s.players) { const at = p.settlements[0] ?? p.cities[0]; if (at) state.harbors[at] = []; }
   const near = new Set(state.ships.flatMap(ship => s.board.edges[ship.edge]!.hexes));
   state.pirate = { owner: ids[1]!, hex: hexesOf(s, 'sea').find(h => !near.has(h) && !(h in state.shoals))! };

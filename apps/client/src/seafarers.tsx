@@ -3,7 +3,7 @@ import { SEA_RULES, WONDER_RULES } from '@hex/rules';
 import { Footprints, Landmark } from 'lucide-react';
 import { label, type ActionSpec } from './actions';
 import { registerClientModule, type ModuleContext } from './modules';
-import { Piece, SCALE, art, seatOf } from './art';
+import { Piece, SCALE, art, headingOf, seatOf } from './art';
 
 /** Client side of Seafarers: ships, pirate, gold choice and scenario commands. */
 const TOKEN_RADIUS = .18;
@@ -25,7 +25,7 @@ function SeaLayer({ ctx }: { ctx: ModuleContext }) {
     {game.players.flatMap(p => (p.pieces.ships ?? []).map(edge => {
       const m = mid(game.board, edge);
       return <g key={`${p.id}:${edge}`} data-ship-edge={edge} data-owner-id={p.id}>
-        <Piece x={m.x} y={m.y} name="ship" size={SCALE.ship} seat={seatOf(game.players, p.id)}/>
+        <Piece x={m.x} y={m.y} name={`ship_${headingOf(game.board, edge)}`} size={SCALE.ship} seat={seatOf(game.players, p.id)}/>
       </g>;
     }))}
     {view.pirate && game.board.hexes[view.pirate] && <g pointerEvents="none" data-pirate={view.pirate}>
@@ -33,7 +33,7 @@ function SeaLayer({ ctx }: { ctx: ModuleContext }) {
   </g>;
 }
 
-const shipArt = (ctx: ModuleContext) => art(`ship_${seatOf(ctx.game.players, ctx.viewerId)}`);
+const shipArt = (ctx: ModuleContext) => art(`ship_falling_${seatOf(ctx.game.players, ctx.viewerId)}`);
 const shipMove = (at: string) => ({ at, label: 'Move ship', icon: <Footprints/>, chosen: { from: at } });
 const actions: ActionSpec = {
   titles: { buildShip: 'Build a ship', moveShip: 'Move the ship', movePirate: 'Or move the pirate instead', stealAny: 'Steal a card', chooseGold: 'Gold: choose your cards', claimWonder: 'Claim a wonder', buildWonder: 'Build your wonder' },

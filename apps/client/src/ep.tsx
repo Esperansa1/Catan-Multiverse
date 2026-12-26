@@ -1,14 +1,18 @@
 import { EP_RULES, type EpState } from '@hex/rules';
 import type { ReactElement } from 'react';
 import { Anchor, Coins, Dices, Footprints, House, PackageMinus, PackagePlus, Swords, Undo2 } from 'lucide-react';
-import { TRADE, locate, type ActionSpec, type Slot } from './actions';
+import { TRADE, locate, type ActionSpec, type Point, type Slot } from './actions';
 import { registerClientModule, type ModuleContext } from './modules';
-import { Piece, SCALE, art, seatOf } from './art';
+import { Piece, SCALE, art, headingOf, seatOf, type Heading } from './art';
 
 /** Client side of Explorers & Pirates: one module for all five scenarios. */
 const CARD_ART = { gold: { label: 'Gold', asset: art('gold_card') } };
-/** Two ships on one edge are drawn this far apart. */
-const STACK = .28;
+/** By the way a ship lies: how far a second ship on its edge moves aside, and where its two holds are, from its middle. */
+const BERTH: Record<Heading, { aside: Point; holds: [Point, Point] }> = {
+  falling: { aside: { x: -.17, y: .3 }, holds: [{ x: -.03, y: -.06 }, { x: .14, y: .04 }] },
+  rising: { aside: { x: .17, y: .3 }, holds: [{ x: .03, y: -.06 }, { x: -.14, y: .04 }] },
+  vertical: { aside: { x: .34, y: 0 }, holds: [{ x: 0, y: -.07 }, { x: 0, y: .11 }] }
+};
 const CARGO_ART = { settler: 'cargo_settler', crew: 'cargo_crew', fish: 'cargo_fish', spice: 'cargo_spice' } as const;
 const MISSION_LABEL = { lairs: 'Pirate lairs', fish: 'Fish', spice: 'Spices' } as const;
 const ABILITY_LABEL = { pirate: 'Pirate Bonus', swift: 'Swift Voyage', gold: 'Fast Gold' } as const;
@@ -35,9 +39,9 @@ function EpLayer({ ctx }: { ctx: ModuleContext }) {
   const ownerAt = (v: string) => seatOf(game.players, game.players.find(p => p.settlements.includes(v) || p.cities.includes(v))?.id);
   for (const v of Object.keys(s.harbors)) { const p = game.board.vertices[v]; if (p) layers.push(<Piece key={`hb${v}`} x={p.x} y={p.y} name="harbor_settlement" size={SCALE.harborSettlement} seat={ownerAt(v)}/>); }
   for (const ship of s.ships) {
-    const m = shipPoint(ctx, ship.id); if (!m) continue;
-    layers.push(<g key={ship.id}><Piece x={m.x} y={m.y} name="ep_ship" size={SCALE.epShip} seat={seatOf(game.players, ship.owner)}/>
-      {ship.cargo.map((c, i) => <Piece key={i} x={m.x + .12 + i * SCALE.cargo * .6} y={m.y - .16} name={CARGO_ART[c]} size={SCALE.cargo}
+    const m = shipPoint(ctx, ship.id); if (!m) continue; const heading = headingOf(game.board, ship.edge);
+    layers.push(<g key={ship.id}><Piece x={m.x} y={m.y} name={`ep_ship_${heading}`} size={SCALE.epShip} seat={seatOf(game.players, ship.owner)}/>
+      {ship.cargo.map((c, i) => <Piece key={i} x={m.x + BERTH[heading].holds[i]!.x} y={m.y + BERTH[heading].holds[i]!.y} name={CARGO_ART[c]} size={SCALE.cargo}
         seat={c === 'settler' || c === 'crew' ? seatOf(game.players, ship.owner) : undefined}/>)}</g>);
   }
   const pirate = s.pirate && game.board.hexes[s.pirate.hex]; if (pirate && s.pirate) layers.push(<g key="pirate"><title>{`Pirate ship of ${game.players.find(p => p.id === s.pirate!.owner)?.name}`}</title>
@@ -49,7 +53,7 @@ function EpLayer({ ctx }: { ctx: ModuleContext }) {
 function shipPoint(ctx: ModuleContext, id: string) {
   const { ships } = state(ctx); const ship = ships.find(x => x.id === id); const m = ship && locate(ctx, ship.edge); if (!ship || !m) return undefined;
   const before = ships.slice(0, ships.indexOf(ship)).filter(x => x.edge === ship.edge).length;
-  return { x: m.x, y: m.y + before * STACK };
+  const { aside } = BERTH[headingOf(ctx.game.board, ship.edge)]; return { x: m.x + before * aside.x, y: m.y + before * aside.y };
 }
 const seat = (ctx: ModuleContext) => seatOf(ctx.game.players, ctx.viewerId);
 /** A holder is a ship or a harbor settlement; the harbor is clicked at its corner. */
@@ -88,7 +92,7 @@ const actions: ActionSpec = {
   slots: (ctx, command, payload) => {
     const s = state(ctx); const ship = `ship:${payload.ship}`; const at = { at: ship, chosen: payload };
     switch (command) {
-      case 'buyShip': return [{ at: payload.edge as string, label: 'Ship', icon: art(`ep_ship_${seat(ctx)}`), cost: EP_RULES.cost.ship!, chosen: payload, quiet: true }];
+      case 'buyShip': return [{ at: payload.edge as string, label: 'Ship', icon: art(`ep_ship_falling_${seat(ctx)}`), cost: EP_RULES.cost.ship!, chosen: payload, quiet: true }];
       case 'buySettler': return [buySlot(ctx, 'settler', payload.target as string)];
       case 'buyCrew': return [buySlot(ctx, 'crew', payload.target as string)];
       case 'buildHarbor': return [{ at: payload.vertex as string, label: 'Harbor settlement', icon: <Anchor/>, cost: EP_RULES.cost.harbor!, chosen: payload }];
@@ -129,5 +133,5 @@ function EpPanel({ ctx }: { ctx: ModuleContext }) {
 registerClientModule({
   id: 'explorersPirates', cardArt: CARD_ART, actions, tileArt, noDevelopment: true,
   boardLayers: ctx => <EpLayer ctx={ctx}/>, sidebarPanels: ctx => <EpPanel ctx={ctx}/>,
-  purchases: [{ command: 'buyShip', label: 'Ship', icon: ctx => art(`ep_ship_${seat(ctx)}`), cost: EP_RULES.cost.ship! }]
+  purchases: [{ command: 'buyShip', label: 'Ship', icon: ctx => art(`ep_ship_falling_${seat(ctx)}`), cost: EP_RULES.cost.ship! }]
 });

@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="-16 -16 160 160">
+  <defs>
+    <linearGradient id="ep_ship_falling-light" x2="0.85" y2="0.55">
+      <stop offset="0.12" stop-color="#FF963B"/>
+      <stop offset="0.67" stop-color="#F98622"/>
+      <stop offset="1" stop-color="#F27202"/>
+    </linearGradient>
+  </defs>
+  <path fill="#753802" stroke="#000000" stroke-width="8" stroke-linejoin="round" d="M8.8 41.1L22.2 17.9L27.8 17.2L37.3 19.8L50 25.7L64.8 33.7L79 42.7L90.1 51.5L99.3 61.4L106.2 71.7L110.4 80.2L112.5 85.5L106.7 95.1L101.8 95.6L93.8 95.8L83 94.7L71.6 91.8L60.1 87.1L47.1 80.1L34.4 72.4L24.3 65.4L18 59.5L11 46.3Z"/>
+  <path fill="url(#ep_ship_falling-light)" d="M97.4 87L85 86.1L71.8 83.1L58.7 77.9L43.8 70.1L29.5 61.3L18 53.2L11 46.3L8.8 41.1L15.9 55.2L18 59.5L24.3 65.4L34.4 72.4L47.1 80.1L60.1 87.1L71.6 91.8L83 94.7L93.8 95.8Z"/>
+  <path fill="#F27202" d="M112.5 85.5L106.8 86.4L97.4 87L93.8 95.8L101.8 95.6L106.7 95.1Z"/>
+  <path fill="#FF963B" stroke="#753802" stroke-width="2.5" stroke-linejoin="round" d="M22.2 17.9L27.8 17.2L37.3 19.8L50 25.7L64.8 33.7L79 42.7L90.1 51.5L99.3 61.4L106.2 71.7L110.4 80.2L112.5 85.5L106.8 86.4L97.4 87L85 86.1L71.8 83.1L58.7 77.9L43.8 70.1L29.5 61.3L18 53.2L11 46.3L8.8 41.1Z"/>
+  <path fill="#753802" stroke="#753802" stroke-width="3" stroke-linejoin="round" d="M55.3 38.9L75.7 50.7L63.9 71L43.6 59.3Z"/>
+  <path fill="#000000" d="M56.5 43.4L71.2 51.9L62.7 66.5L48.1 58.1Z"/>
+  <path fill="#753802" stroke="#753802" stroke-width="3" stroke-linejoin="round" d="M79.9 54.6L100.3 66.3L89.8 84.5L69.4 72.8Z"/>
+  <path fill="#000000" d="M81.3 58.8L96 67.2L88.4 80.3L73.7 71.9Z"/>
+  <path stroke="#000000" stroke-width="14" stroke-linecap="round" d="M38.8 0.9V42.9"/>
+  <path stroke="#DD952F" stroke-width="7" stroke-linecap="round" d="M38.8 0.9V42.9"/>
+  <path stroke="#AF6E20" stroke-width="2.6" stroke-linecap="round" d="M41.2 1.9V42.9"/>
+  <path fill="#F0EEF1" stroke="#000000" stroke-width="5.5" stroke-linejoin="round" d="M44.8 0.9Q67.3 15 82.8 39.9Q61.9 31.9 44.8 36.9Z"/>
+  <path fill="#BFC3C7" d="M82.8 39.9Q61.9 31.9 44.8 36.9Q60 22.1 74.7 30.3Z"/>
+</svg>

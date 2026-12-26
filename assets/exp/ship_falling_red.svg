@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="-16 -16 160 160">
+  <defs>
+    <linearGradient id="ship_falling-light" x2="0.85" y2="0.55">
+      <stop offset="0.12" stop-color="#FF0000"/>
+      <stop offset="0.67" stop-color="#D80000"/>
+      <stop offset="1" stop-color="#B30000"/>
+    </linearGradient>
+  </defs>
+  <path fill="#8C0039" stroke="#000000" stroke-width="8" stroke-linejoin="round" d="M12.6 42.1L25.4 19.9L30.6 19.2L39.4 21.6L51.3 27L65 34.5L78.2 42.8L88.5 51L96.9 60.3L103.3 70L107.1 78L109 83L103.6 93.9L99.1 94.4L91.6 94.7L81.5 93.7L70.9 91.1L60.2 86.7L48.1 80.3L36.3 73.1L26.9 66.6L21.1 61L19.3 57L14.6 46.9Z"/>
+  <path fill="url(#ship_falling-light)" d="M94.9 84.6L83.3 83.9L71.1 81.2L58.8 76.4L45 69.1L31.7 61L21 53.4L14.6 46.9L12.6 42.1L19.3 57L21.1 61L26.9 66.6L36.3 73.1L48.1 80.3L60.2 86.7L70.9 91.1L81.5 93.7L91.6 94.7Z"/>
+  <path fill="#B30000" d="M109 83L103.7 83.9L94.9 84.6L91.6 94.7L99.1 94.4L103.6 93.9Z"/>
+  <path fill="#FF0000" stroke="#8C0039" stroke-width="2.5" stroke-linejoin="round" d="M25.4 19.9L30.6 19.2L39.4 21.6L51.3 27L65 34.5L78.2 42.8L88.5 51L96.9 60.3L103.3 70L107.1 78L109 83L103.7 83.9L94.9 84.6L83.3 83.9L71.1 81.2L58.8 76.4L45 69.1L31.7 61L21 53.4L14.6 46.9L12.6 42.1Z"/>
+  <path fill="#8C0039" d="M34.7 30.9L38.3 30.7L44.5 32.6L53 36.6L62.8 42L72.4 48L79.9 53.7L86.2 60.1L91 66.6L94 71.9L95.6 75.2L91.9 75.5L85.8 75.6L77.7 74.7L69.1 72.4L60.4 68.8L50.4 63.5L40.8 57.7L33.1 52.3L28.3 47.9L26.7 44.7Z"/>
+  <path stroke="#000000" stroke-width="14" stroke-linecap="round" d="M60.4 -6V54.9"/>
+  <path stroke="#DD952F" stroke-width="7" stroke-linecap="round" d="M60.4 -6V54.9"/>
+  <path stroke="#AF6E20" stroke-width="2.6" stroke-linecap="round" d="M62.8 -5V54.9"/>
+  <path fill="#F0EEF1" stroke="#000000" stroke-width="5.5" stroke-linejoin="round" d="M66.4 -6Q96.4 13.7 114.4 47.9Q88 39.9 66.4 44.9Z"/>
+  <path fill="#BFC3C7" d="M114.4 47.9Q88 39.9 66.4 44.9Q85.6 30.1 104.7 38.3Z"/>
+</svg>

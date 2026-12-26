@@ -12,13 +12,15 @@ The expansions still draw their pieces as plain SVG circles, rectangles and lett
 | Token or marker | 256 × 256 SVG, transparent background | `icon_robber.svg` |
 | Card face | 292 × 407 SVG | `card_brick.svg` |
 
-**Per-colour pieces:** the six player colours are red, green, orange, blue, purple and teal. Either supply one file per colour (`ship_red.svg` … `ship_teal.svg`, as the roads are named), or supply one neutral file with the player area in `#ff00ff`, and the client will recolour it.
+**Ships:** 160 × 160 SVG with the hull centred on the canvas. The hull lies along the edge, the mast always stands upright. *Falling* runs down to the right, *rising* up to the right.
+
+**Per-colour pieces:** the six player colours are red, green, orange, blue, purple and teal. Either supply one file per colour (`road_red.svg` … `road_teal.svg`), or supply one neutral file with the player area in `#ff00ff`, and the client will recolour it.
 
 ## 1. Seafarers (`seafarers.tsx`)
 
 | Asset | Files | Replaces today |
 |---|---|---|
-| Ship (edge piece) | `ship_<colour>.svg` × 6 | coloured line |
+| Ship (edge piece, one view per edge direction) | `ship_<falling\|rising\|vertical>_<colour>.svg` × 18 | coloured line |
 | Pirate ship (token) | `pirate_ship.svg` | dark circle with a letter |
 | Gold field tile | `tile_gold.svg` | flat yellow hex |
 | Fog tile (unexplored) | `tile_fog.svg` | flat grey hex |
@@ -57,7 +59,7 @@ The expansions still draw their pieces as plain SVG circles, rectangles and lett
 
 | Asset | Files | Replaces today |
 |---|---|---|
-| Ship with cargo slots (token, rotated along its edge) | `ep_ship_<colour>.svg` × 6 | rounded rectangle with letters |
+| Ship with cargo slots (edge piece, one view per edge direction) | `ep_ship_<falling\|rising\|vertical>_<colour>.svg` × 18 | rounded rectangle with letters |
 | Cargo: settler, crew, fish haul, spice sack | `cargo_settler_<colour>.svg`, `cargo_crew_<colour>.svg` (× 6 each), `cargo_fish.svg`, `cargo_spice.svg` | letters S, C, F, P |
 | Harbor settlement (corner piece) | `harbor_settlement_<colour>.svg` × 6 | ring |
 | Pirate lair (token) | `lair.svg` | dark red circle |

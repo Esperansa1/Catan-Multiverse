@@ -29,7 +29,7 @@ export interface Slot {
   quiet?: boolean;
 }
 export interface MenuItem extends Slot { command: string; allowed: boolean }
-interface Point { x: number; y: number }
+export interface Point { x: number; y: number }
 /** How one option of a follow-up choice looks. Options that all have images are shown as large cards. */
 export interface Face { label: string; images?: string[]; note?: string; named?: boolean }
 export interface ActionSpec {

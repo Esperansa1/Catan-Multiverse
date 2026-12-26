@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="-16 -16 160 160">
+  <defs>
+    <linearGradient id="ship_vertical-light" x2="0.85" y2="0.55">
+      <stop offset="0.12" stop-color="#00FF1A"/>
+      <stop offset="0.67" stop-color="#15E62D"/>
+      <stop offset="1" stop-color="#4DA45F"/>
+    </linearGradient>
+  </defs>
+  <path fill="#086800" stroke="#000000" stroke-width="8" stroke-linejoin="round" d="M44 46.6L44.4 31L45.6 18L48 9.2L51.2 5L76.8 5L80 9.2L82.4 18L83.6 31L84 46.6L83.4 62.2L81.4 75.2L74.9 97.5L70.7 106.7L66.7 113.1L64 116.8L61.3 113.1L57.3 106.7L53.1 97.5L46.6 75.2L44.6 62.2Z"/>
+  <path fill="url(#ship_vertical-light)" d="M64 109L60.6 104.8L55.6 97.6L50.4 87.2L46.6 75.2L44.6 62.2L48.5 75.6L50.1 87L53.1 97.5L57.3 106.7L61.3 113.1L64 116.8Z"/>
+  <path fill="#4DA45F" d="M83.4 62.2L81.4 75.2L77.6 87.2L72.4 97.6L67.4 104.8L64 109L64 116.8L66.7 113.1L70.7 106.7L74.9 97.5L77.9 87L79.5 75.6Z"/>
+  <path fill="#00FF1A" stroke="#086800" stroke-width="2.5" stroke-linejoin="round" d="M76.8 5L80 9.2L82.4 18L83.6 31L84 46.6L83.4 62.2L81.4 75.2L77.6 87.2L72.4 97.6L67.4 104.8L64 109L60.6 104.8L55.6 97.6L50.4 87.2L46.6 75.2L44.6 62.2L44 46.6L44.4 31L45.6 18L48 9.2L51.2 5Z"/>
+  <path fill="#086800" d="M71.9 18.6L73.9 21.6L75.4 27.9L76.2 37.3L76.4 48.5L76 59.7L74.8 69.1L72.4 77.7L69.2 85.2L66.1 90.4L64 93.4L61.9 90.4L58.8 85.2L55.6 77.7L53.2 69.1L52 59.7L51.6 48.5L51.8 37.3L52.6 27.9L54.1 21.6L56.1 18.6Z"/>
+  <path stroke="#000000" stroke-width="14" stroke-linecap="round" d="M64 -0.9V60.1"/>
+  <path stroke="#DD952F" stroke-width="7" stroke-linecap="round" d="M64 -0.9V60.1"/>
+  <path stroke="#AF6E20" stroke-width="2.6" stroke-linecap="round" d="M66.4 0.1V60.1"/>
+  <path fill="#F0EEF1" stroke="#000000" stroke-width="5.5" stroke-linejoin="round" d="M70 -0.9Q100 18.9 118 45.1Q91.6 41.1 70 50.1Z"/>
+  <path fill="#BFC3C7" d="M118 45.1Q91.6 41.1 70 50.1Q89.2 32.1 108.3 37.1Z"/>
+</svg>

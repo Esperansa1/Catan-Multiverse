@@ -1,3 +1,5 @@
+import type { Board } from '@hex/rules';
+
 /** Expansion art (SVGs in assets/exp): one lookup, plus how a tile or a standing piece is drawn on the board. */
 const ROOT = '/exp';
 export const art = (name: string) => `${ROOT}/${name}.svg`;
@@ -20,9 +22,19 @@ export const eventDieArt = (value: number) => art(`event_die_${EVENT_FACES[value
  */
 export const SCALE = {
   knight: .64, tbKnight: .66, barbarian: .64, merchant: .62, metropolis: .8, wall: .56, bridge: .62,
-  wagon: .62, ship: .7, epShip: .82, pirateShip: .84, harborSettlement: .6, lair: .74, flag: .52,
+  wagon: .62, ship: .875, epShip: 1.02, pirateShip: .84, harborSettlement: .6, lair: .74, flag: .52,
   cargo: .36, load: .36, want: .42, fishGround: .62
 } as const;
+
+/**
+ * How an edge runs on screen, left to right. Ships have a file for each instead of being turned like a road, so the mast stays upright.
+ */
+export type Heading = 'falling' | 'rising' | 'vertical';
+export function headingOf(board: Board, edge: string): Heading {
+  const { a, b } = board.edges[edge]!; const from = board.vertices[a]!, to = board.vertices[b]!;
+  const dx = to.x - from.x, dy = to.y - from.y;
+  return Math.abs(dx) < .01 ? 'vertical' : dx * dy > 0 ? 'falling' : 'rising';
+}
 
 /** A flat tile (or a transparent overlay such as a river) drawn over a whole hex. */
 export function HexArt({ x, y, name }: { x: number; y: number; name: string }) {
