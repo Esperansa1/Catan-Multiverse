@@ -1,0 +1,117 @@
+import { test, expect, type Browser, type Page } from '@playwright/test';
+import { createSandboxGame } from '../../apps/server/src/sandbox';
+import { PIXELS, SCENES, picture } from './asset-scenes';
+import { loadState, place, sandboxSeats } from './lobby';
+
+/** The 3D table: the same game as the flat board, drawn by WebGL, with the flat board lying on it to take the clicks. */
+test.describe.configure({ mode: 'default' });
+let browser: Browser, page: Page, ids: string[];
+const crashes: string[] = [];
+test.beforeAll(async ({ playwright }) => {
+  // Its own browser: the shared one loads no images, and a computer without a graphics card has to draw WebGL in software.
+  browser = await playwright.chromium.launch({ args: ['--enable-unsafe-swiftshader'] });
+  page = await browser.newPage({ viewport: { width: 1600, height: 1000 }, deviceScaleFactor: PIXELS });
+  page.on('pageerror', error => crashes.push(error.message));
+  ids = await sandboxSeats(page);
+});
+test.afterAll(() => browser.close());
+test.afterEach(() => expect(crashes, 'client errors').toEqual([]));
+
+const table = () => page.locator('.tabletop[data-ready]');
+const show3D = async () => { if (!await table().count()) await page.getByRole('button', { name: 'Show the 3D table' }).click(); await expect(table()).toBeVisible(); };
+const deal = () => loadState(page, createSandboxGame({ id: ids[0]!, name: 'Ada', color: '#d36b4c' }, 'classic', 1), `a new table ${Math.random()}`);
+const roads = () => page.locator('[data-road-piece]');
+/** Turns and tilts the table, as a drag with the right button does. */
+const walk = async (dx: number, dy: number) => {
+  await page.mouse.move(800, 450); await page.mouse.down({ button: 'right' });
+  await page.mouse.move(800 + dx, 450 + dy, { steps: 4 }); await page.mouse.up({ button: 'right' });
+};
+
+test('a game goes on from the flat board to the 3D table and back', async () => {
+  await deal();
+  await show3D();
+  await picture(page, '3d-setup', 1500);
+  const start = await roads().count();
+  await page.getByTitle('Road (R)').click();
+  await picture(page, '3d-roads', 800);
+  await place(page, 'road');
+  await expect(roads()).toHaveCount(start + 1);
+
+  // From another side of the table the spots are still where they are clicked.
+  const lies = () => page.locator('.tabletop-plane').evaluate(plane => (plane as HTMLElement).style.transform), before = await lies();
+  await walk(260, 60);
+  expect(await lies()).not.toBe(before);
+  if (!await page.locator('[data-legal-placement="road"]').count()) await page.getByTitle('Road (R)').click();
+  await picture(page, '3d-turned', 800);
+  await place(page, 'road');
+  await expect(roads()).toHaveCount(start + 2);
+
+  // The spots of a road being placed are there on the flat board too, and its key brings the 3D table back.
+  if (!await page.locator('[data-legal-placement="road"]').count()) await page.getByTitle('Road (R)').click();
+  const spots = await page.locator('[data-legal-placement="road"]').count();
+  await page.getByRole('button', { name: 'Show the flat board' }).click();
+  await expect(page.locator('.tabletop')).toHaveCount(0);
+  await expect(page.locator('[data-legal-placement="road"]')).toHaveCount(spots);
+  await place(page, 'road');
+  await expect(roads()).toHaveCount(start + 3);
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('3');
+  await expect(table()).toBeVisible();
+  await expect(roads()).toHaveCount(start + 3);
+});
+
+/** Clicks a piece well above the spot at its foot, where only the 3D table knows what stands there. */
+const clickBody = async (spot: string, height: number) => {
+  const at = await page.locator(`.tabletop-plane ${spot}`).first().evaluate((node, height) => {
+    const box = node.getBoundingClientRect(), x = box.x + box.width / 2, y = box.y + box.height / 2 - height;
+    const over = document.elementFromPoint(x, y)!;
+    return { x, y, flat: over.matches('.tabletop canvas, .tabletop-plane svg.board') ? '' : over.outerHTML.slice(0, 200) };
+  }, height);
+  expect(at.flat, 'something flat lies there').toBe('');
+  await page.mouse.click(at.x, at.y);
+};
+test('a click on the body of a tall piece is a click on its spot', async () => {
+  await deal(); await show3D();
+  await page.getByRole('button', { name: 'Reset board view' }).click();
+  await walk(0, -70); // seen from low down, where a piece rises well above its spot
+  await clickBody(`[data-vertex-id][data-owner-id="${ids[0]}"]`, 15);
+  await expect(page.getByRole('dialog', { name: 'Place city' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await loadState(page, SCENES.find(scene => scene.name === 'cities-knights-science')!.build(ids), 'a knight to click');
+  await page.waitForTimeout(600); // the pieces are put down
+  await clickBody('[data-anchor][data-commands*="night"]', 24);
+  await expect(page.locator('.choice-menu, .placement-menu, [role="dialog"]').first()).toBeVisible();
+  await page.keyboard.press('Escape');
+});
+
+test('a browser without 3D says so and keeps the flat board', async () => {
+  const plain = await browser.newPage();
+  await plain.addInitScript(() => {
+    const get = HTMLCanvasElement.prototype.getContext as (this: HTMLCanvasElement, kind: string, ...rest: unknown[]) => unknown;
+    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, kind: string, ...rest: unknown[]) { return kind.startsWith('webgl') ? null : get.call(this, kind, ...rest); } as typeof HTMLCanvasElement.prototype.getContext;
+  });
+  await sandboxSeats(plain);
+  await plain.clock.install();
+  await plain.getByRole('button', { name: 'Show the 3D table' }).click();
+  await expect(plain.getByText('This browser cannot show the 3D table')).toBeVisible();
+  await plain.clock.fastForward(6_000);
+  await expect(plain.getByText('This browser cannot show the 3D table')).toHaveCount(0);
+  await expect(plain.locator('.tabletop')).toHaveCount(0);
+  await expect(plain.locator('.board-camera svg.board').first()).toBeVisible();
+  await plain.close();
+});
+
+for (const scene of SCENES) test(`scene: ${scene.name}`, async () => {
+  await loadState(page, scene.build(ids), scene.name);
+  await show3D();
+  await page.getByRole('button', { name: 'Reset board view' }).click();
+  await picture(page, `3d-${scene.name}`, 1500);
+  // Chrome paints whatever lies over a moving part of a slanted drawing at an unreadable scale (tabletop.css).
+  expect(await page.locator('.tabletop-plane').evaluate(plane => plane.getAnimations({ subtree: true }).length), 'motion on the slanted board').toBe(0);
+  // A click on the middle of every spot with a menu reaches that spot, as on the flat board (assets.spec.ts).
+  const covered = await page.locator('.tabletop-plane [data-anchor]').evaluateAll(nodes => nodes.flatMap(node => {
+    const box = node.getBoundingClientRect(), hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+    return hit?.closest('[data-anchor]') === node ? [] : [`${node.getAttribute('data-anchor')} (${node.getAttribute('data-commands')}) under ${hit?.outerHTML.slice(0, 120)}`];
+  }));
+  expect(covered, 'spots that cannot be clicked').toEqual([]);
+});

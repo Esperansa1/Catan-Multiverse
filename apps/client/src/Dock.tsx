@@ -32,6 +32,7 @@ export const SHORTCUTS = [
   { id: 'zoomIn', keys: ['+', '='], keycaps: ['+'], label: 'Zoom in' },
   { id: 'zoomOut', keys: ['-', '_'], keycaps: ['-'], label: 'Zoom out' },
   { id: 'resetView', keys: ['0'], keycaps: ['0'], label: 'Reset board view' },
+  { id: 'tabletop', keys: ['3'], keycaps: ['3'], label: 'Switch between 2D and 3D' },
   { id: 'menu', keys: ['m'], keycaps: ['M'], label: 'Table menu' },
   { id: 'mute', keys: ['v'], keycaps: ['V'], label: 'Mute or unmute sound' },
   { id: 'guide', keys: ['h', '?'], keycaps: ['H', '?'], label: 'Guide' }

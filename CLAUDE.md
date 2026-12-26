@@ -8,7 +8,7 @@ Stack: TypeScript (ESM, npm workspaces), Colyseus + Express server, React 19 + V
 
 - `packages/rules` (`@hex/rules`): the whole game, as pure functions. `engine.ts` creates games, `actions.ts` applies actions, `legal.ts` lists them, `view.ts` hides secrets, `extensions.ts` defines the module contract, `base.ts` combines the hooks. One folder per expansion: `seafarers/`, `ck/`, `tb/`, `ep/`.
 - `apps/server`: entry `src/index.ts`; `src/room.ts` is the Colyseus room (seats, lobby, timers, snapshots); `src/sandbox.ts` is solo play; `src/e2e.ts` holds test-only commands.
-- `apps/client`: entry `src/main.tsx` (Menu → Lobby → Table); `src/useRoom.ts` is the connection; `src/modules.ts` is the client expansion registry; `src/actions.tsx` turns legal actions into clicks.
+- `apps/client`: entry `src/main.tsx` (Menu → Lobby → Table); `src/useRoom.ts` is the connection; `src/modules.ts` is the client expansion registry; `src/actions.tsx` turns legal actions into clicks. `src/Tabletop.tsx` is the 3D view of the table: three.js (`tabletop*.ts`, loaded on first use) draws the tiles and pieces, and the same SVG `Board` lies on them, slanted by CSS, to take the clicks.
 - `assets/`: Vite's `publicDir`. Everything in it is served publicly and copied into the client build. Expansion art is in `assets/exp/`.
 - `tests/e2e`: Playwright specs. `scripts/`: smoke tests and the asset check.
 - `docs/rules/*.md`: our rules specs, one per expansion plus 5–6 players. `docs/ROADMAP.md`: phases, known leftovers and owner decisions; its "Where the current code stops" table is history. `docs/ASSET_REQUEST.md`: art formats and names.
@@ -105,6 +105,7 @@ Flow: the client sends intent (`command` message) → `room.ts` runs `parseActio
 - **`PORT` is the game server's port.** A launcher that sets it to the client's port breaks the connection.
 - **`check:assets` reads only `constants.ts`** and skips paths in subfolders such as `/exp/`. `tests/e2e/assets.spec.ts` covers `assets/exp`.
 - **Module decisions need a legal action.** A timer settles a module's `pending` entry by picking one of that player's legal extension actions; without one the game stalls.
+- **The 3D table shows only what reports to it.** Draw a piece on the board with `Piece` (or wrap it in `Standing`, `art.tsx`); anything else lies flat on the tiles. CSS motion is off on the slanted board, because Chrome then paints it blurred (`tabletop.css`).
 - **Known gap:** in Barbarian Attack a turn timer cannot end the turn while a knight stands on a castle edge.
 - **Do not edit by hand:** `dist/`, `package-lock.json`, `*.tsbuildinfo`, `test-results/`, `playwright-report/`, `asset-screenshots/`.
 

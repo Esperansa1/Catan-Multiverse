@@ -1,3 +1,4 @@
+import { createContext, useContext, useEffect, useId, type ReactNode } from 'react';
 import type { Board } from '@hex/rules';
 
 /** Expansion art (SVGs in assets/exp): one lookup, plus how a tile or a standing piece is drawn on the board. */
@@ -55,9 +56,20 @@ export function BoardImage({ x, y, href, size, opacity }: { x: number; y: number
     <image href={href} x="-50" y="-50" width="100" height="100" opacity={opacity}/></g>;
 }
 
+export interface StandingPiece { name: string; x: number; y: number; size: number; seat?: string; opacity?: number }
+/** On the 3D table: takes note of a piece, or of its removal. Without it the board is drawn flat. */
+export const StandContext = createContext<((id: string, piece: StandingPiece | null) => void) | null>(null);
+/** `children` is the flat drawing of a piece. The 3D table models the piece instead; the unseen drawing still measures and takes clicks. */
+export function Standing({ children, name, x, y, size, seat, opacity }: StandingPiece & { children: ReactNode }) {
+  const stand = useContext(StandContext), id = useId();
+  useEffect(() => { stand?.(id, { name, x, y, size, seat, opacity }); return () => stand?.(id, null); }, [stand, id, name, x, y, size, seat, opacity]);
+  return stand ? <g opacity="0">{children}</g> : children;
+}
+
 /** A piece standing at (x, y). A seat colour picks the owner's copy of a player piece. */
-export function Piece({ name, seat, ...at }: { x: number; y: number; name: string; size: number; seat?: string; opacity?: number }) {
-  return <BoardImage {...at} href={art(seat ? `${name}_${seat}` : name)}/>;
+export function Piece(piece: StandingPiece) {
+  const { name, seat, ...at } = piece;
+  return <Standing {...piece}><BoardImage {...at} href={art(seat ? `${name}_${seat}` : name)}/></Standing>;
 }
 
 export const hexPoints = (x: number, y: number, radius = 1) =>

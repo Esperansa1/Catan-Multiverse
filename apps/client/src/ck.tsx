@@ -82,7 +82,7 @@ function Voyage({ ctx }: { ctx: ModuleContext }) {
     {/* Points won by beating the barbarians alone, kept under the sign. */}
     {ctx.game.players.filter(p => (view.defender[p.id] ?? 0) > 0).map((p, i) => <g key={p.id} role="img" aria-label={`${p.name}: defender points ${view.defender[p.id]}`}
       transform={`translate(${right + VOYAGE.defenders.x + i * VOYAGE.defenders.gap} ${top + VOYAGE.defenders.y})`}><title>{`${p.name}: ${view.defender[p.id]} points for defending the island`}</title>
-      <Piece x={0} y={0} name="knight_level1" seat={seatOf(ctx.game.players, p.id)} size={VOYAGE.defenders.size}/><text className="voyage-points" x="0" y=".32" fontSize=".2" textAnchor="middle">+{view.defender[p.id]}</text></g>)}
+      <BoardImage x={0} y={0} href={art(`knight_level1_${seatOf(ctx.game.players, p.id)}`)} size={VOYAGE.defenders.size}/><text className="voyage-points" x="0" y=".32" fontSize=".2" textAnchor="middle">+{view.defender[p.id]}</text></g>)}
     {fight === 'clash' && <g transform={`translate(${banner.x} ${banner.y})`}><g className="voyage-banner" role="status">
       <rect x={-VOYAGE.banner.width / 2} y={-VOYAGE.banner.height / 2} width={VOYAGE.banner.width} height={VOYAGE.banner.height} rx=".16" fill={held ? '#1f6b43' : '#8f1d2c'} stroke="#f3cc78" strokeWidth=".07"/>
       <text y="-.08" textAnchor="middle" fontSize=".52">{held ? 'The knights held!' : 'The barbarians won!'}</text>

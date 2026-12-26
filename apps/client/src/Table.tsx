@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { LocateFixed, Minus, Plus } from 'lucide-react';
+import { LocateFixed, Minus, Plus, RotateCcw, RotateCw } from 'lucide-react';
 import { COST, GAME_RULES, amount, emptyHand, sumHand, type GameRecord, type Hand } from '@hex/rules';
 import { ActionAnchors, ActionPrompt, ActionTargets, DEVELOPMENT, TRADE, begin, cancelPick, menusFor, pickIsStale } from './actions';
 import { Board } from './Board';
@@ -16,8 +16,9 @@ import { IsletBubbles } from './Bubbles';
 import { Islets, playerInfo } from './Islets';
 import { ReplayViewer } from './ReplayViewer';
 import { PlacementMenu } from './PlacementMenu';
-import { seaLayout } from './seaLayout';
+import { seaLayout, spreadOut } from './seaLayout';
 import { playSound, setSoundEnabled, soundEnabled } from './sound';
+import { Tabletop } from './Tabletop';
 import { DiceStatsPanel, GuidePanel, TableMenu } from './TableMenu';
 import { DiscardPrompt, KnightConfirm, RobberVictims } from './TablePrompts';
 import { TopBar } from './TopBar';
@@ -28,6 +29,10 @@ import { center } from './useRoom';
 import type { BuildMode, FlyingCard, PendingPlacement, SelfPlayer, Snapshot, VisibleGame } from './types';
 
 const DICE_IDLE: readonly number[] = [1, GAME_RULES.diceSides];
+/** Remembers in this browser whether the table is shown flat or in 3D. */
+const VIEW_KEY = 'hex-harbor:view';
+/** How long the notice stays that this browser has no 3D. */
+const NOTICE_MS = 6000;
 const TYPING_TARGET = 'input:not([type="range"]), select, textarea, [contenteditable="true"]';
 
 interface Props {
@@ -80,10 +85,14 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
   const [entriesSeen, setEntriesSeen] = useState(lastEntry);
   if ((logOpen && entriesSeen !== lastEntry) || lastEntry < entriesSeen) setEntriesSeen(lastEntry);
   const [knightConfirm, setKnightConfirm] = useState<{ x: number; top: number } | null>(null);
-  const camera = useCamera(() => { if (pending) setPending(null); });
+  const [tabletop, setTabletop] = useState(() => localStorage.getItem(VIEW_KEY) === '3d');
+  const [noTabletop, setNoTabletop] = useState(false);
+  useEffect(() => { if (!noTabletop) return; const timer = setTimeout(() => setNoTabletop(false), NOTICE_MS); return () => clearTimeout(timer); }, [noTabletop]);
+  const switchView = () => { setPending(null); setNoTabletop(false); setTabletop(!tabletop); localStorage.setItem(VIEW_KEY, tabletop ? '2d' : '3d'); };
+  const camera = useCamera(() => { if (pending) setPending(null); }, tabletop);
   const hasInfo = game.players.some(player => playerInfo(ctx, player.id).length > 0);
-  const layout = useMemo(() => seaLayout(Object.values(game.board.vertices), game.players.length, hasInfo, camera.size),
-    [game.board.vertices, game.players.length, hasInfo, camera.size]);
+  const layout = useMemo(() => { const flat = seaLayout(Object.values(game.board.vertices), game.players.length, hasInfo, camera.size); return tabletop ? spreadOut(flat, camera.size) : flat; },
+    [game.board.vertices, game.players.length, hasInfo, camera.size, tabletop]);
   const robberCandidates = (hex: string) => opponents.filter(player =>
     (player.resourceCount ?? 0) > 0 && game.board.hexes[hex]!.vertices.some(vertex =>
       player.settlements.includes(vertex) || player.cities.includes(vertex)));
@@ -168,7 +177,7 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
     if (kind === 'robber') {
       const candidates = robberCandidates(id);
       // Several neighbours: the robber waits on the hex until the viewer picks whom to rob.
-      if (candidates.length > 1) { setRobberHex(id); setRobbed(false); camera.reset(); } // so every islet is on screen
+      if (candidates.length > 1) { setRobberHex(id); setRobbed(false); if (!tabletop) camera.reset(); } // so every islet is on screen
       else act({ type: 'moveRobber', hex: id, victim: candidates[0]?.id });
     }
     setPending(null);
@@ -228,6 +237,7 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
       case 'zoomIn': camera.zoomIn(); return true;
       case 'zoomOut': camera.zoomOut(); return true;
       case 'resetView': camera.reset(); return true;
+      case 'tabletop': switchView(); return true;
       case 'menu': toggleMenu(); return true;
       case 'mute': toggleAudio(); return true;
       case 'guide': toggleGuide(); return true;
@@ -278,6 +288,24 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
   const rob = movedRobber && !robbed ? { players: robberCandidates(movedRobber).map(player => player.id),
     pick: (victim: string) => { act({ type: 'moveRobber', hex: movedRobber, victim }); setRobbed(true); } } : undefined;
 
+  const tileArt: Record<string, string> = Object.assign({}, ...modules.map(module => module.tileArt?.(ctx)));
+  const shownBoard = movedRobber ? { ...game.board, robber: movedRobber } : game.board;
+  const islets = <Islets ctx={ctx} layout={layout} isHost={isHost} send={send} clockOffset={clockOffset} justDragged={camera.justDragged} writing={writing} toggleWriting={() => setWriting(value => !value)} rob={rob}
+    deadline={paused ? undefined : deadline} alert={isTurn || game.pending.some(decision => decision.player === snapshot.viewerId && decision.deadline !== undefined)}/>;
+  const { frame } = layout;
+  const board = <Board board={shownBoard} players={game.players} legal={rob ? { ...game.legal, robberHexes: [] } : game.legal} mode={mode}
+    selected={pending?.choices ? null : pending} viewerId={snapshot.viewerId}
+    onVertex={id => selectPlacement(mode === 'city' ? 'city' : 'settlement', id)}
+    onEdge={id => selectPlacement('road', id)}
+    onHex={id => selectPlacement('robber', id)}
+    onPlace={(kind, id) => place({ kind, id })}
+    onOwnedSettlement={id => selectPlacement('city', id)}
+    suggest={suggest} onSuggest={(_kind, id) => openMenu(id)}
+    frame={tabletop ? undefined : frame} tileArt={tileArt}
+    layers={<>{!tabletop && islets}
+      {modules.map(module => <g key={module.id}>{module.boardLayers?.(ctx)}</g>)}
+      {!mode && <ActionAnchors ctx={ctx} menus={menus} onOpen={openMenu}/>}<ActionTargets ctx={ctx}/></>}/>;
+
   return <main className="game-screen" onContextMenu={event => event.preventDefault()} onDragStart={event => event.preventDefault()}>
     <TopBar snapshot={snapshot} game={game} mapName={mapName} audioOn={audioOn} toggleAudio={toggleAudio} toggleMenu={toggleMenu}
       guideOpen={guideOpen} toggleGuide={toggleGuide} statsOpen={statsOpen} toggleStats={toggleStats} unseenRolls={rollCount > rollsSeen}
@@ -299,24 +327,17 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
       <div className="module-prompts"><ActionPrompt ctx={ctx} show="list"/></div>
       </div>
       <ActionPrompt ctx={ctx} show="cards"/>
-      {error && <div className="game-error" role="alert">{error}</div>}
-      <div ref={camera.element} className="board-camera" style={camera.style}>
-        <Board board={movedRobber ? { ...game.board, robber: movedRobber } : game.board} players={game.players} legal={rob ? { ...game.legal, robberHexes: [] } : game.legal} mode={mode}
-          selected={pending?.choices ? null : pending} viewerId={snapshot.viewerId}
-          onVertex={id => selectPlacement(mode === 'city' ? 'city' : 'settlement', id)}
-          onEdge={id => selectPlacement('road', id)}
-          onHex={id => selectPlacement('robber', id)}
-          onPlace={(kind, id) => place({ kind, id })}
-          onOwnedSettlement={id => selectPlacement('city', id)}
-          suggest={suggest} onSuggest={(_kind, id) => openMenu(id)}
-          frame={layout.frame} tileArt={Object.assign({}, ...modules.map(module => module.tileArt?.(ctx)))}
-          layers={<><Islets ctx={ctx} layout={layout} isHost={isHost} send={send} clockOffset={clockOffset} justDragged={camera.justDragged} writing={writing} toggleWriting={() => setWriting(value => !value)} rob={rob}
-            deadline={paused ? undefined : deadline} alert={isTurn || game.pending.some(decision => decision.player === snapshot.viewerId && decision.deadline !== undefined)}/>
-            {modules.map(module => <g key={module.id}>{module.boardLayers?.(ctx)}</g>)}
-            {!mode && <ActionAnchors ctx={ctx} menus={menus} onOpen={openMenu}/>}<ActionTargets ctx={ctx}/></>}/>
+      {(error || noTabletop) && <div className="game-error" role="alert">{error || 'This browser cannot show the 3D table, so the flat board is back.'}</div>}
+      {tabletop && <Tabletop board={shownBoard} tileArt={tileArt} layout={layout} camera={camera} dice={dice} roll={rollCount}
+        fail={() => { setTabletop(false); setNoTabletop(true); }}>{board}</Tabletop>}
+      <div ref={camera.element} className={`board-camera ${tabletop ? 'board-camera-seated' : ''}`} style={camera.style}>
+        {tabletop ? <svg className="board" viewBox={`${frame.x} ${frame.y} ${frame.width} ${frame.height}`} role="group" aria-label="Players">{islets}</svg> : board}
         <IsletBubbles ctx={ctx} layout={layout} send={send} writing={writing} close={() => setWriting(false)}/>
       </div>
       <div className="board-zoom" onPointerDown={event => event.stopPropagation()}>
+        <button className="view-switch" aria-label={tabletop ? 'Show the flat board' : 'Show the 3D table'} title={withShortcut(tabletop ? 'Flat board' : '3D table', 'tabletop')} onClick={switchView}>{tabletop ? '2D' : '3D'}</button>
+        {tabletop && <><button aria-label="Turn the table left" title="Turn the table left (or drag with the right button)" onClick={() => camera.turnBy(-1)}><RotateCcw/></button>
+        <button aria-label="Turn the table right" title="Turn the table right (or drag with the right button)" onClick={() => camera.turnBy(1)}><RotateCw/></button></>}
         <button aria-label="Zoom in" title={withShortcut('Zoom in', 'zoomIn')} onClick={camera.zoomIn}><Plus/></button>
         <button aria-label="Zoom out" title={withShortcut('Zoom out', 'zoomOut')} onClick={camera.zoomOut}><Minus/></button>
         <button aria-label="Reset board view" title={withShortcut('Reset board view', 'resetView')} onClick={camera.reset}><LocateFixed/></button>

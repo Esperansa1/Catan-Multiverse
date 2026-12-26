@@ -3,7 +3,7 @@ import type { Point } from './actions';
 /** Where the players' islets and the bank lie around the island, in board units (a hex side is 1). */
 export interface Box { x: number; y: number; width: number; height: number }
 /** `pixels` is how many screen pixels one board unit gets before zooming. */
-export interface SeaLayout { frame: Box; scale: number; pixels: number; players: (Point & { bubbleBelow: boolean })[]; bank: Point }
+export interface SeaLayout { frame: Box; /** The part of the frame that no islet lies in. */ island: Box; scale: number; pixels: number; players: (Point & { bubbleBelow: boolean })[]; bank: Point }
 
 /** Room one islet takes at scale 1, around its middle. `info` is the second sign that an expansion adds below. */
 export const ISLET = { width: 4.3, above: 1.55, below: 1.05, info: .5 } as const;
@@ -40,7 +40,7 @@ const columns: Arrange = (island, players, scale, slot) => {
   const y = island.y - (height - island.height) / 2;
   const column = (x: number, count: number, room: number) => Array.from({ length: count }, (_, i) => ({ x, y: y + room / count * (i + .5) + middle(scale, slot) }));
   const west = column(island.x - side / 2, onLeft, height).reverse(), east = column(island.x + island.width + side / 2, onRight, height - DICE);
-  return { frame: { x: island.x - side, y, width: island.width + 2 * side, height }, scale,
+  return { frame: { x: island.x - side, y, width: island.width + 2 * side, height }, island: { x: island.x, y, width: island.width, height }, scale,
     players: [...west, ...east.slice(0, -1)].map((spot, i) => ({ ...spot, bubbleBelow: i > 0 })), bank: east.at(-1)! };
 };
 
@@ -59,8 +59,18 @@ const rows = (perRow: number): Arrange => (island, players, scale, slot) => {
     spots[item] = { x: island.x + island.width / 2 + (i % perRow - (inRow - 1) / 2) * width / perRow,
       y: y + (row + .5) * slot + (row < above ? 0 : island.height) + middle(scale, slot) };
   });
-  return { frame: { x: island.x + (island.width - width) / 2, y, width, height: island.height + count * slot }, scale,
+  return { frame: { x: island.x + (island.width - width) / 2, y, width, height: island.height + count * slot },
+    island: { x: island.x + (island.width - width) / 2, y: island.y, width, height: island.height }, scale,
     players: spots.slice(0, players).map(spot => ({ ...spot, bubbleBelow: spot.y < island.y })), bank: spots[players]! };
 };
 /** From the middle of a slot to the middle of its islet, whose flag is taller than its sign. */
 const middle = (scale: number, slot: number) => ISLET.above * scale - slot / 2;
+
+/** The same places for the 3D table, where the islets need not lie near the island: moved out to the edges of the stage. */
+export function spreadOut({ frame, island, pixels, players, bank, ...rest }: SeaLayout, stage: { width: number; height: number }): SeaLayout {
+  const wide = Math.max(0, stage.width / pixels - frame.width) / 2, high = Math.max(0, stage.height / pixels - frame.height) / 2;
+  const grow = ({ x, y, width, height }: Box): Box => ({ x: x - wide, y: y - high, width: width + 2 * wide, height: height + 2 * high });
+  const out = <T extends Point>(spot: T): T => ({ ...spot, x: spot.x + (spot.x < island.x ? -wide : spot.x > island.x + island.width ? wide : 0),
+    y: spot.y + (spot.y < island.y ? -high : spot.y > island.y + island.height ? high : 0) });
+  return { ...rest, pixels, frame: grow(frame), island: grow(island), players: players.map(out), bank: out(bank) };
+}

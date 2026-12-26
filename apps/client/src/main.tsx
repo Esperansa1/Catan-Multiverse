@@ -17,6 +17,7 @@ import './table-fx.css';
 import './islets.css';
 import './game-log.css';
 import './voyage.css';
+import './tabletop.css';
 
 const queryRoom = () => new URLSearchParams(location.search).get('room');
 
