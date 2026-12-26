@@ -114,14 +114,15 @@ function playCard(s: GameState, p: Player, random?: Random): void {
     const card = drawCard(st, random); if (!card) return; st.discard.push(card);
     if (card === 'capture') { if (barbHexes(s).length) { addPending(s, 'tbCapture', p.id); return; } continue; }
     if (card === 'knighthood' || card === 'swift') { const castle = card === 'knighthood'; if (placeSpots(s, p, castle).length) addPending(s, 'tbPlace', p.id, { data: { castle } }); return; }
-    giveGold(st, p, BARB_RULES.treasonGold); if (treasonMoves(s, []).length) addPending(s, 'tbTreason', p.id, { data: { sources: [], moved: 0 } }); return;
+    giveGold(st, p, BARB_RULES.treasonGold); if (treasonMoves(s, []).length) addPending(s, 'tbTreason', p.id, { data: { used: [], moved: 0 } }); return;
   }
 }
-/** One barbarian move of the Treason card: from a hex not yet used (or the supply when none qualifies) to another unconquered coastal hex. */
-function treasonMoves(s: GameState, sources: string[]): { from: string; to: string }[] {
+/** One barbarian move of the Treason card: from a hex the card has not touched (or the supply when none qualifies) to another such unconquered coastal hex. */
+function treasonMoves(s: GameState, used: string[]): { from: string; to: string }[] {
   const st = bs(s); const out: { from: string; to: string }[] = [];
-  const open = barbHexes(s).filter(h => !sources.includes(h)); const from = open.length ? open : (st.reserve > 0 ? ['supply'] : []);
-  for (const f of from) for (const to of st.coast) if (to !== f && !sources.includes(to) && !st.conquered.includes(to)) out.push({ from: f, to });
+  const open = barbHexes(s).filter(h => !used.includes(h)); const from = open.length ? open : (st.reserve > 0 ? ['supply'] : []);
+  const kept = !used.length && open.length === 2 ? open : []; // both must move, so neither may receive the other
+  for (const f of from) for (const to of st.coast) if (to !== f && !used.includes(to) && !kept.includes(to) && !st.conquered.includes(to)) out.push({ from: f, to });
   return out;
 }
 /** Edges a knight can walk to, with the steps each takes. Knights ignore roads, buildings and other knights on the way. */
@@ -203,12 +204,12 @@ export class BarbarianAttackModule extends BaseRuleModule {
         removeBarbarian(st, hex); st.prisoners[actorId] = (st.prisoners[actorId] ?? 0) + 1; settlePending(s, d); log(s, `${p.name} captured a barbarian.`); return;
       }
       case 'moveBarbarian': {
-        const d = owedDecision(s, 'tbTreason', actorId); const { sources, moved } = d.data as { sources: string[]; moved: number }; const from = str(data.from), to = str(data.to);
-        if (!treasonMoves(s, sources).some(m => m.from === from && m.to === to)) fail('Illegal barbarian move');
+        const d = owedDecision(s, 'tbTreason', actorId); const { used, moved } = d.data as { used: string[]; moved: number }; const from = str(data.from), to = str(data.to);
+        if (!treasonMoves(s, used).some(m => m.from === from && m.to === to)) fail('Illegal barbarian move');
         if (from !== 'supply') { removeBarbarian(st, from); st.reserve++; } // addBarbarian takes it back out
         addBarbarian(st, to); settlePending(s, d);
-        const next = from === 'supply' ? sources : [...sources, from];
-        if (moved < 1 && treasonMoves(s, next).length) addPending(s, 'tbTreason', actorId, { data: { sources: next, moved: moved + 1 } });
+        const next = [...used, from, to];
+        if (moved < 1 && treasonMoves(s, next).length) addPending(s, 'tbTreason', actorId, { data: { used: next, moved: moved + 1 } });
         return;
       }
       case 'stealFrom': {
@@ -240,7 +241,7 @@ export class BarbarianAttackModule extends BaseRuleModule {
     for (const d of s.pending.filter(x => x.player === playerId)) {
       if (d.kind === 'tbPlace') for (const edge of placeSpots(s, p, (d.data as { castle: boolean }).castle)) out.push(act('placeKnight', { edge }));
       if (d.kind === 'tbCapture') for (const hex of barbHexes(s)) out.push(act('capture', { hex }));
-      if (d.kind === 'tbTreason') for (const m of treasonMoves(s, (d.data as { sources: string[] }).sources)) out.push(act('moveBarbarian', m));
+      if (d.kind === 'tbTreason') for (const m of treasonMoves(s, (d.data as { used: string[] }).used)) out.push(act('moveBarbarian', m));
       if (d.kind === 'tbSteal') for (const o of s.players) if (o.id !== playerId && sumHand(o.hand) > 0) out.push(act('stealFrom', { victim: o.id }));
     }
     if (barbPending(s).length || active(s).id !== playerId || s.phase !== 'action') return out;

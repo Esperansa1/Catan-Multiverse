@@ -223,15 +223,41 @@ describe('Barbarian Attack', () => {
     expect(m.length).toBeGreaterThan(0); expectCardsConserved(t);
   });
   it('takes a barbarian from the supply only when the treason card moves one from there', () => {
-    const s = turn(ready('barbarianAttack', 3, 4)); const state = st(s); const [two, twelve, six] = [hexAt(s, 2), hexAt(s, 12), hexAt(s, 6)];
-    const owe = (x: GameState) => { x.pending = [{ id: x.nextPendingId++, kind: 'tbTreason', player: 'p0', data: { sources: [], moved: 0 } }]; return x; };
+    const s = turn(ready('barbarianAttack', 3, 4)); const state = st(s); const [two, twelve, six, nine] = [hexAt(s, 2), hexAt(s, 12), hexAt(s, 6), hexAt(s, 9)];
+    const owe = (x: GameState) => { x.pending = [{ id: x.nextPendingId++, kind: 'tbTreason', player: 'p0', data: { used: [], moved: 0 } }]; return x; };
     const moved = applyAction(owe(structuredClone(s)), 'p0', ext('moveBarbarian', { from: two, to: six }));
     expect(st(moved).barb).toMatchObject({ [two]: 0, [six]: 1 }); expect(st(moved).reserve).toBe(state.reserve);
-    const second = applyAction(moved, 'p0', ext('moveBarbarian', { from: twelve, to: six }));
-    expect(st(second).barb).toMatchObject({ [twelve]: 0, [six]: 2 }); expect(st(second).reserve).toBe(state.reserve); expect(second.pending).toHaveLength(0);
+    const second = applyAction(moved, 'p0', ext('moveBarbarian', { from: twelve, to: nine }));
+    expect(st(second).barb).toMatchObject({ [twelve]: 0, [six]: 1, [nine]: 1 }); expect(st(second).reserve).toBe(state.reserve); expect(second.pending).toHaveLength(0);
     const empty = owe(structuredClone(s)); st(empty).barb = {}; st(empty).reserve = 36;
     const landed = applyAction(empty, 'p0', ext('moveBarbarian', { from: 'supply', to: six }));
     expect(st(landed).barb[six]).toBe(1); expect(st(landed).reserve).toBe(35);
+  });
+  it('treason uses two different sources and two other hexes, filling up from the supply when the coast has too few', () => {
+    const moves = (s: GameState) => legalActions(s, 'p0').filter(a => a.type === 'extension' && a.command === 'moveBarbarian').map(a => (a as any).payload as { from: string; to: string });
+    const bought = (on: number[]) => {
+      const s = turn(ready('barbarianAttack', 3, 4)); const state = st(s); const p = s.players[0]!;
+      for (const r of ['wool', 'grain', 'ore']) { p.hand[r] = (p.hand[r] ?? 0) + 1; s.bank[r] -= 1; }
+      for (const h of state.coast) state.barb[h] = 0;
+      for (const n of on) state.barb[hexAt(s, n)] = 1;
+      state.reserve = 36 - on.length; state.deck = ['treason']; state.discard = [];
+      return applyAction(s, p.id, ext('buyCard', {}));
+    };
+    const second = (s: GameState, first: { from: string; to: string }) => applyAction(s, 'p0', ext('moveBarbarian', first));
+
+    const three = bought([2, 12, 4]); const [two, twelve, four, nine] = [2, 12, 4, 9].map(n => hexAt(three, n)) as [string, string, string, string];
+    const t = second(three, { from: two, to: four }); expect([...new Set(moves(t).map(m => m.from))]).toEqual([twelve]);
+    for (const m of moves(t)) expect([two, four]).not.toContain(m.to);
+    expect(() => applyAction(t, 'p0', ext('moveBarbarian', { from: four, to: nine }))).toThrow(); // the barbarian just placed
+    expect(() => applyAction(t, 'p0', ext('moveBarbarian', { from: twelve, to: four }))).toThrow(); // the same landing hex
+
+    const pair = bought([2, 12]); for (const m of moves(pair)) expect([two, twelve]).not.toContain(m.to); // both must move
+    expect(moves(second(pair, { from: two, to: nine })).every(m => m.from === twelve)).toBe(true);
+
+    const one = second(bought([2]), { from: two, to: nine }); expect(moves(one).length).toBeGreaterThan(0); expect(moves(one).every(m => m.from === 'supply')).toBe(true);
+    const none = second(bought([]), { from: 'supply', to: nine }); expect(moves(none).length).toBeGreaterThan(0); expect(moves(none).every(m => m.from === 'supply' && m.to !== nine)).toBe(true);
+    const end = applyAction(none, 'p0', ext('moveBarbarian', { from: 'supply', to: two }));
+    expect([st(end).barb[nine], st(end).barb[two], st(end).reserve]).toEqual([1, 1, 34]); expect(end.pending).toHaveLength(0);
   });
   it('lets a knight walk 3 edges, 5 with a wheat, never end on the castle or on another knight, once a turn', () => {
     const s = turn(ready('barbarianAttack', 3, 4)); const state = st(s); const p = s.players[0]!; const from = Object.keys(s.board.edges).find(e => !edgesOf(s, state.castle).includes(e) && s.board.edges[e]!.hexes.length === 2)!;
