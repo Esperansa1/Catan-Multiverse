@@ -1,13 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { GameRecorder, applyInput, createGame, playerView, replayFinal, seededRandom, summarizeGame } from '../src/index.js';
 import { casesFor, people } from './helpers.js';
-import { REPLAYS, expectReplay, recordGame } from './record.js';
+import { recordGame, testReplays } from './record.js';
 
 const BASE = casesFor(3)[0]!;
 
 describe('replay', { timeout: 60_000 }, () => {
-  for (const testCase of casesFor(3).filter(([, , , expansions]) => !expansions.includes('explorersPirates')))
-    it(`${testCase[0]}: ${REPLAYS}`, () => expectReplay(testCase));
+  testReplays(casesFor(3));
 
   it('a finished game summarizes to its winner, its points and its rolls', () => {
     const { live, record } = recordGame(BASE, 9, 60_000); // over 200 turns, so the points are thinned

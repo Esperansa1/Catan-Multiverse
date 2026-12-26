@@ -1,14 +1,14 @@
-import { expect } from 'vitest';
+import { expect, it } from 'vitest';
 import { GameRecorder, nextDeadline, playerView, pointsBreakdown, replayFinal, seededRandom, stampDeadlines } from '../src/index.js';
 import { createCase, playRandomly, type Case } from './helpers.js';
 
 const TIMERS = { turnMs: 60_000, decisionMs: 20_000 };
 const STEP_MS = 1_000;
-/** Per scenario, the seed from 1 to 40 whose game ends soonest. Most others work too, but a few stall Pirate Islands with every ship spent. */
+/** Per scenario, the seed from 1 to 40 whose game ends soonest, and uses its rarer commands on the way. If a rules change leaves one unused, try another before suspecting the rules. Most others work too, but a few stall Pirate Islands with every ship spent. */
 const SEEDS: Record<string, number> = {
-  'base': 12, 'C&K': 27, 'Seafarers headingForNewShores': 28, 'Seafarers fourIslands': 12, 'Seafarers fogIslands': 35, 'Seafarers throughTheDesert': 6,
+  'base': 33, 'C&K': 14, 'Seafarers headingForNewShores': 28, 'Seafarers fourIslands': 12, 'Seafarers fogIslands': 35, 'Seafarers throughTheDesert': 6,
   'Seafarers forgottenTribe': 3, 'Seafarers clothForCatan': 22, 'Seafarers pirateIslands': 21, 'Seafarers wondersOfCatan': 27,
-  'Seafarers newWorld': 33, 'T&B fishermen': 27, 'T&B rivers': 24, 'T&B caravans': 5, 'T&B barbarianAttack': 21, 'T&B tradersBarbarians': 24,
+  'Seafarers newWorld': 33, 'T&B fishermen': 31, 'T&B rivers': 24, 'T&B caravans': 5, 'T&B barbarianAttack': 21, 'T&B tradersBarbarians': 24,
   'E&P landHo': 29, 'E&P pirateLairs': 2, 'E&P fishForCatan': 25, 'E&P spicesForCatan': 37, 'E&P explorersPirates': 2
 };
 /** A game that never ends is a rules bug (a score ceiling below the target), not slow luck. */
@@ -35,9 +35,27 @@ export function recordGame(testCase: Case, seed: number, maxSteps: number, seen?
   return { live, record: recorder.record };
 }
 
-export const REPLAYS = 'random play reaches a winner, a replay ends in the live state, and points add up';
-export function expectReplay(testCase: Case): void {
-  const { live, record } = recordGame(testCase, SEEDS[testCase[0].replace(' 3p', '')]!, MAX_STEPS);
+/** What these games must have used at least once, so that the checks after every move mean something. */
+const MUST_SEE: Record<string, string[]> = {
+  base: ['roll', 'placeSettlement', 'placeRoad', 'discard', 'moveRobber', 'buyDevelopment', 'bankTrade'],
+  citiesKnights: ['improve', 'buildWall', 'recruitKnight', 'activateKnight', 'promoteKnight', 'moveKnight'],
+  seafarers: ['buildShip', 'moveShip', 'movePirate', 'chooseGold'],
+  fishermen: ['fish'], rivers: ['bridge', 'buyGold', 'spendGold'], caravans: ['bid', 'pass'],
+  barbarianAttack: ['buyCard', 'placeKnight'], tradersBarbarians: ['moveWagon', 'buyCard'],
+  explorersPirates: ['move', 'settle', 'buildHarbor']
+};
+/** One test per case, played to its winner, and one per kind of game for the commands it used. */
+export function testReplays(cases: Case[]): void {
+  const seen = new Map<string, Set<string>>();
+  for (const testCase of cases) {
+    const [name, , , [expansion = 'base'], scenario] = testCase; const key = expansion === 'tradersBarbarians' ? scenario! : expansion;
+    const used = seen.get(key) ?? new Set(); seen.set(key, used);
+    it(`${name}: random play reaches a winner, a replay ends in the live state, and points add up`, () => expectReplay(testCase, used));
+  }
+  it.each([...seen])('%s games used the commands that matter', (key, used) => { expect(MUST_SEE[key]!.filter(command => !used.has(command))).toEqual([]); });
+}
+function expectReplay(testCase: Case, seen: Set<string>): void {
+  const { live, record } = recordGame(testCase, SEEDS[testCase[0].replace(' 3p', '')]!, MAX_STEPS, seen);
   expect(live.phase, `${testCase[0]} did not reach a winner in ${MAX_STEPS} steps`).toBe('finished');
   // The record is plain JSON (a later restart can store it as is).
   expect(JSON.stringify(replayFinal(JSON.parse(JSON.stringify(record))))).toBe(JSON.stringify(live));
@@ -49,14 +67,12 @@ export function expectReplay(testCase: Case): void {
   expect(watcher.legal.extensions).toEqual([]);
 }
 
-/** Cities & Knights needs a long game to reach its rare cards; larger tables only add seats. */
-const steps = (players: number, expansion?: string) => expansion === 'citiesKnights' && players === 4 ? 3000 : players > 4 ? 250 : 1000;
-
-/** Some seeds never reach every command random-play.test.ts asks for. If a rules change makes that fail, try another seed before suspecting the rules. */
+/** Enough for a few rounds: larger tables only add seats to what the replays play to the end. */
+const STEPS = 250;
 const SEED = 1;
-export function expectTablePlays(testCase: Case, seen?: Set<string>): void {
-  const [, , players, [expansion]] = testCase;
-  const end = playRandomly(createCase(testCase, SEED), seededRandom(SEED * 1000 + players), steps(players, expansion), seen);
+export function expectTablePlays(testCase: Case): void {
+  const [, , players] = testCase;
+  const end = playRandomly(createCase(testCase, SEED), seededRandom(SEED * 1000 + players), STEPS);
   expect(end.pairedTurns).toBe(players > 4);
   expect(end.players).toHaveLength(players);
 }

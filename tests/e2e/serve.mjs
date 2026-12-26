@@ -21,18 +21,18 @@ const server = spawn(process.execPath, [bin('tsx/cli'), '--tsconfig', path('test
   .on('exit', code => process.exit(code ?? 1));
 const listening = new Promise(resolve => server.stdout.on('data', text => { if (String(text).includes('listening')) resolve(); }));
 if (stale) {
-  // The blurred shadow under the menu's island is repainted at every change of the menu: a twentieth of the whole run.
-  const plugins = [{ name: 'no-menu-shadow', enforce: 'pre', transform: (code, id) => id.endsWith('/style.css') ? code.replace(/drop-shadow\(0 24px 32px[^;]*;/, 'none;') : undefined }];
   // Only the test browser loads this, so skip what makes a build small or old-browser safe: that is half its time.
   const { build } = await import('vite'); // here, because loading it takes a while
-  await build({ root: path('apps/client'), mode: 'e2e', logLevel: 'warn', plugins, build: { outDir, emptyOutDir: true, copyPublicDir: false, minify: false, cssMinify: false, target: 'esnext', modulePreload: false, reportCompressedSize: false, rollupOptions: { treeshake: false } },
+  await build({ root: path('apps/client'), mode: 'e2e', logLevel: 'warn', build: { outDir, emptyOutDir: true, copyPublicDir: false, minify: false, cssMinify: false, target: 'esnext', modulePreload: false, reportCompressedSize: false, rollupOptions: { treeshake: false } },
     // The one-file version of the icons: bundling its 1,600 modules takes longer than the whole client.
     resolve: { alias: { 'lucide-react': bin('lucide-react'), '@hex/rules': path('packages/rules/src/index.ts') } } });
   writeFileSync(stamp, String(started));
 }
 await listening;
+// The tests read the page, not its pixels, and painting it took almost half of the browser's CPU. Unseen, everything can still be measured and clicked.
+const page = readFileSync(join(outDir, 'index.html'), 'utf8').replace('</head>', process.env.E2E_PAINT ? '$&' : '<style>body { opacity: 0 !important; }</style>$&');
 // The art is served from its own folder: copying it into the build took longer than anything else but the bundling.
-express().use(express.static(outDir), express.static(path('assets')))
+express().get('/', (_request, response) => { response.type('html').send(page); }).use(express.static(outDir), express.static(path('assets')))
   .listen(Number(process.env.CLIENT_PORT ?? 5173), '127.0.0.1', error => {
     if (error) throw error;
     console.log('Ready for the browser tests'); // playwright.config.ts waits for this line

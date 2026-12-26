@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { applyAction } from '@hex/rules';
 import { createSandboxGame } from '../../apps/server/src/sandbox';
-import { loadState, openSandbox, sharedSandbox } from './lobby';
+import { loadState, newSandbox, openSandbox, sharedSandbox } from './lobby';
 
 test('one player can open and reset a sandbox table', async ({ page }) => {
   await openSandbox(page);
@@ -142,8 +142,8 @@ test('the game log opens from its button and moves where it is dragged', async (
   await expect.poll(async () => (await at()).x).toBeGreaterThan(0);
 });
 
-test('small screens keep the dock and every islet in view', async ({ page }) => {
-  await openSandbox(page);
+test('small screens keep the dock and every islet in view', async ({ browser }) => {
+  const page = await newSandbox(browser);
   for (const [width, height] of [[844, 390], [375, 553], [320, 460], [390, 844]] as const) {
     await page.setViewportSize({ width, height });
     await expect(page.getByRole('button', { name: 'Next turn' })).toBeInViewport({ ratio: .95 }); // the tests' stand-in font is wider than the real one

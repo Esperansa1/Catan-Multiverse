@@ -110,6 +110,8 @@ describe('Cities & Knights rules', () => {
     expect(sabotaged.pending.map(d => [d.kind, d.player, d.count])).toEqual([['ckCards', b!.id, 3]]);
     expect(legalActions(sabotaged, b!.id)).toEqual([ext('giveCards', { cards: { ore: 3 } })]);
     const paid = applyAction(sabotaged, b!.id, ext('giveCards', { cards: { ore: 3 } })); expect(paid.players[1]!.hand.ore).toBe(3); expectCardsConserved(paid);
+    const two = structuredClone(taxed); Object.assign(two.players[1]!.hand, { ore: 1, wool: 1 }); // half of two cards: either one
+    expect(legalActions(applyAction(two, a!.id, ext('playProgress', { card: 'sabotage' })), b!.id)).toEqual(expect.arrayContaining([ext('giveCards', { cards: { ore: 1 } }), ext('giveCards', { cards: { wool: 1 } })]));
   });
   it('raises the discard limit with city walls', () => {
     const s = ready(); const p = s.players[1]!; p.hand = { ...p.hand, brick: 9 };

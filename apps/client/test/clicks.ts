@@ -56,8 +56,8 @@ function clickThrough(state: GameState, viewerId: string, action: Extension, tab
   try { applyAction(state, viewerId, action, seededRandom(1)); } catch (e) { return `offered, but refused: ${(e as Error).message}`; }
 }
 
-/** A random game of each scenario of these expansions, clicking the actions it offers at every step. */
-export const playByClicking = (ids: readonly string[]) => it.each(EXPANSIONS.filter(e => ids.includes(e.id)).flatMap(e => e.scenarios.map(scenario => [e.id, scenario] as const)))('%s %s: every legal action can be played by clicking', (expansion, scenario) => {
+/** A random game of each scenario, clicking the actions it offers at every step. */
+export const playByClicking = () => it.each(EXPANSIONS.flatMap(e => e.scenarios.map(scenario => [e.id, scenario] as const)))('%s %s: every legal action can be played by clicking', (expansion, scenario) => {
   const seen = new Map<string, number>();
   const random = seededRandom(SEED);
   const map = MAPS.find(m => m.scenario === scenario) ?? MAPS.find(m => !m.expansions.length && m.supportedPlayers.includes(PLAYERS))!;
