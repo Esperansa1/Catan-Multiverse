@@ -37,12 +37,12 @@ const TYPING_TARGET = 'input:not([type="range"]), select, textarea, [contentedit
 
 interface Props {
   snapshot: Snapshot; game: VisibleGame; error: string; flights: FlyingCard[]; clockOffset: number;
-  send: (command: object) => void; act: (action: object) => void; leaveSandbox: () => void;
+  send: (command: object) => void; act: (action: object) => void; leave: () => void;
   records: Record<number, GameRecord>; requestReplay: (id: number) => void;
 }
 
 /** The game screen: owns the board camera, placement mode and the panels that hang off it. */
-export function Table({ snapshot, game, error, flights, clockOffset, send, act, leaveSandbox, records, requestReplay }: Props) {
+export function Table({ snapshot, game, error, flights, clockOffset, send, act, leave, records, requestReplay }: Props) {
   const self = game.players.find(player => player.id === snapshot.viewerId) as SelfPlayer | undefined;
   const isTurn = game.players[game.turn]?.id === snapshot.viewerId;
   const isHost = snapshot.hostId === snapshot.viewerId;
@@ -368,7 +368,7 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
       play={() => { setKnightConfirm(null); act({ type: 'playDevelopment', card: 'knight' }); }}/>}
     {shownPending && shownPending.choices?.length !== 0 && <PlacementMenu pending={shownPending} game={game} self={self} allowed={pendingAllowed} confirm={confirmPlacement}/>}
     {tableInfoOpen && <TableMenu snapshot={snapshot} game={game} mapName={mapName} audioOn={audioOn} toggleAudio={toggleAudio} close={() => setTableInfoOpen(false)}
-      send={send} leaveSandbox={leaveSandbox} startMode={next => { setPending(null); setMode(next); }}
+      send={send} leave={leave} startMode={next => { setPending(null); setMode(next); }}
       showResults={id => { setResultsId(id); setTableInfoOpen(false); }}/>}
     {shownResults !== null && replayId === null && <EndScreen replayId={shownResults} record={records[shownResults]} requestReplay={requestReplay}
       canRematch={isHost && !snapshot.sandbox && game.phase === 'finished' && shownResults === latestReplay?.id}

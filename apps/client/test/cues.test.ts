@@ -55,8 +55,8 @@ describe('what the table sounds like', () => {
   });
   it('hears chat and players coming and going, but not the viewer', () => {
     const before = see(undefined), away = seats.map(s => s.id === 'b' ? { ...s, connected: false } : s);
-    expect(cuesBetween(before, see(undefined, 'a', before, { chat: [{ id: 1, from: 'B', text: 'hi' }] }))).toEqual(['chat']);
-    expect(cuesBetween(before, see(undefined, 'a', before, { chat: [{ id: 1, from: 'A', text: 'hi' }] }))).toEqual([]);
+    expect(cuesBetween(before, see(undefined, 'a', before, { chat: [{ id: 1, from: 'b', text: 'hi' }] }))).toEqual(['chat']);
+    expect(cuesBetween(before, see(undefined, 'a', before, { chat: [{ id: 1, from: 'a', text: 'hi' }] }))).toEqual([]);
     expect(cuesBetween(before, see(undefined, 'a', before, { seats: away }))).toEqual(['leave']);
     expect(cuesBetween(see(undefined, 'a', undefined, { seats: away }), before)).toEqual(['join']);
   });
@@ -72,8 +72,8 @@ describe('what the table sounds like', () => {
           const move = pick(useful.length && random.int(5) ? useful : moves, random);
           game = applyAction(game, move.id, move.action, random);
           const next = see(game, 'a', seen); for (const cue of cuesBetween(seen, next)) cues.add(cue); seen = next;
+          for (const field of Object.keys(seen.game!.moduleState[id] as object)) fields.add(field);
         }
-        for (const field of Object.keys(game.moduleState[id] as object).concat(Object.keys(seen.game!.moduleState[id] as object))) fields.add(field);
       }
       for (const field of wanted) if (!fields.has(field)) missed.push(`${id}.${field}`);
       const own = { seafarers: 'sail', citiesKnights: 'drum', tradersBarbarians: 'coin', explorersPirates: 'sail' }[id]!;

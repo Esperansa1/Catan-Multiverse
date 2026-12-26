@@ -48,6 +48,6 @@ export function cuesBetween(before: Snapshot | undefined, after: Snapshot): Soun
   hear('join', online(after) > online(before));
   hear('leave', online(after) < online(before));
   const lastChat = after.chat.at(-1);
-  hear('chat', !!lastChat && lastChat.id > (before.chat.at(-1)?.id ?? 0) && lastChat.from !== after.seats.find(seat => seat.id === viewer)?.name);
+  hear('chat', !!lastChat && lastChat.id > (before.chat.at(-1)?.id ?? 0) && lastChat.from !== viewer);
   return cues.slice(0, MOST_AT_ONCE);
 }

@@ -1,5 +1,5 @@
 import { randomInt, randomUUID } from 'node:crypto';
-import { Client, Room } from '@colyseus/core';
+import { Client, CloseCode, Room } from '@colyseus/core';
 import {
   Action, DEFAULT_SETTINGS, EXPANSIONS, Expansion, GAME_RULES, GameInput, GameRecord, GameRecorder, GameState, LobbySettings, MAPS, MapDefinition,
   Random, NO_TIMERS, TURN_TIMER_SECONDS, TimerSettings, applyAction, applyInput, createGame, hooksFor, isPlayableExpansion, nextDeadline,
@@ -87,7 +87,7 @@ export class GameRoom extends Room {
       const previousSession = [...this.sessions].find(([, id]) => id === seat.id)?.[0];
       if (previousSession) {
         this.sessions.delete(previousSession);
-        this.clients.find(connected => connected.sessionId === previousSession)?.leave();
+        this.clients.find(connected => connected.sessionId === previousSession)?.leave(CloseCode.CONSENTED); // a browser that is told so does not take the seat back
       }
     }
     seat.connected = true;
@@ -173,7 +173,7 @@ export class GameRoom extends Room {
         this.seats.forEach(s => s.ready = false);
       } else if (message.type === 'removeSeat' && !this.game && host) this.removeSeat(id, message.playerId);
       else if (message.type === 'start' && !this.game && host) {
-        if (this.seats.length < SERVER.minPlayers || this.seats.some(s => !s.connected || !s.ready)) throw new Error('All 3–4 players must be ready');
+        if (this.seats.length < SERVER.minPlayers || this.seats.some(s => !s.connected || !s.ready)) throw new Error(`At least ${SERVER.minPlayers} players must be here, and all of them ready`);
         this.startGame();
       } else if (message.type === 'rematch' && this.game?.phase === 'finished' && !this.sandbox && host) {
         if (this.seats.some(s => !s.connected)) throw new Error('Every player must be connected for a rematch');
