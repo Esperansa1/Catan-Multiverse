@@ -4,7 +4,6 @@
   "type": "module",
   "workspaces": ["packages/*", "apps/*"],
   "scripts": {
-    "predev": "npm run build -w @hex/rules",
     "dev": "concurrently -k \"npm run dev -w @hex/server\" \"npm run dev -w @hex/client\"",
     "build": "npm run build -w @hex/rules && npm run build -w @hex/server && npm run build -w @hex/client",
     "test": "vitest run",

@@ -2,7 +2,7 @@
   "name": "@hex/server",
   "version": "0.1.0",
   "type": "module",
-  "scripts": { "dev": "tsx watch src/index.ts", "build": "tsc -p tsconfig.json", "start": "node dist/index.js" },
+  "scripts": { "dev": "tsx watch --tsconfig ../../tests/tsconfig.json src/index.ts", "build": "tsc -p tsconfig.json", "start": "node dist/index.js" },
   "dependencies": { "@hex/rules": "*", "@colyseus/core": "^0.17.31", "@colyseus/ws-transport": "^0.17.9", "@colyseus/schema": "^4.0.7", "express": "^5.1.0" },
   "devDependencies": { "@types/express": "^5.0.3", "tsx": "^4.20.0" }
 }

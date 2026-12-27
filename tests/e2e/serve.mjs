@@ -10,8 +10,7 @@ import express from 'express';
 
 const path = file => fileURLToPath(new URL(`../../${file}`, import.meta.url));
 const bin = createRequire(import.meta.url).resolve;
-// One build per server address, because the address is compiled in.
-const outDir = path(`node_modules/.cache/e2e-client-${process.env.PORT ?? 'default'}`), stamp = join(outDir, '.built');
+const outDir = path('node_modules/.cache/e2e-client'), stamp = join(outDir, '.built');
 /** When a file, or anything in a folder (deletions included), last changed. */
 const changed = file => Math.max(statSync(file).mtimeMs, ...(statSync(file).isDirectory() ? readdirSync(file, { recursive: true }).map(name => statSync(join(file, name)).mtimeMs) : []));
 const sources = ['apps/client/src', 'apps/client/index.html', 'apps/client/vite.config.ts', 'packages/rules/src', 'package-lock.json', 'tests/e2e/serve.mjs'];
@@ -25,12 +24,14 @@ if (stale) {
   const { build } = await import('vite'); // here, because loading it takes a while
   await build({ root: path('apps/client'), mode: 'e2e', logLevel: 'warn', build: { outDir, emptyOutDir: true, copyPublicDir: false, minify: false, cssMinify: false, target: 'esnext', modulePreload: false, reportCompressedSize: false, rollupOptions: { treeshake: false } },
     // The one-file version of the icons: bundling its 1,600 modules takes longer than the whole client.
-    resolve: { alias: { 'lucide-react': bin('lucide-react'), '@hex/rules': path('packages/rules/src/index.ts') } } });
+    resolve: { alias: { 'lucide-react': bin('lucide-react') } },
+    define: { 'import.meta.env.VITE_SERVER_URL': 'window.e2eServer' } }); // set in the page below, so one build serves any port
   writeFileSync(stamp, String(started));
 }
 await listening;
 // The tests read the page, not its pixels, and painting it took almost half of the browser's CPU. Unseen, everything can still be measured and clicked.
-const page = readFileSync(join(outDir, 'index.html'), 'utf8').replace('</head>', process.env.E2E_PAINT ? '$&' : '<style>body { opacity: 0 !important; }</style>$&');
+const page = readFileSync(join(outDir, 'index.html'), 'utf8').replace('<head>', `$&<script>window.e2eServer = 'ws://127.0.0.1:${process.env.PORT ?? 2567}'</script>`)
+  .replace('</head>', process.env.E2E_PAINT ? '$&' : '<style>body { opacity: 0 !important; }</style>$&');
 // The art is served from its own folder: copying it into the build took longer than anything else but the bundling.
 express().get('/', (_request, response) => { response.type('html').send(page); }).use(express.static(outDir), express.static(path('assets')))
   .listen(Number(process.env.CLIENT_PORT ?? 5173), '127.0.0.1', error => {

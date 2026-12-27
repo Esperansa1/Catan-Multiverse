@@ -22,7 +22,7 @@ export default defineConfig({
     launchOptions: { args: PICTURES ? [] : ['--blink-settings=imagesEnabled=false', '--disable-remote-fonts'] } },
   webServer: {
     command: 'node tests/e2e/serve.mjs',
-    env: { ...process.env as Record<string, string>, CLIENT_PORT: String(clientPort), ...(WATCHED ? { E2E_PAINT: '1' } : {}), ...(serverPort ? { PORT: serverPort, VITE_SERVER_URL: `ws://127.0.0.1:${serverPort}` } : {}) },
+    env: { ...process.env as Record<string, string>, CLIENT_PORT: String(clientPort), ...(WATCHED ? { E2E_PAINT: '1' } : {}), ...(serverPort ? { PORT: serverPort } : {}) },
     url: `http://127.0.0.1:${clientPort}`,
     wait: { stdout: /Ready for the browser tests/ }, // sooner than polling the url, which looks only once a second
     reuseExistingServer: !process.env.CI,
