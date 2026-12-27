@@ -1,7 +1,7 @@
 import { readdirSync } from 'node:fs';
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { ck } from '@hex/rules';
-import { PIXELS, SCENES, picture } from './asset-scenes';
+import { PIXELS, SCENES, coveredSpots, picture } from './asset-scenes';
 import { loadState, sandboxSeats, skipAnimations } from './lobby';
 
 /** Loads a set game state per scene and checks its art; `npm run test:pictures` also saves a picture of each. */
@@ -36,12 +36,7 @@ for (const scene of SCENES) test(`scene: ${scene.name}`, async () => {
   })));
   await page.locator('svg.board').evaluate(board => Promise.all(board.getAnimations({ subtree: true }).map(a => a.finished.catch(() => null))));
   await picture(page, scene.name);
-  // A click on the middle of every spot with a menu reaches that spot: no piece, tile or neighbouring spot covers it.
-  const covered = await page.locator('[data-anchor]').evaluateAll(nodes => nodes.flatMap(node => {
-    const box = node.getBoundingClientRect(); const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
-    return hit?.closest('[data-anchor]') === node ? [] : [`${node.getAttribute('data-anchor')} (${node.getAttribute('data-commands')}) under ${hit?.outerHTML.slice(0, 120)}`];
-  }));
-  expect(covered, 'spots that cannot be clicked').toEqual([]);
+  expect(await coveredSpots(page.locator('[data-anchor]')), 'spots that cannot be clicked').toEqual([]);
   await picture(page.locator('svg.board'), `${scene.name}-board`);
 
   // Panels scroll, so an image counts as shown once it is laid out and scrolled into view.

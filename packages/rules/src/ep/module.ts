@@ -1,5 +1,6 @@
 import type { Hand } from '../cards.js';
-import { BaseRuleModule, type BuildKind } from '../extensions.js';
+import type { BuildItem } from '../constants.js';
+import { BaseRuleModule } from '../extensions.js';
 import { gain } from '../hands.js';
 import type { Action, GameState, Player } from '../model.js';
 import type { Random } from '../random.js';
@@ -51,7 +52,7 @@ export class ExplorersPiratesModule extends BaseRuleModule {
   settlementPieces(s: GameState, p: Player): number { return settlementPieces(s, p); }
   awards() { return { longestRoad: true, largestArmy: false }; }
   /** No cities and no development cards in this expansion. */
-  cost(_s: GameState, _p: Player, item: BuildKind, base: Hand): Hand {
+  cost(_s: GameState, _p: Player, item: BuildItem, base: Hand): Hand {
     return item === 'city' || item === 'development' ? { unavailable: 1 } : base;
   }
   bankRate(): number { return EP_RULES.tradeRate; }

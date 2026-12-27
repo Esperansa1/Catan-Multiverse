@@ -42,7 +42,7 @@ export function playerView(s: GameState, viewerId: string) {
     /** What the viewer pays the bank for one card of each type. */
     bankRates: Object.fromEntries(bankCards(s).map(id => [id, rateFor(id)])) as Record<string, number>,
     roadLengths: Object.fromEntries(s.players.map(p => [p.id, roadLength(s, p)])),
-    moduleState: Object.fromEntries(hooks.modules.map(module => [module.id, module.projectState(s, viewerId)])),
+    moduleState: (hooks.module ? { [hooks.module.id]: hooks.module.projectState(s, viewerId) } : {}) as Record<string, unknown>,
     log: s.log.filter(entry => !entry.to || entry.to.includes(viewerId)),
     players: s.players.map(p => p.id === viewerId ? { ...p } : {
       id: p.id, name: p.name, playedKnights: p.playedKnights, roads: p.roads, settlements: p.settlements, cities: p.cities,

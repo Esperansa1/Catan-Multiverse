@@ -26,7 +26,7 @@ import { TradeOffer } from './TradeOffer';
 import { TradePanel, type TradeDraft } from './TradePanel';
 import { useCamera } from './useCamera';
 import { center } from './useRoom';
-import type { BuildMode, FlyingCard, PendingPlacement, SelfPlayer, Snapshot, VisibleGame } from './types';
+import type { BuildMode, FlyingCard, Panel, PendingPlacement, SelfPlayer, Snapshot, VisibleGame } from './types';
 
 const DICE_IDLE: readonly number[] = [1, GAME_RULES.diceSides];
 /** Remembers in this browser whether the table is shown flat or in 3D. */
@@ -61,14 +61,14 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
   const [robbed, setRobbed] = useState(false); // the choice is on its way to the server
   const [discard, setDiscard] = useState<Hand>(emptyHand(game.expansions));
   const [tradeOpen, setTradeOpen] = useState(false);
-  const [draft, setDraftState] = useState<TradeDraft>({ give: emptyHand(game.expansions), receive: emptyHand(game.expansions), receiveAny: false });
+  const [draft, setDraft] = useState<TradeDraft>({ give: emptyHand(game.expansions), receive: emptyHand(game.expansions), receiveAny: false });
   const [developmentChoice, setDevelopmentChoice] = useState<DevelopmentChoice | null>(null);
   const [developmentPick, setDevelopmentPick] = useState<string[]>([]);
   const [audioOn, setAudioOn] = useState(soundEnabled());
   const toggleAudio = () => setAudioOn(value => { setSoundEnabled(!value); return !value; });
-  const [tableInfoOpen, setTableInfoOpen] = useState(false);
-  const [guideOpen, setGuideOpen] = useState(false);
-  const [statsOpen, setStatsOpen] = useState(false);
+  /** The panel under the top bar: one at a time. */
+  const [panel, setPanel] = useState<Panel | null>(null);
+  const togglePanel = (wanted: Panel) => setPanel(open => open === wanted ? null : wanted);
   /** Results of a finished game: opened from the table menu, or shown by itself when the current game ends. */
   const [resultsId, setResultsId] = useState<number | null>(null);
   const [closedResults, setClosedResults] = useState<number | null>(null);
@@ -78,7 +78,7 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
   const rollCount = Object.values(game.diceCounts).reduce((a, b) => a + b, 0);
   const [rollsSeen, setRollsSeen] = useState(rollCount);
   // Opening the chart marks every roll seen; a table reset clears the counts.
-  if ((statsOpen && rollsSeen !== rollCount) || rollCount < rollsSeen) setRollsSeen(rollCount);
+  if ((panel === 'stats' && rollsSeen !== rollCount) || rollCount < rollsSeen) setRollsSeen(rollCount);
   const [logOpen, setLogOpen] = useState(false);
   const [writing, setWriting] = useState(false);
   const lastEntry = game.log.at(-1)?.id ?? 0;
@@ -184,12 +184,9 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
   };
   const confirmPlacement = () => { if (pending) place(pending); };
   const toggleTrade = () => { setDevelopmentChoice(null); setTradeOpen(value => !value); };
-  const toggleMenu = () => { setGuideOpen(false); setStatsOpen(false); setTableInfoOpen(value => !value); };
-  const toggleGuide = () => { setTableInfoOpen(false); setStatsOpen(false); setGuideOpen(value => !value); };
-  const toggleStats = () => { setTableInfoOpen(false); setGuideOpen(false); setStatsOpen(value => !value); };
   const startTrade = (card: string) => {
     setDevelopmentChoice(null);
-    setDraftState({ give: { ...emptyHand(game.expansions), [card]: 1 }, receive: emptyHand(game.expansions), receiveAny: false });
+    setDraft({ give: { ...emptyHand(game.expansions), [card]: 1 }, receive: emptyHand(game.expansions), receiveAny: false });
     setTradeOpen(true);
   };
   const playChosenDevelopment = () => {
@@ -229,8 +226,8 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
       case 'cancel':
         if (pending) return false; // the placement menu closes itself on Escape
         if (knightConfirm) setKnightConfirm(null);
-        else if (guideOpen || tableInfoOpen || statsOpen || tradeOpen || developmentChoice) {
-          setGuideOpen(false); setTableInfoOpen(false); setStatsOpen(false); setTradeOpen(false); setDevelopmentChoice(null);
+        else if (panel || tradeOpen || developmentChoice) {
+          setPanel(null); setTradeOpen(false); setDevelopmentChoice(null);
         } else if (mode && ['roll', 'action'].includes(game.phase)) cancelPick(ctx);
         else return false;
         return true;
@@ -238,9 +235,9 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
       case 'zoomOut': camera.zoomOut(); return true;
       case 'resetView': camera.reset(); return true;
       case 'tabletop': switchView(); return true;
-      case 'menu': toggleMenu(); return true;
+      case 'menu': togglePanel('menu'); return true;
       case 'mute': toggleAudio(); return true;
-      case 'guide': toggleGuide(); return true;
+      case 'guide': togglePanel('guide'); return true;
     }
   };
   const dice = game.dice ?? DICE_IDLE;
@@ -307,8 +304,8 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
       {!mode && <ActionAnchors ctx={ctx} menus={menus} onOpen={openMenu}/>}<ActionTargets ctx={ctx}/></>}/>;
 
   return <main className="game-screen" onContextMenu={event => event.preventDefault()} onDragStart={event => event.preventDefault()}>
-    <TopBar snapshot={snapshot} game={game} mapName={mapName} audioOn={audioOn} toggleAudio={toggleAudio} toggleMenu={toggleMenu}
-      guideOpen={guideOpen} toggleGuide={toggleGuide} statsOpen={statsOpen} toggleStats={toggleStats} unseenRolls={rollCount > rollsSeen}
+    <TopBar snapshot={snapshot} game={game} mapName={mapName} audioOn={audioOn} toggleAudio={toggleAudio}
+      panel={panel} togglePanel={togglePanel} unseenRolls={rollCount > rollsSeen}
       logOpen={logOpen} toggleLog={() => setLogOpen(value => !value)} unseenEvents={lastEntry > entriesSeen}/>
     {/* Spoken by screen readers while the log is closed: the last public event, and the last one only this player may know. */}
     <p className="last-event sr-only" role="status">{game.lastEvent}</p>
@@ -367,19 +364,19 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
     {knightConfirm && <KnightConfirm at={knightConfirm} cancel={() => setKnightConfirm(null)}
       play={() => { setKnightConfirm(null); act({ type: 'playDevelopment', card: 'knight' }); }}/>}
     {shownPending && shownPending.choices?.length !== 0 && <PlacementMenu pending={shownPending} game={game} self={self} allowed={pendingAllowed} confirm={confirmPlacement}/>}
-    {tableInfoOpen && <TableMenu snapshot={snapshot} game={game} mapName={mapName} audioOn={audioOn} toggleAudio={toggleAudio} close={() => setTableInfoOpen(false)}
+    {panel === 'menu' && <TableMenu snapshot={snapshot} game={game} mapName={mapName} audioOn={audioOn} toggleAudio={toggleAudio} close={() => setPanel(null)}
       send={send} leave={leave} startMode={next => { setPending(null); setMode(next); }}
-      showResults={id => { setResultsId(id); setTableInfoOpen(false); }}/>}
+      showResults={id => { setResultsId(id); setPanel(null); }}/>}
     {shownResults !== null && replayId === null && <EndScreen replayId={shownResults} record={records[shownResults]} requestReplay={requestReplay}
       canRematch={isHost && !snapshot.sandbox && game.phase === 'finished' && shownResults === latestReplay?.id}
       rematch={() => { send({ type: 'rematch' }); setResultsId(null); }}
       watch={() => setReplayId(shownResults)}
       close={() => { setResultsId(null); setClosedResults(shownResults); }}/>}
     {replayId !== null && records[replayId] && <ReplayViewer record={records[replayId]} snapshot={snapshot} close={() => setReplayId(null)}/>}
-    {guideOpen && <GuidePanel game={game} close={() => setGuideOpen(false)}/>}
-    {statsOpen && <DiceStatsPanel counts={game.diceCounts} close={() => setStatsOpen(false)}/>}
+    {panel === 'guide' && <GuidePanel game={game} close={() => setPanel(null)}/>}
+    {panel === 'stats' && <DiceStatsPanel counts={game.diceCounts} close={() => setPanel(null)}/>}
     {game.phase === 'action' && tradeOpen && <TradePanel game={game} self={self} isTurn={isTurn} draft={draft}
-      setDraft={setDraftState} close={() => setTradeOpen(false)} act={act}
+      setDraft={setDraft} close={() => setTradeOpen(false)} act={act}
       extras={menus.get(TRADE) ?? []} take={item => begin(ctx, item.command, item.chosen)}/>}
     <TradeOffer snapshot={snapshot} game={game} self={self} act={act}/>
     {developmentChoice && <DevelopmentPicker game={game} choice={developmentChoice} picks={developmentPick}

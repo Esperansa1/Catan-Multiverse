@@ -1,4 +1,4 @@
-import { Action, GameState, amount, baseModule } from '@hex/rules';
+import { Action, GameState, amount, rollTotal } from '@hex/rules';
 
 /** Cards flying to a player, for the client to animate. No `resource`: the card stays face down. */
 export interface ResourceMotion {
@@ -31,7 +31,7 @@ export function resourceMotions(before: GameState, after: GameState, action: Act
   if (action.type === 'roll' || action.type === 'placeSettlement') {
     const hexes = action.type === 'roll'
       ? Object.values(after.board.hexes).filter(hex =>
-        hex.number === baseModule.rollTotal(after, after.dice ?? []) && hex.id !== after.board.robber)
+        hex.number === rollTotal(after.dice ?? []) && hex.id !== after.board.robber)
       : after.board.vertices[action.vertex]?.hexes.map(id => after.board.hexes[id]!) ?? [];
     for (const hex of hexes) {
       if (!cardIds.includes(hex.terrain)) continue;

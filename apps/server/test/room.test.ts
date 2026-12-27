@@ -157,5 +157,5 @@ describe('a browser that asks for changes only', () => {
     const edges = kept!.game!.board.edges;
     (room as unknown as { startGame(): void; publish(): void }).startGame(); (room as unknown as { publish(): void }).publish();
     expect(kept!.game!.board.edges).not.toBe(edges); expect(wire(kept!.game)).toEqual(wire(playerView(live(), idOf(bea))));
-  }, 20_000);
+  });
 });

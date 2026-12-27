@@ -13,6 +13,12 @@ export async function picture(target: Page | Locator, name: string, after = 0): 
   await expect(async () => { await target.screenshot({ path: `asset-screenshots/${name}.png` }); }).toPass({ timeout: 15_000 });
 }
 
+/** Spots with a menu that a click on their middle does not reach, because a piece, a tile or a neighbouring spot covers them. */
+export const coveredSpots = (anchors: Locator): Promise<string[]> => anchors.evaluateAll(nodes => nodes.flatMap(node => {
+  const box = node.getBoundingClientRect(), hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+  return hit?.closest('[data-anchor]') === node ? [] : [`${node.getAttribute('data-anchor')} (${node.getAttribute('data-commands')}) under ${hit?.outerHTML.slice(0, 120)}`];
+}));
+
 /** Hand-made game states that together put every image of `assets/exp` on screen. */
 export interface Scene { name: string; build: (ids: string[]) => GameState }
 

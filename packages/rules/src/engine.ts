@@ -74,7 +74,7 @@ export function createGame(names: { id: string; name: string }[], mapId: string,
   };
   log(state, 'Place your first settlement.');
   state.turn = hooks.setupOrder(state)[0] ?? 0;
-  for (const module of hooks.modules) module.initialize(state, seededRandom(deckSeed ^ INITIALIZE_SALT));
+  hooks.module?.initialize(state, seededRandom(deckSeed ^ INITIALIZE_SALT));
   state.targetScore = settings.targetScore ?? hooks.targetScore(state);
   return state;
 }

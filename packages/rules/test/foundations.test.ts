@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import {
-  BaseRuleModule, GameState, applyAction, configuredModules, createGame, legalActions,
+  BaseRuleModule, applyAction, createGame, legalActions, moduleFor,
   nextDeadline, parseAction, playerView, registerCardType, registerRuleModule, resolveExpiry,
   seededRandom, stampDeadlines, sumHand, cardIdsFor, startingBank, emptyHand
 } from '../src/index.js';
@@ -58,17 +58,15 @@ describe('rule module hooks and one expansion per game', () => {
     readonly id = 'explorersPirates' as const;
     readonly scenarios = ['hooked'];
     rollDice() { return [2, 2, 3]; }
-    rollTotal(_s: GameState, dice: number[]) { return dice[0]! + dice[1]!; }
     targetScore() { return 4; }
     points() { return 1; }
-    nextTurn(s: GameState) { return { turn: (s.turn + 1) % s.players.length, phase: 'roll' }; }
     validateCommand(command: string, payload: unknown) { if (command !== 'ping') throw new Error('Unknown command'); return payload; }
   }
   registerRuleModule(new Hooked());
   registerCardType({ id: 'fish', kind: 'token', bank: 3, module: 'explorersPirates' });
 
   it('rejects more than one expansion', () => {
-    expect(() => configuredModules(['explorersPirates', 'seafarers'], 'hooked')).toThrow('at most one expansion');
+    expect(() => moduleFor(['explorersPirates', 'seafarers'], 'hooked')).toThrow('at most one expansion');
     expect(() => createGame(people(3), 'classic', 1, ['explorersPirates', 'seafarers'], 'hooked')).toThrow();
   });
   it('lets a module define dice, scoring and target score', () => {

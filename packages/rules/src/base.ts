@@ -1,6 +1,6 @@
-import { COST, GAME_RULES, HOUSE_RULES } from './constants.js';
+import { COST, GAME_RULES, HOUSE_RULES, type BuildItem } from './constants.js';
 import { sumHand, type Hand } from './cards.js';
-import { configuredModules, moduleRegistrations, type BuildKind, type RuleHooks, type RuleModule } from './extensions.js';
+import { moduleFor, type RuleHooks, type RuleModule } from './extensions.js';
 import type { Action, Development, GameState, Player } from './model.js';
 import type { Random } from './random.js';
 import { isLand, ownsVertex, shuffled, visiblePoints } from './util.js';
@@ -11,7 +11,7 @@ const DICE_OUTCOMES = GAME_RULES.diceSides * GAME_RULES.diceSides;
  * reshuffled when only a few remain; the deck lives in server-only state.
  */
 export function productionDice(s: GameState, random: Random): number[] {
-  if (!s.settings?.balancedDice) return Array.from({ length: GAME_RULES.baseDiceCount }, () => 1 + random.int(GAME_RULES.diceSides));
+  if (!s.settings.balancedDice) return Array.from({ length: GAME_RULES.baseDiceCount }, () => 1 + random.int(GAME_RULES.diceSides));
   if (!s.diceDeck || s.diceDeck.length <= HOUSE_RULES.balancedDiceReshuffleAt) {
     s.diceDeck = shuffled(Array.from({ length: DICE_OUTCOMES }, (_, i) => i), random);
   }
@@ -22,133 +22,78 @@ export function productionDice(s: GameState, random: Random): number[] {
 const friendlyRobberSpares = (s: GameState, hex: string) => s.board.hexes[hex]!.vertices.some(v =>
   s.players.some(p => ownsVertex(p, v) && visiblePoints(p) <= HOUSE_RULES.friendlyRobberMaxPoints));
 
-/** The base game as the first rule module: its answers are the defaults every expansion builds on. */
-export const baseModule = {
+/** The number a roll stands for: the two production dice, without an expansion's third. */
+export const rollTotal = (dice: readonly number[]): number => dice.slice(0, GAME_RULES.baseDiceCount).reduce((a, b) => a + b, 0);
+/** Players the robber may rob after moving to `hex`. */
+export const robberTargets = (s: GameState, hex: string, actor: string): string[] =>
+  s.players.filter(p => p.id !== actor && sumHand(p.hand) > 0 && s.board.hexes[hex]!.vertices.some(v => ownsVertex(p, v))).map(p => p.id);
+const basePoints = (s: GameState, p: Player): number =>
+  p.settlements.length + p.cities.length * GAME_RULES.cityPoints + p.development.filter(d => d === 'victoryPoint').length
+  + (s.longestRoad === p.id ? GAME_RULES.awardPoints : 0) + (s.largestArmy === p.id ? GAME_RULES.awardPoints : 0);
+
+/** The base game's answer to every hook that an expansion may answer instead. */
+const BASE = {
   rollDice: productionDice,
-  rollTotal: (_s: GameState, dice: number[]) => dice.slice(0, GAME_RULES.baseDiceCount).reduce((a, b) => a + b, 0),
-  cost: (_s: GameState, _p: Player, _item: BuildKind, base: Hand) => base,
-  points: (s: GameState, p: Player) => p.settlements.length + p.cities.length * GAME_RULES.cityPoints + p.development.filter(d => d === 'victoryPoint').length
-    + (s.longestRoad === p.id ? GAME_RULES.awardPoints : 0) + (s.largestArmy === p.id ? GAME_RULES.awardPoints : 0),
-  targetScore: () => GAME_RULES.targetScore,
-  setupOrder: (s: GameState) => {
+  afterRoll: (_s: GameState, _dice: number[], _random?: Random): void => {},
+  afterProduction: (_s: GameState, _total: number): void => {},
+  targetScore: (_s: GameState): number => GAME_RULES.targetScore,
+  setupOrder: (s: GameState): number[] => {
     const n = s.players.length;
     return Array.from({ length: n * 2 }, (_, step) => step < n ? step : 2 * n - 1 - step);
   },
-  robberTargets: (s: GameState, hex: string, actor: string) =>
-    s.players.filter(p => p.id !== actor && sumHand(p.hand) > 0 && s.board.hexes[hex]!.vertices.some(v => ownsVertex(p, v))).map(p => p.id)
-};
+  routeEdges: (_s: GameState, _p: Player): string[] => [],
+  roadLikeEdges: (_s: GameState, _p: Player): string[] => [],
+  edgeLength: (_s: GameState, _p: Player, _edge: string): number => 1,
+  edgeOccupied: (_s: GameState, _edge: string): boolean => false,
+  legalActions: (_s: GameState, _playerId: string): Action[] => [],
+  vertexAllowed: (_s: GameState, _vertex: string, _playerId: string): boolean => true,
+  roadAllowed: (_s: GameState, _edge: string, _playerId: string): boolean => true,
+  hexProduces: (_s: GameState, _hex: string): boolean => true,
+  portActive: (_s: GameState, _vertex: string): boolean => true,
+  robberHexAllowed: (_s: GameState, _hex: string): boolean => true,
+  robberActive: (_s: GameState): boolean => true,
+  awards: (_s: GameState): { longestRoad: boolean; largestArmy: boolean } => ({ longestRoad: true, largestArmy: true }),
+  onKnight: (_s: GameState, _playerId: string): boolean => false,
+  developmentPlayable: (_s: GameState, _p: Player, _card: Development): boolean => true,
+  cityYield: (_s: GameState, _terrain: string): string[] | undefined => undefined,
+  discardThreshold: (s: GameState, _p: Player): number => s.settings.discardLimit,
+  settlementPieces: (_s: GameState, p: Player): number => p.settlements.length,
+  bankRate: (_s: GameState, _p: Player, _give: string): number | undefined => undefined,
+  canEndTurn: (_s: GameState): boolean => true,
+  owedActions: (_s: GameState): Action[] => [],
+  winCheck: (_s: GameState, _current: Player): boolean | undefined => undefined
+} satisfies RuleHooks;
 
-export interface Hooks {
-  modules: RuleModule[];
-  rollDice(s: GameState, random: Random): number[];
-  rollTotal(s: GameState, dice: number[]): number;
-  afterProduction(s: GameState, total: number): void;
-  cost(s: GameState, p: Player, item: BuildKind): Hand;
+export type Hooks = typeof BASE & {
+  /** The game's expansion, if it has one. */
+  module?: RuleModule;
+  cost(s: GameState, p: Player, item: BuildItem): Hand;
   points(s: GameState, p: Player): number;
-  targetScore(s: GameState): number;
-  setupOrder(s: GameState): number[];
-  robberTargets(s: GameState, hex: string, actor: string): string[];
-  canTradeWithPlayers(s: GameState): boolean;
-  nextTurn(s: GameState): ReturnType<NonNullable<RuleHooks['nextTurn']>>;
-  routeEdges(s: GameState, p: Player): string[];
-  roadLikeEdges(s: GameState, p: Player): string[];
-  edgeLength(s: GameState, p: Player, edge: string): number;
-  edgeOccupied(s: GameState, edge: string): boolean;
-  legalActions(s: GameState, id: string): Action[];
-  vertexAllowed(s: GameState, vertex: string, playerId: string): boolean;
-  robberHexAllowed(s: GameState, hex: string): boolean;
-  roadAllowed(s: GameState, edge: string, playerId: string): boolean;
-  hexProduces(s: GameState, hex: string): boolean;
-  portActive(s: GameState, vertex: string): boolean;
-  awards(s: GameState): { longestRoad: boolean; largestArmy: boolean };
-  winCheck(s: GameState, current: Player): boolean | undefined;
-  afterRoll(s: GameState, dice: number[], random?: Random): void;
-  onKnight(s: GameState, playerId: string): boolean;
-  developmentPlayable(s: GameState, p: Player, card: Development): boolean;
-  cityYield(s: GameState, terrain: string): string[] | undefined;
-  discardThreshold(s: GameState, p: Player): number;
-  settlementPieces(s: GameState, p: Player): number;
-  bankRate(s: GameState, p: Player, give: string): number | undefined;
-  robberActive(s: GameState): boolean;
-  canEndTurn(s: GameState): boolean;
-  owedActions(s: GameState): Action[];
-}
-
-/** Last module that answers wins, so an expansion overrides the base game. */
-function lastAnswer<A extends unknown[], R>(fallback: (...a: A) => R, chain: ((...a: A) => R | undefined)[]): (...a: A) => R {
-  return (...a: A) => { for (const f of [...chain].reverse()) { const r = f(...a); if (r !== undefined) return r; } return fallback(...a); };
-}
-
-/**
- * The paired players' turn of 5–6 player games. After the first player's turn a second player,
- * three seats on, plays a shortened turn without a roll or player trading; then both move one seat on.
- */
-const pairedTurns: RuleHooks = {
-  nextTurn: s => {
-    const n = s.players.length;
-    if (!s.pairedTurns) return undefined;
-    if (s.partnerOf === undefined) return { turn: (s.turn + GAME_RULES.partnerSeatOffset) % n, phase: 'action', partnerOf: s.turn };
-    return { turn: (s.partnerOf + 1) % n, phase: 'roll', partnerOf: undefined };
-  },
-  canTradeWithPlayers: s => s.partnerOf === undefined
 };
 
-// Modules are registered once at load, so a game's hooks depend only on its expansions and scenario.
-// Keyed by scenario, then the one expansion (configuredModules rejects more), to avoid building a key per call.
-const hooksByGame = new Map<string, Map<string, Hooks>>();
-let cachedRegistrations = 0;
+// Modules are registered once at load, so each one's hooks are put together once.
+const hooksByModule = new Map<RuleModule | undefined, Hooks>();
 export function hooksFor(s: Pick<GameState, 'expansions' | 'scenarioId'>): Hooks {
-  if (s.expansions.length > 1) return buildHooks(s);
-  if (cachedRegistrations !== moduleRegistrations()) { hooksByGame.clear(); cachedRegistrations = moduleRegistrations(); }
-  let byExpansion = hooksByGame.get(s.scenarioId);
-  if (!byExpansion) hooksByGame.set(s.scenarioId, byExpansion = new Map());
-  const expansion = s.expansions[0] ?? '';
-  let hooks = byExpansion.get(expansion);
-  if (!hooks) byExpansion.set(expansion, hooks = buildHooks(s));
+  const module = moduleFor(s.expansions, s.scenarioId);
+  let hooks = hooksByModule.get(module);
+  if (!hooks) hooksByModule.set(module, hooks = buildHooks(module));
   return hooks;
 }
-function buildHooks(s: Pick<GameState, 'expansions' | 'scenarioId'>): Hooks {
-  const modules = configuredModules(s.expansions, s.scenarioId);
-  const pick = <K extends keyof RuleHooks>(key: K) =>
-    modules.filter(m => typeof m[key] === 'function').map(m => (m[key] as (...a: never[]) => unknown).bind(m));
+/** The expansion answers first; where it has no answer, the base game does. */
+function buildHooks(module?: RuleModule): Hooks {
+  const answers = Object.fromEntries(Object.entries(BASE).map(([name, base]) => {
+    const own = module?.[name as keyof RuleHooks] as ((...args: unknown[]) => unknown) | undefined;
+    return [name, own ? (...args: unknown[]) => own.apply(module, args) ?? (base as typeof own)(...args) : base];
+  })) as typeof BASE;
   return {
-    modules,
-    rollDice: lastAnswer(baseModule.rollDice, pick('rollDice') as never) as Hooks['rollDice'],
-    rollTotal: lastAnswer(baseModule.rollTotal, pick('rollTotal') as never) as Hooks['rollTotal'],
-    afterProduction: (st, total) => { for (const m of modules) m.afterProduction?.(st, total); },
-    cost: (st, p, item) => modules.reduce((hand, m) => m.cost?.(st, p, item, hand) ?? hand, baseModule.cost(st, p, item, COST[item])),
-    points: (st, p) => baseModule.points(st, p) + modules.reduce((sum, m) => sum + (m.points?.(st, p) ?? 0), 0),
-    targetScore: lastAnswer(baseModule.targetScore, pick('targetScore') as never) as Hooks['targetScore'],
-    setupOrder: lastAnswer(baseModule.setupOrder, pick('setupOrder') as never) as Hooks['setupOrder'],
-    robberTargets: lastAnswer(baseModule.robberTargets, pick('robberTargets') as never) as Hooks['robberTargets'],
-    canTradeWithPlayers: st => pairedTurns.canTradeWithPlayers!(st) && modules.every(m => m.canTradeWithPlayers?.(st) !== false),
-    nextTurn: (st) => { for (const m of [...modules, { nextTurn: pairedTurns.nextTurn } as RuleHooks].reverse()) { const r = m.nextTurn?.(st); if (r) return r; } return undefined; },
-    routeEdges: (st, p) => modules.flatMap(m => m.routeEdges?.(st, p) ?? []),
-    roadLikeEdges: (st, p) => modules.flatMap(m => m.roadLikeEdges?.(st, p) ?? []),
-    edgeLength: (st, p, edge) => modules.reduce((n, m) => m.edgeLength?.(st, p, edge) ?? n, 1),
-    edgeOccupied: (st, edge) => modules.some(m => m.edgeOccupied?.(st, edge) === true),
-    legalActions: (st, id) => modules.flatMap(m => m.legalActions?.(st, id) ?? []),
-    vertexAllowed: (st, v, id) => modules.every(m => m.vertexAllowed?.(st, v, id) !== false),
-    roadAllowed: (st, edge, id) => modules.every(m => m.roadAllowed?.(st, edge, id) !== false),
-    hexProduces: (st, hex) => modules.every(m => m.hexProduces?.(st, hex) !== false),
-    portActive: (st, v) => modules.every(m => m.portActive?.(st, v) !== false),
-    robberHexAllowed: (st, hex) => {
-      const allowed = (h: string) => modules.every(m => m.robberHexAllowed?.(st, h) !== false);
-      if (!allowed(hex) || !st.settings?.friendlyRobber || !friendlyRobberSpares(st, hex)) return allowed(hex);
+    ...answers, module,
+    cost: (s, p, item) => module?.cost?.(s, p, item, COST[item]) ?? COST[item],
+    points: (s, p) => basePoints(s, p) + (module?.points?.(s, p) ?? 0),
+    robberHexAllowed: (s, hex) => {
+      const allowed = answers.robberHexAllowed(s, hex);
+      if (!allowed || !s.settings.friendlyRobber || !friendlyRobberSpares(s, hex)) return allowed;
       // Friendly robber: a spared hex is open again only when every hex the robber could otherwise take is spared.
-      return Object.values(st.board.hexes).every(h => h.id === st.board.robber || !isLand(h.terrain) || !allowed(h.id) || friendlyRobberSpares(st, h.id));
-    },
-    awards: st => modules.reduce<{ longestRoad: boolean; largestArmy: boolean }>((a, m) => { const x = m.awards?.(st); return x ? { longestRoad: a.longestRoad && x.longestRoad, largestArmy: a.largestArmy && x.largestArmy } : a; }, { longestRoad: true, largestArmy: true }),
-    afterRoll: (st, dice, random) => { for (const m of modules) m.afterRoll?.(st, dice, random); },
-    cityYield: (st, terrain) => { for (const m of [...modules].reverse()) { const r = m.cityYield?.(st, terrain); if (r) return r; } return undefined; },
-    discardThreshold: (st, p) => { for (const m of [...modules].reverse()) { const r = m.discardThreshold?.(st, p); if (r !== undefined) return r; } return st.settings?.discardLimit ?? GAME_RULES.discardThreshold; },
-    bankRate: (st, p, give) => { const rates = modules.map(m => m.bankRate?.(st, p, give)).filter((r): r is number => r !== undefined); return rates.length ? Math.min(...rates) : undefined; },
-    settlementPieces: lastAnswer((_st: GameState, p: Player) => p.settlements.length, pick('settlementPieces') as never) as Hooks['settlementPieces'],
-    canEndTurn: st => modules.every(m => m.canEndTurn?.(st) !== false),
-    owedActions: st => modules.flatMap(m => m.owedActions?.(st) ?? []),
-    robberActive: st => modules.every(m => m.robberActive?.(st) !== false),
-    developmentPlayable: (st, p, card) => modules.every(m => m.developmentPlayable?.(st, p, card) !== false),
-    onKnight: (st, id) => modules.some(m => m.onKnight?.(st, id) === true),
-    winCheck: (st, p) => { for (const m of [...modules].reverse()) { const r = m.winCheck?.(st, p); if (r !== undefined) return r; } return undefined; }
+      return Object.values(s.board.hexes).every(h => h.id === s.board.robber || !isLand(h.terrain) || !answers.robberHexAllowed(s, h.id) || friendlyRobberSpares(s, h.id));
+    }
   };
 }

@@ -1,5 +1,6 @@
-import type { Action, Development, Expansion, GameState, Phase, Player } from './model.js';
+import type { BuildItem } from './constants.js';
 import type { Hand } from './cards.js';
+import type { Action, Development, Expansion, GameState, Player } from './model.js';
 import type { Random } from './random.js';
 import { fail } from './util.js';
 
@@ -19,32 +20,22 @@ export const EXPANSIONS: readonly ExpansionDescription[] = [
   { id: 'explorersPirates', name: 'Explorers & Pirates', scenarios: ['landHo','pirateLairs','fishForCatan','spicesForCatan','explorersPirates'], playable: true }
 ];
 
-export type BuildKind = 'road' | 'settlement' | 'city' | 'development';
-
 /**
- * Rule points a module may override. Every hook is optional: for a single value the last
- * module that answers wins (expansions come after the base game), and for sums all answers add up.
+ * Rule points an expansion may answer instead of the base game. Every hook is optional, and `undefined` leaves
+ * the answer to the base game (`BASE` in base.ts). Points add up with the base game's.
  */
 export interface RuleHooks {
   /** Dice rolled at the start of a turn. Base: two six-sided dice. */
   rollDice?(state: GameState, random: Random): number[];
-  /** The number that produces resources, from a roll. */
-  rollTotal?(state: GameState, dice: number[]): number | undefined;
   /** Extra production after the normal payout (gold fields, commodities...). */
   afterProduction?(state: GameState, total: number): void;
   /** Cost of a build, given the base cost. */
-  cost?(state: GameState, player: Player, item: BuildKind, base: Hand): Hand;
+  cost?(state: GameState, player: Player, item: BuildItem, base: Hand): Hand;
   /** Points a player scores from this module. */
   points?(state: GameState, player: Player): number;
   targetScore?(state: GameState): number;
   /** Player indexes in the order they place during setup. */
   setupOrder?(state: GameState): number[] | undefined;
-  /** Players the robber may rob after moving to `hex`. */
-  robberTargets?(state: GameState, hex: string, actor: string): string[];
-  /** Where the game goes when a player ends their turn (for example a special building phase). */
-  nextTurn?(state: GameState): { turn: number; phase: Phase; partnerOf?: number } | undefined;
-  /** False while players may not trade with each other. */
-  canTradeWithPlayers?(state: GameState): boolean;
   /** Edges a player owns beyond roads (ships); they count toward the longest route. */
   routeEdges?(state: GameState, player: Player): string[];
   /** Edges that act exactly like the player's roads: they join roads and count for the longest route (bridges). */
@@ -57,15 +48,15 @@ export interface RuleHooks {
   legalActions?(state: GameState, playerId: string): Action[];
   /** Check and clean the payload of one of the module's commands. */
   validateCommand?(command: string, payload: unknown): unknown;
-  /** False when a settlement may not stand on this corner (restricted islands, markers). Any module may veto. */
+  /** False when a settlement may not stand on this corner (restricted islands, markers). */
   vertexAllowed?(state: GameState, vertex: string, playerId: string): boolean;
-  /** False when a road may not be built on this edge (unexplored or guarded hexes, setup ships). Any module may veto. */
+  /** False when a road may not be built on this edge (unexplored or guarded hexes, setup ships). */
   roadAllowed?(state: GameState, edge: string, playerId: string): boolean;
-  /** False when a hex pays no resources (conquered hexes). Any module may veto. */
+  /** False when a hex pays no resources (conquered hexes). */
   hexProduces?(state: GameState, hex: string): boolean;
-  /** False when the port at this corner cannot be used (conquered buildings). Any module may veto. */
+  /** False when the port at this corner cannot be used (conquered buildings). */
   portActive?(state: GameState, vertex: string): boolean;
-  /** False when the robber may not move to this hex. Any module may veto. */
+  /** False when the robber may not move to this hex. */
   robberHexAllowed?(state: GameState, hex: string): boolean;
   /** Which awards the scenario uses. Base: both. */
   awards?(state: GameState): { longestRoad: boolean; largestArmy: boolean };
@@ -73,7 +64,7 @@ export interface RuleHooks {
   afterRoll?(state: GameState, dice: number[], random?: Random): void;
   /** Called when a Knight card is played. Return true when the module handled it, so no robber move follows. */
   onKnight?(state: GameState, playerId: string): boolean;
-  /** False while this development card may not be played. Any module may veto. */
+  /** False while this development card may not be played. */
   developmentPlayable?(state: GameState, player: Player, card: Development): boolean;
   /** Cards a city collects from a producing hex of this terrain. Base: two of the hex's resource. */
   cityYield?(state: GameState, terrain: string): string[] | undefined;
@@ -81,13 +72,13 @@ export interface RuleHooks {
   discardThreshold?(state: GameState, player: Player): number | undefined;
   /** Settlement pieces on the board, counted against the supply. Base: every settlement corner. */
   settlementPieces?(state: GameState, player: Player): number | undefined;
-  /** Bank trade rate for giving this card; the lowest answer wins. */
+  /** Bank trade rate for giving this card; a better port still counts. */
   bankRate?(state: GameState, player: Player, give: string): number | undefined;
-  /** False while the active player may not end the turn (too many progress cards). Any module may veto. */
+  /** False while the active player may not end the turn (too many progress cards). */
   canEndTurn?(state: GameState): boolean;
   /** What the active player still has to do before the turn can end; a turn timer picks one of these. */
   owedActions?(state: GameState): Action[];
-  /** False while a 7 does not move the robber. Any module may veto. */
+  /** False while a 7 does not move the robber. */
   robberActive?(state: GameState): boolean;
   /** Replaces the default "points reach the target" win test for the player whose turn it is. */
   winCheck?(state: GameState, current: Player): boolean | undefined;
@@ -122,20 +113,15 @@ const modules = new Map<Expansion, RuleModule[]>();
 export function registerRuleModule(module: RuleModule): void {
   const same = modules.get(module.id) ?? [];
   if (same.some(m => m.scenarios.some(sc => module.scenarios.includes(sc)))) throw new Error(`Rule module already registered: ${module.id}`);
-  modules.set(module.id, [...same, module]); registrations++;
+  modules.set(module.id, [...same, module]);
 }
-let registrations = 0;
-/** Changes whenever a module is registered, so anything cached from the registry knows to rebuild. */
-export const moduleRegistrations = (): number => registrations;
-/** The expansion modules of a game. A game uses at most one expansion. */
-export function configuredModules(expansions: Expansion[], scenarioId: string): RuleModule[] {
-  if (expansions.length > 1) throw new Error('A game uses at most one expansion');
-  const selected = expansions.map(id => {
-    const list = modules.get(id);
-    if (!list) throw new Error(`Expansion not implemented: ${id}`);
-    return list.find(module => module.scenarios.includes(scenarioId)) ?? fail('Scenario unavailable');
-  });
-  return selected;
+/** The module of a game's expansion, or none for the base game. A game uses at most one expansion. */
+export function moduleFor(expansions: readonly Expansion[], scenarioId: string): RuleModule | undefined {
+  if (expansions.length > 1) fail('A game uses at most one expansion');
+  const [id] = expansions;
+  if (!id) return undefined;
+  const scenarios = modules.get(id) ?? fail(`Expansion not implemented: ${id}`);
+  return scenarios.find(module => module.scenarios.includes(scenarioId)) ?? fail('Scenario unavailable');
 }
 /** True when an expansion may be chosen in the lobby: registered and marked playable. */
 export const isPlayableExpansion = (id: Expansion): boolean =>

@@ -17,6 +17,8 @@ export const neighbor = (s: GameState, edgeId: string, vertexId: string) => {
 };
 /** True when an edge borders at least one land hex. */
 export const isLandEdge = (s: GameState, edgeId: string): boolean => s.board.edges[edgeId]!.hexes.some(id => isLand(s.board.hexes[id]!.terrain));
+/** The second player of a paired turn may trade with the bank only. */
+export const canTradeWithPlayers = (s: GameState): boolean => s.partnerOf === undefined;
 /** Order of play starting with the active player. */
 export const fromActive = (s: GameState): Player[] => s.players.map((_, i) => s.players[(s.turn + i) % s.players.length]!);
 /** Points a player shows on the table, without hidden victory point cards. */

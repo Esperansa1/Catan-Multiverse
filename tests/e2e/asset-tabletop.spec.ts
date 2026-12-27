@@ -1,6 +1,6 @@
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { createSandboxGame } from '../../apps/server/src/sandbox';
-import { PIXELS, SCENES, picture } from './asset-scenes';
+import { PIXELS, SCENES, coveredSpots, picture } from './asset-scenes';
 import { loadState, place, sandboxSeats } from './lobby';
 
 /** The 3D table: the same game as the flat board, drawn by WebGL, with the flat board lying on it to take the clicks. */
@@ -108,10 +108,5 @@ for (const scene of SCENES) test(`scene: ${scene.name}`, async () => {
   await picture(page, `3d-${scene.name}`, 1500);
   // Chrome paints whatever lies over a moving part of a slanted drawing at an unreadable scale (tabletop.css).
   expect(await page.locator('.tabletop-plane').evaluate(plane => plane.getAnimations({ subtree: true }).length), 'motion on the slanted board').toBe(0);
-  // A click on the middle of every spot with a menu reaches that spot, as on the flat board (assets.spec.ts).
-  const covered = await page.locator('.tabletop-plane [data-anchor]').evaluateAll(nodes => nodes.flatMap(node => {
-    const box = node.getBoundingClientRect(), hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
-    return hit?.closest('[data-anchor]') === node ? [] : [`${node.getAttribute('data-anchor')} (${node.getAttribute('data-commands')}) under ${hit?.outerHTML.slice(0, 120)}`];
-  }));
-  expect(covered, 'spots that cannot be clicked').toEqual([]);
+  expect(await coveredSpots(page.locator('.tabletop-plane [data-anchor]')), 'spots that cannot be clicked').toEqual([]);
 });

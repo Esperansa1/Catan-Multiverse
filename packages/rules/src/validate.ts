@@ -47,7 +47,8 @@ export function parseAction(raw: unknown, state: Pick<GameState, 'expansions' | 
     case 'endTurn': return { type: 'endTurn' };
     case 'extension': {
       const command = str(a.command, 'command');
-      const module = hooksFor(state).modules.find(m => m.id === a.module) ?? bad('expansion');
+      const { module } = hooksFor(state);
+      if (!module || module.id !== a.module) return bad('expansion');
       return { type: 'extension', module: module.id, command, payload: module.validateCommand?.(command, a.payload) };
     }
     default: return bad('action');

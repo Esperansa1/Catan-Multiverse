@@ -1,5 +1,5 @@
 import {
-  Action, Development, GAME_RULES, GameState, Player, Random, amount, applyAction, createGame, legalActions
+  Action, Development, GAME_RULES, GameState, Player, Random, amount, applyAction, createGame, legalActions, rollTotal
 } from '@hex/rules';
 
 export const SANDBOX = {
@@ -91,6 +91,6 @@ export function demoAcceptsTrade(state: GameState, ownerId: string): { state: Ga
 export function rerollWithoutRobber(state: GameState, actorId: string, action: Action, random: Random): GameState {
   for (;;) {
     const next = applyAction(state, actorId, action, random);
-    if (next.dice?.slice(0, GAME_RULES.baseDiceCount).reduce((a, b) => a + b, 0) !== GAME_RULES.robberRoll) return next;
+    if (rollTotal(next.dice ?? []) !== GAME_RULES.robberRoll) return next;
   }
 }

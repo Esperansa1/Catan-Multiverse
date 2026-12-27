@@ -1,8 +1,8 @@
 import { amount, handCards, hasCards, isResource, RESOURCES, sumHand, type Hand } from './cards.js';
 import { bankCards, bankRater, legalCityVertices, legalRoadEdges, legalSettlementVertices } from './engine.js';
-import { hooksFor } from './base.js';
+import { hooksFor, robberTargets } from './base.js';
 import type { Action, Development, GameState } from './model.js';
-import { active, isLand, player } from './util.js';
+import { active, canTradeWithPlayers, isLand, player } from './util.js';
 
 const PLAYABLE: Development[] = ['knight', 'roadBuilding', 'yearPlenty', 'monopoly'];
 const MAX_DISCARD_CHOICES = 6;
@@ -39,7 +39,7 @@ export function legalActions(s: GameState, playerId: string): Action[] {
     if (s.phase === 'robber') {
       for (const hex of Object.values(s.board.hexes)) {
         if (!isLand(hex.terrain) || hex.id === s.board.robber || !hooks.robberHexAllowed(s, hex.id)) continue;
-        const victims = hooks.robberTargets(s, hex.id, playerId);
+        const victims = robberTargets(s, hex.id, playerId);
         if (victims.length) for (const victim of victims) out.push({ type: 'moveRobber', hex: hex.id, victim });
         else out.push({ type: 'moveRobber', hex: hex.id });
       }
@@ -53,7 +53,7 @@ export function legalActions(s: GameState, playerId: string): Action[] {
       }
       if (s.deck.length && hasCards(p.hand, hooks.cost(s, p, 'development'))) out.push({ type: 'buyDevelopment' });
       const offers: Action[] = [];
-      if (!s.offers.length && hooks.canTradeWithPlayers(s)) for (const give of tradeCards) if (amount(p.hand, give) > 0) for (const receive of tradeCards)
+      if (!s.offers.length && canTradeWithPlayers(s)) for (const give of tradeCards) if (amount(p.hand, give) > 0) for (const receive of tradeCards)
         if (receive !== give) offers.push({ type: 'offerTrade', give: { [give]: 1 }, receive: { [receive]: 1 } });
       out.push(...offers.slice(0, MAX_TRADE_OFFERS));
       for (const offer of s.offers) {

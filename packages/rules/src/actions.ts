@@ -1,12 +1,12 @@
 import { bankRate, bankCards, finishSetupPiece, legalCityVertices, legalRoadEdges, legalSettlementVertices, producedCard, roadBuildingRoads, roadLength } from './engine.js';
-import { hooksFor, type Hooks } from './base.js';
+import { hooksFor, robberTargets, rollTotal, type Hooks } from './base.js';
 import { amount, cardTypesFor, hasCards, isCardId, isResource, sumHand, type CardId, type Hand } from './cards.js';
 import { DEVELOPMENT_LABELS, GAME_RULES } from './constants.js';
 import { gain, moveCards, pay, randomCard, stealCard, transfer } from './hands.js';
 import type { Action, ActionType, GameState, Player } from './model.js';
 import { addPending, settlePending } from './pending.js';
 import type { Random } from './random.js';
-import { active, cloneState, fail, isLand, isSetup, log, player } from './util.js';
+import { active, canTradeWithPlayers, cloneState, fail, isLand, isSetup, log, player } from './util.js';
 
 /** One action being applied: `s` is the working copy the handlers change. */
 interface Turn { s: GameState; p: Player; onTurn: boolean; hooks: Hooks; random?: Random }
@@ -19,7 +19,7 @@ export function applyAction(state: GameState, actorId: string, action: Action, r
   const p = player(s, actorId);
   const hooks = hooksFor(s);
   const turn: Turn = { s, p, onTurn: p.id === active(s).id, hooks, random };
-  for (const module of hooks.modules) module.beforeAction(s, actorId, action, random);
+  hooks.module?.beforeAction(s, actorId, action, random);
   switch (action.type) {
     case 'extension': runExtension(turn, action); break;
     case 'placeSettlement': placeSettlement(turn, action); break;
@@ -38,7 +38,7 @@ export function applyAction(state: GameState, actorId: string, action: Action, r
     case 'endTurn': endTurn(turn); break;
     default: fail('Unknown action');
   }
-  for (const module of hooks.modules) module.afterAction(s, actorId, action, random);
+  hooks.module?.afterAction(s, actorId, action, random);
   updateAwards(s); updateScores(s);
   return s;
 }
@@ -109,8 +109,8 @@ function production(s: GameState, total: number): void {
 // ---- one handler per action -----------------------------------------------------------------------
 
 function runExtension({ s, p, hooks, random }: Turn, action: ActionOf<'extension'>): void {
-  if (!s.expansions.includes(action.module)) fail('Expansion not enabled');
-  hooks.modules.find(module => module.id === action.module)!.applyExtensionAction(s, p.id, action.command, action.payload, random);
+  if (hooks.module?.id !== action.module) return fail('Expansion not enabled');
+  hooks.module.applyExtensionAction(s, p.id, action.command, action.payload, random);
 }
 function placeSettlement({ s, p, hooks }: Turn, action: ActionOf<'placeSettlement'>): void {
   if (!legalSettlementVertices(s, p.id).includes(action.vertex)) fail('Illegal settlement location');
@@ -150,7 +150,7 @@ function roll({ s, p, onTurn, hooks, random }: Turn, action: ActionOf<'roll'>): 
   const dice = random ? hooks.rollDice(s, random) : givenDice(action.dice);
   s.dice = dice; s.offers = [];
   hooks.afterRoll(s, dice, random);
-  const total = hooks.rollTotal(s, dice);
+  const total = rollTotal(dice);
   const handsBefore = s.players.map(x => ({ ...x.hand }));
   if (total === GAME_RULES.robberRoll) {
     for (const x of s.players) {
@@ -176,7 +176,7 @@ function discard({ s, p, hooks }: Turn, action: ActionOf<'discard'>): void {
 function moveRobber({ s, p, onTurn, hooks, random }: Turn, action: ActionOf<'moveRobber'>): void {
   const hex = s.board.hexes[action.hex];
   if (!onTurn || s.phase !== 'robber' || !hex || !isLand(hex.terrain) || action.hex === s.board.robber || !hooks.robberHexAllowed(s, action.hex)) fail('Illegal robber move');
-  const victims = hooks.robberTargets(s, action.hex, p.id);
+  const victims = robberTargets(s, action.hex, p.id);
   if (victims.length && (!action.victim || !victims.includes(action.victim))) fail('Choose an adjacent player');
   if (!victims.length && action.victim) fail('No player to rob');
   s.board.robber = action.hex;
@@ -197,8 +197,8 @@ function bankTrade({ s, p, onTurn }: Turn, action: ActionOf<'bankTrade'>): void 
   log(s, `${p.name} traded with the bank.`);
 }
 const SAME_CARD = 'You cannot trade a card for the same card';
-function offerTrade({ s, p, onTurn, hooks }: Turn, action: ActionOf<'offerTrade'>): void {
-  if (s.phase !== 'action' || !onTurn || !hooks.canTradeWithPlayers(s)) fail('Trade unavailable');
+function offerTrade({ s, p, onTurn }: Turn, action: ActionOf<'offerTrade'>): void {
+  if (s.phase !== 'action' || !onTurn || !canTradeWithPlayers(s)) fail('Trade unavailable');
   validHand(s, action.give); validHand(s, action.receive);
   if (!sumHand(action.give) || (action.receiveAny ? sumHand(action.receive) !== 0 : !sumHand(action.receive)) || !hasCards(p.hand, action.give)) fail('Invalid trade offer');
   if (Object.keys(action.give).some(id => amount(action.give, id) > 0 && amount(action.receive, id) > 0)) fail(SAME_CARD);
@@ -263,11 +263,16 @@ function playDevelopment({ s, p, onTurn, hooks }: Turn, action: ActionOf<'playDe
   }
   log(s, `${p.name} played a ${DEVELOPMENT_LABELS[action.card]} card.`);
 }
+/**
+ * Ends the turn. In a game with paired turns (5–6 players) a second player, three seats on, then plays a shortened
+ * turn without a roll or player trading; after it both move one seat on.
+ */
 function endTurn({ s, onTurn, hooks }: Turn): void {
   if (!onTurn || s.phase !== 'action' || !hooks.canEndTurn(s)) fail('Cannot end turn');
-  const next = hooks.nextTurn(s) ?? { turn: (s.turn + 1) % s.players.length, phase: 'roll' };
-  s.turn = next.turn; s.phase = next.phase; s.partnerOf = next.partnerOf; s.offers = [];
-  if (next.phase === 'roll') s.dice = undefined;
+  const seats = s.players.length;
+  if (s.pairedTurns && s.partnerOf === undefined) { s.partnerOf = s.turn; s.turn = (s.turn + GAME_RULES.partnerSeatOffset) % seats; }
+  else { s.turn = ((s.partnerOf ?? s.turn) + 1) % seats; s.partnerOf = undefined; s.phase = 'roll'; s.dice = undefined; }
+  s.offers = [];
   s.playedDevelopmentThisTurn = false; s.freeRoads = 0; active(s).newDevelopment = [];
   log(s, `${active(s).name}'s turn.`);
 }

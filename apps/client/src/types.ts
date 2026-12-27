@@ -1,6 +1,8 @@
 import type { SpotChoice } from './modules';
 import type { EXPANSIONS, GameState, LobbySettings, MAPS, TimerSettings, playerView } from '@hex/rules';
 
+/** The panels under the top bar. */
+export type Panel = 'menu' | 'guide' | 'stats';
 export interface Seat { id: string; name: string; connected: boolean; ready: boolean }
 export type VisibleGame = ReturnType<typeof playerView>;
 /** The viewer's own entry in the game: the only one that carries a hand. */
