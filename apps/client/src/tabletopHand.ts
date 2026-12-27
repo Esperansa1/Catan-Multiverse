@@ -100,7 +100,7 @@ export function layHand({ scene, picture, move, stop, draw }: Shop) {
   };
   return {
     /** Told whenever the table is laid for another board or number of players. */
-    place: ({ hand }: Seating) => { stand.position.set(hand.x, WOOD_TOP, hand.y); stand.rotation.y = hand.turn; },
+    place: ({ hand }: Seating) => { stand.position.set(hand.x, WOOD_TOP, hand.y); stand.rotation.y = hand.turn; stand.scale.setScalar(hand.scale ?? 1); },
     /** Shows these facts from now on, or nothing. */
     set: (facts: HandFacts | null) => {
       const look = JSON.stringify(facts); if (look === built) return; built = look;

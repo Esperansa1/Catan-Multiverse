@@ -6,6 +6,11 @@ const CAMERA = { minZoom: .65, maxZoom: 2.5, maxLean: 5, zoomStep: 1.18, dragThr
 /** `x` and `y` are pixels. `turn` and `tilt` are how the 3D table is seen: walked around it, and away from straight above. */
 export const HOME = { x: 0, y: 0, zoom: 1, turn: 0, tilt: .86 };
 export type CameraView = typeof HOME;
+/** Narrower than this for its height, a page shows the 3D table from higher up: the whole table is as wide as the page, and the board gets the height. */
+const UPRIGHT = { below: 1.1, tilt: .42 } as const;
+/** The first view of the 3D table on a page of this size. */
+export const homeOf = ({ width, height }: { width: number; height: number }): CameraView => width / height < UPRIGHT.below ? { ...HOME, tilt: UPRIGHT.tilt } : HOME;
+const pageHome = () => homeOf({ width: innerWidth, height: innerHeight });
 
 /** Where the 3D table goes when it is dragged by some pixels: the way it is seen, a pixel up the screen is a longer way across it. */
 function slide({ x, y, turn, tilt }: CameraView, dx: number, dy: number) {
@@ -18,7 +23,8 @@ function slide({ x, y, turn, tilt }: CameraView, dx: number, dy: number) {
  * follows when the drag ends, so the board is not rendered on every move. On the 3D table the right button, or Shift, turns the view.
  */
 export function useCamera(onDrag: () => void, tabletop: boolean) {
-  const [camera, setCamera] = useState(HOME);
+  const [camera, setCamera] = useState(pageHome);
+  const home = useRef(camera), solid = useRef(tabletop); solid.current = tabletop;
   const latest = useRef(camera);
   const element = useRef<HTMLDivElement>(null);
   const drag = useRef<{ x: number; y: number; from: CameraView; turns: boolean; moved: boolean } | null>(null);
@@ -31,7 +37,9 @@ export function useCamera(onDrag: () => void, tabletop: boolean) {
   const [size, setSize] = useState({ width: 1200, height: 800 });
   useLayoutEffect(() => {
     const box = element.current!;
-    const measure = () => { const { offsetWidth: width, offsetHeight: height } = box; if (width && height) setSize(was => was.width === width && was.height === height ? was : { width, height }); };
+    const measure = () => { const { offsetWidth: width, offsetHeight: height } = box; if (width && height) setSize(was => was.width === width && was.height === height ? was : { width, height });
+      // A phone was turned: the whole table is shown again, from the height that suits the page now.
+      const next = pageHome(); if (next.tilt !== home.current.tilt) { home.current = next; moveTo(solid.current ? next : { ...latest.current, tilt: next.tilt }); } };
     measure();
     const observer = new ResizeObserver(measure); observer.observe(box);
     return () => observer.disconnect();
@@ -98,7 +106,9 @@ export function useCamera(onDrag: () => void, tabletop: boolean) {
   const onWheel = (event: WheelEvent<HTMLElement>) => { event.preventDefault(); if (event.deltaY < 0) zoomIn(); else zoomOut(); };
 
   return {
-    element, size, justDragged, latest, watch, turnBy, zoomIn, zoomOut, reset: () => moveTo(HOME),
+    element, size, justDragged,
+    /** Whether the 3D table is laid for a page held upright. */
+    upright: home.current.tilt !== HOME.tilt, latest, watch, turnBy, zoomIn, zoomOut, reset: () => moveTo(home.current),
     style: { '--pan-x': `${camera.x}px`, '--pan-y': `${camera.y}px`, '--zoom': camera.zoom } as CSSProperties,
     /** Listeners for the area that is dragged and scrolled. */
     listeners: { onPointerDown, onPointerMove, onPointerUp, onPointerCancel: onPointerUp, onWheel }

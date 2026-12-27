@@ -345,8 +345,8 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
       {(error || noTabletop) && <div className="game-error" role="alert">{error || 'This browser cannot show the 3D table, so the flat board is back.'}</div>}
       {tabletop && <Tabletop board={shownBoard} tileArt={tileArt} sitters={sitters} camera={camera} dice={dice} roll={rollCount}
         fail={() => { setTabletop(false); setNoTabletop(true); }} parts={<>
-          <TableSeats {...seated} board={shownBoard}/>
-          <TableHand game={game} held={held} flights={flights} turn={waitingFor(game, snapshot.viewerId, !!rob)} freeRoads={freeRoads} pairedTurn={pairedTurn}
+          <TableSeats {...seated} board={shownBoard} upright={camera.upright}/>
+          <TableHand game={game} upright={camera.upright} held={held} flights={flights} turn={waitingFor(game, snapshot.viewerId, !!rob)} freeRoads={freeRoads} pairedTurn={pairedTurn}
             deadline={paused ? undefined : deadline} clockOffset={clockOffset} mayRoll={mayRoll} roll={roll}/>
         </>}>{board}</Tabletop>}
       <div ref={camera.element} className="board-camera" style={camera.style}>

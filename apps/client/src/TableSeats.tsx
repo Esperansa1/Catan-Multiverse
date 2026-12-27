@@ -18,9 +18,9 @@ const BOTTOM = -.1;
 const Words = ({ label, value }: Pick<Info, 'label' | 'value'>) => <span className="sr-only" role="img" aria-label={`${label}${value === undefined ? '' : `: ${value}`}`}/>;
 
 /** Tells the 3D table about the players' places and the bank, and lies over them with their buttons and words, like the islets of the flat board. */
-export function TableSeats({ ctx, board, isHost, send, deadline, clockOffset, alert, writing, toggleWriting, rob, justDragged }: SeatedProps & { board: Board }) {
+export function TableSeats({ ctx, board, isHost, send, deadline, clockOffset, alert, writing, toggleWriting, rob, justDragged, upright }: SeatedProps & { board: Board; upright: boolean }) {
   const { game, snapshot, viewerId } = ctx, count = game.players.length, table = useTable3D();
-  const seating = useMemo(() => seatingOf(board, count), [board.hexes, board.frame, count]);
+  const seating = useMemo(() => seatingOf(board, count, upright), [board.hexes, board.frame, count, upright]);
   const seconds = useSecondsLeft(deadline, clockOffset), unread = useUnread(snapshot.chat, viewerId, writing);
   const says = new Map(useSpoken(snapshot.chat).map(message => [message.from, message.text]));
   const plays = game.players.some(player => player.id === viewerId), talk = snapshot.sandbox ? undefined : unread ? 'unread' : 'read';

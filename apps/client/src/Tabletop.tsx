@@ -55,7 +55,7 @@ export function Tabletop({ board, tileArt, sitters, camera, dice, roll, fail, ch
   }, []);
   useLayoutEffect(() => {
     if (!table) return;
-    table.show(board, tileArt, sitters, size);
+    table.show(board, tileArt, sitters, size, camera.upright);
     table.throwDice(dice, roll);
   });
   useEffect(() => { if (table) latestDeal.current(); }, [table]);

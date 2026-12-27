@@ -13,6 +13,8 @@ test.beforeAll(async ({ playwright }) => {
   page = await browser.newPage({ viewport: { width: 1600, height: 1000 }, deviceScaleFactor: PIXELS });
   page.on('pageerror', error => crashes.push(error.message));
   ids = await sandboxSeats(page);
+  // On a page nobody sees, nothing holds the drawing back: without a graphics card frames pile up, and a new size or leaving 3D waits for them all.
+  await page.addStyleTag({ content: 'html body { opacity: 1 !important; }' });
 });
 test.afterAll(() => browser.close());
 test.afterEach(() => expect(crashes, 'client errors').toEqual([]));
@@ -113,6 +115,32 @@ test('cards to discard are chosen on the table, put back and confirmed with butt
   for (let i = 0; i < 3; i++) await card.click();
   await confirm.click();
   await expect(confirm).toHaveCount(0);
+});
+
+test('on a phone nothing of the table is off the page or under a button, however it is held', async () => {
+  // Between them every size, and the phone is turned on both tables.
+  const pages = { 'cities-knights-ship': [[360, 640], [844, 390]], 'explorers-pirates': [[390, 844], [667, 375]] } as const, before = page.viewportSize()!;
+  try {
+    for (const [name, sizes] of Object.entries(pages)) {
+      await loadState(page, SCENES.find(scene => scene.name === name)!.build(ids), name); await show3D();
+      for (const [width, height] of sizes) {
+        await page.setViewportSize({ width, height });
+        await expect(async () => {
+          const wrong = await page.evaluate(() => {
+            const boxes = (what: string) => [...document.querySelectorAll(what)].map(node => ({ node, box: node.getBoundingClientRect() })), buttons = boxes('.hud-top > *, .board-zoom, .dock-actions').filter(({ box }) => box.width);
+            return boxes('.table-spot[data-player-hand], .table-spot[data-bank], .table-hand .table-spot').flatMap(({ node, box }) => {
+              const said = node.getAttribute('aria-label') ?? node.querySelector('button')?.getAttribute('aria-label') ?? node.textContent;
+              return [...box.left < 0 || box.top < 0 || box.right > innerWidth || box.bottom > innerHeight ? [`${said} is off the page`] : [],
+                ...buttons.filter(({ box: b }) => Math.min(b.right, box.right) - Math.max(b.left, box.left) > 1 && Math.min(b.bottom, box.bottom) - Math.max(b.top, box.top) > 1).map(({ node }) => `${said} is under ${node.className}`)]; });
+          });
+          expect(wrong, `${name}, ${width} x ${height}`).toEqual([]);
+        }).toPass({ timeout: 8_000 });
+      }
+    }
+    await page.setViewportSize({ width: 390, height: 844 }); await deal(); await show3D();
+    if (!await page.locator('[data-legal-placement="road"]').count()) await page.getByTitle('Road (R)').click();
+    await place(page, 'road');
+  } finally { await page.setViewportSize(before); }
 });
 
 test('a browser without 3D says so and keeps the flat board', async () => {

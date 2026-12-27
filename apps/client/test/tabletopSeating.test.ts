@@ -12,9 +12,9 @@ const boxOf = (place: Place, { width, depth }: { width: number; depth: number })
 };
 
 describe('the seats around the 3D table', () => {
-  for (const map of MAPS) for (const count of map.supportedPlayers) it(`keeps everything on the table and apart: ${map.id}, ${count} players`, () => {
+  for (const map of MAPS) for (const count of map.supportedPlayers) for (const upright of [false, true]) it(`keeps everything on the table and apart: ${map.id}, ${count} players${upright ? ', upright' : ''}`, () => {
     const players = Array.from({ length: count }, (_, i) => ({ id: String(i), name: `P${i}`, color: '#fff' }));
-    const { mat, table, seats, bank, dice, hand } = seatingOf(createGame(players, map.id, 1, [...map.expansions], map.scenario).board, count);
+    const { mat, table, seats, bank, dice, hand } = seatingOf(createGame(players, map.id, 1, [...map.expansions], map.scenario).board, count, upright);
     expect(seats).toHaveLength(count);
     const boxes = [...seats.map(seat => boxOf(seat, AREA.seat)), boxOf(bank, AREA.bank), boxOf(dice, AREA.dice), boxOf(hand, AREA.hand),
       { left: mat.x, right: mat.x + mat.width, top: mat.y, bottom: mat.y + mat.height }];

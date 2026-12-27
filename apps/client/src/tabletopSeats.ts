@@ -4,7 +4,7 @@ import { GAME_ART } from './constants';
 import type { Award } from './IsletCard';
 import type { Info } from './modules';
 import { buildPiece } from './tabletopPieces';
-import { CARD, bankSlots, placeSlots, signSpot, speechSpot, talkSpot } from './tabletopPlaces';
+import { SIGN_WIDTH, CARD, bankSlots, placeSlots, signSpot, speechSpot, talkSpot } from './tabletopPlaces';
 import { WOOD_TOP } from './tabletopRoom';
 import { AREA, spotIn, type Place, type Seating } from './tabletopSeating';
 import type { Shop } from './tabletopShop';
@@ -28,7 +28,7 @@ const COLOR = { sign: '#804a1b', signLit: '#f0dcae', ink: '#fff7e0', inkLit: '#2
 const FONT = "'Figtree Variable', sans-serif";
 /** The tray of a place: a glowing band outside, the seat's colour, and the sand the pieces stand on. */
 const TRAY = { corner: .24, band: .08, rim: .1, bevel: .02, low: .05, middle: .08, top: .09 } as const;
-const SIGN = { width: 2.5, margin: .09, flag: .62, row: .29, head: .47, inRow: 3, thickness: .07, corner: .08, lift: .42 } as const;
+const SIGN = { width: SIGN_WIDTH, margin: .09, flag: .62, row: .29, head: .47, inRow: 3, thickness: .07, corner: .08, lift: .42 } as const;
 const TAG = { width: .44, height: .31, thickness: .035 } as const;
 const TAB = { width: .92, height: .33 } as const;
 const MEDAL = .4;
@@ -105,7 +105,7 @@ export function laySeats({ scene, picture, pictures, facing, discard, draw, move
 
   /** Something that stands upright and turns to the player, wherever they walk to. */
   const stand = (parent: Group, { x, y }: { x: number; y: number }, height: number, scale: number, ...things: [Object3D, ...Object3D[]]) => {
-    const group = new Group(); group.position.set(x, height, y); group.scale.setScalar(scale); group.userData.faces = true; group.add(...things); parent.add(group); facing.add(group); return group;
+    const group = new Group(); group.position.set(x, height, y); group.scale.setScalar(scale); group.userData.faces = group.userData.tips = true; group.add(...things); parent.add(group); facing.add(group); return group;
   };
   const tagLooks = new Map<string, Material>();
   const tagLook = (text: string) => tagLooks.get(text) ?? tagLooks.set(text, new MeshStandardMaterial({ roughness: .8, map: print(TAG.width, TAG.height, ink => {
@@ -125,7 +125,7 @@ export function laySeats({ scene, picture, pictures, facing, discard, draw, move
     const tag = solid(tagShape, looks.paper), sign = stand(upright, spotIn(place, at.x, at.y + tagAt), height, scale, tag);
     return ({ count }: Pile) => {
       cards.count = Math.min(PILE.most, count === '?' ? PILE.hidden : Number(count)); empty.visible = !cards.count;
-      tag.material = [tagLook(String(count)), looks.paper]; sign.position.y = WOOD_TOP + height + cards.count * CARD.thickness;
+      tag.material = [tagLook(String(count)), looks.paper]; sign.position.y = WOOD_TOP + (height + cards.count * CARD.thickness) * (place.scale ?? 1);
     };
   };
   /** A row of a player's wooden pieces, as they stand on the board. */
@@ -171,7 +171,7 @@ export function laySeats({ scene, picture, pictures, facing, discard, draw, move
     // On posts, so the houses in front of it hide nothing.
     const foot = solid(slab(rounded(SIGN.width * .8, .1, .04), .3).translate(0, .05, -.12), looks.post);
     for (const side of [-1, 1]) board.add(solid(new CylinderGeometry(.05, .06, SIGN.lift + .1, 10).translate(side * SIGN.width * .34, (SIGN.lift + .1) / 2, -.03), looks.post));
-    const group = stand(upright, signSpot(place, area, 0), WOOD_TOP, scale, board, foot);
+    const group = stand(upright, signSpot(place, area, 0), WOOD_TOP, scale * (place.sign ?? 1), board, foot);
     group.userData.walk = (turn: number) => { const { x, y } = signSpot(place, area, turn); group.position.x = x; group.position.z = y; };
     return { board, height: height + SIGN.lift, drop: face.drop, show: (facts: SignFacts) => { now = facts; face.again(); } };
   };
@@ -212,9 +212,10 @@ export function laySeats({ scene, picture, pictures, facing, discard, draw, move
   };
 
   interface Laid<Facts = never> { flat: Group; upright: Group; show: (facts: Facts) => void; drop: () => void }
-  const groups = (place: Place) => { const flat = new Group(), upright = new Group(); flat.position.set(place.x, WOOD_TOP, place.y); flat.rotation.y = place.turn; scene.add(flat, upright); return { flat, upright }; };
+  const groups = (place: Place) => { const flat = new Group(), upright = new Group(); flat.position.set(place.x, WOOD_TOP, place.y); flat.rotation.y = place.turn; flat.scale.setScalar(place.scale ?? 1); scene.add(flat, upright); return { flat, upright }; };
 
-  const layPlace = (place: Seating['seats'][number], first: PlaceFacts, scale: number) => {
+  const layPlace = (place: Seating['seats'][number], first: PlaceFacts, grown: number) => {
+    const scale = grown * (place.scale ?? 1);
     const { flat, upright } = groups(place), slots = placeSlots(place.side), color = seatOf(Array.from({ length: first.seat + 1 }, (_, i) => ({ id: String(i) })), String(first.seat));
     const glow = tray(flat, AREA.seat, paint(SEAT_PAINT[first.seat]!, .5));
     const rows = { road: row(flat, 'road', color, slots.road, Math.PI / 2), settlement: row(flat, 'settlement', color, slots.settlement), city: row(flat, 'city', color, slots.city) };
@@ -230,7 +231,7 @@ export function laySeats({ scene, picture, pictures, facing, discard, draw, move
     const tab = solid(tabShape, [new MeshStandardMaterial({ map: tabFace.texture, roughness: .8 }), looks.edge]); tab.position.set(SIGN.width / 2 - TAB.width / 2 - .08, name.height, .01); name.board.add(tab);
     let replaceText = ''; const replaceFace = print(1.5, .42, ink => { ink.fillStyle = COLOR.brass; ink.fillRect(0, 0, 1.5, .42); ink.fillStyle = COLOR.inkLit; ink.textAlign = 'center'; ink.fillText(fit(ink, replaceText, 1.3, .28, .1), .75, .31); });
     const replace = stand(upright, place, WOOD_TOP + TRAY.top, scale, solid(slab(rounded(1.5, .42, .08), .08).translate(0, .25, 0), [new MeshStandardMaterial({ map: replaceFace.texture, roughness: .6 }), looks.brass]));
-    const thief = stand(upright, place, WOOD_TOP + TRAY.top, 1.25, new Group()); thief.children[0]!.add(buildPiece({ name: 'robber', x: 0, y: 0, size: .7 }, pictures)); thief.visible = false;
+    const thief = stand(upright, place, WOOD_TOP + TRAY.top, 1.25, new Group()); thief.children[0]!.add(buildPiece({ name: 'robber', x: 0, y: 0, size: .7 }, pictures)); thief.visible = thief.userData.tips = false;
     let speech: { group: Group; drop: () => void } | undefined, before: Partial<PlaceFacts> = {};
     const say = (text?: string) => {
       if (speech) { stop(speech.group); discard(speech.group); speech.drop(); speech = undefined; }
@@ -261,7 +262,8 @@ export function laySeats({ scene, picture, pictures, facing, discard, draw, move
     return { flat, upright, show, drop: () => { say(); stop(thief); name.drop(); talk.drop(); tabFace.drop(); replaceFace.drop(); } };
   };
 
-  const layBank = (place: Place, first: BankFacts, scale: number) => {
+  const layBank = (place: Place, first: BankFacts, grown: number) => {
+    const scale = grown * (place.scale ?? 1);
     const { flat, upright } = groups(place), slots = bankSlots(first.piles.length); tray(flat, AREA.bank, looks.brass)();
     const step = solid(lying(slab(rounded(AREA.bank.width - .4, 1, .1), STEP, TRAY.bevel)).translate(0, TRAY.top - .01, -.44), looks.sand); flat.add(step);
     const piles = first.piles.map(({ icon }, i) => pile(flat, upright, place, slots[i]!, TRAY.top + (slots[i]!.back ? STEP : 0), icon, scale, CARD.height / 2 - .06));

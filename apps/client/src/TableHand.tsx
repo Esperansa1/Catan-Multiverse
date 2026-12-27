@@ -18,15 +18,15 @@ const ROOM = { grow: 1.5, gap: 12, prompt: 130 } as const;
 const NOTE_UNIT = 55;
 
 interface Props {
-  game: VisibleGame; held?: HeldCards; flights: FlyingCard[];
+  game: VisibleGame; upright: boolean; held?: HeldCards; flights: FlyingCard[];
   turn: { text: string; mine: boolean }; freeRoads?: string; pairedTurn?: string;
   deadline?: number; clockOffset: number; mayRoll: boolean; roll?: () => void;
 }
 
 /** On the 3D table: the viewer's cards, the cards in the air, the dice, and the sign that says whose turn it is. */
-export function TableHand({ game, held, flights, turn, freeRoads, pairedTurn, deadline, clockOffset, mayRoll, roll }: Props) {
+export function TableHand({ game, upright, held, flights, turn, freeRoads, pairedTurn, deadline, clockOffset, mayRoll, roll }: Props) {
   const table = useTable3D()!, element = useRef<HTMLDivElement>(null);
-  const seating = useMemo(() => seatingOf(game.board, game.players.length), [game.board, game.players.length]);
+  const seating = useMemo(() => seatingOf(game.board, game.players.length, upright), [game.board, game.players.length, upright]);
   // The first view decides how large things are, and how much of the hand's area the command buttons leave free.
   const [view, setView] = useState<{ unit: number; room: number }>({ unit: 100, room: AREA.hand.width });
   useLayoutEffect(() => {
@@ -83,7 +83,7 @@ export function TableHand({ game, held, flights, turn, freeRoads, pairedTurn, de
     </div>}
     <TableSpot block={trayBlock(seating.dice)}><button aria-label={mayRoll ? 'Roll dice' : 'Dice result'} title={mayRoll ? withShortcut('Roll dice', 'roll') : undefined} disabled={!roll} onClick={roll}/></TableSpot>
     <TableSpot block={signBlock(seating.dice)} title={note}><p className="sr-only" role="status">{text}</p></TableSpot>
-    <SignTime text={text} mine={turn.mine && game.phase !== 'finished'} note={view.unit < NOTE_UNIT ? undefined : note} deadline={game.phase === 'finished' ? undefined : deadline} offset={clockOffset}/>
+    <SignTime text={text} mine={turn.mine && game.phase !== 'finished'} note={view.unit / (seating.hand.scale ?? 1) < NOTE_UNIT ? undefined : note} deadline={game.phase === 'finished' ? undefined : deadline} offset={clockOffset}/>
   </div>;
 }
 /** Writes the sign, again every second while time runs. */

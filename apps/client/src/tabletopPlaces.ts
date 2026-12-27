@@ -31,9 +31,11 @@ export function bankSlots(piles: number): (Spot & { back: boolean })[] {
   return Array.from({ length: piles }, (_, i) => { const back = i < across, inRow = back ? across : piles - across;
     return { x: ((back ? i : i - across) - (inRow - 1) / 2) * pitch, y: back ? BANK.back : BANK.front, back }; });
 }
+export const SIGN_WIDTH = 2.5;
 /** The sign of a place always stands at the side of it that is farthest from the player who walks around the table, so it never hides what lies there. */
 export const signSpot = (place: Place, area: { width: number; depth: number }, turn: number) =>
-  spotIn(place, (area.width / 2 - .12) * Math.sin(place.turn - turn), -(area.depth / 2 - .08) * Math.cos(place.turn - turn));
+  // A larger sign at the left or right end of the table grows towards the board, not off the page.
+  spotIn(place, (area.width / 2 - .12) * Math.sin(place.turn - turn), -(area.depth / 2 - .08) * Math.cos(place.turn - turn) - ((place.sign ?? 1) - 1) * SIGN_WIDTH / 2 * Math.abs(Math.sin(place.turn - turn)));
 /** The Chat button stands beside the sign. */
 export const talkSpot = (place: Place, area: { width: number; depth: number }) => spotIn(place, area.width / 2 - .45, -area.depth / 2 + .15);
 /** What a player says stands at the side of their place that is nearest to the board. */

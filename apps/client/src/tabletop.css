@@ -38,8 +38,9 @@
 .game-screen:has(.tabletop) .dock-actions { margin-left: auto; }
 .game-screen:has(.tabletop) :is(.phase-popovers, .trade-spot, .development-picker) { bottom: max(10px, var(--over-hand, 0px)); }
 .game-screen:has(.tabletop):has(.trade-spot) .phase-popovers { bottom: calc(max(10px, var(--over-hand, 0px)) + var(--tray-height)); }
-/* A phone on its side: the command buttons stand in two columns beside the cards instead of over them */
+/* A phone on its side: all buttons stand in two columns at its ends, and the table lies between them (`freeRoom`, tabletopCamera.ts) */
 @media (max-height: 640px) and (min-width: 621px) {
+  .game-screen:has(.tabletop) .board-zoom { grid-auto-flow: row; grid-template-columns: repeat(2, auto); }
   .game-screen:has(.tabletop) .game-dock { overflow: visible; align-items: flex-end; }
   .game-screen:has(.tabletop) .dock-actions { flex-wrap: wrap; justify-content: flex-end; width: 152px; max-width: none; overflow: visible; }
 }

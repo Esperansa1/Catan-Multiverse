@@ -1,11 +1,18 @@
 import { Matrix4, PerspectiveCamera, Vector3 } from 'three';
 import type { Box } from './seaLayout';
-import { HOME, type CameraView } from './useCamera';
+import { homeOf, type CameraView } from './useCamera';
 
 /** How the 3D table is seen. Board x and y are the table's x and z; the tops of the tiles are at height 0. */
 const FIELD_OF_VIEW = 34;
 /** Kept in view around the table's edge, in board units, and the share of the room it fills. */
 const SHORE = .2, FILL = .97;
+/** Pixels of the page that its buttons take around the table, on a phone held upright, on one on its side (the widths and heights of style.css) and on any larger page. */
+const BUTTONS = { upright: { left: 4, right: 4, top: 52, bottom: 150 }, sideways: { left: 100, right: 164, top: 4, bottom: 4 }, large: { left: 48, right: 8, top: 8, bottom: 8 }, dock: 88 } as const;
+/** The part of the page that is free for the table. */
+export function freeRoom({ width, height }: { width: number; height: number }): Box {
+  const { left, right, top, bottom } = width <= 620 ? BUTTONS.upright : height <= 640 ? BUTTONS.sideways : width < height ? { ...BUTTONS.large, bottom: BUTTONS.dock } : BUTTONS.large;
+  return { x: left, y: top, width: width - left - right, height: height - top - bottom };
+}
 const rad = (degrees: number) => degrees * Math.PI / 180;
 
 export type Corners = readonly { x: number; y: number }[];
@@ -41,7 +48,7 @@ export function aim(camera: PerspectiveCamera, view: CameraView, corners: Corner
   const home = seat(corners, view, room, stage.height);
   // Pixels a board unit takes in the middle, as from the first seat: a spot the player slid to must stay there while they walk around it.
   // shortcut: seen from another side a drag runs a little faster or slower than the pointer, until the camera keeps its place in board units.
-  const unit = stage.height / (2 * Math.tan(rad(FIELD_OF_VIEW / 2)) * seat(corners, HOME, room, stage.height).distance) * view.zoom;
+  const unit = stage.height / (2 * Math.tan(rad(FIELD_OF_VIEW / 2)) * seat(corners, homeOf(stage), room, stage.height).distance) * view.zoom;
   // The seat looks a little off the middle to fit the whole island; the closer the player leans in, the less that is needed.
   const xs = corners.map(c => c.x), ys = corners.map(c => c.y), middle = { x: (Math.min(...xs) + Math.max(...xs)) / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2 };
   const target = new Vector3(middle.x + (home.x - middle.x) / view.zoom - view.x / unit, 0, middle.y + (home.y - middle.y) / view.zoom - view.y / unit);

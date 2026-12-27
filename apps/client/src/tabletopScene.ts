@@ -2,7 +2,7 @@ import { Group, NeutralToneMapping, PCFShadowMap, PerspectiveCamera, Plane, Rayc
 import type { Board } from '@hex/rules';
 import type { StandingPiece } from './art';
 import { frameOf } from './Board';
-import { aim, hull, layOnTable } from './tabletopCamera';
+import { aim, freeRoom, hull, layOnTable } from './tabletopCamera';
 import { diceCup } from './tabletopDice';
 import { layHand } from './tabletopHand';
 import { buildHarbors } from './tabletopHarbors';
@@ -14,17 +14,13 @@ import { seatingOf, spotIn, type Place, type Seating } from './tabletopSeating';
 import { openShop } from './tabletopShop';
 import { postSign } from './tabletopSign';
 import { tileMaker } from './tabletopTiles';
-import { HOME, type CameraView } from './useCamera';
+import { HOME, homeOf, type CameraView } from './useCamera';
 
 /** The 3D table itself: everything that needs three.js, so it is loaded only when the table is first shown. This file joins the parts; each has its own `tabletop*.ts`. */
 /** Milliseconds, and how high a piece is lifted on its way. */
 const MOVE = { duration: 420, lift: .55 } as const;
 /** How far a cardboard figure leans back from upright towards a player looking down on it. */
 const LEAN = .45;
-/** Pixels of the stage kept free around the table: the buttons lie at its left. */
-const MARGIN = { left: 48, right: 8, top: 8, bottom: 8 } as const;
-/** Narrower than this for its height, a stage shows the mat first, and the player slides to the rest of the table. */
-const UPRIGHT = 1.1;
 /**
  * Drawn this many times finer than the screen, which the browser then shrinks: small numbers and prints stay clear from afar. Never more
  * than `pixels` in all, and only as fine as the screen once `patience` moving frames in a row took longer than `slow` milliseconds.
@@ -39,8 +35,8 @@ const easeOut = (t: number) => 1 - (1 - t) ** 3;
 export interface Block extends Place { width: number; depth: number; bottom?: number; height?: number }
 export interface Table3D {
   look: (view: CameraView) => void;
-  /** The board, who sits around it (the viewer's place first, then in turn order) and the size of the stage. */
-  show: (board: Board, tileArt: Record<string, string>, sitters: readonly Sitter[], stage: { width: number; height: number }) => void;
+  /** The board, who sits around it (the viewer's place first, then in turn order) and the size of the stage; `upright` as for `seatingOf`. */
+  show: (board: Board, tileArt: Record<string, string>, sitters: readonly Sitter[], stage: { width: number; height: number }, upright: boolean) => void;
   /** Where everything lies, once a board is shown. */
   seating: () => Seating | undefined;
   /** Where a block is seen before the player moves the table, in pixels of a stage of this size. */
@@ -78,12 +74,12 @@ export function createTable(canvas: HTMLCanvasElement, plane: HTMLElement, pixel
 
   // The board: rebuilt only when a tile, a number, a harbour or the number of players is another one.
   let printed = '', spots: Spots = { corners: [], edges: [] }, ground = new Group(); scene.add(ground);
-  const build = (board: Board, tileArt: Record<string, string>, players: number) => {
+  const build = (board: Board, tileArt: Record<string, string>, players: number, upright: boolean) => {
     discard(ground); ground = new Group(); scene.add(ground);
     layTiles(ground, board, tileArt); buildHarbors(shop, ground, board);
     spots = { corners: Object.values(board.vertices), edges: Object.values(board.edges).map(edge => { const a = board.vertices[edge.a]!, b = board.vertices[edge.b]!;
       return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, angle: -Math.atan2(b.y - a.y, b.x - a.x) }; }) };
-    seating = seatingOf(board, players);
+    seating = seatingOf(board, players, upright);
     for (const part of [seats, hand]) part.place(seating);
     room.show(seating); dice.place(seating.dice); sign.place(seating.dice);
   };
@@ -119,9 +115,9 @@ export function createTable(canvas: HTMLCanvasElement, plane: HTMLElement, pixel
     const time = performance.now(), gap = time - drawn, busy = advance(time);
     late = drawn && gap > SHARP.slow ? late + 1 : 0; drawn = busy ? time : 0;
     if (!coarse && late >= SHARP.patience) { coarse = true; fit(); }
-    // Numbers and cardboard figures face the player wherever they walk to.
-    const lean = -(Math.PI / 2 - now.view.tilt) * LEAN;
-    for (const thing of facing) { thing.rotation.y = now.view.turn; (thing.userData.walk as ((turn: number) => void) | undefined)?.(now.view.turn); if (thing.userData.leans) thing.children[0]!.rotation.x = lean; }
+    // Numbers and cardboard figures face the player wherever they walk to, and signs tip back for one who looks down on them.
+    const lean = -(Math.PI / 2 - now.view.tilt) * LEAN, tip = Math.min(0, now.view.tilt - HOME.tilt);
+    for (const thing of facing) { thing.rotation.y = now.view.turn; (thing.userData.walk as ((turn: number) => void) | undefined)?.(now.view.turn); if (thing.userData.leans) thing.children[0]!.rotation.x = lean; else if (thing.userData.tips) thing.children[0]!.rotation.x = tip; }
     renderer.render(scene, camera);
     if (busy) draw();
   }
@@ -129,8 +125,8 @@ export function createTable(canvas: HTMLCanvasElement, plane: HTMLElement, pixel
   const followers = new Map<HTMLElement, Block>();
   /** The pixels a block takes on the stage; `behind` when some of it is behind the player. */
   const boxOf = (block: Block, camera: PerspectiveCamera, stage: { width: number; height: number }) => {
-    const { width, depth, bottom = 0, height = 0 } = block;
-    const ends = [-width / 2, width / 2].flatMap(right => [-depth / 2, depth / 2].flatMap(nearer => { const { x, y } = spotIn(block, right, nearer); return [bottom, bottom + height].map(up => new Vector3(x, up, y).project(camera)); }));
+    const { width, depth, bottom = 0, height = 0, scale = 1 } = block;
+    const ends = [-width / 2, width / 2].flatMap(right => [-depth / 2, depth / 2].flatMap(nearer => { const { x, y } = spotIn(block, right, nearer); return [bottom, bottom + height * scale].map(up => new Vector3(x, up, y).project(camera)); }));
     const xs = ends.map(end => (end.x + 1) / 2 * stage.width), ys = ends.map(end => (1 - end.y) / 2 * stage.height);
     return { xs, ys, left: Math.min(...xs), top: Math.min(...ys), right: Math.max(...xs), bottom: Math.max(...ys), behind: ends.some(end => end.z > 1) };
   };
@@ -141,9 +137,7 @@ export function createTable(canvas: HTMLCanvasElement, plane: HTMLElement, pixel
     Object.assign(element.style, { left: `${left}px`, top: `${top}px`, width: `${right - left}px`, height: `${bottom - top}px`, visibility: behind ? 'hidden' : '' });
   };
   const point = (camera: PerspectiveCamera, view: CameraView, seating: Seating, stage: { width: number; height: number }) => {
-    const { x, y, width, height } = seating.mat;
-    const corners = stage.width / stage.height < UPRIGHT ? [{ x, y }, { x: x + width, y }, { x, y: y + height }, { x: x + width, y: y + height }] : seating.view;
-    return aim(camera, view, corners, { x: MARGIN.left, y: MARGIN.top, width: stage.width - MARGIN.left - MARGIN.right, height: stage.height - MARGIN.top - MARGIN.bottom }, stage);
+    return aim(camera, view, seating.view, freeRoom(stage), stage);
   };
   /** The camera, the flat board and the followers move together at once, so a click right after always finds its spot. */
   const settle = () => {
@@ -155,15 +149,15 @@ export function createTable(canvas: HTMLCanvasElement, plane: HTMLElement, pixel
 
   return {
     look: next => { view = next; settle(); },
-    show: (board, tileArt, sitters, size) => {
-      const key = JSON.stringify([sitters.length, Object.values(board.hexes).map(hex => [hex.id, hex.terrain, hex.number]), Object.values(board.vertices).filter(v => v.port).map(v => [v.id, v.port]), tileArt]);
-      if (key !== printed) { printed = key; origin = frameOf(board); build(board, tileArt, sitters.length); }
+    show: (board, tileArt, sitters, size, upright) => {
+      const key = JSON.stringify([upright, sitters.length, Object.values(board.hexes).map(hex => [hex.id, hex.terrain, hex.number]), Object.values(board.vertices).filter(v => v.port).map(v => [v.id, v.port]), tileArt]);
+      if (key !== printed) { printed = key; origin = frameOf(board); build(board, tileArt, sitters.length, upright); }
       else if (size.width === stage.width && size.height === stage.height) { room.sit(seating!, sitters); return; }
       const resized = size.width !== stage.width || size.height !== stage.height; stage = size; if (resized) fit();
       room.sit(seating!, sitters); settle();
     },
     seating: () => seating,
-    firstView: (seating, stage, block) => { const first = new PerspectiveCamera(); point(first, HOME, seating, stage); return boxOf(block, first, stage); },
+    firstView: (seating, stage, block) => { const first = new PerspectiveCamera(); point(first, homeOf(stage), seating, stage); return boxOf(block, first, stage); },
     blockOf: element => {
       for (const [spot, block] of followers) if (spot.contains(element) || element.contains(spot)) return block;
       const box = element.getBoundingClientRect(), home = canvas.getBoundingClientRect(); if (!box.width || !stage.width) return undefined;
