@@ -36,7 +36,7 @@ Every requirement names the person who asked for it. **Esperansa** owns the proj
 
 ### Cut and put back
 
-The clean-up of 27 December 2026 deleted 12 files. Four came back, because Esperansa had supplied them or asked for them: the two pictures in `references/`, `docs/CHANGES.md` and `scripts/measure.mjs`. The asset check came back as a unit test. Still gone: two Dockerfiles for tests (Esperansa asked on 18 October to develop without Docker), the script that unpacked the art (done, its input is gone), a static file server, the timer smoke test (`room.test.ts` covers timers) and its helper.
+The clean-up of 27 December 2026 deleted 11 files. Four came back, because Esperansa had supplied them or asked for them: the two pictures in `references/`, `docs/CHANGES.md` and `scripts/measure.mjs`. The asset check came back as a unit test. Still gone: two Dockerfiles for tests (Esperansa asked on 18 October to develop without Docker), the script that unpacked the art (done, its input is gone), a static file server, the timer smoke test (`room.test.ts` covers timers) and its helper.
 
 ## Decisions
 
