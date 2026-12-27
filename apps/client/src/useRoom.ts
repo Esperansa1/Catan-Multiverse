@@ -9,7 +9,7 @@ import type { ConnectionMode, FlyingCard, ResourceMotion, SelfPlayer, Snapshot }
 
 export const STORAGE = { name: 'hex-harbor:name', token: (id: string) => `hex-harbor:${id}` };
 /** `landingFraction`: share of the flight after which the card reaches its slot (the rest is the fade). */
-const FLIGHT = { durationMs: 1050, staggerMs: 110, maxCardsPerEvent: 8, landingFraction: .7 } as const;
+export const FLIGHT = { durationMs: 1050, staggerMs: 110, maxCardsPerEvent: 8, landingFraction: .7 } as const;
 /** After a dropped connection the browser takes its seat back by itself: it tries at once, then ever less often, for as long as this. */
 const RECONNECT = { firstWaitMs: 400, longestWaitMs: 5000, giveUpMs: 5 * 60_000, answerMs: 4000 } as const;
 /** An error message goes away by itself after this long. */
@@ -74,7 +74,7 @@ export function useRoom() {
       for (let index = 0; index < Math.min(request.count, FLIGHT.maxCardsPerEvent); index++) {
         created.push({ id: nextFlightId.current++, resource: request.resource, asset: request.assets?.[index],
           x: from.x, y: from.y, dx: to.x - from.x, dy: to.y - from.y,
-          destination: request.destination, delay: index * FLIGHT.staggerMs });
+          source: request.source, destination: request.destination, delay: index * FLIGHT.staggerMs });
       }
     }
     if (!created.length) return;

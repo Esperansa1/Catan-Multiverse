@@ -1,21 +1,61 @@
-import { COST, DEVELOPMENT_LABELS, GAME_RULES, amount, hasCards, hooksFor, type GameState, type Development, type Hand } from '@hex/rules';
-import { BUILD_ASSETS, COPY, DEVELOPMENT_ASSETS, GAME_ART, cardAsset, cardLabel } from './constants';
+import { COST, DEVELOPMENT_LABELS, GAME_RULES, amount, hasCards, type Development, type Hand } from '@hex/rules';
+import { BUILD_ASSETS, COPY, DEVELOPMENT_ASSETS, DICE_ASSETS, GAME_ART, cardAsset, cardLabel } from './constants';
 import { DEVELOPMENT, TRADE, begin, cancelPick, pickedCommand, type MenuItem } from './actions';
+import { supplyOf } from './isletFacts';
 import { clientModulesFor, type ModuleContext } from './modules';
 import type { BuildMode, Snapshot, VisibleGame, SelfPlayer } from './types';
 
 interface Props {
   snapshot: Snapshot; game: VisibleGame; self?: SelfPlayer; isTurn: boolean;
   mode: BuildMode; setMode: (mode: BuildMode) => void;
-  tradeOpen: boolean; toggleTrade: () => void; startTrade: (card: string) => void;
+  tradeOpen: boolean; toggleTrade: () => void;
+  act: (action: object) => void; ctx: ModuleContext; menus: Map<string, MenuItem[]>;
+  /** The viewer's cards; on the 3D table they lie on the table instead. */
+  cards?: HeldCards;
+  /** On the 3D table: rolls the dice, while the viewer may. Its button takes the place of the one that ends the turn. */
+  roll?: () => void;
+  /** On the 3D table: the discard the viewer owes. Its two buttons take the place of ones that wait meanwhile. */
+  discard?: { chosen: number; owed: number; confirm: () => void; putBack: () => void };
+}
+
+/** A card in the viewer's hand, or a pile of equal ones, and what a click on it does. The flat dock and the 3D table show the same ones. */
+export interface HeldCard {
+  key: string; asset: string; label: string; title: string; disabled: boolean; press: (card: HTMLElement) => void;
+  /** Resource piles only. */
+  resource?: string; count?: number;
+  /** Cards that share one picture carry their name. */
+  named?: boolean;
+}
+export interface HeldCards { resources: HeldCard[]; developments: HeldCard[]; extras: HeldCard[]; discarding: boolean }
+interface Holding {
+  game: VisibleGame; self?: SelfPlayer; isTurn: boolean; startTrade: (card: string) => void;
   chooseDevelopment: (card: 'monopoly' | 'yearPlenty') => void;
   /** Knight moves the robber, so it asks for confirmation before it is played. */
-  confirmKnight: (card: HTMLElement) => void;
+  confirmKnight: (card: Element) => void;
   act: (action: object) => void; ctx: ModuleContext;
   /** What expansion cards, the trade button and the development button offer now. */
   menus: Map<string, MenuItem[]>; openMenu: (id: string, element: Element) => void;
   /** Set while the viewer owes a discard: hand clicks stage cards instead of starting a trade. */
   discard?: { staged: Hand; stage: (card: string) => void };
+}
+export function heldCards({ game, self, isTurn, startTrade, chooseDevelopment, confirmKnight, act, ctx, menus, openMenu, discard }: Holding): HeldCards {
+  const held = (card: string) => amount(self?.hand ?? {}, card) - amount(discard?.staged ?? {}, card);
+  return {
+    discarding: !!discard,
+    resources: game.cardTypes.map(({ id }) => ({ key: id, resource: id, asset: cardAsset(id), label: cardLabel(id), count: held(id), disabled: held(id) <= 0,
+      title: discard ? `Discard ${cardLabel(id)}` : `Offer ${cardLabel(id)} in a trade`, press: () => discard ? discard.stage(id) : startTrade(id) })),
+    developments: (self?.development ?? []).map((card, index) => ({ key: `${card}-${index}`, asset: DEVELOPMENT_ASSETS[card]!, label: DEVELOPMENT_LABELS[card as Development] ?? card, title: DEVELOPMENT_LABELS[card as Development] ?? card,
+      disabled: !isTurn || !['roll', 'action'].includes(game.phase) || card === 'victoryPoint' ||
+        self!.development!.filter(item => item === card).length <=
+        self!.newDevelopment!.filter(item => item === card).length || game.playedDevelopmentThisTurn,
+      press: element => {
+        if (card === 'monopoly' || card === 'yearPlenty') chooseDevelopment(card);
+        else if (card === 'knight') confirmKnight(element);
+        else act({ type: 'playDevelopment', card });
+      } })),
+    extras: clientModulesFor(game.expansions).flatMap(module => module.hand?.(ctx) ?? []).map((card, index) => ({ key: `${card.at}${index}`, asset: card.asset, label: card.label, title: card.label, named: card.named,
+      disabled: !menus.get(card.at)?.some(item => item.allowed), press: element => openMenu(card.at, element) }))
+  };
 }
 
 /** Keyboard shortcuts, shared by the table's key handler, the guide panel and button titles. */
@@ -68,22 +108,21 @@ export function whyNot(game: VisibleGame, isTurn: boolean, self: SelfPlayer | un
 const CostTip = ({ cost }: { cost: Hand }) => <span className="cost-tip" aria-hidden>{Object.entries(cost).filter(([, n]) => n > 0)
   .flatMap(([card, n]) => Array.from({ length: n }, (_, i) => <img key={`${card}-${i}`} src={cardAsset(card)} alt=""/>))}</span>;
 
-export function Dock({ snapshot, game, self, isTurn, mode, setMode, tradeOpen, toggleTrade, startTrade, chooseDevelopment, confirmKnight, act, ctx, menus, openMenu, discard }: Props) {
+export function Dock({ snapshot, game, self, isTurn, mode, setMode, tradeOpen, toggleTrade, act, ctx, menus, cards, roll, discard }: Props) {
   const modules = clientModulesFor(game.expansions);
   const buyCard = menus.get(DEVELOPMENT)?.[0];
-  const supply = { road: GAME_RULES.maxRoads - (self?.roads.length ?? 0), settlement: GAME_RULES.maxSettlements - (self ? hooksFor(game).settlementPieces(game as unknown as GameState, self) : 0),
-    city: GAME_RULES.maxCities - (self?.cities.length ?? 0) };
+  const supply = supplyOf(game, self);
   /** A greyed-out button says why. */
   const dimmed = (open: boolean, title: string, cost?: Hand, left?: number, noneLeft?: string) => {
     const reason = open ? undefined : whyNot(game, isTurn, self, cost, left, noneLeft);
     return { disabled: !open, title: reason ? `${title}: ${reason}` : title, 'aria-description': reason };
   };
-  const held = (card: string) => amount(self?.hand ?? {}, card) - amount(discard?.staged ?? {}, card);
   return <section className="game-dock">
     <div className="dock-actions">
-      <button className={`command-button ${tradeOpen ? 'selected' : ''}`}
+      {discard ? <button className="command-button" title="Take the chosen cards back into your hand" disabled={!discard.chosen} onClick={discard.putBack}><img src={GAME_ART.resourceBack} alt=""/><strong>Put back</strong></button>
+      : <button className={`command-button ${tradeOpen ? 'selected' : ''}`}
         {...dimmed(canTrade(game, isTurn) || menus.has(TRADE), withShortcut('Trade', 'trade'))}
-        onClick={toggleTrade}><img src={GAME_ART.trade} alt=""/><strong>Trade</strong></button>
+        onClick={toggleTrade}><img src={GAME_ART.trade} alt=""/><strong>Trade</strong></button>}
       {!modules.some(module => module.noDevelopment) && <button className="command-button" {...dimmed(!!buyCard || canBuyDevelopment(game, isTurn, self), withShortcut('Development', 'development'), COST.development, game.developmentRemaining, 'The deck is empty')}
         onClick={() => buyCard ? begin(ctx, buyCard.command) : act({ type: 'buyDevelopment' })}>
         <img src={GAME_ART.developmentBack} alt=""/><strong>Development</strong><CostTip cost={COST.development}/></button>}
@@ -106,32 +145,23 @@ export function Dock({ snapshot, game, self, isTurn, mode, setMode, tradeOpen, t
           onClick={() => picked ? cancelPick(ctx) : begin(ctx, command)}>
           <img src={icon(ctx)} alt=""/><strong>{label}</strong><CostTip cost={cost}/></button>;
       })}
-      <button className="command-button command-primary" {...dimmed(canEndTurn(game, isTurn), withShortcut(snapshot.sandbox ? 'Next turn' : 'End turn', 'endTurn'))}
+      {roll ? <button className="command-button command-primary" title={withShortcut('Roll dice', 'roll')} onClick={roll}><img src={DICE_ASSETS[GAME_RULES.diceSides]} alt=""/><strong>Roll</strong></button>
+      : discard ? <button className="command-button command-primary" title="Click the cards in your hand to discard, then confirm" aria-label="Confirm discard" disabled={discard.chosen !== discard.owed} onClick={discard.confirm}>
+        <img src={GAME_ART.resourceBack} alt=""/><strong>Discard</strong><em className="supply-badge">{discard.chosen}/{discard.owed}</em></button>
+      : <button className="command-button command-primary" {...dimmed(canEndTurn(game, isTurn), withShortcut(snapshot.sandbox ? 'Next turn' : 'End turn', 'endTurn'))}
         onClick={() => act({ type: 'endTurn' })}>
-        <img src={GAME_ART.endTurn} alt=""/><strong>{snapshot.sandbox ? 'Next turn' : 'End turn'}</strong></button>
+        <img src={GAME_ART.endTurn} alt=""/><strong>{snapshot.sandbox ? 'Next turn' : 'End turn'}</strong></button>}
     </div>
-    <div className={`hand-panel ${discard ? 'discarding' : ''}`} aria-label="Your hand">
-      <div className="resource-grid">{game.cardTypes.map(card => <button className="resource" key={card.id}
-        data-self-resource={card.id} disabled={held(card.id) <= 0}
-        title={discard ? `Discard ${cardLabel(card.id)}` : `Offer ${cardLabel(card.id)} in a trade`}
-        onClick={() => discard ? discard.stage(card.id) : startTrade(card.id)}>
-        <img src={cardAsset(card.id)} alt={cardLabel(card.id)}/>
-        <strong>{held(card.id)}</strong></button>)}</div>
-      <div className="development-cards">{self?.development?.map((card, index) => <button
-        key={`${card}-${index}`} title={DEVELOPMENT_LABELS[card as Development] ?? card}
-        disabled={!isTurn || !['roll', 'action'].includes(game.phase) || card === 'victoryPoint' ||
-          self.development!.filter(item => item === card).length <=
-          self.newDevelopment!.filter(item => item === card).length || game.playedDevelopmentThisTurn}
-        onClick={event => {
-          if (card === 'monopoly' || card === 'yearPlenty') chooseDevelopment(card);
-          else if (card === 'knight') confirmKnight(event.currentTarget);
-          else act({ type: 'playDevelopment', card });
-        }}>
-        <img src={DEVELOPMENT_ASSETS[card]} alt={DEVELOPMENT_LABELS[card as Development] ?? card}/>
-      </button>)}</div>
-      <div className="development-cards module-cards">{modules.flatMap(module => module.hand?.(ctx) ?? []).map((card, index) => <button key={`${card.at}${index}`}
-        aria-label={card.label} title={card.label} disabled={!menus.get(card.at)?.some(item => item.allowed)} onClick={event => openMenu(card.at, event.currentTarget)}>
+    {cards && <div className={`hand-panel ${cards.discarding ? 'discarding' : ''}`} aria-label="Your hand">
+      <div className="resource-grid">{cards.resources.map(card => <button className="resource" key={card.key}
+        data-self-resource={card.resource} disabled={card.disabled} title={card.title} onClick={event => card.press(event.currentTarget)}>
+        <img src={card.asset} alt={card.label}/>
+        <strong>{card.count}</strong></button>)}</div>
+      <div className="development-cards">{cards.developments.map(card => <button key={card.key} title={card.title} disabled={card.disabled} onClick={event => card.press(event.currentTarget)}>
+        <img src={card.asset} alt={card.label}/></button>)}</div>
+      <div className="development-cards module-cards">{cards.extras.map(card => <button key={card.key}
+        aria-label={card.label} title={card.title} disabled={card.disabled} onClick={event => card.press(event.currentTarget)}>
         <img src={card.asset} alt=""/>{card.named && <span>{card.label}</span>}</button>)}</div>
-    </div>
+    </div>}
   </section>;
 }

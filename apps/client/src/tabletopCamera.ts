@@ -1,11 +1,18 @@
 import { Matrix4, PerspectiveCamera, Vector3 } from 'three';
 import type { Box } from './seaLayout';
-import { HOME, type CameraView } from './useCamera';
+import { HOME, homeOf, type CameraView } from './useCamera';
 
 /** How the 3D table is seen. Board x and y are the table's x and z; the tops of the tiles are at height 0. */
 const FIELD_OF_VIEW = 34;
-/** Harbour ships kept in view around the island, in board units, and the share of the room it fills. */
-const SHORE = 1.1, FILL = .97;
+/** Kept in view around the table's edge, in board units, and the share of the room it fills. */
+const SHORE = .2, FILL = .97;
+/** Pixels of the page that its buttons take around the table, on a phone held upright, on one on its side (the widths and heights of style.css) and on any larger page. */
+const BUTTONS = { upright: { left: 4, right: 4, top: 52, bottom: 150 }, sideways: { left: 100, right: 164, top: 4, bottom: 4 }, large: { left: 48, right: 8, top: 8, bottom: 8 }, dock: 88 } as const;
+/** The part of the page that is free for the table. */
+export function freeRoom({ width, height }: { width: number; height: number }): Box {
+  const { left, right, top, bottom } = width <= 620 ? BUTTONS.upright : height <= 640 ? BUTTONS.sideways : homeOf({ width, height }) === HOME ? BUTTONS.large : { ...BUTTONS.large, bottom: BUTTONS.dock };
+  return { x: left, y: top, width: width - left - right, height: height - top - bottom };
+}
 const rad = (degrees: number) => degrees * Math.PI / 180;
 
 export type Corners = readonly { x: number; y: number }[];
@@ -27,12 +34,21 @@ function seat(corners: Corners, { turn, tilt }: CameraView, room: Box, stageHeig
   return { x: x * cosTurn + y * sinTurn, y: y * cosTurn - x * sinTurn, distance };
 }
 
+/** The outline around some points, in turn. */
+export function hull(points: readonly (readonly [number, number])[]): (readonly [number, number])[] {
+  const sorted = [...points].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const half = (from: typeof sorted) => { const out: typeof sorted = [];
+    for (const p of from) { while (out.length > 1 && (out.at(-1)![0] - out.at(-2)![0]) * (p[1] - out.at(-2)![1]) <= (out.at(-1)![1] - out.at(-2)![1]) * (p[0] - out.at(-2)![0])) out.pop(); out.push(p); }
+    return out.slice(0, -1); };
+  return [...half(sorted), ...half(sorted.reverse())];
+}
+
 /** Points the camera as `view` says, and returns how far it is from what it looks at. `room` is the part of the stage that is free for the island, in pixels like `stage`. */
 export function aim(camera: PerspectiveCamera, view: CameraView, corners: Corners, room: Box, stage: { width: number; height: number }) {
   const home = seat(corners, view, room, stage.height);
   // Pixels a board unit takes in the middle, as from the first seat: a spot the player slid to must stay there while they walk around it.
   // shortcut: seen from another side a drag runs a little faster or slower than the pointer, until the camera keeps its place in board units.
-  const unit = stage.height / (2 * Math.tan(rad(FIELD_OF_VIEW / 2)) * seat(corners, HOME, room, stage.height).distance) * view.zoom;
+  const unit = stage.height / (2 * Math.tan(rad(FIELD_OF_VIEW / 2)) * seat(corners, homeOf(stage), room, stage.height).distance) * view.zoom;
   // The seat looks a little off the middle to fit the whole island; the closer the player leans in, the less that is needed.
   const xs = corners.map(c => c.x), ys = corners.map(c => c.y), middle = { x: (Math.min(...xs) + Math.max(...xs)) / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2 };
   const target = new Vector3(middle.x + (home.x - middle.x) / view.zoom - view.x / unit, 0, middle.y + (home.y - middle.y) / view.zoom - view.y / unit);

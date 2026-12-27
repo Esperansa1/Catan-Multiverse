@@ -1,18 +1,22 @@
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { createSandboxGame } from '../../apps/server/src/sandbox';
-import { PIXELS, SCENES, coveredSpots, picture } from './asset-scenes';
-import { loadState, place, sandboxSeats } from './lobby';
+import { PICTURES, PIXELS, SCENES, coveredSpots, picture } from './asset-scenes';
+import { loadState, place, sandboxSeats, tap } from './lobby';
 
 /** The 3D table: the same game as the flat board, drawn by WebGL, with the flat board lying on it to take the clicks. */
 test.describe.configure({ mode: 'default' });
 let browser: Browser, page: Page, ids: string[];
 const crashes: string[] = [];
 test.beforeAll(async ({ playwright }) => {
-  // Its own browser: the shared one loads no images, and a computer without a graphics card has to draw WebGL in software.
-  browser = await playwright.chromium.launch({ args: ['--enable-unsafe-swiftshader'] });
+  // Its own browser: the shared one loads no images. A computer without a graphics card has to draw WebGL in software, which is slow and coarse, so pictures use the card.
+  browser = await playwright.chromium.launch({ args: PICTURES ? ['--ignore-gpu-blocklist', '--enable-gpu'] : ['--enable-unsafe-swiftshader'] });
   page = await browser.newPage({ viewport: { width: 1600, height: 1000 }, deviceScaleFactor: PIXELS });
+  // Drawing in software took more CPU than all the other tests together, and only the pictures need every pixel.
+  if (!PICTURES) await page.addInitScript(() => Object.defineProperty(window, 'devicePixelRatio', { get: () => .1 }));
   page.on('pageerror', error => crashes.push(error.message));
   ids = await sandboxSeats(page);
+  // On a page nobody sees, nothing holds the drawing back: without a graphics card frames pile up, and a new size or leaving 3D waits for them all.
+  await page.addStyleTag({ content: 'html body { opacity: 1 !important; }' });
 });
 test.afterAll(() => browser.close());
 test.afterEach(() => expect(crashes, 'client errors').toEqual([]));
@@ -84,6 +88,63 @@ test('a click on the body of a tall piece is a click on its spot', async () => {
   await page.keyboard.press('Escape');
 });
 
+test('dice, cards, players and bank lie on the table, and only buttons on the screen', async () => {
+  const state = createSandboxGame({ id: ids[0]!, name: 'Ada' }, 'classic', 1); state.phase = 'roll'; delete state.dice;
+  await loadState(page, state, 'before the roll'); await show3D();
+  await page.getByRole('button', { name: 'Reset board view' }).click();
+  await expect(page.locator('.table-spot[data-player-hand]')).toHaveCount(state.players.length);
+  await expect(page.locator('.table-spot[data-bank-resource]')).toHaveCount(5);
+  await expect(page.locator('.board-camera svg, .hand-panel, .dice-display, .turn-prompt, .log-flag')).toHaveCount(0);
+  await page.locator('.table-hand').getByRole('button', { name: 'Roll dice' }).click();
+  await expect(page.locator('.table-hand').getByRole('button', { name: 'Dice result' })).toBeVisible();
+  await deal();
+  await page.locator('.table-hand [data-self-resource="grain"]').click();
+  await expect(page.locator('.trade-spot')).toBeVisible();
+  await page.keyboard.press('Escape');
+});
+
+test('cards to discard are chosen on the table, put back and confirmed with buttons', async () => {
+  const state = createSandboxGame({ id: ids[0]!, name: 'Ada' }, 'classic', 1);
+  Object.assign(state, { phase: 'discard', dice: [3, 4], pending: [{ id: 'd', kind: 'discard', player: ids[0], count: 3 }] });
+  await loadState(page, state, 'a discard'); await show3D();
+  const card = page.locator('.table-hand [data-self-resource="brick"]'), confirm = page.getByRole('button', { name: 'Confirm discard' });
+  await expect(page.locator('.phase-popover')).toHaveCount(0);
+  await card.click();
+  await expect(confirm).toHaveText('Discard1/3');
+  await page.getByRole('button', { name: 'Put back' }).click();
+  await expect(confirm).toHaveText('Discard0/3');
+  await expect(confirm).toBeDisabled();
+  for (let i = 0; i < 3; i++) await card.click();
+  await confirm.click();
+  await expect(confirm).toHaveCount(0);
+});
+
+test('on a phone nothing of the table is off the page or under a button, however it is held', async () => {
+  // Between them every size, and the phone is turned on both tables.
+  const pages = { 'cities-knights-ship': [[360, 640], [844, 390]], 'explorers-pirates': [[390, 844], [667, 375]] } as const, before = page.viewportSize()!;
+  try {
+    for (const [name, sizes] of Object.entries(pages)) {
+      await loadState(page, SCENES.find(scene => scene.name === name)!.build(ids), name); await show3D();
+      for (const [width, height] of sizes) {
+        await page.setViewportSize({ width, height });
+        await expect(async () => {
+          const wrong = await page.evaluate(() => {
+            const boxes = (what: string) => [...document.querySelectorAll(what)].map(node => ({ node, box: node.getBoundingClientRect() })), buttons = boxes('.hud-top > *, .board-zoom, .dock-actions').filter(({ box }) => box.width);
+            return boxes('.table-spot[data-player-hand], .table-spot[data-bank], .table-hand .table-spot').flatMap(({ node, box }) => {
+              const said = node.getAttribute('aria-label') ?? node.querySelector('button')?.getAttribute('aria-label') ?? node.textContent;
+              return [...box.left < 0 || box.top < 0 || box.right > innerWidth || box.bottom > innerHeight ? [`${said} is off the page`] : [],
+                ...buttons.filter(({ box: b }) => Math.min(b.right, box.right) - Math.max(b.left, box.left) > 1 && Math.min(b.bottom, box.bottom) - Math.max(b.top, box.top) > 1).map(({ node }) => `${said} is under ${node.className}`)]; });
+          });
+          expect(wrong, `${name}, ${width} x ${height}`).toEqual([]);
+        }).toPass({ timeout: 20_000 });
+      }
+    }
+    await page.setViewportSize({ width: 390, height: 844 }); await deal(); await show3D();
+    if (!await page.locator('[data-legal-placement="road"]').count()) await page.getByTitle('Road (R)').click();
+    await place(page, 'road');
+  } finally { await page.setViewportSize(before); }
+});
+
 test('a browser without 3D says so and keeps the flat board', async () => {
   const plain = await browser.newPage();
   await plain.addInitScript(() => {
@@ -104,9 +165,9 @@ test('a browser without 3D says so and keeps the flat board', async () => {
 for (const scene of SCENES) test(`scene: ${scene.name}`, async () => {
   await loadState(page, scene.build(ids), scene.name);
   await show3D();
-  await page.getByRole('button', { name: 'Reset board view' }).click();
+  await tap(page.getByRole('button', { name: 'Reset board view' }));
   await picture(page, `3d-${scene.name}`, 1500);
   // Chrome paints whatever lies over a moving part of a slanted drawing at an unreadable scale (tabletop.css).
-  expect(await page.locator('.tabletop-plane').evaluate(plane => plane.getAnimations({ subtree: true }).length), 'motion on the slanted board').toBe(0);
+  expect(await page.locator('.tabletop-plane').evaluate(plane => plane.getAnimations({ subtree: true }).map(motion => `${(motion as CSSAnimation).animationName ?? (motion as CSSTransition).transitionProperty} of ${((motion.effect as KeyframeEffect).target as Element).outerHTML.slice(0, 120)}`)), 'motion on the slanted board').toEqual([]);
   expect(await coveredSpots(page.locator('.tabletop-plane [data-anchor]')), 'spots that cannot be clicked').toEqual([]);
 });

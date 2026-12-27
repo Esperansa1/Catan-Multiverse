@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { SendHorizontal } from 'lucide-react';
 import { SEAT_PAINT } from './art';
 import { CHAT_MAX, QuickChat } from './Chat';
+import { spotOf } from './isletFacts';
 import type { ModuleContext } from './modules';
 import type { SeaLayout } from './seaLayout';
 import type { ChatMessage } from './types';
@@ -14,11 +15,6 @@ const BUBBLE = { width: 3.6, height: 3.5, letter: .24, minPixels: 13, left: -1.7
 /** Speech is written at this many pixels a board unit, then scaled to the board. */
 const DRAWN = 100;
 
-/** Where a seat's islet lies: the viewer's comes first, then the others in turn order. */
-export function spotOf({ game, viewerId }: ModuleContext, layout: SeaLayout, seat: number) {
-  const viewerSeat = Math.max(0, game.players.findIndex(player => player.id === viewerId));
-  return layout.players[(seat - viewerSeat + game.players.length) % game.players.length]!;
-}
 type Spot = SeaLayout['players'][number];
 /** Where a bubble goes: letters never too small to read, the whole of it on the table, and its tail at the house. */
 function bubbleBox({ frame, scale, pixels }: SeaLayout, spot: Spot) {
@@ -29,7 +25,7 @@ function bubbleBox({ frame, scale, pixels }: SeaLayout, spot: Spot) {
 }
 
 /** The newest message of each player, each for its own few seconds. Messages from before the table opened stay quiet. */
-function useSpoken(messages: readonly ChatMessage[]): ChatMessage[] {
+export function useSpoken(messages: readonly ChatMessage[]): ChatMessage[] {
   const latest = messages.at(-1)?.id ?? 0, heard = useRef(latest);
   const [spoken, setSpoken] = useState<ChatMessage[]>([]);
   useEffect(() => {
@@ -43,14 +39,14 @@ function useSpoken(messages: readonly ChatMessage[]): ChatMessage[] {
 }
 
 /** The viewer's own speech bubble: what was said, and a line to write. */
-function ChatBox({ ctx, send, close }: { ctx: ModuleContext; send: (command: object) => void; close: () => void }) {
+export function ChatBox({ ctx, send, close }: { ctx: ModuleContext; send: (command: object) => void; close: () => void }) {
   const [text, setText] = useState('');
   const { game, snapshot, viewerId } = ctx, plays = game.players.some(player => player.id === viewerId);
   const list = useRef<HTMLOListElement>(null);
   const latest = snapshot.chat.at(-1)?.id;
   useEffect(() => { list.current!.scrollTop = list.current!.scrollHeight; }, [latest]);
   return <form className="chat-box" onSubmit={event => { event.preventDefault(); if (text.trim()) send({ type: 'chat', text }); setText(''); }}
-    onPointerDown={event => event.stopPropagation()} onWheel={event => event.stopPropagation()} onKeyDown={event => { if (event.key === 'Escape') { event.stopPropagation(); close(); document.querySelector<SVGElement>('.islet-talk')?.focus(); } }}>
+    onPointerDown={event => event.stopPropagation()} onWheel={event => event.stopPropagation()} onKeyDown={event => { if (event.key === 'Escape') { event.stopPropagation(); close(); document.querySelector<HTMLElement>('.islet-talk')?.focus(); } }}>
     <ol ref={list} className="chat-messages" aria-label="Chat">{snapshot.chat.map(message => { const seat = game.players.findIndex(player => player.id === message.from);
       return <li key={message.id}><b style={{ '--player-color': SEAT_PAINT[seat] } as object}>{game.players[seat]?.name ?? 'Player'}</b> {message.text}</li>; })}</ol>
     {!snapshot.chat.length && !plays && 'Nobody has said anything yet.'}
@@ -65,7 +61,7 @@ export function IsletBubbles({ ctx, layout, send, writing, close }: { ctx: Modul
   const { game, snapshot, viewerId } = ctx, { frame, pixels } = layout;
   const spoken = useSpoken(snapshot.chat), crowded = bubbleBox(layout, layout.players[0]!).size > CROWDED * layout.scale;
   const says = new Map((crowded ? spoken.slice(-1) : spoken).map(message => [message.from, message.text]));
-  const speakers: { id: string; spot: Spot }[] = game.players.map((player, seat) => ({ id: player.id, spot: spotOf(ctx, layout, seat) }));
+  const speakers: { id: string; spot: Spot }[] = game.players.map((player, seat) => ({ id: player.id, spot: spotOf(ctx, layout.players, seat) }));
   if (!speakers.some(({ id }) => id === viewerId)) speakers.push({ id: viewerId, spot: { ...layout.bank, bubbleBelow: false } });
   // The bubble being written in is on top.
   return <div className="islet-bubbles">{speakers.sort((a, b) => Number(a.id === viewerId) - Number(b.id === viewerId)).map(({ id, spot }) => {

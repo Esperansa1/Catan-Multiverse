@@ -90,8 +90,8 @@ function LogNews({ game, open, writing }: { game: VisibleGame; open: boolean; wr
   return news.length > 0 && <ol ref={element} className="log-news" aria-hidden style={{ left: at.x, top: at.y }}><Flags game={game} entries={news}/></ol>;
 }
 
-/** The game log as a signal line of flags. Hold it to move it. */
-export function GameLog({ game, roomId, open, writing }: { game: VisibleGame; roomId: string; open: boolean; writing: boolean }) {
+/** The game log as a signal line of flags. Hold it to move it. `quiet` leaves the news to the sign on the 3D table. */
+export function GameLog({ game, roomId, open, writing, quiet }: { game: VisibleGame; roomId: string; open: boolean; writing: boolean; quiet: boolean }) {
   const element = useRef<HTMLElement>(null);
   const [at, setAt] = useState<{ x: number; y: number } | null>(null);
   const moved = useRef(false);
@@ -132,7 +132,7 @@ export function GameLog({ game, roomId, open, writing }: { game: VisibleGame; ro
     moved.current = true;
     moveTo(element.current!.offsetLeft + step[0] * LOG.keyStep, element.current!.offsetTop + step[1] * LOG.keyStep);
   };
-  return <><LogNews game={game} open={open} writing={writing}/><section ref={element} id="game-log" className="game-log" aria-label="Game log" hidden={!open} style={at ? { left: at.x, top: at.y } : undefined}
+  return <>{!quiet && <LogNews game={game} open={open} writing={writing}/>}<section ref={element} id="game-log" className="game-log" aria-label="Game log" hidden={!open} style={at ? { left: at.x, top: at.y } : undefined}
     onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={letGo} onPointerCancel={letGo}>
     <button className="log-handle" aria-label="Move the game log" title="Hold and drag to move. Arrow keys work too." onKeyDown={onKeyDown}><GripVertical/>Game log</button>
     <ol className="log-entries scroll" aria-label="Events, newest first"><Flags game={game} entries={game.log.slice(-LOG.shown)}/>

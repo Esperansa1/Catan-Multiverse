@@ -4,7 +4,7 @@ import { MAPS, ck, createGame, legalActions, applyAction, legalShipEdges, pick, 
 import { headingOf, type Heading } from '../../apps/client/src/art';
 
 /** `npm run test:pictures` saves a picture of every scene, so new art can be judged on a real table. Normal runs skip that work. */
-const PICTURES = process.env.npm_lifecycle_event === 'test:pictures';
+export const PICTURES = process.env.npm_lifecycle_event === 'test:pictures';
 export const PIXELS = PICTURES ? 1.5 : 1;
 /** Save a picture, `after` some milliseconds when it should catch an animation on its way. An open or syncing file can be locked for a moment, so saving retries. */
 export async function picture(target: Page | Locator, name: string, after = 0): Promise<void> {

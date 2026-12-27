@@ -3,7 +3,7 @@ import { SEA_RULES, WONDER_RULES } from '@hex/rules';
 import { Footprints, Landmark } from 'lucide-react';
 import { label, type ActionSpec } from './actions';
 import { registerClientModule, type Info, type ModuleContext } from './modules';
-import { Piece, SCALE, art, headingOf, seatOf } from './art';
+import { Piece, SCALE, Standing, art, headingOf, seatOf } from './art';
 
 /** Client side of Seafarers: ships, pirate, gold choice and scenario commands. */
 const TOKEN_RADIUS = .18;
@@ -19,9 +19,9 @@ function SeaLayer({ ctx }: { ctx: ModuleContext }) {
   const { game } = ctx; const view = sea(ctx); if (!view) return null;
   return <g className="sea-layer">
     {view.tokens.map(t => { const m = mid(game.board, t.edge); if (t.kind === 'vp') return <Piece key={t.edge} x={m.x} y={m.y} name="island_bonus" size={SCALE.flag} seat="grey"/>;
-      return <g key={t.edge} pointerEvents="none">
+      return <Standing key={t.edge} name="counter" x={m.x} y={m.y} size={TOKEN_RADIUS * 2.2} text={t.kind === 'port' ? '⚓' : '?'}><g pointerEvents="none">
       <circle cx={m.x} cy={m.y} r={TOKEN_RADIUS} fill="#f6e7b0" stroke="#7b5928" strokeWidth=".03"/>
-      <text x={m.x} y={m.y + .05} textAnchor="middle" fontSize=".16" fontWeight="800" fill="#4a3412">{t.kind === 'port' ? '⚓' : '?'}</text></g>; })}
+      <text x={m.x} y={m.y + .05} textAnchor="middle" fontSize=".16" fontWeight="800" fill="#4a3412">{t.kind === 'port' ? '⚓' : '?'}</text></g></Standing>; })}
     {game.players.flatMap(p => (p.pieces.ships ?? []).map(edge => {
       const m = mid(game.board, edge);
       return <g key={`${p.id}:${edge}`} data-ship-edge={edge} data-owner-id={p.id}>

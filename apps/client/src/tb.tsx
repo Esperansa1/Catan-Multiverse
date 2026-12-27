@@ -4,7 +4,7 @@ import { ArrowUpCircle, Coins, Fish, Footprints, Swords, Warehouse } from 'lucid
 import { DEVELOPMENT, TRADE, label, locate, type ActionSpec, type Slot } from './actions';
 import { BUILD_ASSETS, GAME_ART, cardAsset } from './constants';
 import { registerClientModule, type HandCard, type Info, type ModuleContext } from './modules';
-import { Piece, SCALE, art, seatOf } from './art';
+import { Piece, SCALE, Standing, art, seatOf } from './art';
 
 /** Client side of Traders & Barbarians: one module that draws the active scenario and says where its actions are clicked. */
 const COMMODITY_TILE: Record<string, string> = { quarry: 'tile_quarry', glassworks: 'tile_glassworks', castle: 'tile_castle_market' };
@@ -33,17 +33,17 @@ function TbLayer({ ctx }: { ctx: ModuleContext }) {
   const where = (id: string) => locate(ctx, id);
   const layers: ReactElement[] = [];
   if (scenario === 'fishermen') {
-    const lake = game.board.hexes[s.lake]; if (lake) layers.push(<text key="lake" x={lake.x} y={lake.y + .15} textAnchor="middle" fontSize=".28" fill="#fff" fontWeight="700" stroke="#123" strokeWidth=".04" paintOrder="stroke" pointerEvents="none">{s.lakeNumbers.join(' ')}</text>);
+    const lake = game.board.hexes[s.lake]; if (lake) layers.push(<Standing key="lake" name="sign" x={lake.x} y={lake.y + .15} size={.24} text={s.lakeNumbers.join(' ')}><text x={lake.x} y={lake.y + .15} textAnchor="middle" fontSize=".28" fill="#fff" fontWeight="700" stroke="#123" strokeWidth=".04" paintOrder="stroke" pointerEvents="none">{s.lakeNumbers.join(' ')}</text></Standing>);
     for (const g of s.grounds as { cell: string; number: number }[]) { const cell = game.board.frame.find(f => f.id === g.cell); const c = cell && offshore(cell); if (c) layers.push(<g key={g.cell} pointerEvents="none">
       <Piece x={c.x} y={c.y} name="fish_token_2" size={SCALE.fishGround}/>
-      <text x={c.x} y={c.y + .45} textAnchor="middle" fontSize=".22" fill="#fff" fontWeight="700" stroke="#123" strokeWidth=".03" paintOrder="stroke">{g.number}</text></g>); }
+      <Standing name="sign" x={c.x} y={c.y + .5} size={.24} text={String(g.number)}><text x={c.x} y={c.y + .45} textAnchor="middle" fontSize=".22" fill="#fff" fontWeight="700" stroke="#123" strokeWidth=".03" paintOrder="stroke">{g.number}</text></Standing></g>); }
   }
   if (scenario === 'rivers') {
     for (const r of s.rivers as { hexes: string[]; sites: string[] }[]) {
-      for (const e of r.sites) { const c = where(e); if (c && !s.bridges[e]) layers.push(<circle key={`s${e}`} cx={c.x} cy={c.y} r=".08" fill="#2b6cb0" opacity=".8" pointerEvents="none"/>); }
+      for (const e of r.sites) { const c = where(e); if (c && !s.bridges[e]) layers.push(<Standing key={`s${e}`} name="counter" x={c.x} y={c.y} size={.2} paint="#2b6cb0"><circle cx={c.x} cy={c.y} r=".08" fill="#2b6cb0" opacity=".8" pointerEvents="none"/></Standing>); }
     }
     for (const [e, owner] of Object.entries(s.bridges as Record<string, string>)) { const c = where(e); if (c) layers.push(<Piece key={`b${e}`} x={c.x} y={c.y} name="bridge" size={SCALE.bridge} seat={seatOf(game.players, owner)}/>); }
-    const two = game.board.hexes[s.twoHex]; if (two) layers.push(<text key="two" x={two.x + .3} y={two.y + .45} fontSize=".16" fill="#111" pointerEvents="none">+2</text>);
+    const two = game.board.hexes[s.twoHex]; if (two) layers.push(<Standing key="two" name="sign" x={two.x + .45} y={two.y + .42} size={.2} text="+2"><text x={two.x + .3} y={two.y + .45} fontSize=".16" fill="#111" pointerEvents="none">+2</text></Standing>);
   }
   if (scenario === 'caravans') {
     for (const w of s.wagons as { edge: string }[]) { const c = where(w.edge); if (c) layers.push(<Piece key={w.edge} x={c.x} y={c.y} name="wagon" size={SCALE.wagon} seat="grey"/>); }
@@ -51,9 +51,9 @@ function TbLayer({ ctx }: { ctx: ModuleContext }) {
   if (scenario === 'barbarianAttack') {
     for (const h of s.coast as string[]) {
       const c = game.board.hexes[h]; if (!c) continue; const n = s.barb[h] ?? 0;
-      if (s.conquered.includes(h)) layers.push(<text key={`x${h}`} x={c.x} y={c.y + .15} textAnchor="middle" fontSize=".5" fill="#b91c1c" pointerEvents="none">✕</text>);
+      if (s.conquered.includes(h)) layers.push(<Standing key={`x${h}`} name="sign" x={c.x} y={c.y - .1} size={.34} text="✕" paint="#b91c1c"><text x={c.x} y={c.y + .15} textAnchor="middle" fontSize=".5" fill="#b91c1c" pointerEvents="none">✕</text></Standing>);
       if (n) layers.push(<g key={`b${h}`} pointerEvents="none"><Piece x={c.x} y={c.y - .4} name="barbarian" size={SCALE.barbarian}/>
-        {n > 1 && <text x={c.x + .25} y={c.y - .5} fontSize={COUNT_SIZE} fontWeight="800" fill="#fff" stroke="#111" strokeWidth=".05" paintOrder="stroke">×{n}</text>}</g>);
+        {n > 1 && <Standing name="sign" x={c.x + .38} y={c.y - .32} size={.2} text={`×${n}`}><text x={c.x + .25} y={c.y - .5} fontSize={COUNT_SIZE} fontWeight="800" fill="#fff" stroke="#111" strokeWidth=".05" paintOrder="stroke">×{n}</text></Standing>}</g>);
     }
     for (const [e, owner] of Object.entries(s.knights as Record<string, string>)) { const c = where(e); if (c) layers.push(<Piece key={`k${e}`} x={c.x} y={c.y} name="tb_knight" size={SCALE.tbKnight} seat={seatOf(game.players, owner)}/>); }
   }

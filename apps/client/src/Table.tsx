@@ -5,20 +5,23 @@ import { ActionAnchors, ActionPrompt, ActionTargets, DEVELOPMENT, TRADE, begin, 
 import { Board } from './Board';
 import { eventDieArt } from './art';
 import { BUILD_ASSETS, DICE_ASSETS, freeRoadStatus } from './constants';
-import { Dock, SHORTCUTS, canBuild, freeRoadsNow, canBuyDevelopment, canEndTurn, canTrade, withShortcut, type ShortcutId } from './Dock';
+import { Dock, SHORTCUTS, heldCards, canBuild, freeRoadsNow, canBuyDevelopment, canEndTurn, canTrade, withShortcut, type ShortcutId } from './Dock';
 import { DevelopmentPicker, developmentReady, type DevelopmentChoice } from './DevelopmentPicker';
 import { clientModulesFor, type ModuleContext, type SpotChoice, type SpotKind } from './modules';
 import { EndScreen } from './EndScreen';
 import { FlyingCards } from './FlyingCards';
 import { GameLog } from './GameLog';
-import { TurnPrompt } from './TurnPrompt';
+import { TurnPrompt, waitingFor } from './TurnPrompt';
 import { IsletBubbles } from './Bubbles';
-import { Islets, playerInfo } from './Islets';
+import { Islets } from './Islets';
+import { playerInfo } from './isletFacts';
 import { ReplayViewer } from './ReplayViewer';
 import { PlacementMenu } from './PlacementMenu';
-import { seaLayout, spreadOut } from './seaLayout';
+import { seaLayout } from './seaLayout';
 import { playSound, setSoundEnabled, soundEnabled } from './sound';
+import { TableHand } from './TableHand';
 import { Tabletop } from './Tabletop';
+import { TableSeats } from './TableSeats';
 import { DiceStatsPanel, GuidePanel, TableMenu } from './TableMenu';
 import { DiscardPrompt, KnightConfirm, RobberVictims } from './TablePrompts';
 import { TopBar } from './TopBar';
@@ -51,6 +54,8 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
   const owedDiscard = game.pending.find(decision => decision.kind === 'discard' && decision.player === snapshot.viewerId);
   const [mode, setMode] = useState<BuildMode>(null);
   const [selection, setSelection] = useState<string | null>(null);
+  const ownSeat = Math.max(0, game.players.findIndex(player => player.id === snapshot.viewerId));
+  const sitters = game.players.map((_, i) => { const seat = (ownSeat + i) % game.players.length, { id, connected } = game.players[seat]!; return { seat, seen: connected && id !== snapshot.viewerId }; });
   const ctx: ModuleContext = { snapshot, game, viewerId: snapshot.viewerId, isTurn, act, mode, setMode, selection, setSelection };
 
   const menus = menusFor(ctx);
@@ -91,8 +96,8 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
   const switchView = () => { setPending(null); setNoTabletop(false); setTabletop(!tabletop); localStorage.setItem(VIEW_KEY, tabletop ? '2d' : '3d'); };
   const camera = useCamera(() => { if (pending) setPending(null); }, tabletop);
   const hasInfo = game.players.some(player => playerInfo(ctx, player.id).length > 0);
-  const layout = useMemo(() => { const flat = seaLayout(Object.values(game.board.vertices), game.players.length, hasInfo, camera.size); return tabletop ? spreadOut(flat, camera.size) : flat; },
-    [game.board.vertices, game.players.length, hasInfo, camera.size, tabletop]);
+  const layout = useMemo(() => seaLayout(Object.values(game.board.vertices), game.players.length, hasInfo, camera.size),
+    [game.board.vertices, game.players.length, hasInfo, camera.size]);
   const robberCandidates = (hex: string) => opponents.filter(player =>
     (player.resourceCount ?? 0) > 0 && game.board.hexes[hex]!.vertices.some(vertex =>
       player.settlements.includes(vertex) || player.cities.includes(vertex)));
@@ -177,7 +182,7 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
     if (kind === 'robber') {
       const candidates = robberCandidates(id);
       // Several neighbours: the robber waits on the hex until the viewer picks whom to rob.
-      if (candidates.length > 1) { setRobberHex(id); setRobbed(false); if (!tabletop) camera.reset(); } // so every islet is on screen
+      if (candidates.length > 1) { setRobberHex(id); setRobbed(false); camera.reset(); } // so every islet is on screen
       else act({ type: 'moveRobber', hex: id, victim: candidates[0]?.id });
     }
     setPending(null);
@@ -285,11 +290,21 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
   const rob = movedRobber && !robbed ? { players: robberCandidates(movedRobber).map(player => player.id),
     pick: (victim: string) => { act({ type: 'moveRobber', hex: movedRobber, victim }); setRobbed(true); } } : undefined;
 
+  const held = snapshot.spectator ? undefined : heldCards({ game, self, isTurn, startTrade, act, ctx, menus, openMenu,
+    confirmKnight: card => { const box = card.getBoundingClientRect();
+      setDevelopmentChoice(null); setTradeOpen(false); setPending(null); setKnightConfirm({ x: box.left + box.width / 2, top: box.top }); },
+    discard: game.phase === 'discard' && owedDiscard ? { staged: discard, stage: card => setDiscard(hand =>
+      sumHand(hand) < (owedDiscard.count ?? 0) ? { ...hand, [card]: amount(hand, card) + 1 } : hand) } : undefined,
+    chooseDevelopment: card => { setDevelopmentChoice(card); setDevelopmentPick([]); setTradeOpen(false); setPending(null); } });
+  const confirmDiscard = () => act({ type: 'discard', cards: discard });
+  const mayRoll = game.phase === 'roll' && isTurn, roll = mayRoll && !paused ? () => act({ type: 'roll' }) : undefined;
+  const pairedTurn = game.partnerOf !== undefined && isTurn && game.phase === 'action' ? 'Paired turn: build or trade with the bank, then end your turn.' : undefined;
+  const freeRoads = freeRoadsNow(game, isTurn) ? freeRoadStatus(Math.max(freeRoadTotal.current, game.freeRoads) - game.freeRoads + 1, Math.max(freeRoadTotal.current, game.freeRoads)) : undefined;
+
   const tileArt: Record<string, string> = Object.assign({}, ...modules.map(module => module.tileArt?.(ctx)));
   const shownBoard = movedRobber ? { ...game.board, robber: movedRobber } : game.board;
-  const islets = <Islets ctx={ctx} layout={layout} isHost={isHost} send={send} clockOffset={clockOffset} justDragged={camera.justDragged} writing={writing} toggleWriting={() => setWriting(value => !value)} rob={rob}
-    deadline={paused ? undefined : deadline} alert={isTurn || game.pending.some(decision => decision.player === snapshot.viewerId && decision.deadline !== undefined)}/>;
-  const { frame } = layout;
+  const seated = { ctx, isHost, send, clockOffset, justDragged: camera.justDragged, writing, toggleWriting: () => setWriting(value => !value), rob,
+    deadline: paused ? undefined : deadline, alert: isTurn || game.pending.some(decision => decision.player === snapshot.viewerId && decision.deadline !== undefined) };
   const board = <Board board={shownBoard} players={game.players} legal={rob ? { ...game.legal, robberHexes: [] } : game.legal} mode={mode}
     selected={pending?.choices ? null : pending} viewerId={snapshot.viewerId}
     onVertex={id => selectPlacement(mode === 'city' ? 'city' : 'settlement', id)}
@@ -298,8 +313,8 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
     onPlace={(kind, id) => place({ kind, id })}
     onOwnedSettlement={id => selectPlacement('city', id)}
     suggest={suggest} onSuggest={(_kind, id) => openMenu(id)}
-    frame={tabletop ? undefined : frame} tileArt={tileArt}
-    layers={<>{!tabletop && islets}
+    frame={tabletop ? undefined : layout.frame} tileArt={tileArt}
+    layers={<>{!tabletop && <Islets {...seated} layout={layout}/>}
       {modules.map(module => <g key={module.id}>{module.boardLayers?.(ctx)}</g>)}
       {!mode && <ActionAnchors ctx={ctx} menus={menus} onOpen={openMenu}/>}<ActionTargets ctx={ctx}/></>}/>;
 
@@ -313,23 +328,26 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
     <section className="board-stage" {...camera.listeners}>
       {/* Prompts stack in one column so a module prompt never covers the robber or discard choices. */}
       <div className="phase-popovers">
-      {game.partnerOf !== undefined && isTurn && game.phase === 'action' && <div className="phase-popover partner-prompt" role="status">
-        <p>Paired turn: build or trade with the bank, then end your turn.</p>
+      {!tabletop && pairedTurn && <div className="phase-popover partner-prompt" role="status">
+        <p>{pairedTurn}</p>
       </div>}
-      {freeRoadsNow(game, isTurn) && <div className="phase-popover" role="status" aria-label="Free roads">
-        {freeRoadStatus(Math.max(freeRoadTotal.current, game.freeRoads) - game.freeRoads + 1, Math.max(freeRoadTotal.current, game.freeRoads))}</div>}
-      {rob && <RobberVictims cancel={() => setRobberHex(null)}/>}
-      {game.phase === 'discard' && owedDiscard && <DiscardPrompt cardTypes={game.cardTypes} staged={discard} owed={owedDiscard.count}
-        keep={card => setDiscard(hand => ({ ...hand, [card]: amount(hand, card) - 1 }))} confirm={() => act({ type: 'discard', cards: discard })}/>}
+      {!tabletop && freeRoads && <div className="phase-popover" role="status" aria-label="Free roads">
+        {freeRoads}</div>}
+      {rob && <RobberVictims tabletop={tabletop} cancel={() => setRobberHex(null)}/>}
+      {!tabletop && game.phase === 'discard' && owedDiscard && <DiscardPrompt cardTypes={game.cardTypes} staged={discard} owed={owedDiscard.count}
+        keep={card => setDiscard(hand => ({ ...hand, [card]: amount(hand, card) - 1 }))} confirm={confirmDiscard}/>}
       <div className="module-prompts"><ActionPrompt ctx={ctx} show="list"/></div>
       </div>
       <ActionPrompt ctx={ctx} show="cards"/>
       {(error || noTabletop) && <div className="game-error" role="alert">{error || 'This browser cannot show the 3D table, so the flat board is back.'}</div>}
-      {tabletop && <Tabletop board={shownBoard} tileArt={tileArt} layout={layout} camera={camera} dice={dice} roll={rollCount}
-        fail={() => { setTabletop(false); setNoTabletop(true); }}>{board}</Tabletop>}
-      <div ref={camera.element} className={`board-camera ${tabletop ? 'board-camera-seated' : ''}`} style={camera.style}>
-        {tabletop ? <svg className="board" viewBox={`${frame.x} ${frame.y} ${frame.width} ${frame.height}`} role="group" aria-label="Players">{islets}</svg> : board}
-        <IsletBubbles ctx={ctx} layout={layout} send={send} writing={writing} close={() => setWriting(false)}/>
+      {tabletop && <Tabletop board={shownBoard} tileArt={tileArt} sitters={sitters} camera={camera} dice={dice} roll={rollCount}
+        fail={() => { setTabletop(false); setNoTabletop(true); }} parts={<>
+          <TableSeats {...seated} board={shownBoard} upright={camera.upright}/>
+          <TableHand game={game} upright={camera.upright} held={held} flights={flights} turn={waitingFor(game, snapshot.viewerId, !!rob)} freeRoads={freeRoads} pairedTurn={pairedTurn}
+            deadline={paused ? undefined : deadline} clockOffset={clockOffset} mayRoll={mayRoll} roll={roll}/>
+        </>}>{board}</Tabletop>}
+      <div ref={camera.element} className="board-camera" style={camera.style}>
+        {!tabletop && <>{board}<IsletBubbles ctx={ctx} layout={layout} send={send} writing={writing} close={() => setWriting(false)}/></>}
       </div>
       <div className="board-zoom" onPointerDown={event => event.stopPropagation()}>
         <button className="view-switch" aria-label={tabletop ? 'Show the flat board' : 'Show the 3D table'} title={withShortcut(tabletop ? 'Flat board' : '3D table', 'tabletop')} onClick={switchView}>{tabletop ? '2D' : '3D'}</button>
@@ -339,28 +357,24 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
         <button aria-label="Zoom out" title={withShortcut('Zoom out', 'zoomOut')} onClick={camera.zoomOut}><Minus/></button>
         <button aria-label="Reset board view" title={withShortcut('Reset board view', 'resetView')} onClick={camera.reset}><LocateFixed/></button>
       </div>
-      <TurnPrompt game={game} viewerId={snapshot.viewerId} robbing={!!rob} deadline={paused ? undefined : deadline} clockOffset={clockOffset}/>
-      <button className={`dice-display ${game.phase === 'roll' && isTurn && !paused ? 'dice-rollable' : ''}`}
+      {!tabletop && <><TurnPrompt game={game} viewerId={snapshot.viewerId} robbing={!!rob} deadline={paused ? undefined : deadline} clockOffset={clockOffset}/>
+      <button className={`dice-display ${roll ? 'dice-rollable' : ''}`}
         key={`${game.dice?.join('-') ?? 'idle'}-${game.lastEvent}`}
-        aria-label={game.phase === 'roll' && isTurn ? 'Roll dice' : 'Dice result'}
-        title={game.phase === 'roll' && isTurn ? withShortcut('Roll dice', 'roll') : undefined}
-        disabled={game.phase !== 'roll' || !isTurn || paused}
+        aria-label={mayRoll ? 'Roll dice' : 'Dice result'}
+        title={mayRoll ? withShortcut('Roll dice', 'roll') : undefined}
+        disabled={!roll}
         onPointerDown={event => event.stopPropagation()}
-        onClick={() => act({ type: 'roll' })}>
+        onClick={roll}>
         <img src={DICE_ASSETS[dice[0]!]} alt=""/>
         <img src={DICE_ASSETS[dice[1]!]} alt=""/>
         {dice[2] !== undefined && <img className="event-die" src={eventDieArt(dice[2])} alt="Event die"/>}
-      </button>
+      </button></>}
     </section>
-    <GameLog game={game} roomId={snapshot.roomId} open={logOpen} writing={writing}/>
+    <GameLog game={game} roomId={snapshot.roomId} open={logOpen} writing={writing} quiet={tabletop}/>
     {!snapshot.spectator && <Dock snapshot={snapshot} game={game} self={self} isTurn={isTurn} mode={mode} setMode={setMode}
       tradeOpen={tradeOpen} toggleTrade={toggleTrade}
-      confirmKnight={card => { const box = card.getBoundingClientRect();
-        setDevelopmentChoice(null); setTradeOpen(false); setPending(null); setKnightConfirm({ x: box.left + box.width / 2, top: box.top }); }}
-      startTrade={startTrade} act={act} ctx={ctx} menus={menus} openMenu={openMenu}
-      discard={game.phase === 'discard' && owedDiscard ? { staged: discard, stage: card => setDiscard(hand =>
-        sumHand(hand) < (owedDiscard.count ?? 0) ? { ...hand, [card]: amount(hand, card) + 1 } : hand) } : undefined}
-      chooseDevelopment={card => { setDevelopmentChoice(card); setDevelopmentPick([]); setTradeOpen(false); setPending(null); }}/>}
+      act={act} ctx={ctx} menus={menus} cards={tabletop ? undefined : held} roll={tabletop ? roll : undefined}
+      discard={tabletop && game.phase === 'discard' && owedDiscard ? { chosen: sumHand(discard), owed: owedDiscard.count ?? 0, confirm: confirmDiscard, putBack: () => setDiscard(emptyHand(game.expansions)) } : undefined}/>}
     {knightConfirm && <KnightConfirm at={knightConfirm} cancel={() => setKnightConfirm(null)}
       play={() => { setKnightConfirm(null); act({ type: 'playDevelopment', card: 'knight' }); }}/>}
     {shownPending && shownPending.choices?.length !== 0 && <PlacementMenu pending={shownPending} game={game} self={self} allowed={pendingAllowed} confirm={confirmPlacement}/>}
@@ -381,6 +395,6 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
     <TradeOffer snapshot={snapshot} game={game} self={self} act={act}/>
     {developmentChoice && <DevelopmentPicker game={game} choice={developmentChoice} picks={developmentPick}
       setPicks={setDevelopmentPick} close={() => setDevelopmentChoice(null)} play={playChosenDevelopment}/>}
-    <FlyingCards flights={flights}/>
+    {!tabletop && <FlyingCards flights={flights}/>}
   </main>;
 }

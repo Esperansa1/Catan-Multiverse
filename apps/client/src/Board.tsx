@@ -36,7 +36,7 @@ const TILE_BORDER = { outer: '#7b5928', gold: '#f3cc78', outerWidth: .07, goldWi
 const PIECE_SIZE = { settlement: .56, city: .64, robber: .52, roadLength: .96, roadWidth: .28, harbor: .8 } as const;
 /** Robber art sits up and to the right of the hex centre, clear of the number token. */
 const ROBBER_OFFSET = { x: .13, y: -.6 } as const;
-const robberAt = (hex: { x: number; y: number }) => ({ name: 'robber', size: PIECE_SIZE.robber,
+export const robberAt = (hex: { x: number; y: number }) => ({ name: 'robber', size: PIECE_SIZE.robber,
   x: hex.x + ROBBER_OFFSET.x + PIECE_SIZE.robber / 2, y: hex.y + ROBBER_OFFSET.y + PIECE_SIZE.robber / 2 });
 /** How solid the 3D table shows a piece that is only being considered; the flat one is styled by `.placement-ghost`. */
 const GHOST = .6;
@@ -189,9 +189,9 @@ export function Board({ board, players, legal, mode, selected, viewerId, onVerte
             x="-.5" y="-.5" width="1" height="1"
             preserveAspectRatio="none"/>
         </g></Standing>}
-        {isLegal && <circle className={`placement-marker ${isSelected ? 'placement-marker-selected' : ''}`}
+        {isLegal && <Standing name={isSelected ? 'spot_chosen' : 'spot'} {...midpoint} size={.23}><circle className={`placement-marker ${isSelected ? 'placement-marker-selected' : ''}`}
           data-legal-placement="road" cx={midpoint.x} cy={midpoint.y} r=".23"
-          onClick={() => onEdge(edge.id)} {...spotEvents('road', edge.id)}/>}
+          onClick={() => onEdge(edge.id)} {...spotEvents('road', edge.id)}/></Standing>}
         {suggested && <circle className="suggest-spot" data-suggest-spot="edge" cx={midpoint.x} cy={midpoint.y} r=".23"
           onClick={() => onSuggest?.('edge', edge.id)}/>}
         {(isLegal || suggested) && previewing('road', edge.id) && <Standing name="road" {...midpoint} size={PIECE_SIZE.roadLength} seat={seatOf(players, viewerId)} opacity={GHOST}><g className="placement-ghost" pointerEvents="none"
@@ -222,8 +222,8 @@ export function Board({ board, players, legal, mode, selected, viewerId, onVerte
           else if (ownedSettlement && !isLegal) onOwnedSettlement?.(vertex.id);
         }}
         className={ownedSettlement || (suggested && owner) ? 'clickable' : ''}>
-        {citySpot && isSelected && <circle className="placement-ring" pointerEvents="none"
-          cx={vertex.x} cy={vertex.y} r={CITY_SPOT_RING}/>}
+        {citySpot && <Standing name="cue" x={vertex.x} y={vertex.y} size={CITY_SPOT_RING}>{isSelected && <circle className="placement-ring" pointerEvents="none"
+          cx={vertex.x} cy={vertex.y} r={CITY_SPOT_RING}/>}</Standing>}
         {/* The wrapper stays mounted so toggling the city spot never replays the piece fade-in. */}
         {owner && <g className={citySpot ? `placement-marker-piece ${isSelected ? 'placement-marker-selected' : ''}` : undefined}
           data-legal-placement={citySpot ? 'city' : undefined}
@@ -234,9 +234,9 @@ export function Board({ board, players, legal, mode, selected, viewerId, onVerte
             x={vertex.x - size / 2} y={vertex.y - size / 2}
             width={size} height={size}/></Standing>
         </g>}
-        {isLegal && !citySpot && <circle className={`placement-marker ${isSelected ? 'placement-marker-selected' : ''}`}
+        {isLegal && !citySpot && <Standing name={isSelected ? 'spot_chosen' : 'spot'} x={vertex.x} y={vertex.y} size={.26}><circle className={`placement-marker ${isSelected ? 'placement-marker-selected' : ''}`}
           data-legal-placement={mode ?? undefined} cx={vertex.x} cy={vertex.y} r=".26"
-          onClick={event => { event.stopPropagation(); onVertex(vertex.id); }} {...spotEvents(kind, vertex.id)}/>}
+          onClick={event => { event.stopPropagation(); onVertex(vertex.id); }} {...spotEvents(kind, vertex.id)}/></Standing>}
         {suggested && !owner && <circle className="suggest-spot" data-suggest-spot="vertex" cx={vertex.x} cy={vertex.y} r=".26"
           onClick={event => { event.stopPropagation(); onSuggest?.('vertex', vertex.id); }}/>}
         {(isLegal || (suggested && !owner)) && previewing(kind, vertex.id) && <Standing name={kind} x={vertex.x} y={vertex.y} size={ghostSize} seat={seatOf(players, viewerId)} opacity={GHOST}><image className="placement-ghost" pointerEvents="none"

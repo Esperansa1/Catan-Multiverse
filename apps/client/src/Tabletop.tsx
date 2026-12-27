@@ -2,7 +2,8 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEv
 import type { Board } from '@hex/rules';
 import { StandContext, type StandingPiece } from './art';
 import { frameOf } from './Board';
-import type { SeaLayout } from './seaLayout';
+import { TableContext } from './table3d';
+import type { Sitter } from './tabletopPeople';
 import type { Table3D } from './tabletopScene';
 import type { useCamera } from './useCamera';
 
@@ -10,16 +11,20 @@ import type { useCamera } from './useCamera';
 const PIXELS = 100;
 
 interface Props {
-  board: Board; tileArt: Record<string, string>; layout: SeaLayout; camera: ReturnType<typeof useCamera>;
+  /** Who sits around the table, the viewer's place first and then in turn order. */
+  sitters: readonly Sitter[];
+  board: Board; tileArt: Record<string, string>; camera: ReturnType<typeof useCamera>;
   dice: readonly number[]; roll: number;
   /** There is no 3D here: no WebGL, or its code did not load. */
   fail: () => void;
   /** The board for `frameOf(board)`. It lies on the tiles, and shows only its spots, signs and menus. */
   children: ReactNode;
+  /** What tells the table about players, cards and signs, and lies over it unseen (`TableSpot`). */
+  parts?: ReactNode;
 }
 
 /** The game on a real table: three.js draws it, and the same board as in the flat view lies on it and takes the clicks. */
-export function Tabletop({ board, tileArt, layout, camera, dice, roll, fail, children }: Props) {
+export function Tabletop({ board, tileArt, sitters, camera, dice, roll, fail, children, parts }: Props) {
   const stage = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null), plane = useRef<HTMLDivElement>(null);
   const [table, setTable] = useState<Table3D>();
   useEffect(() => {
@@ -50,10 +55,7 @@ export function Tabletop({ board, tileArt, layout, camera, dice, roll, fail, chi
   }, []);
   useLayoutEffect(() => {
     if (!table) return;
-    // The islets' drawing is centred in the camera's box; the island goes where that drawing has no islets.
-    const box = camera.element.current!, { frame, island, pixels } = layout;
-    table.show(board, tileArt, size, { width: island.width * pixels, height: island.height * pixels,
-      x: box.offsetLeft + box.offsetWidth / 2 + (island.x - frame.x - frame.width / 2) * pixels, y: box.offsetTop + box.offsetHeight / 2 + (island.y - frame.y - frame.height / 2) * pixels });
+    table.show(board, tileArt, sitters, size, camera.upright);
     table.throwDice(dice, roll);
   });
   useEffect(() => { if (table) latestDeal.current(); }, [table]);
@@ -68,8 +70,9 @@ export function Tabletop({ board, tileArt, layout, camera, dice, roll, fail, chi
   };
 
   const frame = frameOf(board);
-  return <div ref={stage} className="tabletop" onClick={clickPiece} data-ready={table ? '' : undefined}>
+  return <TableContext value={table}><div ref={stage} className="tabletop" onClick={clickPiece} data-ready={table ? '' : undefined}>
     <canvas ref={canvas} aria-hidden="true"/>
     <div ref={plane} className="tabletop-plane" style={{ width: frame.width * PIXELS, height: frame.height * PIXELS }}><StandContext value={stand}>{children}</StandContext></div>
-  </div>;
+    {table && parts}
+  </div></TableContext>;
 }
