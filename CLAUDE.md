@@ -81,7 +81,7 @@ Flow: the client sends intent (`command` message) → `room.ts` runs `parseActio
 1. Write its spec in `docs/rules/` in our own words.
 2. Extend `BaseRuleModule`, call `registerRuleModule` and `registerMapDefinition`, and add the scenario to `EXPANSIONS` (`extensions.ts`). A new expansion is also exported from `index.ts`.
 3. Register the client side with `registerClientModule`, including where each action is clicked (`ActionSpec`). Import a new client module in `main.tsx`.
-4. Make sure `casesFor` in `packages/rules/test/helpers.ts` lists the scenario, and give it a seed in `MOVES` in `tests/e2e/scenarios.spec.ts`.
+4. Make sure `casesFor` in `packages/rules/test/helpers.ts` lists the scenario, and give it a seed in `SEEDS` in `packages/rules/test/record.ts`.
 5. Keep `playable: false` until rules, client controls and tests work end to end. The lobby offers only playable expansions.
 
 **Add art:** follow the formats in `docs/ASSET_REQUEST.md`. Ask for new assets when simple SVG shapes cannot show something clearly.
@@ -91,8 +91,10 @@ Flow: the client sends intent (`command` message) → `room.ts` runs `parseActio
 - After changing shared types or rules, run `npm run build` and `npm test`. For client or server changes, also run the browser specs that cover them.
 - Cover legal and illegal actions, bank conservation, turn order, scoring, hidden information, room isolation, and reconnect or replacement where the change touches them.
 - Test new hidden state from two players' views. `expectViewsHideSecrets` and `expectCardsConserved` in `packages/rules/test/helpers.ts` check a whole state.
-- `apps/client/test/actions.test.ts` fails if any legal expansion action cannot be played by clicking.
+- `apps/client/test/actions.test.ts` fails if any legal expansion action cannot be played by clicking, and draws each scenario's table as HTML now and then (no effects run there; `scenarios.spec.ts` plays one scenario per expansion in the browser).
 - `replay.test.ts` plays every scenario with 3 players to a winner and checks that the rarer commands came up; larger tables get short games in `random-play.test.ts`. Keep the logic in `helpers.ts` and `record.ts`.
+- Unit test files share one worker and its modules (`isolate: false`): a file that registers fake maps, cards or modules calls `vi.resetModules()` in `afterAll`.
+- Browser tests that start at the menu borrow the worker's page with `menuPage`, and those that need a prepared table use `sharedSandbox`: a new page costs twice the CPU. `tap` clicks without the mouse; use a real `click()` where the pointer matters, as in `base-game`, `table-fx`, `islets` and `trade`.
 - Browser tests run on an invisible page (`opacity: 0`, set by `tests/e2e/serve.mjs`), because painting took almost half of their CPU. It is painted for `--headed`, `--ui`, `--debug`, `PWDEBUG`, `test:pictures` and failure screenshots.
 - A simulated game that never reaches a winner is a rules bug, not bad luck.
 - `npm run typecheck` does not cover test files.

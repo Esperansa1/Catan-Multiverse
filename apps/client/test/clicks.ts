@@ -1,13 +1,17 @@
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, it, vi } from 'vitest';
-import { EXPANSIONS, MAPS, TRACKS, applyAction, ck, createGame, legalActions, pick, playerView, seededRandom, type Action, type GameState } from '@hex/rules';
+import { DEFAULT_SETTINGS, EXPANSIONS, MAPS, NO_TIMERS, TRACKS, applyAction, ck, createGame, legalActions, pick, playerView, seededRandom, type Action, type GameState } from '@hex/rules';
 import type { MenuItem } from '../src/actions';
 import type { ModuleContext } from '../src/modules';
-import type { VisibleGame } from '../src/types';
+import type { Snapshot, VisibleGame } from '../src/types';
 
 // The client reads its server address from the page it runs on.
 vi.stubGlobal('location', new URL('http://localhost'));
+vi.stubGlobal('localStorage', { getItem: () => null });
 const { DEVELOPMENT, TRADE, begin, locate, menusFor, openChoices } = await import('../src/actions');
 const { clientModulesFor } = await import('../src/modules');
+const { Table } = await import('../src/Table');
 await Promise.all([import('../src/seafarers'), import('../src/ck'), import('../src/tb'), import('../src/ep')]);
 
 /** Every legal expansion action must be playable by clicking: from a menu or an open prompt, through its choices, to the very same action. */
@@ -16,6 +20,8 @@ export const PLAYERS = 4, TOP_UP = 5;
 const SEED = 3, TOP_UP_EVERY = 12, END_TURN_ONE_IN = 8;
 /** Long enough for each expansion's rarer decisions; Explorers & Pirates lists every reachable edge, so its steps are slow. */
 const STEPS: Record<string, number> = { citiesKnights: 700, seafarers: 300, tradersBarbarians: 300, explorersPirates: 240 };
+/** How often each kind of action is clicked: each time at first, so that rare ones count, then now and then. */
+const CLICKS = 12, CLICK_EVERY = 25;
 const PASSIVE = ['endTurn', 'respondTrade', 'offerTrade', 'bankTrade', 'buyDevelopment'];
 const payloadOf = (action: Extension) => (action.payload ?? {}) as Record<string, unknown>;
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
@@ -56,9 +62,22 @@ function clickThrough(state: GameState, viewerId: string, action: Extension, tab
   try { applyAction(state, viewerId, action, seededRandom(1)); } catch (e) { return `offered, but refused: ${(e as Error).message}`; }
 }
 
+/** How often a game's table is drawn, for each player and a spectator in turn. */
+const DRAW_EVERY = 50, VIEWERS = [...Array.from({ length: PLAYERS }, (_, i) => `p${i}`), 'spectator:test'];
+/** The table as HTML. A drawing that crashes fails here for every scenario; in the browser, one scenario per expansion plays a whole game. */
+function draw(state: GameState, viewerId: string): string {
+  const spectator = !state.players.some(p => p.id === viewerId);
+  const snapshot: Snapshot = { roomId: 'ROOM', viewerId, hostId: state.players[0]!.id, seats: state.players.map(({ id, name, color, connected }) => ({ id, name, color, connected, ready: true })),
+    sandbox: false, mapId: state.mapId, seed: state.seed, maps: MAPS, expansion: state.expansions[0], scenario: state.scenarioId, timers: NO_TIMERS, serverNow: 0, expansions: [...EXPANSIONS],
+    maxPlayers: state.players.length, settings: DEFAULT_SETTINGS, defaultTarget: state.targetScore, chat: [], diceCounts: {}, spectator, replays: [] };
+  const none = () => undefined;
+  return renderToStaticMarkup(createElement(Table, { snapshot, game: playerView(state, viewerId) as VisibleGame, error: '', flights: [], clockOffset: 0,
+    send: none, act: none, leaveSandbox: none, records: {}, requestReplay: none }));
+}
+
 /** A random game of each scenario, clicking the actions it offers at every step. */
 export const playByClicking = () => it.each(EXPANSIONS.flatMap(e => e.scenarios.map(scenario => [e.id, scenario] as const)))('%s %s: every legal action can be played by clicking', (expansion, scenario) => {
-  const seen = new Map<string, number>();
+  const seen = new Map<string, number>(), offered = new Map<string, number>();
   const random = seededRandom(SEED);
   const map = MAPS.find(m => m.scenario === scenario) ?? MAPS.find(m => !m.expansions.length && m.supportedPlayers.includes(PLAYERS))!;
   let state = createGame(Array.from({ length: PLAYERS }, (_, i) => ({ id: `p${i}`, name: `P${i}`, color: '#888' })), map.id, SEED, [expansion], scenario, SEED);
@@ -68,6 +87,7 @@ export const playByClicking = () => it.each(EXPANSIONS.flatMap(e => e.scenarios.
       for (const id of Object.keys(p.hand)) p.hand[id] = Math.max(p.hand[id]!, TOP_UP);
       if (expansion === 'citiesKnights') { const { decks, progress } = ck(state); const deck = decks[pick([...TRACKS], random)]; if (deck.length && progress[p.id]!.length < 3) progress[p.id]!.push(deck.shift()!); }
     }
+    if (step % DRAW_EVERY === 0) expect(draw(state, VIEWERS[step / DRAW_EVERY % VIEWERS.length]!), `phase ${state.phase}`).toMatch(/<svg[^>]* class="board/);
     const options = state.players.flatMap(p => legalActions(state, p.id).map(action => ({ id: p.id, action })));
     // One play of each kind per state: the kinds are the commands with the same payload keys.
     const kinds = new Map<string, typeof options[number]>();
@@ -76,7 +96,9 @@ export const playByClicking = () => it.each(EXPANSIONS.flatMap(e => e.scenarios.
       if (!kinds.has(key) || random.int(4) === 0) kinds.set(key, option);
     }
     const tables: Tables = new Map();
-    for (const { id, action } of kinds.values()) {
+    for (const [kind, { id, action }] of kinds) {
+      const shape = kind.slice(id.length), times = offered.get(shape) ?? 0; offered.set(shape, times + 1); // whoever plays it
+      if (times >= CLICKS && times % CLICK_EVERY) continue;
       expect(clickThrough(state, id, action as Extension, tables), `${JSON.stringify(action)} in phase ${state.phase}`).toBeUndefined();
     }
     const productive = options.filter(o => !PASSIVE.includes(o.action.type)); const extension = productive.filter(o => o.action.type === 'extension');
@@ -87,6 +109,7 @@ export const playByClicking = () => it.each(EXPANSIONS.flatMap(e => e.scenarios.
     const choice = end ?? pick(from, random); if (choice.action.type === 'extension') seen.set(command(choice), count(choice) + 1);
     state = applyAction(state, choice.id, choice.action, random);
   }
+  expect(draw({ ...state, phase: 'finished', winner: 'p1', pending: [] }, 'p0')).toContain('P1 wins');
   const missed = Object.keys(clientModulesFor([expansion])[0]!.actions!.titles).filter(command => !seen.has(command));
   console.log(`${scenario} never came up: ${missed.join(' ') || 'nothing'}`);
 }, 60_000);

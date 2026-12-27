@@ -1,7 +1,7 @@
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { CK_RULES, TRACKS, ck } from '@hex/rules';
-import { PIXELS, SCENES, picture } from './asset-scenes';
-import { loadState, sandboxSeats, sharedSandbox, skipAnimations } from './lobby';
+import { SCENES, picture } from './asset-scenes';
+import { loadState, menuPage, sandboxSeats, sharedSandbox, skipAnimations, tap } from './lobby';
 
 /** What a click on a piece, a city or a card offers, on a sandbox table with a prepared state. */
 const viewport = { width: 1600, height: 1200 };
@@ -18,35 +18,33 @@ test('clicking a knight, a city or a progress card offers its options', async ({
   const state = citiesKnights(); const knights = ck(state).knights;
   const [ready, resting] = Object.keys(knights).filter(v => knights[v]!.owner === owner); knights[resting!]!.active = false;
   await loadState(page, state, 'menus');
-  await page.locator(`[data-anchor="${ready}"]`).click();
+  await tap(page.locator(`[data-anchor="${ready}"]`));
   await expect(menuOf(page).getByRole('button')).toHaveText([/Activate.*Already active/, /Promote/, /Move/, /Displace a knight/, /Chase the robber/]);
   await expect(menuOf(page).getByRole('button', { name: 'Activate' })).toBeDisabled();
   await picture(page, 'click-knight');
   await page.keyboard.press('Escape');
-  await page.locator(`[data-anchor="${state.players[0]!.cities[0]}"]`).click();
+  await tap(page.locator(`[data-anchor="${state.players[0]!.cities[0]}"]`));
   await expect(menuOf(page).getByRole('button')).toHaveText([/City wall/, /Trade level 5/, /Politics level 3/, /Science level 2/]);
   await picture(page, 'click-city');
-  await menuOf(page).getByRole('button', { name: 'Science level 2' }).click();
+  await tap(menuOf(page).getByRole('button', { name: 'Science level 2' }));
   await expect(page.getByLabel(/^Ada.*: Science level 2$/)).toBeVisible();
   await expect(page.locator('[data-climb-news]'), 'an ordinary level makes no fuss').toHaveCount(0);
-  await page.locator(`[data-anchor="${resting}"]`).click();
-  await menuOf(page).getByRole('button', { name: 'Activate' }).click();
-  await page.locator(`[data-anchor="${resting}"]`).click();
+  await tap(page.locator(`[data-anchor="${resting}"]`));
+  await tap(menuOf(page).getByRole('button', { name: 'Activate' }));
+  await tap(page.locator(`[data-anchor="${resting}"]`));
   await expect(menuOf(page).getByRole('button', { name: 'Move' })).toHaveText(/Ready next turn/);
   await page.keyboard.press('Escape');
-  await page.getByRole('button', { name: 'Merchant' }).click();
-  await menuOf(page).getByRole('button', { name: 'Play' }).click();
+  await tap(page.getByRole('button', { name: 'Merchant' }));
+  await tap(menuOf(page).getByRole('button', { name: 'Play' }));
   await expect(page.locator('[data-legal-placement="action"][data-command="playProgress"]').first()).toBeVisible();
   await picture(page, 'click-progress-card');
-  await page.getByRole('button', { name: 'Cancel' }).click();
+  await tap(page.getByRole('button', { name: 'Cancel' }));
   await expect(page.locator('[data-legal-placement="action"]')).toHaveCount(0);
 });
 
 test('improving a city moves its marker one stone and tells what the level is worth', async ({ browser }) => {
-  // A table of its own, because it takes over the page's clock.
-  const page = await browser.newPage({ viewport, deviceScaleFactor: PIXELS });
+  const page = await menuPage(browser, { viewport, clock: true });
   sit(await sandboxSeats(page));
-  await page.clock.install();
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   const state = citiesKnights(); state.players[0]!.hand.coin = 5;
   await loadState(page, state, 'before the climb');
@@ -57,12 +55,12 @@ test('improving a city moves its marker one stone and tells what the level is wo
   const openCity = () => page.locator(`[data-anchor="${state.players[0]!.cities[0]}"]`).click({ force: true });
   const from = (await marker.boundingBox())!;
   await openCity();
-  await menuOf(page).getByRole('button', { name: 'Politics level 3' }).click();
+  await tap(menuOf(page).getByRole('button', { name: 'Politics level 3' }));
   await expect(marker).toHaveAttribute('data-level', '3');
   await picture(page, 'climb-1-on-the-way', 350);
   // Other news from the server arrives in the middle of it.
   await openCity();
-  await menuOf(page).getByRole('button', { name: 'City wall' }).click();
+  await tap(menuOf(page).getByRole('button', { name: 'City wall' }));
   await expect(page.locator('svg.board image[href="/exp/wall_red.svg"]')).toHaveCount(1);
   await expect(news).toContainText('Politics level 3'); await expect(news).toContainText('Knights can be promoted');
   await picture(page, 'climb-2-arrived', 500);
@@ -74,29 +72,28 @@ test('improving a city moves its marker one stone and tells what the level is wo
   for (const track of TRACKS) {
     const next = citiesKnights(); ck(next).tracks[owner]![track] = 2; next.players[0]!.hand[CK_RULES.trackCommodity[track]] = 5;
     await loadState(page, next, `${track} before level 3`); await openCity();
-    await menuOf(page).getByRole('button', { name: new RegExp(`${track} level 3`, 'i') }).click();
+    await tap(menuOf(page).getByRole('button', { name: new RegExp(`${track} level 3`, 'i') }));
     await expect(news).toContainText(new RegExp(`${track} level 3`, 'i'));
     await skipAnimations(page);
     const [frame, line] = [(await news.locator('rect').boundingBox())!, (await news.locator('.climb-reward').boundingBox())!];
     expect(line.x + line.width, `${track} news fits`).toBeLessThan(frame.x + frame.width);
     await picture(page, `climb-${track}`);
   }
-  await page.close();
 });
 
 test('ships, the lake and gold offer their options where they are', async ({ browser }) => {
   const page = await openTable(browser);
   const seafarers = scene('seafarers-fog-islands');
   await loadState(page, seafarers, 'ship menu');
-  await page.locator('[data-anchor][data-commands*="moveShip"]').first().click();
+  await tap(page.locator('[data-anchor][data-commands*="moveShip"]').first());
   await expect(menuOf(page).getByRole('button', { name: 'Move ship' })).toBeEnabled();
   await picture(page, 'click-ship');
-  await menuOf(page).getByRole('button', { name: 'Move ship' }).click();
+  await tap(menuOf(page).getByRole('button', { name: 'Move ship' }));
   await expect(page.locator('[data-legal-placement="action"][data-command="moveShip"]').first()).toBeVisible();
-  await page.getByRole('button', { name: 'Cancel' }).click();
+  await tap(page.getByRole('button', { name: 'Cancel' }));
 
   await loadState(page, scene('fishermen'), 'lake menu');
-  await page.locator('[data-anchor][data-commands*="fish"]').first().click();
+  await tap(page.locator('[data-anchor][data-commands*="fish"]').first());
   await expect(menuOf(page).getByRole('button').first()).toBeVisible();
   // Tall art, such as the road, stays inside its option.
   for (const option of await menuOf(page).getByRole('button').all()) for (const icon of await option.locator('img').all()) {
@@ -107,11 +104,11 @@ test('ships, the lake and gold offer their options where they are', async ({ bro
   await page.keyboard.press('Escape');
 
   await loadState(page, scene('explorers-pirates'), 'explorer menu');
-  await page.locator('[data-anchor^="ship:"]').first().click();
+  await tap(page.locator('[data-anchor^="ship:"]').first());
   await expect(menuOf(page).getByRole('button')).toHaveText([/^Move/, /Found a settlement/, /Load settler/, /Load crew/, /Crew onto the lair/, /Load spice/, /Load fish/, /Deliver to the Council/]);
   await picture(page, 'click-explorer-ship');
   await page.keyboard.press('Escape');
-  await page.getByRole('button', { name: /^Trade/ }).first().click();
+  await tap(page.getByRole('button', { name: /^Trade/ }).first());
   await expect(page.locator('.trade-extra').first()).toBeVisible();
   await expect(page.locator('.tray-actions')).toBeInViewport({ ratio: 1 });
   await expect(async () => {

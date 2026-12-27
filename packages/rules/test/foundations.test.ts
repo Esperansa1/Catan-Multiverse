@@ -1,10 +1,13 @@
-import { describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 import {
   BaseRuleModule, GameState, applyAction, configuredModules, createGame, legalActions, legalRoadEdges, legalSettlementVertices,
   nextDeadline, parseAction, parseTimers, playerView, registerCardType, registerRuleModule, resolveExpiry,
   seededRandom, stampDeadlines, sumHand, cardIdsFor, startingBank, emptyHand
 } from '../src/index.js';
 import { expectCardsConserved, expectViewsHideSecrets, people } from './helpers.js';
+
+// The next test file in this worker loads the rules anew, without the module and card registered here.
+afterAll(() => { vi.resetModules(); });
 
 function finishSetup(state: GameState) {
   while (state.phase.startsWith('setup')) {

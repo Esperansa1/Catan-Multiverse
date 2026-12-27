@@ -1,11 +1,12 @@
 import { test, expect, type Page } from '@playwright/test';
-import { flights, hand, hostTable, joinBots, joinTable, openSandbox, openStop, startGame } from './lobby';
+import { flights, hand, hostTable, joinBots, joinTable, menuPage, openSandbox, openStop, startGame } from './lobby';
 
 const animation = (page: Page, selector: string) =>
   page.$$eval(selector, elements => [...new Set(elements.map(element => getComputedStyle(element).animationName))]);
 const label = (card: string) => card[0]!.toUpperCase() + card.slice(1);
 
-test('table interactions: ghosts, selection pause, double-click, shortcuts, sound settings, bank flight, knight check', async ({ page }) => {
+test('table interactions: ghosts, selection pause, double-click, shortcuts, sound settings, bank flight, knight check', async ({ browser }) => {
+  const page = await menuPage(browser, { clock: true });
   await openSandbox(page);
 
   // Sound files are the bundled Kenney recordings.
@@ -72,7 +73,6 @@ test('table interactions: ghosts, selection pause, double-click, shortcuts, soun
   const before = await hand(page);
   const give = Object.keys(before).find(card => before[card]! >= 4)!;
   const receive = Object.keys(before).find(card => card !== give)!;
-  await page.clock.install();
   await page.keyboard.press('t');
   const trade = page.getByRole('dialog', { name: 'Trade' });
   for (let i = 0; i < 4; i++) await trade.getByLabel(`Give ${label(give)}`, { exact: true }).click();

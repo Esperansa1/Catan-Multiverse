@@ -26,8 +26,10 @@ function clearSpot(table: HTMLElement, height: number, wanted: number = LOG.widt
   let best = { x: 0, y: 0, cost: Infinity };
   for (let y = stage.top + SPOT.gap; y <= Math.max(stage.bottom - height, stage.top + SPOT.gap); y += SPOT.step) for (let x = stage.left + SPOT.gap; x + widest <= stage.right; x += SPOT.step) {
     let cost = SPOT.far * Math.hypot(x - button.right, y - button.top);
-    for (const { left, right, top, bottom, weight } of things)
+    for (const { left, right, top, bottom, weight } of things) {
+      if (cost >= best.cost) break; // it only grows
       cost += weight * Math.max(0, Math.min(right, x + width) - Math.max(left, x)) * Math.max(0, Math.min(bottom, y + height) - Math.max(top, y));
+    }
     if (cost < best.cost) best = { x: x - home.left, y: y - home.top, cost };
   }
   return { x: Math.round(best.x), y: Math.round(best.y) };

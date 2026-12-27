@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { applyAction, createGame } from '@hex/rules';
-import { chooseMode, endTurn, hostTable, joinBots, loadState, openStop, playSetup, roll, settleRoll, sharedSandbox, startGame } from './lobby';
+import { chooseMode, endTurn, hostTable, joinBots, loadState, menuPage, openStop, playSetup, roll, settleRoll, sharedSandbox, startGame, tap } from './lobby';
 
 const NAMES = ['Ada', 'Bea', 'Cam', 'Dee', 'Eli', 'Fay'], SEATS = 6;
 
@@ -15,10 +15,11 @@ async function playPairedTurn(page: Page, name: string, rolled: string): Promise
   await expect(page.locator('.partner-prompt')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Trade', exact: true })).toBeDisabled();
   await expect(page.getByRole('button', { name: 'Dice result' })).toBeDisabled();
-  await endTurn(page).click();
+  await tap(endTurn(page));
 }
 
-test('six players set up, roll, and play a paired turn', async ({ page: host }) => {
+test('six players set up, roll, and play a paired turn', async ({ browser }) => {
+  const host = await menuPage(browser);
   await hostTable(host);
   await chooseMode(host, 'base56');
   await openStop(host, 'Crew');
@@ -32,7 +33,7 @@ test('six players set up, roll, and play a paired turn', async ({ page: host }) 
   await expect(host.locator('.hud-turn strong')).toHaveText("Ada's turn");
   await roll(host);
   await settleRoll(host);
-  await endTurn(host).click();
+  await tap(endTurn(host));
   // The player three seats on takes the paired turn.
   await expectPairedTurn(host, 'Dee', 'Ada');
   dee!.act({ type: 'endTurn' });

@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { newSandbox } from './lobby';
+import { newSandbox, tap } from './lobby';
 
 /** The dock's road button, labelled Road or Free road. */
 const roadButton = (page: Page) => page.getByTitle(/^(Road|Free road) \(R\)$/);
@@ -7,12 +7,12 @@ const count = (page: Page, card: string) => page.locator(`[data-self-resource="$
 
 /** Trade all four of one resource to the bank for one ore. */
 async function tradeAway(page: Page, card: string) {
-  await page.getByRole('button', { name: 'Trade', exact: true }).click();
+  await tap(page.getByRole('button', { name: 'Trade', exact: true }));
   const trade = page.getByRole('dialog', { name: 'Trade' });
-  await trade.getByRole('button', { name: 'Receive Ore' }).click();
+  await tap(trade.getByRole('button', { name: 'Receive Ore' }));
   for (let i = 0; i < 4 && await trade.getByRole('button', { name: 'Trade with bank' }).isDisabled(); i++)
-    await trade.getByRole('button', { name: `Give ${card}` }).click();
-  await trade.getByRole('button', { name: 'Trade with bank' }).click();
+    await tap(trade.getByRole('button', { name: `Give ${card}` }));
+  await tap(trade.getByRole('button', { name: 'Trade with bank' }));
   await expect(trade).toHaveCount(0);
 }
 
@@ -24,7 +24,7 @@ test('Road Building places two free roads with no brick or lumber in hand', asyn
   await expect(count(page, 'lumber')).toHaveText('0');
   await expect(roadButton(page)).toBeDisabled();
 
-  await page.getByRole('button', { name: 'Road Building' }).click();
+  await tap(page.getByRole('button', { name: 'Road Building' }));
   await expect(page.locator('.log-entries')).toContainText('played a Road Building card');
   const freeRoad = roadButton(page);
   await expect(freeRoad).toContainText('Free road');
@@ -32,10 +32,10 @@ test('Road Building places two free roads with no brick or lumber in hand', asyn
   await expect(page.getByRole('status', { name: 'Free roads' })).toContainText('Place your free roads (1 of 2)');
 
   for (const next of ['2 of 2', null]) {
-    await page.locator('[data-legal-placement="road"]').first().click();
+    await tap(page.locator('[data-legal-placement="road"]').first());
     const menu = page.getByRole('dialog', { name: 'Place road' });
     await expect(menu.locator('.placement-cost')).toHaveCount(0);
-    await menu.getByRole('button', { name: 'Confirm road' }).click();
+    await tap(menu.getByRole('button', { name: 'Confirm road' }));
     if (next) await expect(page.getByRole('status', { name: 'Free roads' })).toContainText(`Place your free roads (${next})`);
   }
 

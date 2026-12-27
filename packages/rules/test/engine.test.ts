@@ -1,5 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 import { Action, BaseRuleModule, pendingDiscards, GameState, MAPS, RESOURCES, applyAction, createBoard, createGame, emptyHand, legalActions, legalRoadEdges, legalSettlementVertices, playerView, registerMapDefinition, registerRuleModule, roadLength, sumHand } from '../src/index.js';
+
+// The next test file in this worker loads the rules anew, without the map and module registered here.
+afterAll(() => { vi.resetModules(); });
 
 const people = [
   { id: 'a', name: 'Ada', color: '#f00' },
