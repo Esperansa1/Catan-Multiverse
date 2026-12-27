@@ -10,8 +10,8 @@ Stack: TypeScript (ESM, npm workspaces), Colyseus + Express server, React 19 + V
 - `apps/server`: entry `src/index.ts`; `src/room.ts` is the Colyseus room (seats, lobby, timers, snapshots); `src/sandbox.ts` is solo play; `src/e2e.ts` holds test-only commands.
 - `apps/client`: entry `src/main.tsx` (Menu → Lobby → Table); `src/useRoom.ts` is the connection; `src/modules.ts` is the client expansion registry; `src/actions.tsx` turns legal actions into clicks; `src/cues.ts` works out the sounds from two snapshots; `src/help.tsx` holds the in-app rules. `src/Tabletop.tsx` is the 3D view of the table: three.js (`tabletop*.ts`, loaded on first use) draws the tiles and pieces, and the same SVG `Board` lies on them, slanted by CSS, to take the clicks.
 - `assets/`: Vite's `publicDir`. Everything in it is served publicly and copied into the client build. Expansion art is in `assets/exp/`.
-- `tests/e2e`: Playwright specs. `scripts/smoke.mjs`: plays a game against a running server.
-- `docs/rules/*.md`: our rules specs, one per expansion plus 5–6 players. `docs/ROADMAP.md`: each requirement and who asked for it, owner decisions, and what is left out or unchecked. `docs/ART.md`: art formats and names.
+- `tests/e2e`: Playwright specs. `scripts/`: `smoke.mjs` plays a game against a running server, `measure.mjs` reports what a game costs a browser. `references/`: the owner's pictures of the look they want.
+- `docs/rules/*.md`: our rules specs, one per expansion plus 5–6 players. `docs/ROADMAP.md`: each requirement and who asked for it, owner decisions, and what is left out or unchecked. `docs/ART.md`: art formats and names. `docs/CHANGES.md`: what changed on 26 and 27 December 2026, with measurements.
 
 ## Commands
 
@@ -30,6 +30,7 @@ Run from the repository root.
 | All browser tests | `npm run test:e2e` |
 | One browser spec | `npx playwright test tests/e2e/road-building.spec.ts` |
 | Smoke test (needs a running server) | `npm run smoke` |
+| What a game costs a browser (needs a running client and server) | `npm run measure` |
 | Production-style run (client on 8080) | `docker compose up --build` |
 
 `npm run dev`, the client build, and the unit and browser tests read the rules' source, so they need no build first.

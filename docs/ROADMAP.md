@@ -4,25 +4,39 @@ The base game and all four expansions are playable. How it was built phase by ph
 
 ## Requirements
 
-Every requirement names the person who asked for it. **Esperansa** owns the project and is the only person who can add or drop one. Only the numbered decisions below and "Limits set by the owner" in `CLAUDE.md` count as proof of a request; a commit does not, because Claude's commits carry Esperansa's name too. Where the repository records no request, the ledger says so. Those may have been asked for in a chat that nobody wrote down, so the owner confirms them; what stays unconfirmed is the first thing to cut.
+Every requirement names the person who asked for it. **Esperansa** owns the project and is the only person who can add or drop one. The dates are those of Esperansa's own messages to Codex (October 2026) and Claude (December 2026); "decision" and "limit" point to the list below and to "Limits set by the owner" in `CLAUDE.md`. A commit proves nothing, because the agents commit under Esperansa's name.
 
-| Requirement | Asked by | Where it is written | Verdict |
-|---|---|---|---|
-| Play the base game and four expansions in private rooms | Esperansa | Decision 4 and `CLAUDE.md`, "Limits set by the owner" | Keep: this is the product |
-| Official rulebooks are the authority, no rulebook prose or art copied | Esperansa | `CLAUDE.md`, "Limits set by the owner" | Keep |
-| Private until publication rights are resolved, no official logos | Esperansa | `CLAUDE.md`, "Limits set by the owner", decision 5 | Keep |
-| Games live in memory, no database | Esperansa | Decision 1 | Keep: it removes a whole layer |
-| No bots | Esperansa | Decision 2 | Keep |
-| One expansion per game | Esperansa | Decision 4 | Keep. The rules now take one module instead of combining many |
-| Turn timers with forced defaults | Esperansa | Decisions 3 and 6 | Keep |
-| The server alone draws dice and cards, and hides secrets | Nobody on record | `CLAUDE.md`, "Architecture" | Keep: without it players can cheat |
-| Docker Compose starts everything | Nobody on record | `CLAUDE.md`, "Architecture" | Keep: the only way to host a game for friends |
-| Chat and spectators | Nobody on record. Decision 3 put them out of scope | `README.md` | Shipped and tested. **Owner to confirm or drop** |
-| Replay, results and the last three finished games | Nobody on record | `README.md` | Shipped. The recorder also proves the rules repeat exactly. **Owner to confirm or drop** the reopening of earlier games |
-| 3D table | Nobody on record | `README.md` | Shipped, the largest client part. **Owner to confirm or drop** |
-| Sea sound, in-app guide, keyboard shortcuts | Nobody on record | `README.md` | Keep: small |
-| House rules (Friendly Robber, balanced dice) | Nobody on record | `HOUSE_RULES` in `constants.ts` | Keep: small |
-| 5–6 players in expansions | Nobody on record | `docs/rules/` | Keep: it reuses the base game's 5–6 code. The layouts are our own, because we have no 5–6 rulebooks |
+| Requirement | Asked by | Verdict |
+|---|---|---|
+| Self-hosted game for several private lobbies, with a client and a server | Esperansa, 18 Oct | Keep: this is the product |
+| All four expansions, chosen in the lobby, and many maps | Esperansa, 18 Oct | Keep |
+| The official rulebooks decide | Esperansa, 18 Oct, limit | Keep |
+| No database, nothing survives a restart | Esperansa, 18 Oct, decision 1 | Keep: it removes a whole layer |
+| React with an SVG board, Colyseus, a separate rules package, Tailwind, Vitest and Playwright, Docker Compose | Esperansa, 18 Oct | Keep |
+| The server owns the game | Esperansa, 18 Oct | Keep: it is also what stops cheating |
+| Named constants instead of magic numbers; expansions plug in through interfaces and a base class | Esperansa, 18 Oct | Keep |
+| Every working version goes to `main` | Esperansa, 18 Oct, limit | Keep |
+| Open source | Esperansa, 18 Oct | **Dropped** by decision 5 and the publication limit: publishing needs the publisher's permission |
+| Look and trade menu like the pictures in `references/` | Esperansa, 18 Oct | Keep the pictures. The players and the bank have since moved onto the map (26 Dec) |
+| Sandbox | Esperansa, 18 Oct | Keep |
+| Sounds for turns, dice, robbing and buttons | Esperansa, 18 Oct | Keep |
+| Containers get only the memory they need | Esperansa, 18 Oct | Keep |
+| One expansion per game | Esperansa, decision 4 | Keep. The rules now take one module instead of combining many |
+| No bots | Esperansa, decision 2 | Keep |
+| Turn timers with forced defaults | Esperansa, decisions 3 and 6 | Keep |
+| Players, bank and chat on the map; the game log behind a movable button; no sidebar | Esperansa, 26 Dec | Keep. This replaces decision 3 for the chat |
+| 3D table that can be switched with the flat board at any time, and works on phones | Esperansa, 26 and 27 Dec | Keep |
+| Browser tests and unit tests in about 30 seconds with little CPU | Esperansa, 25 and 26 Dec | Keep |
+| Less computing per move, a tested Docker setup, and a written summary with proof | Esperansa, 26 Dec | Keep: `docs/CHANGES.md`, checked again with `npm run measure` |
+| New features and sounds of Claude's own choice | Esperansa, 26 Dec, without naming any | Keep what came of it: the guide, reasons on greyed-out buttons, quick messages, sea sound |
+| Spectators | Nobody. Claude's idea, which decision 3 had put out of scope | **Owner to confirm or drop** |
+| Results, rematch and replay, also of earlier games | Nobody. Claude's idea | Keep the recorder: it proves that the rules repeat exactly. **Owner to confirm or drop** the rest |
+| House rules (Friendly Robber, balanced dice) | Nobody. Claude's idea | Small. **Owner to confirm or drop** |
+| 5–6 players | Nobody on record | Keep: 5–6 base games follow an official rule. The expansion layouts are our own, because we have no 5–6 rulebooks |
+
+### Cut and put back
+
+The clean-up of 27 December 2026 deleted 12 files. Four came back, because Esperansa had supplied them or asked for them: the two pictures in `references/`, `docs/CHANGES.md` and `scripts/measure.mjs`. The asset check came back as a unit test. Still gone: two Dockerfiles for tests (Esperansa asked on 18 October to develop without Docker), the script that unpacked the art (done, its input is gone), a static file server, the timer smoke test (`room.test.ts` covers timers) and its helper.
 
 ## Decisions
 
@@ -30,7 +44,7 @@ Made by the owner. Ask before reversing one.
 
 1. **Persistence:** not needed for now. Games stay in memory, and a server restart ends them.
 2. **Bots:** not needed for now. `legalActions` drives the random-play test and the sandbox demo players.
-3. **Turn timers:** in scope. Chat and spectators were called a bonus and out of scope; both have shipped since (see the ledger).
+3. **Turn timers:** in scope. Chat and spectators were called a bonus and out of scope. The owner has since placed the chat on the map; spectators are still unconfirmed.
 4. **Combinations:** not allowed for now. A game uses the base game plus at most one expansion.
 5. **Art:** new assets come from downloads, our own generated art, or colonist.io. The project will not be published, so asset licensing is not a blocker.
 6. **Timer expiry:** the turn ends automatically. A decision that must be made before the game can go on gets the smallest forced default: required discards are picked at random, open trade offers are declined, and a required robber or placement move picks a random legal option.

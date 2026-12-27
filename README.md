@@ -26,7 +26,7 @@ Artwork and sounds are in `assets/`, and expansion art is in `assets/exp/`. Ever
 - `apps/client`: React interface and SVG board.
 - `docs`: rules specs in our own words, the requirements with what is left, and the art formats.
 
-`npm run build` typechecks and builds every package. `npm test` runs the unit tests with Vitest. `npm run test:e2e` plays every mode in the browser with Playwright, on a client build it makes when the sources change; `npm run test:all` runs both beside the type check, which is the quickest full check; `npm run test:pictures` saves pictures of the art to `asset-screenshots/`.
+`npm run build` typechecks and builds every package. `npm run measure` reports what a running game costs a browser in data and CPU; `docs/CHANGES.md` has earlier measurements. `npm test` runs the unit tests with Vitest. `npm run test:e2e` plays every mode in the browser with Playwright, on a client build it makes when the sources change; `npm run test:all` runs both beside the type check, which is the quickest full check; `npm run test:pictures` saves pictures of the art to `asset-screenshots/`.
 
 ## Rules and publication
 
