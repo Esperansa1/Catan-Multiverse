@@ -82,7 +82,7 @@ export function demoAcceptsTrade(state: GameState, ownerId: string): { state: Ga
   const offer = state.offers.at(-1);
   if (offer) for (const demo of state.players.filter(player => player.id !== ownerId)) {
     try {
-      const resource = offer.receiveAny ? Object.keys(demo.hand).find(card => amount(demo.hand, card) > 0) : undefined;
+      const resource = offer.receiveAny ? Object.keys(demo.hand).find(card => amount(demo.hand, card) > 0 && !amount(offer.give, card)) : undefined;
       state = applyAction(state, demo.id, { type: 'respondTrade', offerId: offer.id, accept: true, resource });
       return { state: applyAction(state, ownerId, { type: 'acceptTrade', offerId: offer.id, partnerId: demo.id }), partnerId: demo.id };
     } catch { /* Try another demo player when this one cannot afford the offer. */ }

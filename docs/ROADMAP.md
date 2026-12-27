@@ -188,7 +188,7 @@ Today the browser tests play only setup for Traders & Barbarians and Explorers &
 - **Rules:** the `zz-finish-<seed>` shards play 6 seeded games of every scenario and assert that each reaches a winner within 60,000 random steps, with no state where nobody can act.
 - **Fixes:** every bug these runs find is fixed in `packages/rules` with a unit test.
 - **Done when:** both of the above pass for every scenario.
-- **Since then:** both were folded into faster tests. `scenarios.spec.ts` plays one game per mode in a real room and the other scenarios on a sandbox table; `replay.test.ts` plays one seeded game of every scenario to a winner.
+- **Since then:** both were folded into faster tests. `scenarios.spec.ts` plays one game per mode in a real room; `actions.test.ts` draws and clicks through every scenario without a browser; `replay.test.ts` plays one seeded game of every scenario to a winner.
 - [x] **Done (December 2026).** The 21 browser games pass, and every finish shard reaches a winner. Fixed: an Explorers & Pirates harbor settlement now returns its settlement piece to the supply (the full game could never reach 17 points; a new `settlementPieces` hook is shared by the base build check, E&P and the dock); founding a settlement from a ship no longer creates an extra settler. Fixed after checking the 2025 Seafarers book: in Pirate Islands, a Knight can be played only while there is a ship to turn into a warship (the book says Knights do nothing else), and the western line's shortest path goes around other players' ships and never back over itself, so another line can make it detour but not block it for good. Open: the full browser suite is flaky at default parallelism on this machine (it passes with `--workers=2`); the 21 three-browser games add load.
 
 ## Phase 8: Bots (L). Reverses decision 2, needs the owner's OK
@@ -234,7 +234,7 @@ Placeholder SVG shapes are the leftover most often repeated in Phases 2–5. As 
 ## Phase 12: Finish the rules leftovers (M)
 
 - Traders & Barbarians variants: Friendly Robber, Harbors, Event Cards, Catan for Two. Gold can be traded between players.
-- Traders & Barbarians, Barbarian Attack: a turn timer must be able to end the turn while a knight stands on a castle edge (found in Phase 11).
+- [x] Traders & Barbarians, Barbarian Attack: a turn timer ends the turn also while a knight stands on a castle edge (found in Phase 11, done December 2026).
 - Explorers & Pirates: the 2-player variant, swapping pieces, removing a piece to make room, and enforced turn phases.
 - Seafarers: a starting card from gold during setup, and the scenarios not yet offered for 5–6 players, if a layout source can be found.
 - Cities & Knights: browser tests for knight actions and a sample of progress cards.
@@ -245,6 +245,10 @@ Placeholder SVG shapes are the leftover most often repeated in Phases 2–5. As 
 A 90-minute Cities & Knights game ends if the server restarts. A snapshot of each room's seed, settings and action log, written to a local file (no database), can rebuild a room on startup. Seat tokens stay valid.
 
 - **Done when:** a smoke test restarts the server in the middle of a game and every player reconnects to the same state.
+
+## Phase 14: Polish (December 2026)
+
+- [x] **Done.** Sounds for every expansion, automatic reconnection, an in-app guide, reasons on greyed-out buttons, a way to leave a table, a tenth of the data per move, and a smaller Docker setup on one port. The full list, with measurements, is in `docs/CHANGES.md`.
 
 ## Rules text
 

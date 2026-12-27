@@ -14,8 +14,8 @@ export default defineConfig({
   timeout: 90_000,
   expect: { timeout: 20_000 }, // costs nothing while tests pass, and a busy computer fails none
   fullyParallel: true,
-  // A fifth saves a second or two and costs an eighth more CPU: each one drives a browser that uses two cores.
-  workers: 4,
+  // On 6 cores, two took ten seconds longer for the same CPU: each one drives a browser that uses two cores.
+  workers: 3,
   use: { baseURL: `http://127.0.0.1:${clientPort}`, browserName: 'chromium', headless: true, actionTimeout: 10_000, contextOptions: { reducedMotion: 'reduce' },
     screenshot: { mode: 'only-on-failure', style: 'body { opacity: 1 !important; }' } as { mode: 'only-on-failure' }, // Playwright passes the style on, but its type leaves it out
     // Painting the art took 40% of the browser's CPU. assets.spec.ts turns it back on and checks it.

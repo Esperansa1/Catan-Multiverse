@@ -4,19 +4,60 @@ import { createSandboxGame } from '../../apps/server/src/sandbox';
 import { PIXELS } from './asset-scenes';
 import { Bot } from './bot';
 
+/**
+ * Click a control in one visit to the page: a mouse click takes about five. Like Playwright, it waits until the element is visible, enabled
+ * and not covered. base-game, table-fx, islets and trade click with the real mouse.
+ */
+export async function tap(locator: Locator): Promise<void> {
+  await expect(async () => expect(await locator.evaluate(async (element: HTMLElement | SVGElement) => {
+    let problem = '';
+    for (const start = Date.now(); Date.now() - start < 1_000; await new Promise(done => setTimeout(done, 15))) {
+      if (!element.isConnected) return 'left the page';
+      if (!element.checkVisibility() || element.matches(':disabled')) { problem = 'hidden or disabled'; continue; }
+      element.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      const { x, y, width, height } = element.getBoundingClientRect(), hit = document.elementFromPoint(x + width / 2, y + height / 2);
+      if (!hit || !element.contains(hit)) { problem = `covered by ${hit?.outerHTML.slice(0, 120)}`; continue; }
+      (hit.closest('button, a, input') as HTMLElement | null)?.focus({ preventScroll: true });
+      hit.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }));
+      return '';
+    }
+    return problem;
+  }), `${locator} can be clicked`).toBe('')).toPass({ timeout: 10_000 });
+}
+
 /** Sail to one of the lobby's four stops. */
 export async function openStop(page: Page, stop: 'Game' | 'Map' | 'Rules' | 'Crew'): Promise<void> {
   const button = page.getByRole('navigation', { name: 'Game setup' }).getByRole('button', { name: stop });
-  await button.click();
+  await tap(button);
   await expect(button).toHaveAttribute('aria-current', 'step');
+}
+
+const lent = new Map<'plain' | 'clock', Page>();
+/**
+ * This worker's page for tests that start at the menu, with nothing left of the last test but the address: a new page costs twice
+ * the CPU of loading the client again. The one with a `clock` runs on Playwright's clock, which a page cannot get rid of.
+ */
+export async function menuPage(browser: Browser, { viewport = { width: 1280, height: 720 }, clock = false } = {}): Promise<Page> {
+  const kind = clock ? 'clock' : 'plain';
+  let page = lent.get(kind);
+  if (!page) {
+    lent.set(kind, page = await (await browser.newContext()).newPage()); // so that a test can open a second tab beside it
+    if (clock) await page.clock.install();
+  } else {
+    await page.evaluate(() => localStorage.clear());
+    if (clock) await page.clock.resume();
+  }
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize(viewport);
+  return page;
 }
 
 /** Open a private table through the menu. Ends in the lobby, at the first stop. */
 export async function hostTable(page: Page, name = 'Ada'): Promise<void> {
   await page.goto('/');
-  await page.getByRole('button', { name: /Host a game/ }).click();
+  await tap(page.getByRole('button', { name: /Host a game/ }));
   await page.getByLabel('Your name').fill(name);
-  await page.getByRole('button', { name: /Create a private table/ }).click();
+  await tap(page.getByRole('button', { name: /Create a private table/ }));
   await expect(page.getByRole('heading', { name: 'Which game are you playing?' })).toBeVisible();
 }
 
@@ -24,7 +65,7 @@ export async function hostTable(page: Page, name = 'Ada'): Promise<void> {
 export async function joinTable(page: Page, url: string, name: string): Promise<void> {
   await page.goto(url);
   await page.getByLabel('Your name').fill(name);
-  await page.getByRole('button', { name: /Join a table/ }).click();
+  await tap(page.getByRole('button', { name: /Join a table/ }));
   await expect(page.getByRole('heading', { name: 'Who is on board?' })).toBeVisible();
 }
 
@@ -35,20 +76,20 @@ export const joinBots = async (host: Page, names: string[]): Promise<Bot[]> => {
   return bots;
 };
 
-/** Pick a game mode tile (and a scenario map tile) in the lobby as the host, and wait for the server to confirm it. */
-export async function chooseMode(page: Page, mode: string, scenario?: string): Promise<void> {
-  for (const [stop, tile] of [['Game', `[data-mode="${mode}"]`], ...(scenario ? [['Map', `[data-scenario="${scenario}"]`]] : [])] as ['Game' | 'Map', string][]) {
-    await openStop(page, stop);
+/** Pick a game mode tile (and scenario map tiles, one after another) in the lobby as the host, and wait for the server to confirm each. */
+export async function chooseMode(page: Page, mode: string, ...scenarios: string[]): Promise<void> {
+  for (const [i, tile] of [`[data-mode="${mode}"]`, ...scenarios.map(scenario => `[data-scenario="${scenario}"]`)].entries()) {
+    if (i < 2) await openStop(page, i ? 'Map' : 'Game');
     const chosen = page.locator(`${tile}[aria-pressed="true"]`);
-    if (!await chosen.count()) await page.locator(tile).click();
+    if (!await chosen.count()) await tap(page.locator(tile));
     await chosen.waitFor();
   }
 }
 
 /** Everyone gets ready, the host (first page) starts, and every page shows the board. */
 export async function startGame(...pages: Page[]): Promise<void> {
-  for (const page of pages) await page.getByRole('button', { name: 'Ready to sail' }).click();
-  await pages[0]!.getByRole('button', { name: /Start game/ }).click();
+  for (const page of pages) await tap(page.getByRole('button', { name: 'Ready to sail' }));
+  await tap(pages[0]!.getByRole('button', { name: /Start game/ }));
   for (const page of pages) await expect(page.locator('.board-camera svg.board')).toBeVisible();
 }
 
@@ -69,7 +110,7 @@ export async function played(page: Page, act: () => Promise<unknown>): Promise<v
 
 /** Click the first spot (or the given one) for a piece, and confirm it. */
 export const place = (page: Page, piece: 'settlement' | 'road' | 'robber', spot: Locator = page.locator(`[data-legal-placement="${piece}"]`).first()) =>
-  played(page, async () => { await spot.click(); await page.getByRole('button', { name: `Confirm ${piece}` }).click(); });
+  played(page, async () => { await tap(spot); await tap(page.getByRole('button', { name: `Confirm ${piece}` })); });
 
 /**
  * Places starting pieces on the first spot offered, as a double click on it does, until the page needs something else. In one visit to
@@ -77,15 +118,21 @@ export const place = (page: Page, piece: 'settlement' | 'road' | 'robber', spot:
  */
 const placeStart = (page: Page, sandbox: boolean) => page.evaluate(async sandbox => {
   const lastLog = () => document.querySelector('.log-entries li[data-log-id]')?.getAttribute('data-log-id');
+  /** The page's next change, or a moment later: the board can also move without one. Asking every few milliseconds took most of the setup's CPU. */
+  const change = () => new Promise<void>(done => {
+    const stop = () => { observer.disconnect(); clearTimeout(timer); done(); }, observer = new MutationObserver(stop), timer = setTimeout(stop, 50);
+    observer.observe(document.body, { subtree: true, childList: true, attributes: true });
+  });
   const until = async <T>(what: string, find: () => T | null | undefined | false): Promise<T> => {
-    for (const start = Date.now(); Date.now() - start < 10_000; await new Promise(done => setTimeout(done, 5))) { const found = find(); if (found) return found; }
+    for (const start = Date.now(); Date.now() - start < 10_000; await change()) { const found = find(); if (found) return found; }
     throw new Error(`Setup waits for ${what}`);
   };
   while (true) {
     const spot = await until('a spot', () => {
+      const spot = document.querySelector('[data-legal-placement]'); if (spot) return spot;
       if (document.querySelector('.log-entries')?.textContent!.includes('Setup complete')) return 'done';
       if (sandbox && document.querySelector('.islet.current:not(.self)')) return 'others';
-      return document.querySelector('[data-legal-placement]') ?? ([...document.querySelectorAll('button:enabled')].some(button => /^\s*Ship/.test(button.getAttribute('aria-label') ?? button.textContent!)) && 'ship');
+      return ([...document.querySelectorAll('button:enabled')].some(button => /^\s*Ship/.test(button.getAttribute('aria-label') ?? button.textContent!)) && 'ship');
     });
     if (typeof spot === 'string') return spot;
     // The mouse could reach it: nothing else covers its middle.
@@ -103,13 +150,13 @@ export async function playSetup(page: Page, sandbox = false): Promise<void> {
   for (let next = await placeStart(page, sandbox); next !== 'done'; next = await placeStart(page, sandbox)) {
     if (next === 'others') { await advance(page, 100, true); continue; }
     // Where a starting ship is the only choice, its button opens the spots.
-    await page.getByRole('button', { name: /^Ship/ }).and(page.locator(':enabled')).click();
+    await tap(page.getByRole('button', { name: /^Ship/ }).and(page.locator(':enabled')));
     await expect(page.locator('[data-legal-placement]').first()).toBeVisible();
   }
 }
 
 export async function roll(page: Page): Promise<void> {
-  await page.getByRole('button', { name: /Roll dice/ }).click();
+  await tap(page.getByRole('button', { name: /Roll dice/ }));
   await expect(page.locator('.hud-dice')).toContainText(/\d \+ \d = \d+/);
 }
 
@@ -122,16 +169,16 @@ export async function settleRoll(page: Page): Promise<void> {
   const spot = page.locator('[data-legal-placement="robber"]').first(), victim = page.getByRole('button', { name: /^Rob / }).first();
   await expect(end.or(spot).first()).toBeVisible();
   if (!await spot.count()) return;
-  await spot.click();
-  await page.getByRole('button', { name: 'Confirm robber' }).click();
+  await tap(spot);
+  await tap(page.getByRole('button', { name: 'Confirm robber' }));
   await expect(end.or(victim).first()).toBeVisible();
-  if (await victim.count()) await victim.click();
+  if (await victim.count()) await tap(victim);
   await expect(end).toBeVisible();
 }
 
 export async function openSandbox(page: Page): Promise<void> {
   await page.goto('/');
-  await page.getByRole('button', { name: /Sandbox/ }).click();
+  await tap(page.getByRole('button', { name: /Sandbox/ }));
   await expect(page.locator('.board-camera svg.board')).toBeVisible();
 }
 

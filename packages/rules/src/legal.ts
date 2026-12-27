@@ -81,7 +81,7 @@ export function legalActions(s: GameState, playerId: string): Action[] {
   if (s.phase === 'action') for (const offer of s.offers) {
     if (offer.from === playerId || offer.responses[playerId]) continue;
     out.push({ type: 'respondTrade', offerId: offer.id, accept: false });
-    if (offer.receiveAny) { for (const id of Object.keys(p.hand)) if (amount(p.hand, id) > 0 && isResource(id)) out.push({ type: 'respondTrade', offerId: offer.id, accept: true, resource: id }); }
+    if (offer.receiveAny) { for (const id of Object.keys(p.hand)) if (amount(p.hand, id) > 0 && !amount(offer.give, id) && isResource(id)) out.push({ type: 'respondTrade', offerId: offer.id, accept: true, resource: id }); }
     else if (hasCards(p.hand, offer.receive)) out.push({ type: 'respondTrade', offerId: offer.id, accept: true });
   }
   // A pending decision a module owns (gold, port choice...) blocks everything but that decision.

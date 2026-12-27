@@ -65,7 +65,7 @@ export function createGame(names: { id: string; name: string; color: string }[],
   const state: GameState = {
     board, players: names.map(n => ({ ...n, hand: emptyHand(expansions), development: [], newDevelopment: [], playedKnights: 0,
       roads: [], settlements: [], cities: [], pieces: {}, victoryPoints: 0, connected: true })),
-    phase: 'setupSettlement', turn: 0, setupStep: 0, pending: [], nextPendingId: 1, bank: startingBank(expansions, paired),
+    phase: 'setupSettlement', turn: 0, setupStep: 0, diceCounts: {}, pending: [], nextPendingId: 1, bank: startingBank(expansions, paired),
     deck: shuffle(deckFor(paired ? EXTENDED_DEVELOPMENT_COUNTS : DEVELOPMENT_COUNTS), rng(deckSeed)), offers: [], nextOfferId: 1, lastEvent: '', log: [], nextLogId: 1,
     mapId, seed, targetScore: GAME_RULES.targetScore, expansions, scenarioId, playedDevelopmentThisTurn: false, freeRoads: 0,
     afterRobberPhase: 'action', pairedTurns: paired, timers, moduleState: {},

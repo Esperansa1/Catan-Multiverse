@@ -1,9 +1,12 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { ArrowUpRight, Copy, Volume2, VolumeX, X } from 'lucide-react';
+import { ArrowUpRight, Copy, LogOut, Volume2, VolumeX, X } from 'lucide-react';
+import { SETTING_LIMITS } from '@hex/rules';
 import { DiceStats } from './Chat';
 import { RULES_URL } from './constants';
+import { copyText } from './copyText';
 import { SHORTCUTS } from './Dock';
-import { playSound, setSoundVolume, soundVolume } from './sound';
+import { HelpTopics, helpFor } from './help';
+import { playSound, seaEnabled, setSeaEnabled, setSoundVolume, soundVolume } from './sound';
 import type { BuildMode, Snapshot, VisibleGame } from './types';
 
 const inviteUrl = (id: string) => `${location.origin}?room=${id}`;
@@ -19,12 +22,15 @@ const RulesLink = () => <a className="text-link" href={RULES_URL} target="_blank
 
 interface MenuProps {
   snapshot: Snapshot; game: VisibleGame; mapName?: string; audioOn: boolean; toggleAudio: () => void; close: () => void;
-  send: (command: object) => void; leaveSandbox: () => void; showResults: (replayId: number) => void;
+  send: (command: object) => void; leave: () => void; showResults: (replayId: number) => void;
   /** Drop any open placement and switch the board to a mode. */
   startMode: (mode: BuildMode) => void;
 }
-export function TableMenu({ snapshot, game, mapName, audioOn, toggleAudio, close, send, leaveSandbox, showResults, startMode }: MenuProps) {
+export function TableMenu({ snapshot, game, mapName, audioOn, toggleAudio, close, send, leave, showResults, startMode }: MenuProps) {
   const [volume, setVolume] = useState(soundVolume());
+  const [sea, setSea] = useState(seaEnabled());
+  const [copied, setCopied] = useState(false);
+  const [leaving, setLeaving] = useState(false);
   const sandbox = (command: string, mode: BuildMode = null, options: object = {}) => { startMode(mode); send({ type: 'sandbox', command, ...options }); };
   return <Panel label="Table menu" close={close}>
     <span className="section-kicker">Table menu</span><h2>{mapName}</h2>
@@ -36,6 +42,7 @@ export function TableMenu({ snapshot, game, mapName, audioOn, toggleAudio, close
         disabled={!audioOn} aria-valuetext={`${Math.round(volume * 100)}%`}
         onChange={event => { const next = Number(event.target.value) / 100; setSoundVolume(next); setVolume(next); }}
         onPointerUp={() => playSound('cardLand')}/></label>
+      <label className="sea-field"><input type="checkbox" checked={sea} disabled={!audioOn} onChange={event => { setSeaEnabled(event.target.checked); setSea(event.target.checked); }}/>Sea in the background</label>
     </div>
     {snapshot.sandbox ? <div className="sandbox-tools">
       <button className="btn-secondary" onClick={() => send({ type: 'sandbox', command: 'refill' })}>Refill resources</button>
@@ -43,8 +50,16 @@ export function TableMenu({ snapshot, game, mapName, audioOn, toggleAudio, close
       <button className="btn-secondary" onClick={() => { sandbox('robber', 'robber'); close(); }}>Move robber</button>
       <button className="btn-secondary" onClick={() => sandbox('reset')}>Reset table</button>
       <button className="btn-secondary" onClick={() => sandbox('reset', null, { newSeed: true })}>Shuffle map</button>
-      <button className="btn-secondary sandbox-leave" onClick={leaveSandbox}>Leave sandbox</button>
-    </div> : <button className="btn-secondary menu-action" onClick={() => navigator.clipboard.writeText(inviteUrl(snapshot.roomId))}>Copy invite link<Copy/></button>}
+      <button className="btn-secondary sandbox-leave" onClick={leave}>Leave sandbox</button>
+    </div> : <>
+      <button className="btn-secondary menu-action" onClick={async () => setCopied(await copyText(inviteUrl(snapshot.roomId)))}>{copied ? 'Copied' : 'Copy invite link'}<Copy/></button>
+      {snapshot.spectator || game.phase === 'finished' ? <button className="btn-secondary menu-action" onClick={leave}>{snapshot.spectator ? 'Stop watching' : 'Leave table'}<LogOut/></button>
+        : !leaving ? <button className="btn-secondary menu-action" onClick={() => setLeaving(true)}>Leave table<LogOut/></button>
+          : <div className="leave-check" role="group" aria-label="Leave the table?">
+            <p>The game waits for you. Your seat is kept in this browser: come back with room code {snapshot.roomId}.</p>
+            <button className="btn-secondary" onClick={() => setLeaving(false)}>Stay</button><button className="btn-secondary" onClick={leave}>Leave</button>
+          </div>}
+    </>}
     {!!snapshot.replays?.length && <div className="past-games">
       <span className="section-kicker">Finished games</span>
       {[...snapshot.replays].reverse().map(entry => <button key={entry.id} className="btn-secondary menu-action"
@@ -54,9 +69,13 @@ export function TableMenu({ snapshot, game, mapName, audioOn, toggleAudio, close
   </Panel>;
 }
 
-export function GuidePanel({ close }: { close: () => void }) {
-  return <Panel label="Guide" className="table-menu guide-panel" close={close}>
-    <span className="section-kicker">Guide</span><h2>Keyboard shortcuts</h2>
+export function GuidePanel({ game, close }: { game: VisibleGame; close: () => void }) {
+  const topics = helpFor(game.expansions[0], game.scenarioId, game.players.length, game.settings.discardLimit);
+  return <Panel label="Guide" className="table-menu guide-panel scroll" close={close}>
+    <span className="section-kicker">Guide</span><h2>How to play</h2>
+    {game.targetScore <= SETTING_LIMITS.targetScore.max && <p>First to {game.targetScore} points wins.</p>}
+    <HelpTopics topics={topics} open={topics.length - 1}/>
+    <h2>Keyboard shortcuts</h2>
     <dl className="shortcut-list">{SHORTCUTS.map(shortcut => <div key={shortcut.id}>
       <dt>{shortcut.keycaps.map(keycap => <kbd key={keycap}>{keycap}</kbd>)}</dt><dd>{shortcut.label}</dd>
     </div>)}</dl>
@@ -73,5 +92,5 @@ export function DiceStatsPanel({ counts, close }: { counts: Record<number, numbe
     document.addEventListener('pointerdown', dismissPointer);
     return () => document.removeEventListener('pointerdown', dismissPointer);
   }, []);
-  return <Panel label="Dice rolls" className="table-menu dice-stats-panel" close={close}><DiceStats counts={counts}/></Panel>;
+  return <Panel label="Dice rolls" className="table-menu dice-stats-panel" close={close}><DiceStats counts={counts} fair/></Panel>;
 }

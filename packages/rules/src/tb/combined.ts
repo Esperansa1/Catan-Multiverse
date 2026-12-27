@@ -161,7 +161,7 @@ export class TradersBarbariansModule extends BaseRuleModule {
       }
       case 'driveOff': {
         const from = str(data.from), to = str(data.to);
-        if (!level.drive.length || st.turn.tried.includes(from) || !st.barbarians.includes(from) || st.barbarians.includes(to) || !isLandEdge(s, to)
+        if (!level.drive.length || st.turn.ended || st.turn.tried.includes(from) || !st.barbarians.includes(from) || st.barbarians.includes(to) || !isLandEdge(s, to)
           || !s.board.vertices[w.at]!.edges.includes(from)) fail('Cannot drive that barbarian off');
         st.turn.tried.push(from);
         if (level.drive.includes(dieOf(s, random))) { st.barbarians[st.barbarians.indexOf(from)] = to; log(s, `${p.name} drove off a barbarian.`); } else log(s, `${p.name} failed to drive off a barbarian.`);

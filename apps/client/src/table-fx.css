@@ -32,6 +32,9 @@
 .volume-field { display: flex; flex: 1; min-width: 0; align-items: center; gap: 8px; color: var(--text-2); font-size: 13px; }
 .volume-field input { flex: 1; min-width: 0; width: 100%; accent-color: var(--brass); }
 .volume-field input:disabled { opacity: .45; }
+.sound-settings { flex-wrap: wrap; }
+.sea-field { display: flex; flex-basis: 100%; align-items: center; gap: 8px; min-height: 28px; color: var(--text-2); font-size: 13px; cursor: pointer; }
+.sea-field input { width: 16px; height: 16px; accent-color: var(--brass); }
 .countdown-urgent { animation: countdown-throb 1s ease-in-out infinite; }
 @keyframes countdown-throb { 50% { background: rgb(224 112 90 / 28%); } }
 

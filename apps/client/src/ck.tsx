@@ -70,8 +70,8 @@ function Voyage({ ctx }: { ctx: ModuleContext }) {
     </g></Standing>
     {/* Remounted once a landing is over, so the ship appears at the start instead of sailing backwards. */}
     <Standing key={fight ? number - 1 : number} name="barbarian_ship" x={at.x} y={at.y} size={VOYAGE.ship}><g className="voyage-ship" style={{ transform: `translate(${at.x}px, ${at.y}px)` }} data-voyage-ship>
-      <g className="voyage-wake"><ellipse cx="-.1" cy=".42" rx=".62" ry=".13"/><ellipse cx="-.28" cy=".46" rx=".5" ry=".09"/></g>
-      <g className="voyage-hull"><BoardImage x={0} y={0} href={art('barbarian_ship')} size={VOYAGE.ship}/></g>
+      <g key={`wake${step}`} className="voyage-wake"><ellipse cx="-.1" cy=".42" rx=".62" ry=".13"/><ellipse cx="-.28" cy=".46" rx=".5" ry=".09"/></g>
+      {/* A new key each step: the ship rocks again whenever it sails on. */}<g key={`hull${step}`} className="voyage-hull"><BoardImage x={0} y={0} href={art('barbarian_ship')} size={VOYAGE.ship}/></g>
       <path className="voyage-foam" d="M-.5 .42Q-.38 .33 -.26 .42T-.02 .43T.22 .42T.48 .39"/>
     </g></Standing>
     {fight === 'clash' && !solid && <g transform={`translate(${tower.x - .42} ${tower.y - .1})`}><path className="voyage-burst" d="M0 -.6L.14 -.2L.52 -.34L.26 0L.58 .26L.16 .2L0 .6L-.14 .2L-.56 .28L-.26 0L-.54 -.32L-.14 -.2Z"/></g>}
@@ -188,6 +188,8 @@ const actions: ActionSpec = {
 registerClientModule({
   id: 'citiesKnights', cardArt: CARD_ART, actions, noDevelopment: true,
   boardLayers: ctx => <CkLayer ctx={ctx}/>,
+  cues: [{ field: 'lastAttack', cue: 'drums' }, { field: 'metro', cue: 'award' }, { field: 'tracks', cue: 'learn' }, { field: 'ship', cue: 'drum' }, { field: 'walls', cue: 'build' },
+    { field: 'knights', cue: 'steel' }, { field: 'progressCounts', cue: 'card' }],
   playerInfo: (ctx, id) => [{ icon: art('progress_back_politics'), value: state(ctx).progressCounts[id] ?? 0, label: 'Progress cards' }],
   hand: ctx => state(ctx).progress.map(id => ({ at: `card:${id}`, label: progressLabel(id), asset: art(`progress_${trackOfCard(id)}`), named: true })),
   purchases: [{ command: 'recruitKnight', label: 'Knight', icon: ctx => knightArt(ctx, 1), cost: CK_RULES.knightCost }]

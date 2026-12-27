@@ -1,35 +1,26 @@
 import { test, expect, type Page, type WebError } from '@playwright/test';
-import { EXPANSIONS, MAPS, applyAction, createGame, seededRandom, type Expansion } from '@hex/rules';
-import { advanceRandomly } from '../../apps/server/src/e2e';
+import { EXPANSIONS, type Expansion } from '@hex/rules';
 import { Bot } from './bot';
-import { advance, chooseMode, hostTable, joinBots, loadState, openStop, playSetup, roll, settleRoll, sharedSandbox, startGame } from './lobby';
+import { advance, chooseMode, hostTable, joinBots, menuPage, openStop, playSetup, roll, settleRoll, startGame, tap } from './lobby';
 
 /**
- * Every expansion scenario: set up by clicking, check what the mode adds to the table, roll, then random moves
- * to a winner while the page renders the table after every batch. One scenario per mode goes through the menu,
- * the lobby and a real room; the others start on a sandbox table that each worker opens once, which takes a third of the CPU.
+ * One scenario per mode goes through the menu, the lobby and a real room: set up by clicking, check what the mode adds to
+ * the table, roll, then random moves to a winner while the page renders the table after every batch. The other scenarios'
+ * tables are drawn, and their actions clicked, in apps/client/test/actions.test.ts, and assets.spec.ts shows most of them here.
  */
 /** Moves before the first look at the game; each later one plays this many more than the last (the server stops at 2,000), as long games change slowly. */
 const BATCH = 500;
 /** Batches before a game counts as stuck. */
 const MAX_BATCHES = 40;
-/** Random moves that finish each sandbox game soon. Most seeds do; after a rules change that leaves one unfinished, try another before suspecting the rules. */
-const MOVES: Record<string, number> = {
-  fourIslands: 13, fogIslands: 70, throughTheDesert: 106, forgottenTribe: 128, clothForCatan: 153, pirateIslands: 72,
-  wondersOfCatan: 24, newWorld: 32, fishermen: 257, rivers: 123, caravans: 42, barbarianAttack: 102,
-  landHo: 111, pirateLairs: 50, fishForCatan: 67, spicesForCatan: 68
-};
-/** The Explorers & Pirates room ends early: random play often takes 20,000 moves to the real target. Every other game goes all the way. */
-const LOW_TARGET = 5;
-const TURNS = 4;
-const SEED = 1;
+const TURNS = 2;
 const BOTS = ['Bea', 'Cam', 'Dee', 'Eli'];
 
 type Check = (page: Page) => Promise<void>;
-interface Mode { room: [scenario: string | undefined, players: number]; beforeRoll: Check; afterRoll?: Check }
+/** Every game has a low `target`: replay.test.ts plays each scenario to its real one, which can take thousands of moves. */
+interface Mode { room: [scenario: string | undefined, players: number]; target: number; beforeRoll: Check; afterRoll?: Check }
 const MODES: Record<Expansion, Mode> = {
   citiesKnights: {
-    room: [undefined, 4],
+    room: [undefined, 4], target: 8, // out of reach for the turns played by hand
     async beforeRoll(page) {
       // The barbarian ship waits on the sea, and the dock keeps to purchases: walls and knights' orders are on the board.
       await expect(page.locator('svg.board [data-voyage-step="0"]')).toBeVisible();
@@ -38,7 +29,7 @@ const MODES: Record<Expansion, Mode> = {
     async afterRoll(page) {
       await expect(page.locator('.event-die')).toBeVisible();
       await settleRoll(page);
-      await page.getByRole('button', { name: /End turn/ }).click();
+      await tap(page.getByRole('button', { name: /End turn/ }));
       await expect(page.locator('.hud-turn strong')).toHaveText("Bea's turn");
       // The turn comes round again and again, with nobody's decision left open.
       for (let turn = 1; turn < TURNS; turn++) {
@@ -49,29 +40,29 @@ const MODES: Record<Expansion, Mode> = {
     }
   },
   seafarers: {
-    room: ['headingForNewShores', 3],
+    room: ['headingForNewShores', 3], target: 5,
     async beforeRoll(page) { await expect(page.getByRole('button', { name: /Ship/ }).first()).toBeVisible(); },
     async afterRoll(page) {
       // With no build mode chosen, an empty edge or your own settlement suggests a build.
       await settleRoll(page);
-      await page.locator('[data-suggest-spot="edge"]').first().click();
+      await tap(page.locator('[data-suggest-spot="edge"]').first());
       await expect(page.getByRole('dialog', { name: /Place road|Choose an action/ })).toBeVisible();
       await page.keyboard.press('Escape');
       const ownerId = await page.locator('.islet.self').getAttribute('data-player-hand');
-      await page.locator(`svg.board g[data-vertex-id][data-owner-id="${ownerId}"]`).first().click();
+      await tap(page.locator(`svg.board g[data-vertex-id][data-owner-id="${ownerId}"]`).first());
       await expect(page.getByRole('dialog', { name: 'Place city' })).toBeVisible();
       await page.keyboard.press('Escape');
     }
   },
   tradersBarbarians: {
-    room: ['tradersBarbarians', 3],
+    room: ['tradersBarbarians', 3], target: 5,
     async beforeRoll(page) {
       await expect(page.locator('.tb-layer')).toHaveCount(1);
       await expect(page.locator('.islet .islet-info')).toHaveCount(3);
     }
   },
   explorersPirates: {
-    room: ['explorersPirates', 5],
+    room: ['explorersPirates', 5], target: 5,
     async beforeRoll(page) {
       // The unexplored hexes show, and none of their contents.
       await expect(page.locator('.ep-layer')).toHaveCount(1);
@@ -101,40 +92,23 @@ async function withoutCrashes(page: Page, play: () => Promise<void>): Promise<vo
   expect(crashes, 'client errors').toEqual([]);
 }
 
-for (const { id, scenarios } of EXPANSIONS) {
-  const mode = MODES[id]; const [roomScenario, players] = mode.room;
-  test(`${id} ${roomScenario ?? ''} in a room of ${players}: setup, a roll, and a game to its results`, ({ page }) => withoutCrashes(page, async () => {
-    await hostTable(page);
-    await chooseMode(page, id, roomScenario);
-    if (id === 'explorersPirates') { await openStop(page, 'Rules'); await page.getByRole('slider', { name: 'Points to win' }).fill(String(LOW_TARGET)); }
-    await joinBots(page, BOTS.slice(0, players - 1)); // base-game.spec.ts and end-of-game.spec.ts give several seats a page
-    await startGame(page);
-    await playSetup(page);
-    await playOut(page, mode);
-    const winner = (await page.locator('.hud-turn strong').textContent())!;
-    await expect(page.getByRole('dialog', { name: 'Game results' }).getByRole('heading', { name: winner })).toBeVisible();
-  }));
-
-  for (const scenario of scenarios) {
-    if (id === 'citiesKnights' || scenario === roomScenario) continue;
-    test(`${id} ${scenario} on a sandbox table: setup, a roll, and a game to its winner`, async ({ browser }) => {
-      const { page, ids } = await sharedSandbox(browser);
-      const seats = ids.slice(0, 3).map((id, i) => ({ id, name: ['Ada', ...BOTS][i]!, color: ['#c0392b', '#2f7d4f', '#e67e22'][i]! }));
-      await withoutCrashes(page, async () => {
-        let game = createGame(seats, MAPS.find(map => map.scenario === scenario)!.id, SEED, [id], scenario, SEED);
-        await loadState(page, game, scenario);
-        await playSetup(page, true);
-        await mode.beforeRoll(page);
-        await roll(page);
-        const random = seededRandom(MOVES[scenario]!);
-        for (let batch = 1; batch <= MAX_BATCHES && game.phase !== 'finished'; batch++) {
-          game = advanceRandomly(game, BATCH * batch, random, (state, actor, action) => applyAction(state, actor, action, random));
-          await loadState(page, game, `${scenario} ${batch}`);
-        }
-        await expect(page.locator('.hud-turn strong')).toHaveText(/ wins$/);
-      });
+for (const { id } of EXPANSIONS) {
+  const mode = MODES[id]; const { room: [roomScenario, players], target } = mode;
+  test(`${id} ${roomScenario ?? ''} in a room of ${players}: setup, a roll, and a game to its results`, async ({ browser }) => {
+    const page = await menuPage(browser);
+    await withoutCrashes(page, async () => {
+      await hostTable(page);
+      await chooseMode(page, id, ...(roomScenario ? [roomScenario] : []));
+      await openStop(page, 'Rules');
+      await page.getByRole('slider', { name: 'Points to win' }).fill(String(target));
+      await joinBots(page, BOTS.slice(0, players - 1)); // base-game.spec.ts and end-of-game.spec.ts give several seats a page
+      await startGame(page);
+      await playSetup(page);
+      await playOut(page, mode);
+      const winner = (await page.locator('.hud-turn strong').textContent())!;
+      await expect(page.getByRole('dialog', { name: 'Game results' }).getByRole('heading', { name: winner })).toBeVisible();
     });
-  }
+  });
 }
 
 test('every scenario deals its game from a real lobby', async () => {

@@ -62,7 +62,7 @@ export function createTable(canvas: HTMLCanvasElement, plane: HTMLElement, pixel
   /** Gives the canvas its pixels for the stage it has. */
   const fit = () => {
     const plain = Math.min(devicePixelRatio, 2);
-    renderer.setPixelRatio(software ? SOFT_SCALE : coarse ? plain : Math.max(plain, Math.min(SHARP.scale, Math.sqrt(SHARP.pixels / (stage.width * stage.height)))));
+    renderer.setPixelRatio(software ? Math.min(devicePixelRatio, SOFT_SCALE) : coarse ? plain : Math.max(plain, Math.min(SHARP.scale, Math.sqrt(SHARP.pixels / (stage.width * stage.height)))));
     renderer.setSize(stage.width, stage.height, false);
   };
   renderer.toneMapping = NeutralToneMapping; renderer.toneMappingExposure = 1.05;

@@ -1,11 +1,12 @@
 import { test, expect, type Page } from '@playwright/test';
-import { flights, hand, hostTable, joinBots, joinTable, openSandbox, openStop, startGame } from './lobby';
+import { flights, hand, hostTable, joinBots, joinTable, menuPage, openSandbox, openStop, startGame } from './lobby';
 
 const animation = (page: Page, selector: string) =>
   page.$$eval(selector, elements => [...new Set(elements.map(element => getComputedStyle(element).animationName))]);
 const label = (card: string) => card[0]!.toUpperCase() + card.slice(1);
 
-test('table interactions: ghosts, selection pause, double-click, shortcuts, sound settings, bank flight, knight check', async ({ page }) => {
+test('table interactions: ghosts, selection pause, double-click, shortcuts, sound settings, bank flight, knight check', async ({ browser }) => {
+  const page = await menuPage(browser, { clock: true });
   await openSandbox(page);
 
   // Sound files are the bundled Kenney recordings.
@@ -50,6 +51,7 @@ test('table interactions: ghosts, selection pause, double-click, shortcuts, soun
   await page.keyboard.press('h');
   const guide = page.locator('.guide-panel');
   await expect(guide).toBeVisible();
+  await expect(guide.getByText('On your turn, roll first.')).toBeVisible(); // the rules of the game on the table lie open
   for (const key of ['Space', 'E', 'T', 'D', 'R', 'S', 'C', 'Enter', 'Esc', 'M', 'V', 'H']) await expect(guide.locator('kbd', { hasText: new RegExp(`^${key}$`) }).first()).toBeVisible();
   await page.keyboard.press('Escape');
 
@@ -72,7 +74,6 @@ test('table interactions: ghosts, selection pause, double-click, shortcuts, soun
   const before = await hand(page);
   const give = Object.keys(before).find(card => before[card]! >= 4)!;
   const receive = Object.keys(before).find(card => card !== give)!;
-  await page.clock.install();
   await page.keyboard.press('t');
   const trade = page.getByRole('dialog', { name: 'Trade' });
   for (let i = 0; i < 4; i++) await trade.getByLabel(`Give ${label(give)}`, { exact: true }).click();
@@ -144,4 +145,29 @@ test('low-time warning ticks at 10 and 5 seconds only for the player who must ac
   }
   expect(await warnings(guest)).toBe(0);
   await Promise.all(contexts.map(context => context.close()));
+});
+
+test('every cue can be heard, none is distorted, and the sea is a choice', async ({ browser }) => {
+  const page = await menuPage(browser);
+  await page.goto('/');
+  const measured = await page.evaluate(async () => {
+    const { cues, synthesize } = (window as unknown as { hexSound: { cues: string[]; synthesize(audio: BaseAudioContext, cue: string, begin: number, loudness: number): void } }).hexSound;
+    return Promise.all(cues.map(async cue => {
+      const audio = new OfflineAudioContext(1, 44_100 * 3, 44_100); synthesize(audio, cue, 0, 1);
+      const wave = (await audio.startRendering()).getChannelData(0); let peak = 0, end = 0;
+      wave.forEach((value, index) => { peak = Math.max(peak, Math.abs(value)); if (Math.abs(value) > .002) end = index; });
+      return { cue, peak, seconds: end / 44_100 };
+    }));
+  });
+  expect(measured.length).toBeGreaterThan(25);
+  // At full volume a cue may take a third of the range at most, so three at once still fit.
+  expect(measured.filter(({ peak, seconds }) => peak < .02 || peak > .34 || seconds < .03 || seconds > 2.2)).toEqual([]);
+
+  // The sea is off until the player asks for it, and the choice is kept.
+  await openSandbox(page);
+  await page.keyboard.press('m');
+  const sea = page.getByRole('dialog', { name: 'Table menu' }).getByLabel('Sea in the background');
+  await expect(sea).not.toBeChecked();
+  await sea.check();
+  expect(await page.evaluate(() => localStorage.getItem('hex-harbor:sea'))).toBe('on');
 });

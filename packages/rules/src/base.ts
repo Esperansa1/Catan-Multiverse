@@ -71,6 +71,7 @@ export interface Hooks {
   bankRate(s: GameState, p: Player, give: string): number | undefined;
   robberActive(s: GameState): boolean;
   canEndTurn(s: GameState): boolean;
+  owedActions(s: GameState): Action[];
 }
 
 /** Last module that answers wins, so an expansion overrides the base game. */
@@ -144,6 +145,7 @@ function buildHooks(s: Pick<GameState, 'expansions' | 'scenarioId'>): Hooks {
     bankRate: (st, p, give) => { const rates = modules.map(m => m.bankRate?.(st, p, give)).filter((r): r is number => r !== undefined); return rates.length ? Math.min(...rates) : undefined; },
     settlementPieces: lastAnswer((_st: GameState, p: Player) => p.settlements.length, pick('settlementPieces') as never) as Hooks['settlementPieces'],
     canEndTurn: st => modules.every(m => m.canEndTurn?.(st) !== false),
+    owedActions: st => modules.flatMap(m => m.owedActions?.(st) ?? []),
     robberActive: st => modules.every(m => m.robberActive?.(st) !== false),
     developmentPlayable: (st, p, card) => modules.every(m => m.developmentPlayable?.(st, p, card) !== false),
     onKnight: (st, id) => modules.some(m => m.onKnight?.(st, id) === true),

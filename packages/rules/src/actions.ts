@@ -160,6 +160,7 @@ function roll({ s, p, onTurn, hooks, random }: Turn, action: ActionOf<'roll'>): 
     s.afterRobberPhase = 'action';
     s.phase = s.pending.some(d => d.kind === 'discard') ? 'discard' : hooks.robberActive(s) ? 'robber' : 'action';
   } else { production(s, total); hooks.afterProduction(s, total); s.phase = 'action'; }
+  s.diceCounts = { ...s.diceCounts, [total]: (s.diceCounts[total] ?? 0) + 1 };
   log(s, `${p.name} rolled ${total}.`);
   s.players.forEach((x, i) => { const got = gainedText(handsBefore[i]!, x.hand); if (got) log(s, `${x.name} got ${got}.`); });
 }
@@ -195,17 +196,19 @@ function bankTrade({ s, p, onTurn }: Turn, action: ActionOf<'bankTrade'>): void 
   moveCards(p.hand, s.bank, action.give, rate); gain(s, p, action.receive, 1);
   log(s, `${p.name} traded with the bank.`);
 }
+const SAME_CARD = 'You cannot trade a card for the same card';
 function offerTrade({ s, p, onTurn, hooks }: Turn, action: ActionOf<'offerTrade'>): void {
   if (s.phase !== 'action' || !onTurn || !hooks.canTradeWithPlayers(s)) fail('Trade unavailable');
   validHand(s, action.give); validHand(s, action.receive);
   if (!sumHand(action.give) || (action.receiveAny ? sumHand(action.receive) !== 0 : !sumHand(action.receive)) || !hasCards(p.hand, action.give)) fail('Invalid trade offer');
+  if (Object.keys(action.give).some(id => amount(action.give, id) > 0 && amount(action.receive, id) > 0)) fail(SAME_CARD);
   s.offers = [{ id: s.nextOfferId++, from: p.id, give: { ...action.give },
     receive: { ...action.receive }, receiveAny: action.receiveAny === true, responses: {} }];
   log(s, `${p.name} offered a trade.`);
 }
 /** What the partner of an offer pays: the asked cards, or one card of their choice for an open offer. */
 const offerPayment = (offer: GameState['offers'][number], chosen: CardId | undefined): Hand =>
-  !offer.receiveAny ? offer.receive : chosen && isCardId(chosen) ? { [chosen]: 1 } : fail('Choose a resource to exchange');
+  !offer.receiveAny ? offer.receive : !chosen || !isCardId(chosen) ? fail('Choose a resource to exchange') : amount(offer.give, chosen) ? fail(SAME_CARD) : { [chosen]: 1 };
 function respondTrade({ s, p }: Turn, action: ActionOf<'respondTrade'>): void {
   if (s.phase !== 'action') fail('Trade unavailable');
   const offer = s.offers.find(o => o.id === action.offerId);

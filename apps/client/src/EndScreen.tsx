@@ -59,7 +59,7 @@ export function EndScreen({ replayId, record, requestReplay, canRematch, rematch
             Turn {entry.turn}: {entry.holder ? `${name(entry.holder)} takes ${AWARD_NAMES[entry.award]}` : `${AWARD_NAMES[entry.award]} is lost`}
           </li>)}</ul> : <p>Nobody held either award.</p>}
         </section>
-        <section className="end-section"><DiceStats counts={summary.dice}/></section>
+        <section className="end-section"><DiceStats counts={summary.dice} fair/></section>
         <details className="end-log">
           <summary>Full game log ({final.log.length} entries)</summary>
           <ol>{final.log.map(entry => <li key={entry.id}>{entry.text}</li>)}</ol>

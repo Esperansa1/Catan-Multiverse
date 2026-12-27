@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { EXPANSIONS } from '@hex/rules';
-import { chooseMode, hostTable, joinBots, joinTable, openStop, startGame } from './lobby';
+import { chooseMode, hostTable, joinBots, joinTable, openStop, startGame, tap } from './lobby';
 
 const GENERATED_NAME = /^[A-Z][a-z]+ [A-Z][a-z]+$/;
 
@@ -14,9 +14,9 @@ test('the host changes every lobby setting, the others see it read-only, and the
     await openStop(host, 'Crew');
     const generated = (await host.locator('.seat .seat-name').first().evaluate(n => n.firstChild?.textContent ?? '')).trim();
     expect(generated).toMatch(GENERATED_NAME);
-    await host.getByRole('button', { name: 'Rename' }).click();
+    await tap(host.getByRole('button', { name: 'Rename' }));
     await host.getByLabel('Your name').fill('  Ada  ');
-    await host.getByRole('button', { name: 'Save name' }).click();
+    await tap(host.getByRole('button', { name: 'Save name' }));
     await expect(host.locator('.seat .seat-name').first()).toContainText('Ada');
 
     // The invite field holds the full join link.
@@ -32,7 +32,7 @@ test('the host changes every lobby setting, the others see it read-only, and the
     await chooseMode(host, 'seafarers', 'fourIslands');
     await expect(host.locator('[data-scenario="fourIslands"] svg .preview-sea').first()).toBeVisible();
     await chooseMode(host, 'base');
-    await host.getByRole('button', { name: 'Next stop: Map' }).click();
+    await tap(host.getByRole('button', { name: 'Next stop: Map' }));
     await expect(host.getByRole('heading', { name: 'Where do you land?' })).toBeFocused();
     await expect(host.locator('[data-map="classic"] svg .preview-land')).toHaveCount(19);
     await expect(host.locator('[data-map="classic"] svg .preview-harbor')).toHaveCount(18);
@@ -43,10 +43,10 @@ test('the host changes every lobby setting, the others see it read-only, and the
     // Host: house rules on, 60 s turns, 3 players, 3 points to win, discard above 5.
     await openStop(host, 'Rules');
     for (const rule of ['Friendly robber', 'Balanced dice', 'Hide bank cards'])
-      await host.getByRole('group', { name: 'House rules' }).getByRole('button', { name: new RegExp(rule) }).click();
-    await host.getByRole('button', { name: 'Longer turn timer' }).click();
-    await host.getByRole('button', { name: 'Longer turn timer' }).click();
-    await host.getByRole('button', { name: 'Fewer players' }).click();
+      await tap(host.getByRole('group', { name: 'House rules' }).getByRole('button', { name: new RegExp(rule) }));
+    await tap(host.getByRole('button', { name: 'Longer turn timer' }));
+    await tap(host.getByRole('button', { name: 'Longer turn timer' }));
+    await tap(host.getByRole('button', { name: 'Fewer players' }));
     await host.getByRole('slider', { name: 'Points to win' }).fill('3');
     await host.getByRole('slider', { name: 'Card discard limit' }).fill('5');
 
@@ -79,7 +79,7 @@ test('the host changes every lobby setting, the others see it read-only, and the
     await expect(host.locator('.islet.current [role="timer"]')).toBeVisible();
     for (const page of [host, guest]) {
       await expect(page.locator('.islet-bank [data-bank-resource] .islet-count').first()).toHaveText('?');
-      await page.getByRole('button', { name: 'Table menu' }).first().click();
+      await tap(page.getByRole('button', { name: 'Table menu' }).first());
       await expect(page.getByText('First to 3 points · Discard above 5 cards')).toBeVisible();
     }
   } finally {
@@ -89,7 +89,7 @@ test('the host changes every lobby setting, the others see it read-only, and the
 
 test('every scenario can be picked, stepper and house-rule clicks made before the server answers all count, and a phone fits every stop', async ({ page }) => {
   await hostTable(page);
-  for (const { id, scenarios } of EXPANSIONS) for (const scenario of scenarios) await chooseMode(page, id, scenario === id && id === 'citiesKnights' ? undefined : scenario);
+  for (const { id, scenarios } of EXPANSIONS) await chooseMode(page, id, ...scenarios.filter(scenario => scenario !== 'citiesKnights')); // it has no map to pick
   await openStop(page, 'Rules');
   // Clicks in one browser task: no snapshot can arrive between them.
   const clickFast = (name: string, times: number) => page.getByRole('button', { name }).evaluate((button: HTMLButtonElement, count) => {

@@ -11,7 +11,7 @@ const LOG = { shown: 60, keyStep: 24, width: 240, maxWidth: 300, height: 210, ne
 const newsRoom = () => matchMedia('(max-width: 620px), (max-height: 640px)').matches ? 1 : LOG.news;
 /** What the log should not cover, and how bad it is: the board's art, then what must stay in reach. */
 const COVERED = { '.islet, .islet-bank, .bubble, .board > image, .board > polygon, [data-harbor], .voyage, .stones': 1,
-  '.hud-menu, .board-zoom button, .dice-display, .turn-prompt, .phase-popover, .offer-bubble, .offer-reply, [role="dialog"]': 5 } as const;
+  '.hud-menu, .chat-box, .board-zoom button, .dice-display, .turn-prompt, .phase-popover, .offer-bubble, .offer-reply, [role="dialog"]': 5 } as const;
 /** In pixels. `far` is how many covered square pixels one pixel away from the log's button weighs. */
 const SPOT = { step: 8, gap: 8, far: 8 } as const;
 const ARROWS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
@@ -23,12 +23,17 @@ function clearSpot(table: HTMLElement, height: number, wanted: number = LOG.widt
   const home = box(table), stage = box(table.querySelector('.board-stage')!), button = box(table.querySelector('[aria-controls="game-log"]')!);
   const things = Object.entries(COVERED).flatMap(([selector, weight]) => [...table.querySelectorAll(selector)].map(element => ({ weight, ...box(element).toJSON() as DOMRect })));
   const width = Math.min(wanted, stage.width - 2 * SPOT.gap), widest = Math.min(LOG.maxWidth, stage.width - 2 * SPOT.gap);
+  const columns: number[] = []; for (let x = stage.left + SPOT.gap; x + widest <= stage.right; x += SPOT.step) columns.push(x);
+  // Thousands of places are tried on every move: how wide each thing is covered is worked out once per column, and a place is given up as soon as it is worse.
+  const covers = things.map(({ left, right, top, bottom, weight }) => ({ top, bottom, weight, widths: columns.map(x => Math.max(0, Math.min(right, x + width) - Math.max(left, x))) }));
   let best = { x: 0, y: 0, cost: Infinity };
-  for (let y = stage.top + SPOT.gap; y <= Math.max(stage.bottom - height, stage.top + SPOT.gap); y += SPOT.step) for (let x = stage.left + SPOT.gap; x + widest <= stage.right; x += SPOT.step) {
-    let cost = SPOT.far * Math.hypot(x - button.right, y - button.top);
-    for (const { left, right, top, bottom, weight } of things)
-      cost += weight * Math.max(0, Math.min(right, x + width) - Math.max(left, x)) * Math.max(0, Math.min(bottom, y + height) - Math.max(top, y));
-    if (cost < best.cost) best = { x: x - home.left, y: y - home.top, cost };
+  for (let y = stage.top + SPOT.gap; y <= Math.max(stage.bottom - height, stage.top + SPOT.gap); y += SPOT.step) {
+    const row = covers.map(({ top, bottom, weight, widths }) => ({ widths, high: weight * (Math.min(bottom, y + height) - Math.max(top, y)) })).filter(({ high }) => high > 0);
+    columns.forEach((x, i) => {
+      let cost = SPOT.far * Math.hypot(x - button.right, y - button.top);
+      for (let at = 0; at < row.length && cost < best.cost; at++) cost += row[at]!.widths[i]! * row[at]!.high;
+      if (cost < best.cost) best = { x: x - home.left, y: y - home.top, cost };
+    });
   }
   return { x: Math.round(best.x), y: Math.round(best.y) };
 }
@@ -61,7 +66,7 @@ const Flags = ({ game, entries }: { game: VisibleGame; entries: readonly Entry[]
     style={{ '--player-color': actor ? paintOf(game.players, actor.id) : 'var(--brass)' } as CSSProperties}><LogText game={game} parts={parts}/></li>; })}</>;
 
 /** The newest events while the log is closed: a few flags that leave by themselves. The table's status line speaks the public ones. */
-function LogNews({ game, open }: { game: VisibleGame; open: boolean }) {
+function LogNews({ game, open, writing }: { game: VisibleGame; open: boolean; writing: boolean }) {
   const element = useRef<HTMLOListElement>(null);
   const [news, setNews] = useState<Entry[]>([]);
   const [at, setAt] = useState({ x: 0, y: 0 });
@@ -77,16 +82,16 @@ function LogNews({ game, open }: { game: VisibleGame; open: boolean }) {
     setNews(shown => { const all = [...shown, ...fresh]; while (all.length > newsRoom()) all.splice(Math.max(0, all.findIndex(entry => !entry.to)), 1); return all; });
     window.setTimeout(() => setNews(shown => shown.filter(entry => !fresh.includes(entry))), LOG.newsMs); // not cancelled by the next event
   }, [last, open]);
-  // Again with each event: it may be a long line, or bring a prompt to that spot.
+  // Again with each event: it may be a long line, or bring a prompt to that spot. The chat box may open there too.
   useLayoutEffect(() => {
     const line = element.current; if (!line) return;
     setAt(clearSpot(line.parentElement!, LOG.flag * newsRoom(), Math.max(LOG.width, ...[...line.children].map(flag => (flag as HTMLElement).offsetWidth))));
-  }, [news]);
+  }, [news, writing]);
   return news.length > 0 && <ol ref={element} className="log-news" aria-hidden style={{ left: at.x, top: at.y }}><Flags game={game} entries={news}/></ol>;
 }
 
 /** The game log as a signal line of flags. Hold it to move it. `quiet` leaves the news to the sign on the 3D table. */
-export function GameLog({ game, roomId, open, quiet }: { game: VisibleGame; roomId: string; open: boolean; quiet: boolean }) {
+export function GameLog({ game, roomId, open, writing, quiet }: { game: VisibleGame; roomId: string; open: boolean; writing: boolean; quiet: boolean }) {
   const element = useRef<HTMLElement>(null);
   const [at, setAt] = useState<{ x: number; y: number } | null>(null);
   const moved = useRef(false);
@@ -127,7 +132,7 @@ export function GameLog({ game, roomId, open, quiet }: { game: VisibleGame; room
     moved.current = true;
     moveTo(element.current!.offsetLeft + step[0] * LOG.keyStep, element.current!.offsetTop + step[1] * LOG.keyStep);
   };
-  return <>{!quiet && <LogNews game={game} open={open}/>}<section ref={element} id="game-log" className="game-log" aria-label="Game log" hidden={!open} style={at ? { left: at.x, top: at.y } : undefined}
+  return <>{!quiet && <LogNews game={game} open={open} writing={writing}/>}<section ref={element} id="game-log" className="game-log" aria-label="Game log" hidden={!open} style={at ? { left: at.x, top: at.y } : undefined}
     onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={letGo} onPointerCancel={letGo}>
     <button className="log-handle" aria-label="Move the game log" title="Hold and drag to move. Arrow keys work too." onKeyDown={onKeyDown}><GripVertical/>Game log</button>
     <ol className="log-entries scroll" aria-label="Events, newest first"><Flags game={game} entries={game.log.slice(-LOG.shown)}/>

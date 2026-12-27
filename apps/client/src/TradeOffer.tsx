@@ -80,13 +80,13 @@ function Offer({ snapshot: { viewerId }, game, self, act, offer }: Props & { off
 
   const mine = offer.from === viewerId, from = game.players.find(player => player.id === offer.from)!;
   const hand = self?.hand ?? {}, reply = offer.responses[viewerId];
-  const payable = game.cardTypes.filter(card => card.kind === 'resource' && amount(hand, card.id)).map(card => card.id);
+  const payable = game.cardTypes.filter(card => card.kind === 'resource' && amount(hand, card.id) && !amount(offer.give, card.id)).map(card => card.id);
   // A picked card can be spent or stolen while the offer is open.
   const payment = [picked, reply?.resource, ...payable].find(card => card && payable.includes(card));
   const missing = game.cardTypes.filter(({ id }) => amount(offer.receive, id) > amount(hand, id)).map(({ id }) => `${amount(offer.receive, id) - amount(hand, id)} ${cardLabel(id)}`);
   const canPay = offer.receiveAny ? !!payment : hasCards(hand, offer.receive);
   const accepted = reply?.status === 'accepted' && (!offer.receiveAny || reply.resource === payment);
-  const note = !canPay ? offer.receiveAny ? 'You have no resource to give' : `You are missing ${missing.join(', ')}`
+  const note = !canPay ? offer.receiveAny ? 'You have no other resource to give' : `You are missing ${missing.join(', ')}`
     : accepted ? `Accepted. ${from.name} chooses whom to trade with` : reply?.status === 'rejected' ? 'You rejected this' : '';
   const answers = !mine && !!self;
   const seatColor = (id: string) => ({ '--seat': SEAT_PAINT[game.players.findIndex(player => player.id === id)] }) as CSSProperties;

@@ -1,19 +1,19 @@
-import { test, expect, type Locator, type Page } from '@playwright/test';
+import { test, expect, type Browser, type Locator, type Page } from '@playwright/test';
 import type { GameState } from '@hex/rules';
 import { createSandboxGame } from '../../apps/server/src/sandbox';
 import { SCENES } from './asset-scenes';
-import { hostTable, joinBots, loadState, playSetup, sandboxSeats, sharedSandbox, startGame } from './lobby';
+import { hostTable, joinBots, loadState, menuPage, playSetup, sandboxSeats, sharedSandbox, startGame } from './lobby';
 
 const table = (ids: string[]) => SCENES.find(scene => scene.name === 'cities-knights-trade')!.build(ids);
 const fresh = (ids: string[]) => createSandboxGame({ id: ids[0]!, name: 'Ada', color: '#d36b4c' }, 'classic', 1);
 const tell = (state: GameState, text: string, to?: string[]) => { state.log.push({ id: state.nextLogId++, text, ...(to ? { to } : {}) }); };
 const LONG_NAMES = ['Captain Beatrice Longnam', 'Commodore Camille Farrow'] as const; // as long as the server keeps
 /** A sandbox table whose clock moves only when told to: a flag must not leave because the computer is slow. */
-async function stoppedClock(page: Page): Promise<string[]> {
-  await page.clock.install();
+async function stoppedClock(browser: Browser): Promise<{ page: Page; ids: string[] }> {
+  const page = await menuPage(browser, { clock: true });
   const ids = await sandboxSeats(page);
   await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1_000));
-  return ids;
+  return { page, ids };
 }
 const toggleLog = (page: Page) => page.getByRole('button', { name: 'Game log', exact: true }).click();
 /** The largest part (0 to 1) of any of the things that the box lies over. */
@@ -25,8 +25,8 @@ const covered = (page: Page, box: string, things: string) => page.evaluate(([box
     return Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top)) / (b.width * b.height); }));
 }, [box, things]);
 
-test('while the log is closed, new events fly past and leave', async ({ page }) => {
-  const ids = await stoppedClock(page), news = page.locator('.log-news li');
+test('while the log is closed, new events fly past and leave', async ({ browser }) => {
+  const { page, ids } = await stoppedClock(browser), news = page.locator('.log-news li');
   await expect(page.locator('.log-entries li[data-log-id]').first()).toBeAttached();
   await expect(news).toHaveCount(0); // what happened before the table opened is not news
   const state = fresh(ids);
@@ -61,8 +61,8 @@ test('while the log is closed, new events fly past and leave', async ({ page }) 
   await expect(news).toHaveText(['six.']);
 });
 
-test('on a phone one flag flies, off the island, and long lines stay on the screen', async ({ page }) => {
-  const ids = await stoppedClock(page), state = table(ids), news = page.locator('.log-news li');
+test('on a phone one flag flies, off the island, and long lines stay on the screen', async ({ browser }) => {
+  const { page, ids } = await stoppedClock(browser), state = table(ids), news = page.locator('.log-news li');
   state.players[1]!.name = LONG_NAMES[0]; state.players[2]!.name = LONG_NAMES[1];
   await loadState(page, state, 'long names');
   for (const [width, height] of [[390, 844], [844, 390]] as const) {
@@ -79,7 +79,8 @@ test('on a phone one flag flies, off the island, and long lines stay on the scre
   await expect(page.locator('.log-entries li').first()).toBeInViewport({ ratio: 1 });
 });
 
-test('a reload shows no old events', async ({ page }) => {
+test('a reload shows no old events', async ({ browser }) => {
+  const page = await menuPage(browser);
   await hostTable(page);
   await joinBots(page, ['Bea', 'Cam']);
   await startGame(page);
@@ -144,8 +145,8 @@ test('the sign by the dice says what the table waits for', async ({ browser }) =
   await expect(prompt).toHaveCount(0);
 });
 
-test('the log first opens in free water', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+test('the log first opens in free water', async ({ browser }) => {
+  const page = await menuPage(browser, { viewport: { width: 1440, height: 900 } });
   const ids = await sandboxSeats(page), state = table(ids);
   for (let turn = 0; turn < 4; turn++) { tell(state, 'Bea\'s turn.'); tell(state, 'Bea rolled 8.'); tell(state, 'Cam stole a card from Ada.'); }
   await loadState(page, state, 'four players');

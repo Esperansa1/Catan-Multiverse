@@ -53,7 +53,7 @@ function decisionActions(s: GameState, p: Player, d: PendingDecision): Action[] 
     default: return [];
   }
 }
-const discardActions = (s: GameState, p: Player): Action[] => [...new Set(hand(s, p))].map(card => act('discardProgress', { card }));
+export const discardActions = (s: GameState, p: Player): Action[] => [...new Set(hand(s, p))].map(card => act('discardProgress', { card }));
 
 function improveActions(s: GameState, p: Player): Action[] {
   if (!p.cities.length) return [];

@@ -1,4 +1,4 @@
-import { useContext, useMemo, useState, type ReactNode } from 'react';
+import { memo, useContext, useState, type ReactNode } from 'react';
 import { Board as BoardModel, Player } from '@hex/rules';
 import { BoardImage, HEX, HexArt, HexSpot, StandContext, Standing, hexPoints, seatOf } from './art';
 import { GAME_ART, PLAYER_PIECE_ASSETS, PORT_ASSETS, TERRAIN, TERRAIN_ASSETS } from './constants';
@@ -82,6 +82,43 @@ export function frameOf(board: BoardModel) {
   return { x, y, width: Math.max(...xs) + 2.2 - x, height: Math.max(...ys) + 1.9 - y };
 }
 
+/** Sea, tiles, harbours and tile art. They are most of the drawing and rarely change, so React skips them on every other move. */
+const Ground = memo(function Ground({ board, tileArt }: Required<Pick<Props, 'board' | 'tileArt'>>) {
+  const own = frameOf(board), harbors = harborsOf(board);
+  return <><defs>
+    <pattern id="sea-lines" width="2.4" height="1.6" patternUnits="userSpaceOnUse">
+      <path d="M.2 .4Q.35 .28 .5 .4T.8 .4M1.5 1.15Q1.65 1.03 1.8 1.15T2.1 1.15M1.35 .3Q1.45 .22 1.55 .3M.35 1.3Q.45 1.22 .55 1.3" fill="none" stroke="#b7e4ee" strokeWidth=".025" strokeLinecap="round" opacity=".28"/>
+    </pattern>
+  </defs>
+  <g pointerEvents="none" data-sea>
+    {[TERRAIN.sea.color, 'url(#sea-lines)'].map(fill => <rect key={fill} x={own.x - SEA_REACH} y={own.y - SEA_REACH}
+      width={own.width + 2 * SEA_REACH} height={own.height + 2 * SEA_REACH} fill={fill}/>)}
+    {([[COAST.shallow, COAST.shallowWidth, .45], [COAST.surf, COAST.surfWidth, .5]] as const).map(([color, width, opacity]) => <g key={color} opacity={opacity}>
+      {Object.values(board.hexes).filter(hex => !isSea(hex)).map(hex => <polygon key={hex.id} points={hexPoints(hex.x, hex.y)} fill={color} stroke={color} strokeWidth={width} strokeLinejoin="round"/>)}</g>)}
+    {/* Only sea that ships sail on shows its edges. */}
+    {Object.values(board.hexes).filter(isSea).map(hex => <polygon key={hex.id} points={hexPoints(hex.x, hex.y)} fill="none" stroke="#a9dcec" strokeWidth=".02" opacity=".35"/>)}
+  </g>
+  {Object.values(board.hexes).filter(hex => !isSea(hex)).map(hex => {
+    const asset = TERRAIN_ASSETS[hex.terrain];
+    return asset
+      ? <image key={hex.id} href={asset} x={hex.x - HEX.width / 2} y={hex.y - HEX.height / 2}
+          width={HEX.width} height={HEX.height} preserveAspectRatio="none" pointerEvents="none"/>
+      : <polygon key={hex.id} points={hexPoints(hex.x, hex.y)} fill={TERRAIN[hex.terrain].color}/>;
+  })}
+  {Object.values(board.hexes).filter(hex => !isSea(hex)).map(hex => <g key={`border:${hex.id}`} pointerEvents="none">
+    <polygon points={hexPoints(hex.x, hex.y)} fill="none" stroke={TILE_BORDER.outer}
+      strokeWidth={TILE_BORDER.outerWidth} strokeLinejoin="round"/>
+    <polygon points={hexPoints(hex.x, hex.y)} fill="none" stroke={TILE_BORDER.gold}
+      strokeWidth={TILE_BORDER.goldWidth} strokeLinejoin="round"/>
+  </g>)}
+  {harbors.map(h => <g key={h.id} data-harbor={h.port} pointerEvents="none">
+    {([[HARBOR.edge, HARBOR.edgeWidth], [HARBOR.wood, HARBOR.width]] as const).map(([color, width]) => h.ends.map((end, i) => <line key={`${color}${i}`}
+      x1={end.x} y1={end.y} x2={end.x + (h.x - end.x) * HARBOR.pier} y2={end.y + (h.y - end.y) * HARBOR.pier} stroke={color} strokeWidth={width} strokeLinecap="round"/>))}
+    <BoardImage href={PORT_ASSETS[h.port]} x={h.x} y={h.y} size={PIECE_SIZE.harbor}/></g>)}
+  {Object.entries(tileArt).map(([id, name]) => { const hex = board.hexes[id]; return hex && <HexArt key={`art:${id}`} x={hex.x} y={hex.y} name={name}/>; })}</>;
+}, (before, after) => before.board.hexes === after.board.hexes && before.board.vertices === after.board.vertices
+  && Object.keys(before.tileArt).length === Object.keys(after.tileArt).length && Object.entries(after.tileArt).every(([id, name]) => before.tileArt[id] === name));
+
 export function Board({ board, players, legal, mode, selected, viewerId, onVertex, onEdge, onHex, onOwnedSettlement, onPlace, suggest, onSuggest, layers, tileArt = {}, frame }: Props) {
   const [hovered, setHovered] = useState<{ kind: PlacementKind; id: string } | null>(null);
   // A spot shows its ghost piece while hovered or selected.
@@ -92,49 +129,18 @@ export function Board({ board, players, legal, mode, selected, viewerId, onVerte
     onPointerLeave: () => setHovered(current => current?.id === id ? null : current),
     onDoubleClick: () => onPlace?.(kind, id)
   });
-  const harbors = useMemo(() => harborsOf(board), [board]);
   const viewerIndex = players.findIndex(player => player.id === viewerId);
   const viewerArt = PLAYER_PIECE_ASSETS[viewerIndex] ?? PLAYER_PIECE_ASSETS[0]!;
   const robberHex = board.robber ? board.hexes[board.robber] : undefined;
   const buildingAt = (id: string) => players.find(player => player.settlements.includes(id) || player.cities.includes(id));
   const roadAt = (id: string) => players.find(player => player.roads.includes(id));
   const pieceArt = (owner: VisiblePlayer) => PLAYER_PIECE_ASSETS[players.indexOf(owner)] ?? PLAYER_PIECE_ASSETS[0]!;
-  const own = frameOf(board), shown = frame ?? own;
+  const shown = frame ?? frameOf(board);
   // The 3D table prints the sea, tiles and harbors itself, and this board lies on it for its spots and signs.
   const flat = !useContext(StandContext);
   return <svg className={`board ${selected ? 'board-has-selection' : ''}`} viewBox={`${shown.x} ${shown.y} ${shown.width} ${shown.height}`}
     aria-label="Game board" role="group">
-    {flat && <><defs>
-      <pattern id="sea-lines" width="2.4" height="1.6" patternUnits="userSpaceOnUse">
-        <path d="M.2 .4Q.35 .28 .5 .4T.8 .4M1.5 1.15Q1.65 1.03 1.8 1.15T2.1 1.15M1.35 .3Q1.45 .22 1.55 .3M.35 1.3Q.45 1.22 .55 1.3" fill="none" stroke="#b7e4ee" strokeWidth=".025" strokeLinecap="round" opacity=".28"/>
-      </pattern>
-    </defs>
-    <g pointerEvents="none" data-sea>
-      {[TERRAIN.sea.color, 'url(#sea-lines)'].map(fill => <rect key={fill} x={own.x - SEA_REACH} y={own.y - SEA_REACH}
-        width={own.width + 2 * SEA_REACH} height={own.height + 2 * SEA_REACH} fill={fill}/>)}
-      {([[COAST.shallow, COAST.shallowWidth, .45], [COAST.surf, COAST.surfWidth, .5]] as const).map(([color, width, opacity]) => <g key={color} opacity={opacity}>
-        {Object.values(board.hexes).filter(hex => !isSea(hex)).map(hex => <polygon key={hex.id} points={hexPoints(hex.x, hex.y)} fill={color} stroke={color} strokeWidth={width} strokeLinejoin="round"/>)}</g>)}
-      {/* Only sea that ships sail on shows its edges. */}
-      {Object.values(board.hexes).filter(isSea).map(hex => <polygon key={hex.id} points={hexPoints(hex.x, hex.y)} fill="none" stroke="#a9dcec" strokeWidth=".02" opacity=".35"/>)}
-    </g>
-    {Object.values(board.hexes).filter(hex => !isSea(hex)).map(hex => {
-      const asset = TERRAIN_ASSETS[hex.terrain];
-      return asset
-        ? <image key={hex.id} href={asset} x={hex.x - HEX.width / 2} y={hex.y - HEX.height / 2}
-            width={HEX.width} height={HEX.height} preserveAspectRatio="none" pointerEvents="none"/>
-        : <polygon key={hex.id} points={hexPoints(hex.x, hex.y)} fill={TERRAIN[hex.terrain].color}/>;
-    })}
-    {Object.values(board.hexes).filter(hex => !isSea(hex)).map(hex => <g key={`border:${hex.id}`} pointerEvents="none">
-      <polygon points={hexPoints(hex.x, hex.y)} fill="none" stroke={TILE_BORDER.outer}
-        strokeWidth={TILE_BORDER.outerWidth} strokeLinejoin="round"/>
-      <polygon points={hexPoints(hex.x, hex.y)} fill="none" stroke={TILE_BORDER.gold}
-        strokeWidth={TILE_BORDER.goldWidth} strokeLinejoin="round"/>
-    </g>)}
-    {harbors.map(h => <g key={h.id} data-harbor={h.port} pointerEvents="none">
-      {([[HARBOR.edge, HARBOR.edgeWidth], [HARBOR.wood, HARBOR.width]] as const).map(([color, width]) => h.ends.map((end, i) => <line key={`${color}${i}`}
-        x1={end.x} y1={end.y} x2={end.x + (h.x - end.x) * HARBOR.pier} y2={end.y + (h.y - end.y) * HARBOR.pier} stroke={color} strokeWidth={width} strokeLinecap="round"/>))}
-      <BoardImage href={PORT_ASSETS[h.port]} x={h.x} y={h.y} size={PIECE_SIZE.harbor}/></g>)}
-    {Object.entries(tileArt).map(([id, name]) => { const hex = board.hexes[id]; return hex && <HexArt key={`art:${id}`} x={hex.x} y={hex.y} name={name}/>; })}</>}
+    {flat && <Ground board={board} tileArt={tileArt}/>}
     {/* Unseen, and tells the game log what not to cover (GameLog.tsx). */}
     {!flat && Object.values(board.hexes).filter(hex => !isSea(hex)).map(hex => <polygon key={hex.id} points={hexPoints(hex.x, hex.y)} fill="none"/>)}
     {Object.values(board.hexes).map(hex => {

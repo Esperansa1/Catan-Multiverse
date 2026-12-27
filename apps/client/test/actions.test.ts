@@ -15,6 +15,9 @@ it('Cities & Knights: decisions that random games rarely reach', () => {
   const edge = state.board.vertices[from]!.edges.map(e => state.board.edges[e]!).find(e => !state.players.some(p => p.roads.includes(e.id)) && ![e.a, e.b].some(v => v !== from && (c.knights[v] || state.players.some(p => [...p.settlements, ...p.cities].includes(v)))))!;
   const to = edge.a === from ? edge.b : edge.a; state.players[0]!.roads.push(edge.id); c.knights[to] = { owner: rival, level: 1, active: false }; state.players[1]!.pieces.knights!.push(to);
   expect(clickEach(state)).toContain('displaceKnight');
+  c.turn.crane = true; // the next improvement costs one card less
+  expect(clickEach(state)).toContain('improve');
+  c.turn.crane = false;
   const ask = (kind: string, data?: unknown) => { const next = structuredClone(state); next.pending = [{ id: 1, kind, player: me, ...(data ? { data } : {}) }]; return clickEach(next); };
   expect(ask('ckDraw')).toContain('drawDeck');
   expect(ask('ckRelocate', { from, level: 1, active: false })).toContain('relocate');

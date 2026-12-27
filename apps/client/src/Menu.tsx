@@ -1,6 +1,6 @@
 import { ArrowLeft, ArrowRight, ArrowUpRight } from 'lucide-react';
-import { GAME_RULES } from '@hex/rules';
 import { COPY, NAME_MAX, RULES_URL } from './constants';
+import { Help } from './help';
 import { STORAGE } from './useRoom';
 import { IsletPicture, PORT_PICTURES } from './voyage';
 import type { ConnectionMode } from './types';
@@ -38,7 +38,7 @@ export function Menu({ name, setName, roomCode, setRoomCode, panel, setPanel, er
         <button className="back-button" onClick={() => { setPanel('home'); clearError(); }}><ArrowLeft/>Main menu</button>
         {panel === 'rules' ? <>
           <h2>How to play</h2>
-          <p>Place two settlements and roads, then take turns rolling, trading, and building. The first player to {GAME_RULES.targetScore} victory points wins.</p>
+          <Help/>
           <a className="btn-secondary menu-confirm" href={RULES_URL} target="_blank" rel="noreferrer">Read the full rules<ArrowUpRight/></a>
         </> : <>
           <h2>{panel === 'host' ? 'Host a game' : 'Join a game'}</h2>

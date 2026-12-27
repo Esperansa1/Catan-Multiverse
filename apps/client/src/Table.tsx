@@ -40,12 +40,12 @@ const TYPING_TARGET = 'input:not([type="range"]), select, textarea, [contentedit
 
 interface Props {
   snapshot: Snapshot; game: VisibleGame; error: string; flights: FlyingCard[]; clockOffset: number;
-  send: (command: object) => void; act: (action: object) => void; leaveSandbox: () => void;
+  send: (command: object) => void; act: (action: object) => void; leave: () => void;
   records: Record<number, GameRecord>; requestReplay: (id: number) => void;
 }
 
 /** The game screen: owns the board camera, placement mode and the panels that hang off it. */
-export function Table({ snapshot, game, error, flights, clockOffset, send, act, leaveSandbox, records, requestReplay }: Props) {
+export function Table({ snapshot, game, error, flights, clockOffset, send, act, leave, records, requestReplay }: Props) {
   const self = game.players.find(player => player.id === snapshot.viewerId) as SelfPlayer | undefined;
   const isTurn = game.players[game.turn]?.id === snapshot.viewerId;
   const isHost = snapshot.hostId === snapshot.viewerId;
@@ -80,7 +80,7 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
   const [replayId, setReplayId] = useState<number | null>(null);
   const latestReplay = snapshot.replays?.at(-1);
   const shownResults = resultsId ?? (game.phase === 'finished' && latestReplay && closedResults !== latestReplay.id ? latestReplay.id : null);
-  const rollCount = Object.values(snapshot.diceCounts ?? {}).reduce((a, b) => a + b, 0);
+  const rollCount = Object.values(game.diceCounts).reduce((a, b) => a + b, 0);
   const [rollsSeen, setRollsSeen] = useState(rollCount);
   // Opening the chart marks every roll seen; a table reset clears the counts.
   if ((statsOpen && rollsSeen !== rollCount) || rollCount < rollsSeen) setRollsSeen(rollCount);
@@ -373,7 +373,7 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
         {dice[2] !== undefined && <img className="event-die" src={eventDieArt(dice[2])} alt="Event die"/>}
       </button></>}
     </section>
-    <GameLog game={game} roomId={snapshot.roomId} open={logOpen} quiet={tabletop}/>
+    <GameLog game={game} roomId={snapshot.roomId} open={logOpen} writing={writing} quiet={tabletop}/>
     {!snapshot.spectator && <Dock snapshot={snapshot} game={game} self={self} isTurn={isTurn} mode={mode} setMode={setMode}
       tradeOpen={tradeOpen} toggleTrade={toggleTrade}
       act={act} ctx={ctx} menus={menus} cards={tabletop ? undefined : held} roll={tabletop ? roll : undefined}
@@ -382,7 +382,7 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
       play={() => { setKnightConfirm(null); act({ type: 'playDevelopment', card: 'knight' }); }}/>}
     {shownPending && shownPending.choices?.length !== 0 && <PlacementMenu pending={shownPending} game={game} self={self} allowed={pendingAllowed} confirm={confirmPlacement}/>}
     {tableInfoOpen && <TableMenu snapshot={snapshot} game={game} mapName={mapName} audioOn={audioOn} toggleAudio={toggleAudio} close={() => setTableInfoOpen(false)}
-      send={send} leaveSandbox={leaveSandbox} startMode={next => { setPending(null); setMode(next); }}
+      send={send} leave={leave} startMode={next => { setPending(null); setMode(next); }}
       showResults={id => { setResultsId(id); setTableInfoOpen(false); }}/>}
     {shownResults !== null && replayId === null && <EndScreen replayId={shownResults} record={records[shownResults]} requestReplay={requestReplay}
       canRematch={isHost && !snapshot.sandbox && game.phase === 'finished' && shownResults === latestReplay?.id}
@@ -390,8 +390,8 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
       watch={() => setReplayId(shownResults)}
       close={() => { setResultsId(null); setClosedResults(shownResults); }}/>}
     {replayId !== null && records[replayId] && <ReplayViewer record={records[replayId]} snapshot={snapshot} close={() => setReplayId(null)}/>}
-    {guideOpen && <GuidePanel close={() => setGuideOpen(false)}/>}
-    {statsOpen && <DiceStatsPanel counts={snapshot.diceCounts ?? {}} close={() => setStatsOpen(false)}/>}
+    {guideOpen && <GuidePanel game={game} close={() => setGuideOpen(false)}/>}
+    {statsOpen && <DiceStatsPanel counts={game.diceCounts} close={() => setStatsOpen(false)}/>}
     {game.phase === 'action' && tradeOpen && <TradePanel game={game} self={self} isTurn={isTurn} draft={draft}
       setDraft={setDraftState} close={() => setTradeOpen(false)} act={act}
       extras={menus.get(TRADE) ?? []} take={item => begin(ctx, item.command, item.chosen)}/>}

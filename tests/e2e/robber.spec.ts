@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { createSandboxGame } from '../../apps/server/src/sandbox';
 import { SEAT_PAINT } from '../../apps/client/src/art';
-import { hostTable, joinBots, loadState, openStop, sharedSandbox, startGame } from './lobby';
+import { hostTable, joinBots, loadState, menuPage, openStop, sharedSandbox, startGame, tap } from './lobby';
 
 test('a robber spot is the whole hex and leaves its number in view', async ({ browser }) => {
   const { page, ids } = await sharedSandbox(browser);
@@ -25,17 +25,18 @@ test('a robber spot is the whole hex and leaves its number in view', async ({ br
   await expect(page.getByRole('dialog', { name: 'Place robber' })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(spot).not.toHaveClass(/robber-spot-selected/);
-  await spot.click();
-  await page.getByRole('button', { name: 'Confirm robber' }).click();
+  await tap(spot);
+  await tap(page.getByRole('button', { name: 'Confirm robber' }));
   await expect(spots).toHaveCount(0);
 });
 
-test('a player has one colour from the lobby to the table, also after an earlier seat left', async ({ page }) => {
+test('a player has one colour from the lobby to the table, also after an earlier seat left', async ({ browser }) => {
+  const page = await menuPage(browser);
   await hostTable(page);
   const [bea] = await joinBots(page, ['Bea', 'Cam', 'Dov']);
   await bea!.room.leave();
   await openStop(page, 'Crew');
-  await page.getByRole('button', { name: 'Remove' }).click();
+  await tap(page.getByRole('button', { name: 'Remove' }));
   const seats = page.locator('.seat:not(.empty-seat)');
   await expect(seats).toHaveCount(3);
   // The style as set: with reduced motion a computed colour still starts from the old one, for an instant.

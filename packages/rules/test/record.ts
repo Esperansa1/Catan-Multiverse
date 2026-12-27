@@ -1,15 +1,15 @@
 import { expect, it } from 'vitest';
-import { GameRecorder, nextDeadline, playerView, pointsBreakdown, replayFinal, seededRandom, stampDeadlines } from '../src/index.js';
+import { GAME_RULES, GameRecorder, nextDeadline, playerView, pointsBreakdown, replayFinal, seededRandom, stampDeadlines } from '../src/index.js';
 import { createCase, playRandomly, type Case } from './helpers.js';
 
 const TIMERS = { turnMs: 60_000, decisionMs: 20_000 };
 const STEP_MS = 1_000;
-/** Per scenario, the seed from 1 to 40 whose game ends soonest, and uses its rarer commands on the way. If a rules change leaves one unused, try another before suspecting the rules. Most others work too, but a few stall Pirate Islands with every ship spent. */
+/** Per scenario, a seed from 1 to 400 whose game ends soon, and uses its rarer commands and branches on the way. If a rules change leaves one unused, try another before suspecting the rules. Most others work too, but a few stall Pirate Islands with every ship spent. */
 const SEEDS: Record<string, number> = {
-  'base': 33, 'C&K': 14, 'Seafarers headingForNewShores': 28, 'Seafarers fourIslands': 12, 'Seafarers fogIslands': 35, 'Seafarers throughTheDesert': 6,
-  'Seafarers forgottenTribe': 3, 'Seafarers clothForCatan': 22, 'Seafarers pirateIslands': 21, 'Seafarers wondersOfCatan': 27,
-  'Seafarers newWorld': 33, 'T&B fishermen': 31, 'T&B rivers': 24, 'T&B caravans': 5, 'T&B barbarianAttack': 21, 'T&B tradersBarbarians': 24,
-  'E&P landHo': 29, 'E&P pirateLairs': 2, 'E&P fishForCatan': 25, 'E&P spicesForCatan': 37, 'E&P explorersPirates': 2
+  'base': 125, 'C&K': 14, 'Seafarers headingForNewShores': 324, 'Seafarers fourIslands': 12, 'Seafarers fogIslands': 398, 'Seafarers throughTheDesert': 240,
+  'Seafarers forgottenTribe': 3, 'Seafarers clothForCatan': 22, 'Seafarers pirateIslands': 21, 'Seafarers wondersOfCatan': 261,
+  'Seafarers newWorld': 295, 'T&B fishermen': 163, 'T&B rivers': 328, 'T&B caravans': 220, 'T&B barbarianAttack': 21, 'T&B tradersBarbarians': 161,
+  'E&P landHo': 181, 'E&P pirateLairs': 358, 'E&P fishForCatan': 86, 'E&P spicesForCatan': 181, 'E&P explorersPirates': 126
 };
 /** A game that never ends is a rules bug (a score ceiling below the target), not slow luck. */
 const MAX_STEPS = 60_000;
@@ -23,10 +23,8 @@ export function recordGame(testCase: Case, seed: number, maxSteps: number, seen?
   const live = playRandomly(start, random, maxSteps, seen, (s, actor, action, step) => {
     now += STEP_MS;
     const due = nextDeadline(s);
-    if (step % 37 === 36 && due !== undefined) {
-      // Known gap: Barbarian Attack cannot force a turn to end while a knight stands on a castle edge.
-      try { const expired = recorder.apply(s, { kind: 'expire', now: due }); now = due; return expired; } catch { /* play the move instead */ }
-    }
+    // It must always go through: in a live room a timer that throws leaves the table waiting.
+    if (step % 37 === 36 && due !== undefined) { now = due; return recorder.apply(s, { kind: 'expire', now }); }
     if (step % 101 === 100) return recorder.apply(s, { kind: 'restamp', now });
     // A replacement player takes the first seat partway through; later log lines must use the new name.
     if (step === 250) return recorder.apply(s, { kind: 'rename', player: s.players[0]!.id, name: 'Replacement' });
@@ -67,12 +65,12 @@ function expectReplay(testCase: Case, seen: Set<string>): void {
   expect(watcher.legal.extensions).toEqual([]);
 }
 
-/** Enough for a few rounds: larger tables only add seats to what the replays play to the end. */
-const STEPS = 250;
+/** Enough for a few rounds at the largest table, and for the first rounds at the others: they only add seats to what the replays play to the end. */
+const stepsFor = (players: number) => players === GAME_RULES.maxPlayers ? 150 : 60;
 const SEED = 1;
 export function expectTablePlays(testCase: Case): void {
   const [, , players] = testCase;
-  const end = playRandomly(createCase(testCase, SEED), seededRandom(SEED * 1000 + players), STEPS);
+  const end = playRandomly(createCase(testCase, SEED), seededRandom(SEED * 1000 + players), stepsFor(players));
   expect(end.pairedTurns).toBe(players > 4);
   expect(end.players).toHaveLength(players);
 }

@@ -1,7 +1,7 @@
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { createSandboxGame } from '../../apps/server/src/sandbox';
 import { PICTURES, PIXELS, SCENES, picture } from './asset-scenes';
-import { loadState, place, sandboxSeats } from './lobby';
+import { loadState, place, sandboxSeats, tap } from './lobby';
 
 /** The 3D table: the same game as the flat board, drawn by WebGL, with the flat board lying on it to take the clicks. */
 test.describe.configure({ mode: 'default' });
@@ -11,6 +11,8 @@ test.beforeAll(async ({ playwright }) => {
   // Its own browser: the shared one loads no images. A computer without a graphics card has to draw WebGL in software, which is slow and coarse, so pictures use the card.
   browser = await playwright.chromium.launch({ args: PICTURES ? ['--ignore-gpu-blocklist', '--enable-gpu'] : ['--enable-unsafe-swiftshader'] });
   page = await browser.newPage({ viewport: { width: 1600, height: 1000 }, deviceScaleFactor: PIXELS });
+  // Drawing in software took more CPU than all the other tests together, and only the pictures need every pixel.
+  if (!PICTURES) await page.addInitScript(() => Object.defineProperty(window, 'devicePixelRatio', { get: () => .1 }));
   page.on('pageerror', error => crashes.push(error.message));
   ids = await sandboxSeats(page);
   // On a page nobody sees, nothing holds the drawing back: without a graphics card frames pile up, and a new size or leaving 3D waits for them all.
@@ -163,7 +165,7 @@ test('a browser without 3D says so and keeps the flat board', async () => {
 for (const scene of SCENES) test(`scene: ${scene.name}`, async () => {
   await loadState(page, scene.build(ids), scene.name);
   await show3D();
-  await page.getByRole('button', { name: 'Reset board view' }).click();
+  await tap(page.getByRole('button', { name: 'Reset board view' }));
   await picture(page, `3d-${scene.name}`, 1500);
   // Chrome paints whatever lies over a moving part of a slanted drawing at an unreadable scale (tabletop.css).
   expect(await page.locator('.tabletop-plane').evaluate(plane => plane.getAnimations({ subtree: true }).map(motion => `${(motion as CSSAnimation).animationName ?? (motion as CSSTransition).transitionProperty} of ${((motion.effect as KeyframeEffect).target as Element).outerHTML.slice(0, 120)}`)), 'motion on the slanted board').toEqual([]);

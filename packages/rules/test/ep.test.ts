@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyAction, hooksFor, createGame, legalActions, pick, playerView, seededRandom, EP_RULES, type Action, type EpState, type GameState } from '../src/index.js';
+import { applyAction, hooksFor, createGame, legalActions, parseAction, pick, playerView, seededRandom, EP_RULES, type Action, type EpState, type GameState } from '../src/index.js';
 import { expectCardsConserved, expectOffersAccepted, expectViewsHideSecrets, people } from './helpers.js';
 
 const game = (scenario: string, players: number, seed = 1) => createGame(people(players), `ep-${scenario}`, seed, ['explorersPirates'], scenario, seed);
@@ -250,5 +250,33 @@ describe('Gold and scoring', () => {
     const s = ready(); const p = s.players[0]!; const v = p.settlements.find(x => !st(s).harbors[x] && Object.values(s.board.vertices[x]!.edges).some(e => seaEdge(s, e)));
     p.hand = { ...p.hand, grain: 2, ore: 2 };
     if (v) { const t = applyAction(s, 'p0', ext('buildHarbor', { vertex: v })); expect(t.players[0]!.victoryPoints).toBe(s.players[0]!.victoryPoints + 1); }
+  });
+});
+
+describe('Explorers & Pirates commands made by hand', () => {
+  const rich = () => { const s = ready(); const p = s.players[0]!; for (const id of Object.keys(p.hand)) { s.bank[id]! += p.hand[id]! - 6; p.hand[id] = 6; } return s; };
+  it('trades gold only for real cards', () => {
+    const s = rich(); const send = (command: string, payload: unknown) => applyAction(s, 'p0', parseAction(ext(command, payload), s), seededRandom(1));
+    for (const name of ['constructor', '__proto__', 'toString', 'gold', 'nothing']) {
+      expect(() => send('goldBuy', { resource: name }), name).toThrow('Cannot buy that');
+      expect(() => send('goldSell', { give: name }), name).toThrow('Cannot sell that');
+      expect(() => send('fastGold', { give: name }), name).toThrow('Cannot use Fast Gold');
+    }
+    expectCardsConserved(send('goldSell', { give: 'wool' }));
+  });
+  it('loads bought pieces only in a harbor settlement or a ship beside one', () => {
+    const s = rich(); const ends = (e: string) => [s.board.edges[e]!.a, s.board.edges[e]!.b]; const harbors = Object.keys(st(s).harbors);
+    const away = Object.keys(s.board.edges).find(e => seaEdge(s, e) && !ends(e).some(v => harbors.includes(v)))!, beside = Object.keys(s.board.edges).find(e => seaEdge(s, e) && ends(e).some(v => st(s).harbors[v] && s.players[0]!.settlements.includes(v)))!;
+    const far = addShip(s, 'p0', away), near = addShip(s, 'p0', beside);
+    for (const command of ['buyCrew', 'buySettler']) {
+      expect(() => applyAction(s, 'p0', ext(command, { target: `ship:${far.id}` }))).toThrow('not at one of your harbor settlements');
+      expect(st(applyAction(s, 'p0', ext(command, { target: `ship:${near.id}` }))).ships.find(x => x.id === near.id)!.cargo).toHaveLength(1);
+    }
+  });
+  it('recalls only an empty ship, once the supply has none left', () => {
+    const s = rich(); const sea = Object.keys(s.board.edges).find(e => seaEdge(s, e))!; const empty = addShip(s, 'p0', sea), loaded = addShip(s, 'p0', sea, ['crew']);
+    const recall = (ship: string) => applyAction(s, 'p0', ext('recall', { ship }));
+    expect(() => recall(empty.id)).toThrow('cannot be recalled');
+    st(s).supply.p0!.ships = 0; expect(() => recall(loaded.id)).toThrow('cannot be recalled'); expect(st(recall(empty.id)).supply.p0!.ships).toBe(1);
   });
 });

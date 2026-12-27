@@ -1,5 +1,6 @@
 import { handCards, type Hand } from './cards.js';
 import { applyAction } from './actions.js';
+import { hooksFor } from './base.js';
 import { legalActions } from './legal.js';
 import type { Action, GameState } from './model.js';
 import { pick, type Random } from './random.js';
@@ -65,7 +66,8 @@ export function resolveExpiry(state: GameState, now: number, random: Random): Ga
   if (s.deadline === undefined || s.deadline > now) return s;
   const startTurn = s.turn, startSetup = s.setupStep;
   for (let i = 0; i < MAX_FORCED_STEPS && s.phase !== 'finished' && s.turn === startTurn && s.setupStep === startSetup; i++) {
-    if (s.pending.length) { const before = s.pending.length; s = forcePending(s, random); if (s.pending.length < before) continue; }
+    // Settling one decision may raise the next (a discard, then a steal), so look for a change, not for a shorter list.
+    const before = s; s = forcePending(s, random); if (s !== before) continue;
     const actor = active(s).id;
     let action: Action;
     if (s.phase === 'roll') action = { type: 'roll' };
@@ -75,7 +77,7 @@ export function resolveExpiry(state: GameState, now: number, random: Random): Ga
       // A module may replace the robber (pirate ship) or a setup road (starting ship) with its own command.
       action = pick(wanted.length ? wanted : all.filter(a => a.type === 'extension'), random);
     } else if (s.offers.some(o => o.from === actor)) action = { type: 'cancelTrade', offerId: s.offers.find(o => o.from === actor)!.id };
-    else action = { type: 'endTurn' };
+    else { const owed = hooksFor(s).owedActions(s); action = owed.length ? pick(owed, random) : { type: 'endTurn' }; }
     s = applyAction(s, actor, action, random);
   }
   return s;

@@ -34,12 +34,13 @@ const distances = new WeakMap<object, Map<string, Map<string, number>>>();
 /** Cached distance maps per board; cleared when this many obstacle layouts pile up. */
 const DISTANCE_CACHE_LIMIT = 64;
 /**
- * Edges between sea corners, counted from a target corner, going around the blocked edges.
- * The western line must take the shortest path through free sea, so another line can make it detour but never block it.
+ * Edges between sea corners, counted from a target corner, going around the blocked edges and never on through a closed corner.
+ * The western line must take the shortest path through free sea, so another line can make it detour. Once it has left the
+ * main island it stays away from it; `alongCoast` also counts the way there.
  */
-function distanceTo(s: GameState, target: string, blocked: ReadonlySet<string>): Map<string, number> {
+function distanceTo(s: GameState, target: string, blocked: ReadonlySet<string>, closed: ReadonlySet<string>, alongCoast = false): Map<string, number> {
   let byKey = distances.get(s.board); if (!byKey) { byKey = new Map(); distances.set(s.board, byKey); }
-  const key = `${target}|${[...blocked].sort().join(',')}`;
+  const key = [target, alongCoast, ...[...blocked].sort(), '|', ...[...closed].sort()].join();
   const known = byKey.get(key); if (known) return known;
   if (byKey.size >= DISTANCE_CACHE_LIMIT) byKey.clear();
   const dist = new Map([[target, 0]]); const queue = [target];
@@ -48,11 +49,17 @@ function distanceTo(s: GameState, target: string, blocked: ReadonlySet<string>):
     for (const id of s.board.vertices[v]!.edges) {
       if (blocked.has(id) || !s.board.edges[id]!.hexes.some(h => s.board.hexes[h]!.terrain === 'sea')) continue;
       const w = neighbor(s, id, v);
-      if (!dist.has(w)) { dist.set(w, dist.get(v)! + 1); queue.push(w); }
+      if (!dist.has(w)) { dist.set(w, dist.get(v)! + 1); if (!closed.has(w) && (alongCoast || !vertexTouchesMain(s, w))) queue.push(w); }
     }
   }
   byKey.set(key, dist);
   return dist;
+}
+/** Corners a line may not pass through: a line there would shut another player's line, beachhead or fortress in for good. */
+function closedTo(s: GameState, p: Player): Set<string> {
+  const mine = state(s), rivals = s.players.filter(o => o.id !== p.id);
+  return new Set([...rivals.flatMap(o => [mine.beachheads[mine.colors[o.id]!]!, mine.fortresses[mine.colors[o.id]!]!.vertex]),
+    ...rivals.flatMap(o => [...o.settlements, ...o.cities]), ...rivals.flatMap(o => lineShips(s, o)).flatMap(id => [s.board.edges[id]!.a, s.board.edges[id]!.b])]);
 }
 function nextTarget(s: GameState, p: Player): string | undefined {
   const mine = state(s); const color = mine.colors[p.id];
@@ -146,12 +153,17 @@ registerScenarioRules('pirateIslands', {
     const line = mine.filter(e => !touchesMain(s, e));
     const fortress = state(s).fortresses[state(s).colors[p.id]!]!;
     if (lineReaches(s, p, fortress.vertex) && line.some(e => s.board.edges[e]!.a === fortress.vertex || s.board.edges[e]!.b === fortress.vertex)) return false;
-    // The line can neither cross another ship nor double back over itself, so measure the way on from its end without both.
-    const blocked = new Set([...s.players.filter(o => o.id !== p.id).flatMap(o => ships(o)), ...line]);
-    const e = s.board.edges[edge]!; const dist = distanceTo(s, target, blocked);
+    // The line can neither cross another ship or a road nor double back over itself, so measure the way on from its end without them.
+    const blocked = new Set([...s.players.flatMap(o => o.id === p.id ? o.roads : [...o.roads, ...ships(o)]), ...line]);
+    const e = s.board.edges[edge]!; const closed = closedTo(s, p); const dist = distanceTo(s, target, blocked, closed);
     const degree = (v: string) => line.filter(id => s.board.edges[id]!.a === v || s.board.edges[id]!.b === v).length;
-    return [[e.a, e.b], [e.b, e.a]].some(([from, to]) => (line.length === 0 ? vertexTouchesMain(s, from!) : degree(from!) === 1 && !vertexTouchesMain(s, from!))
-      && (dist.get(to!) ?? Infinity) < (dist.get(from!) ?? Infinity));
+    // It leaves from the building with the shortest way, or from a ship on that way.
+    const startsHere = (v: string) => {
+      const way = distanceTo(s, target, blocked, closed, true); const far = (id: string) => way.get(id) ?? Infinity;
+      return vertexTouchesMain(s, v) && far(v) <= Math.min(...[...p.settlements, ...p.cities].filter(b => vertexTouchesMain(s, b)).map(far));
+    };
+    return [[e.a, e.b], [e.b, e.a]].some(([from, to]) => (line.length === 0 ? startsHere(from!) : degree(from!) === 1 && !vertexTouchesMain(s, from!))
+      && !closed.has(to!) && (dist.get(to!) ?? Infinity) < (dist.get(from!) ?? Infinity));
   },
   vertexAllowed(s, vertex, playerId) {
     const mine = state(s); const p = player(s, playerId);
