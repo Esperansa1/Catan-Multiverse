@@ -50,7 +50,7 @@ export function registerMapDefinition(definition: MapDefinition, builder: MapBui
 }
 
 
-/** The base island; five or six players get the larger board of Phase 1, so scenario maps built on it grow with the table. */
+/** The base island; five or six players get the larger board, so scenario maps built on it grow with the table. */
 export function baseBlueprint(seed: number, players = 4): MapBlueprint {
   if (players >= 5) return extendedBlueprint(seed);
   const random = rng(seed);

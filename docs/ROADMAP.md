@@ -1,28 +1,28 @@
 # Catan World: what it must do, and what is left
 
-The base game and all four expansions are playable. How it was built phase by phase is in the git history of this file (up to December 2026).
+The base game and all four expansions are playable. How it was built phase by phase is in git: `git show 88acb0a:docs/ROADMAP.md`.
 
 ## Requirements
 
-Every requirement names the person who asked for it. **Esperansa** owns the project and is the only person who can add or drop one. Where the repository records no request, the ledger says so. Those may have been asked for in a chat that nobody wrote down, so the owner confirms them; what stays unconfirmed is the first thing to cut.
+Every requirement names the person who asked for it. **Esperansa** owns the project and is the only person who can add or drop one. Only the numbered decisions below and "Limits set by the owner" in `CLAUDE.md` count as proof of a request; a commit does not, because Claude's commits carry Esperansa's name too. Where the repository records no request, the ledger says so. Those may have been asked for in a chat that nobody wrote down, so the owner confirms them; what stays unconfirmed is the first thing to cut.
 
 | Requirement | Asked by | Where it is written | Verdict |
 |---|---|---|---|
-| Play the base game and four expansions in private rooms | Esperansa | `README.md`, first commit | Keep: this is the product |
-| Official rulebooks are the authority, no rulebook prose or art copied | Esperansa | `AGENTS.md` | Keep |
-| Private until publication rights are resolved, no official logos | Esperansa | `AGENTS.md`, decision 5 | Keep |
+| Play the base game and four expansions in private rooms | Esperansa | Decision 4 and `CLAUDE.md`, "Limits set by the owner" | Keep: this is the product |
+| Official rulebooks are the authority, no rulebook prose or art copied | Esperansa | `CLAUDE.md`, "Limits set by the owner" | Keep |
+| Private until publication rights are resolved, no official logos | Esperansa | `CLAUDE.md`, "Limits set by the owner", decision 5 | Keep |
 | Games live in memory, no database | Esperansa | Decision 1 | Keep: it removes a whole layer |
 | No bots | Esperansa | Decision 2 | Keep |
 | One expansion per game | Esperansa | Decision 4 | Keep. The rules now take one module instead of combining many |
 | Turn timers with forced defaults | Esperansa | Decisions 3 and 6 | Keep |
-| The server alone draws dice and cards, and hides secrets | Esperansa | `AGENTS.md` | Keep: without it players can cheat |
-| Docker Compose starts everything without a database | Esperansa | `AGENTS.md` | Keep |
-| Chat and spectators | Nobody on record. Decision 3 put them out of scope | Phases 11 and 14 | Shipped and tested. **Owner to confirm or drop** |
-| Replay, results and the last three finished games | Nobody on record | Phase 11 | Shipped. The recorder also proves the rules repeat exactly. **Owner to confirm or drop** the reopening of earlier games |
+| The server alone draws dice and cards, and hides secrets | Nobody on record | `CLAUDE.md`, "Architecture" | Keep: without it players can cheat |
+| Docker Compose starts everything | Nobody on record | `CLAUDE.md`, "Architecture" | Keep: the only way to host a game for friends |
+| Chat and spectators | Nobody on record. Decision 3 put them out of scope | `README.md` | Shipped and tested. **Owner to confirm or drop** |
+| Replay, results and the last three finished games | Nobody on record | `README.md` | Shipped. The recorder also proves the rules repeat exactly. **Owner to confirm or drop** the reopening of earlier games |
 | 3D table | Nobody on record | `README.md` | Shipped, the largest client part. **Owner to confirm or drop** |
-| Sea sound, in-app guide, keyboard shortcuts | Nobody on record | Phases 9 and 14 | Shipped and small. Keep |
-| House rules (Friendly Robber, balanced dice) | Nobody on record | `HOUSE_RULES` | Shipped and small. Keep |
-| 5–6 players in expansions | Nobody on record | Phase 6 | Shipped on layouts of our own, because we have no 5–6 rulebooks |
+| Sea sound, in-app guide, keyboard shortcuts | Nobody on record | `README.md` | Keep: small |
+| House rules (Friendly Robber, balanced dice) | Nobody on record | `HOUSE_RULES` in `constants.ts` | Keep: small |
+| 5–6 players in expansions | Nobody on record | `docs/rules/` | Keep: it reuses the base game's 5–6 code. The layouts are our own, because we have no 5–6 rulebooks |
 
 ## Decisions
 

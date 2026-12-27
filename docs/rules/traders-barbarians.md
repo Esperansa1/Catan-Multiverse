@@ -33,7 +33,7 @@ Source: the 2025 CATAN Traders & Barbarians rulebook (linked in `AGENTS.md`). Th
 - Development cards (25): knight 16, road building 3, swift journey 3, victory point 3 (hidden, counted toward the win).
 
 ## Our shortcuts
-- Variants (Friendly Robber, Harbors, Event Cards, Catan for Two) are not built.
+- The variants Harbors, Event Cards and Catan for Two are not built. Friendly Robber is a house rule in the lobby, for every mode.
 - Gold cannot be traded between players. Fishermen: no "swap a token at 7"; the lake is not fixed to the book's spot. Rivers: layout and the bridge-site reading are our interpretation; all-tied players each hold the Poor tile.
 - Merchant Trains: bids are simultaneous and public; no majority-chooser step.
 - Barbarian Attack: knights may move any time in the action phase, not only at the end; orientation pairs of the loss die are arbitrary.

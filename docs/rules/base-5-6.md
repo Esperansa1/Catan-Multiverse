@@ -31,6 +31,6 @@ A turn has two players, "Catanian 1" and "Catanian 2".
 
 A player wins only by having 10 or more points during their own part of the turn. Both Catanians count as on turn in their own part. If Catanian 1 reaches 10 in their part, they win at once and Catanian 2 does not play.
 
-## Effects of the expansions (Phase 6)
+## Effects of the expansions
 
 The paired rule also applies to every expansion; each book lists what Catanian 2 may additionally do (move a ship, handle knights and progress cards, and so on). Those are specified in each expansion's own spec file.
