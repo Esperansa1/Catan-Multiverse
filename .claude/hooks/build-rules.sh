@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The app runs packages/rules/dist, so rebuild it whenever a rules source file changes.
+# The types of the server and client come from packages/rules/dist, so rebuild it whenever a rules source file changes.
 file=$(node -p 'JSON.parse(require("fs").readFileSync(0)).tool_input.file_path')
 file=${file//\\//} # not in node: Git Bash rewrites a lone "/" in a command's arguments
 [[ $file == */packages/rules/src/* ]] || exit 0

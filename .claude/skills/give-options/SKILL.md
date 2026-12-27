@@ -44,7 +44,7 @@ The project's files stay as they were until the user answers. Then:
 
 ## Game art in Catan World
 
-Formats and file names are in `docs/ASSET_REQUEST.md`; siblings are in `assets/` and `assets/exp/`. Draw one player colour per option, and the other colours only after the choice.
+Formats and file names are in `docs/ART.md`; siblings are in `assets/` and `assets/exp/`. Draw one player colour per option, and the other colours only after the choice.
 
 The user judges art from in-game pictures of prepared states. For each option:
 

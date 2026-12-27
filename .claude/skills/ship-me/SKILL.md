@@ -51,7 +51,7 @@ wait $TYPES; TYPES=$?; wait $UNIT; UNIT=$?; wait $BROWSER; BROWSER=$?
 echo "types=$TYPES unit=$UNIT browser=$BROWSER logs=$LOGS"; tail -n 15 "$LOGS"/*.log
 ```
 
-All three must be 0. They run side by side to save time. Do not swap in `test:all`: it checks only the types of `packages/rules`.
+All three must be 0. They run side by side to save time, each with its own log.
 
 ## 4. If anything fails
 

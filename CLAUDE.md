@@ -6,12 +6,12 @@ Stack: TypeScript (ESM, npm workspaces), Colyseus + Express server, React 19 + V
 
 ## Repository map
 
-- `packages/rules` (`@hex/rules`): the whole game, as pure functions. `engine.ts` creates games, `actions.ts` applies actions, `legal.ts` lists them, `view.ts` hides secrets, `extensions.ts` defines the module contract, `base.ts` combines the hooks. One folder per expansion: `seafarers/`, `ck/`, `tb/`, `ep/`.
+- `packages/rules` (`@hex/rules`): the whole game, as pure functions. `engine.ts` creates games, `actions.ts` applies actions, `legal.ts` lists them, `view.ts` hides secrets, `extensions.ts` defines the module contract, `base.ts` holds the base game's answer to each hook. One folder per expansion: `seafarers/`, `ck/`, `tb/`, `ep/`.
 - `apps/server`: entry `src/index.ts`; `src/room.ts` is the Colyseus room (seats, lobby, timers, snapshots); `src/sandbox.ts` is solo play; `src/e2e.ts` holds test-only commands.
 - `apps/client`: entry `src/main.tsx` (Menu → Lobby → Table); `src/useRoom.ts` is the connection; `src/modules.ts` is the client expansion registry; `src/actions.tsx` turns legal actions into clicks; `src/cues.ts` works out the sounds from two snapshots; `src/help.tsx` holds the in-app rules. `src/Tabletop.tsx` is the 3D view of the table: three.js (`tabletop*.ts`, loaded on first use) draws the tiles and pieces, and the same SVG `Board` lies on them, slanted by CSS, to take the clicks.
 - `assets/`: Vite's `publicDir`. Everything in it is served publicly and copied into the client build. Expansion art is in `assets/exp/`.
-- `tests/e2e`: Playwright specs. `scripts/`: smoke tests and the asset check.
-- `docs/rules/*.md`: our rules specs, one per expansion plus 5–6 players. `docs/ROADMAP.md`: phases, known leftovers and owner decisions; its "Where the current code stops" table is history. `docs/ASSET_REQUEST.md`: art formats and names.
+- `tests/e2e`: Playwright specs. `scripts/smoke.mjs`: plays a game against a running server.
+- `docs/rules/*.md`: our rules specs, one per expansion plus 5–6 players. `docs/ROADMAP.md`: each requirement and who asked for it, owner decisions, and what is left out or unchecked. `docs/ART.md`: art formats and names.
 
 ## Commands
 
@@ -23,18 +23,16 @@ Run from the repository root.
 | Dev (client 5173, server 2567) | `npm run dev` |
 | Build everything | `npm run build` |
 | Rebuild the rules only | `npm run build -w @hex/rules` |
-| Type check | `npm run typecheck` |
+| Type check, test files included | `npm run typecheck` |
 | All unit tests | `npm test` |
 | One file / one test | `npx vitest run packages/rules/test/ck.test.ts -t "progress cards"` |
-| Rules types, unit and browser tests side by side (does not check server or client types) | `npm run test:all` |
+| Types, unit and browser tests side by side | `npm run test:all` |
 | All browser tests | `npm run test:e2e` |
 | One browser spec | `npx playwright test tests/e2e/road-building.spec.ts` |
 | Smoke test (needs a running server) | `npm run smoke` |
-| Client asset check | `npm run check:assets` |
-| What a game costs a browser (needs a running client and server) | `npm run measure` |
 | Production-style run (client on 8080) | `docker compose up --build` |
 
-Unit and browser tests read the rules' source, so they need no build first.
+`npm run dev`, the client build, and the unit and browser tests read the rules' source, so they need no build first.
 
 There is no linter, formatter, CI or database. Match the surrounding code style.
 
@@ -76,7 +74,7 @@ Flow: the client sends intent (`command` message) → `room.ts` runs `parseActio
 
 **Add an action:** extend `Action` (`model.ts`), `parseAction` (`validate.ts`), `applyAction` and `legalActions`. An expansion instead handles its own commands through `validateCommand`, `applyExtensionAction` and `legalActions` in its module.
 
-**Add a hook:** declare it in `RuleHooks` (`extensions.ts`) and combine it in `buildHooks` (`base.ts`); it does nothing until both are done. Follow the existing kinds: last answer wins, answers add up, or any module may veto.
+**Add a hook:** declare it in `RuleHooks` (`extensions.ts`) and give the base game's answer in `BASE` (`base.ts`). The game's one module answers first; when it returns nothing, the base answer holds. Points add up.
 
 **Add a scenario or expansion:**
 1. Write its spec in `docs/rules/` in our own words.
@@ -85,7 +83,7 @@ Flow: the client sends intent (`command` message) → `room.ts` runs `parseActio
 4. Make sure `casesFor` in `packages/rules/test/helpers.ts` lists the scenario, and give it a seed in `SEEDS` in `packages/rules/test/record.ts`.
 5. Keep `playable: false` until rules, client controls and tests work end to end. The lobby offers only playable expansions.
 
-**Add art:** follow the formats in `docs/ASSET_REQUEST.md`. Ask for new assets when simple SVG shapes cannot show something clearly.
+**Add art:** follow the formats in `docs/ART.md`. `apps/client/test/art.test.ts` fails when a file the code names is missing, or when one is never used. Ask for new assets when simple SVG shapes cannot show something clearly.
 
 ## Testing
 
@@ -102,15 +100,13 @@ Flow: the client sends intent (`command` message) → `room.ts` runs `parseActio
 - `apps/server/test/room.test.ts` runs the real room with fake connections and a fake clock: seats, host, replacement, timers.
 - Random play also tries, in every game, commands that are not offered and made-up names; both must be refused. A rule still needs a named test for what it refuses.
 - A simulated game that never reaches a winner is a rules bug, not bad luck.
-- `npm run typecheck` does not cover test files.
 
 ## Gotchas
 
-- **Stale rules build:** the client, the server and the smoke tests use `packages/rules/dist`; the unit and browser tests read `src`. `npm run dev` builds the rules once, at start. After editing rules, rebuild them.
+- **Stale rules build:** only the built server (`npm start`, Docker, smoke) and the types of the server and client use `packages/rules/dist`. `npm run typecheck` and `npm run build` refresh it.
 - **Worktrees need their own `npm ci`.** A worktree under `.claude/worktrees/` without `node_modules` silently resolves `@hex/rules` to the main checkout's code.
 - **Playwright reuses a server already on port 5173**, even another checkout's or one without `HEX_E2E_HOOKS`. Set both `E2E_CLIENT_PORT` and `E2E_SERVER_PORT` to free ports to run beside it.
 - **`PORT` is the game server's port.** A launcher that sets it to the client's port breaks the connection.
-- **`check:assets` reads only `constants.ts`** and skips paths in subfolders such as `/exp/`. `tests/e2e/assets.spec.ts` covers `assets/exp`.
 - **Module decisions need a legal action.** A timer settles a module's `pending` entry by picking one of that player's legal extension actions; without one the game stalls. Likewise, a module whose `canEndTurn` can refuse must say in `owedActions` how to get past it.
 - **The 3D table shows only what reports to it.** Draw a piece on the board with `Piece` (or wrap it in `Standing`, `art.tsx`); anything else lies flat on the tiles. CSS motion is off on the slanted board, because Chrome then paints it blurred (`tabletop.css`).
 - **Do not edit by hand:** `dist/`, `package-lock.json`, `*.tsbuildinfo`, `test-results/`, `playwright-report/`, `asset-screenshots/`.

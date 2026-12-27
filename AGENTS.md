@@ -1,17 +1,6 @@
 # Agent guidance
 
-## Current state
-
-This workspace is a private prototype. The base game and all four expansions (Seafarers, Cities & Knights, Traders & Barbarians, Explorers & Pirates) are playable; `EXPANSIONS` in `packages/rules/src/extensions.ts` lists their scenarios. `docs/ROADMAP.md` records what is left. Do not expose a new expansion or scenario as selectable before it is playable end to end.
-
-## Architecture
-
-- Keep game rules in `packages/rules`, independent of React, Colyseus, and the browser. The server alone creates random dice, development draws, and stolen cards.
-- Add expansion mechanics through `RuleModule` and `BaseRuleModule` in `extensions.ts`. Register a concrete module, add its state and typed actions, then add scenario map definitions and client controls. A game uses at most one expansion; the registry rejects more than one. Avoid changing base behavior for an expansion unless it is a general hook needed by all modules.
-- Put rule quantities, costs, deck counts, scenario settings, map metadata, and user-facing labels in named constants or data definitions. Avoid raw numeric or string literals scattered through action handling. Use interfaces for extension contracts and the base class only for shared no-op behavior.
-- Preserve server authority and visibility: clients send intent, the server validates, and `playerView` removes other players' hidden information and the development deck. Test any new hidden state from two player views.
-- Rooms are independent and in memory. Do not add a database or persistence unless the requirement changes. Restarting the server ends games. Seat tokens stay private to the joining browser; a host-approved replacement invalidates the former token.
-- Keep asset lookup in one place per kind: base art paths in `apps/client/src/constants.ts`, expansion art through `art(name)` in `apps/client/src/art.tsx`, and textures in the CSS files. Use the supplied `assets/` SVGs where appropriate. Ask for new assets when an expansion needs visuals that cannot be clearly represented with simple SVG shapes.
+`CLAUDE.md` holds the architecture, commands, conventions and tests, for every agent. `docs/ROADMAP.md` holds the requirements, who asked for each, and what is left. This file holds only the rule sources and the publication limits.
 
 ## Rule sources
 
@@ -24,14 +13,6 @@ Use these supplied official books as the authoritative rules. The expansion-spec
 - [Explorers & Pirates (2025)](https://www.catan.com/sites/default/files/2025-04/CN3085%20CATAN%20%E2%80%93%20E%26P%20Rulebook.pdf)
 
 Expansions are not combined: one expansion per game.
-
-## Verification
-
-Run `npm run build` and rules tests after changing shared types or rules. Test legal and illegal actions, bank conservation, turn order, scoring, hidden information, room isolation, reconnect/replacement, and a complete browser game. Add scenario tests before making an expansion selectable. Docker Compose must start the client and server without a database.
-
-## Version control
-
-Keep each verified working milestone on `main`. Develop larger changes on a branch when useful, run the relevant checks, then merge the working result into `main`. Do not commit generated build output, dependencies, or temporary screenshots.
 
 ## Publication
 
