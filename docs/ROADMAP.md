@@ -4,7 +4,7 @@ The base game and all four expansions are playable. How it was built phase by ph
 
 ## Requirements
 
-Every requirement names the person who asked for it. **Esperansa** owns the project and is the only person who can add or drop one. The dates are those of Esperansa's own messages to Codex (October 2026) and Claude (December 2026); "decision" and "limit" point to the list below and to "Limits set by the owner" in `CLAUDE.md`. A commit proves nothing, because the agents commit under Esperansa's name.
+Every requirement names the person who asked for it. **Esperansa** owns the project and is the only person who can add or drop one. A new requirement needs a line here with a name and a date before anyone builds it. The dates are those of Esperansa's own messages to Codex (October 2026) and Claude (December 2026); "decision" and "limit" point to the list below and to "Limits set by the owner" in `CLAUDE.md`. A commit proves nothing, because the agents commit under Esperansa's name.
 
 | Requirement | Asked by | Verdict |
 |---|---|---|
@@ -29,10 +29,10 @@ Every requirement names the person who asked for it. **Esperansa** owns the proj
 | Browser tests and unit tests in about 30 seconds with little CPU | Esperansa, 25 and 26 Dec | Keep |
 | Less computing per move, a tested Docker setup, and a written summary with proof | Esperansa, 26 Dec | Keep: `docs/CHANGES.md`, checked again with `npm run measure` |
 | New features and sounds of Claude's own choice | Esperansa, 26 Dec, without naming any | Keep what came of it: the guide, reasons on greyed-out buttons, quick messages, sea sound |
-| Spectators | Nobody. Claude's idea, which decision 3 had put out of scope | **Owner to confirm or drop** |
-| Results, rematch and replay, also of earlier games | Nobody. Claude's idea | Keep the recorder: it proves that the rules repeat exactly. **Owner to confirm or drop** the rest |
-| House rules (Friendly Robber, balanced dice) | Nobody. Claude's idea | Small. **Owner to confirm or drop** |
-| 5–6 players | Nobody on record | Keep: 5–6 base games follow an official rule. The expansion layouts are our own, because we have no 5–6 rulebooks |
+| Spectators | Esperansa, confirmed 27 Dec when asked | Keep. Claude's idea at first; this replaces decision 3 |
+| Results, rematch and replay, also of earlier games | Esperansa, confirmed 27 Dec when asked | Keep. Claude's idea at first. The recorder also proves that the rules repeat exactly |
+| House rules (Friendly Robber, balanced dice) | Esperansa, confirmed 27 Dec when asked | Keep. Part of the lobby design picked on 26 Dec |
+| 5–6 players, also in the expansions | Esperansa, confirmed 27 Dec when asked | Keep. Base games follow an official rule. The expansion layouts are our own, because we have no 5–6 rulebooks |
 
 ### Cut and put back
 
@@ -44,7 +44,7 @@ Made by the owner. Ask before reversing one.
 
 1. **Persistence:** not needed for now. Games stay in memory, and a server restart ends them.
 2. **Bots:** not needed for now. `legalActions` drives the random-play test and the sandbox demo players.
-3. **Turn timers:** in scope. Chat and spectators were called a bonus and out of scope. The owner has since placed the chat on the map; spectators are still unconfirmed.
+3. **Turn timers:** in scope. Chat and spectators were called a bonus and out of scope at first; the owner has since asked to keep both.
 4. **Combinations:** not allowed for now. A game uses the base game plus at most one expansion.
 5. **Art:** new assets come from downloads, our own generated art, or colonist.io. The project will not be published, so asset licensing is not a blocker.
 6. **Timer expiry:** the turn ends automatically. A decision that must be made before the game can go on gets the smallest forced default: required discards are picked at random, open trade offers are declined, and a required robber or placement move picks a random legal option.
