@@ -23,10 +23,8 @@ export function recordGame(testCase: Case, seed: number, maxSteps: number, seen?
   const live = playRandomly(start, random, maxSteps, seen, (s, actor, action, step) => {
     now += STEP_MS;
     const due = nextDeadline(s);
-    if (step % 37 === 36 && due !== undefined) {
-      // Known gap: Barbarian Attack cannot force a turn to end while a knight stands on a castle edge.
-      try { const expired = recorder.apply(s, { kind: 'expire', now: due }); now = due; return expired; } catch { /* play the move instead */ }
-    }
+    // It must always go through: in a live room a timer that throws leaves the table waiting.
+    if (step % 37 === 36 && due !== undefined) { now = due; return recorder.apply(s, { kind: 'expire', now }); }
     if (step % 101 === 100) return recorder.apply(s, { kind: 'restamp', now });
     // A replacement player takes the first seat partway through; later log lines must use the new name.
     if (step === 250) return recorder.apply(s, { kind: 'rename', player: s.players[0]!.id, name: 'Replacement' });

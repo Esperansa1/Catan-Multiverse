@@ -74,5 +74,6 @@ function bankInfo(ctx: ModuleContext): Info[] {
 registerClientModule({
   id: 'seafarers', actions,
   boardLayers: ctx => <SeaLayer ctx={ctx}/>, playerInfo, bankInfo,
+  cues: [{ field: 'fogRemaining', cue: 'discover' }, { field: 'tokens', cue: 'discover' }, { field: 'claimed', cue: 'discover' }, { field: 'moved', cue: 'sail' }, { field: 'built', cue: 'sail' }, { field: 'pirate', cue: 'sail' }],
   purchases: [{ command: 'buildShip', label: 'Ship', icon: shipArt, cost: SEA_RULES.shipCost }]
 });

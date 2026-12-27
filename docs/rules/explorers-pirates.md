@@ -31,7 +31,7 @@ The Mission Guide (the four smaller scenarios) is not one of the linked books, s
 
 - Road 1 brick + 1 lumber. Settlement or settler: brick, lumber, wool, grain. Harbor settlement: 2 grain + 2 ore; it replaces a coastal settlement, counts 2 VP and produces like a settlement. Ship: lumber + wool. Crew: wool + ore. Extra ship move: 1 wool, once per ship per turn.
 - Roads and settlements need explored hexes: no corner or edge may touch a face-down hex, a gold field whose lair is uncleared, or a spice farm where the player has no crew.
-- A harbor settlement and a ship each hold one large piece (settler, fish haul) or two small pieces (crew, spice sack). Pieces move between a harbor settlement and a ship that has an end at it. A new ship goes on an open-sea edge next to one of the player's harbor settlements (at most 2 ships per edge). With no ship left in the supply, a ship may be recalled first.
+- A harbor settlement and a ship each hold one large piece (settler, fish haul) or two small pieces (crew, spice sack). Pieces move between a harbor settlement and a ship that has an end at it. A new ship goes on an open-sea edge next to one of the player's harbor settlements (at most 2 ships per edge). A bought settler or crew goes into one of the player's harbor settlements or a ship with an end at one. With no ship left in the supply, buying one returns the player's oldest ship and its cargo to the supply; the player may first recall an empty ship of their choice instead.
 
 ## Ships and exploring
 

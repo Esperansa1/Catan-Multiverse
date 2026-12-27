@@ -8,6 +8,8 @@ RUN npm ci
 COPY packages/rules packages/rules
 COPY apps/server apps/server
 RUN npm run build -w @hex/rules && npm run build -w @hex/server
+# What the server needs to run, without the client's packages and the build tools.
+RUN npm ci --omit=dev -w @hex/server -w @hex/rules
 
 FROM node:22-alpine
 WORKDIR /app
@@ -16,6 +18,8 @@ COPY --from=build /app/packages/rules/dist packages/rules/dist
 COPY --from=build /app/packages/rules/package.json packages/rules/package.json
 COPY --from=build /app/apps/server/dist apps/server/dist
 COPY --from=build /app/apps/server/package.json apps/server/package.json
-ENV PORT=2567
+ENV NODE_ENV=production PORT=2567
 EXPOSE 2567
+USER node
+HEALTHCHECK --interval=30s --timeout=3s --start-interval=1s --start-period=20s CMD wget -qO /dev/null http://127.0.0.1:$PORT/health
 CMD ["node", "apps/server/dist/index.js"]

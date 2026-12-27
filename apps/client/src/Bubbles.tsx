@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { SendHorizontal } from 'lucide-react';
 import { SEAT_PAINT } from './art';
-import { CHAT_MAX } from './Chat';
+import { CHAT_MAX, QuickChat } from './Chat';
 import type { ModuleContext } from './modules';
 import type { SeaLayout } from './seaLayout';
 import type { ChatMessage } from './types';
@@ -54,6 +54,7 @@ function ChatBox({ ctx, send, close }: { ctx: ModuleContext; send: (command: obj
     <ol ref={list} className="chat-messages" aria-label="Chat">{snapshot.chat.map(message => { const seat = game.players.findIndex(player => player.id === message.from);
       return <li key={message.id}><b style={{ '--player-color': SEAT_PAINT[seat] } as object}>{game.players[seat]?.name ?? 'Player'}</b> {message.text}</li>; })}</ol>
     {!snapshot.chat.length && !plays && 'Nobody has said anything yet.'}
+    {plays && <QuickChat say={phrase => { send({ type: 'chat', text: phrase }); close(); }}/>}
     {plays && <div className="chat-line"><input autoFocus aria-label="Chat message" maxLength={CHAT_MAX} value={text} placeholder="Say something" onChange={event => setText(event.target.value)}/>
       <button type="submit" aria-label="Send" disabled={!text.trim()}><SendHorizontal/></button></div>}
   </form>;

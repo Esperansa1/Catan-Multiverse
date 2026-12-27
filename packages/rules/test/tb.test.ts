@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyAction, createGame, legalActions, pick, playerView, roadLength, seededRandom, FISH_RULES, RIVER_RULES, CARAVAN_RULES, BARB_RULES, TRADERS_RULES, type Action, type GameState } from '../src/index.js';
+import { applyAction, createGame, legalActions, parseAction, pick, playerView, resolveExpiry, roadLength, seededRandom, stampDeadlines, FISH_RULES, RIVER_RULES, CARAVAN_RULES, BARB_RULES, TRADERS_RULES, type Action, type GameState } from '../src/index.js';
 import { TRADERS_MAPS, expectCardsConserved, expectViewsHideSecrets, people, expectOffersAccepted } from './helpers.js';
 const game = (scenario: string, players: number, seed = 1) => createGame(people(players), TRADERS_MAPS[scenario]!, seed, ['tradersBarbarians'], scenario, seed);
 
@@ -409,3 +409,35 @@ describe('Traders & Barbarians (combined)', () => {
   });
 });
 const isLandEdge = (s: GameState, id: string) => s.board.edges[id]!.hexes.some(h => s.board.hexes[h]!.terrain !== 'sea');
+
+describe('turn timers in Traders & Barbarians', () => {
+  const st = (s: GameState) => s.moduleState.tradersBarbarians as any;
+  const expire = (s: GameState, dice?: number[]) => { const random = seededRandom(1); let rolled = 0; const timed = stampDeadlines({ ...s, turn: 0, timers: { turnMs: 1000, decisionMs: 500 } }, undefined, 0);
+    return resolveExpiry(timed, 1000, { int: max => dice && rolled < dice.length ? dice[rolled++]! - 1 : random.int(max) }); };
+  it.each(['barbarianAttack', 'tradersBarbarians'])('%s: ends the turn after a 7, however many players discard', scenario => {
+    for (const discarders of [0, 1, 2, 3]) {
+      const s = structuredClone(ready(scenario, 3, 4)); s.phase = 'roll';
+      s.players.forEach((p, i) => { for (const id of Object.keys(p.hand)) { s.bank[id]! += p.hand[id]!; p.hand[id] = 0; } const n = i < discarders ? 8 : 1; p.hand.wool = n; s.bank.wool! -= n; });
+      const next = expire(s, [3, 4]);
+      expect([next.turn, next.phase, next.pending, next.diceCounts], `${discarders} discard`).toEqual([1, 'roll', [], { 7: 1 }]);
+    }
+  });
+  it('Barbarian Attack: walks the knights off the castle, which the turn cannot end without', () => {
+    const s = structuredClone(ready('barbarianAttack', 3, 4)); s.phase = 'action'; s.turn = 0; const state = st(s);
+    const castle = Object.values(s.board.edges).filter(e => e.hexes.includes(state.castle)).map(e => e.id);
+    for (const edge of castle.slice(0, 2)) state.knights[edge] = 'p0';
+    expect(() => applyAction(s, 'p0', { type: 'endTurn' })).toThrow('Cannot end turn');
+    const next = expire(s); expect(next.turn).toBe(1); expect(castle.some(edge => st(next).knights[edge])).toBe(false); expect(Object.keys(st(next).knights)).toHaveLength(2);
+  });
+});
+it('Fishermen: fish buy only a real resource', () => {
+  const s = ready('fishermen'); s.phase = 'action'; s.turn = 0; (s.moduleState.tradersBarbarians as any).fish.p0 = [2, 2];
+  const buy = (resource: string) => applyAction(s, 'p0', parseAction(ext('fish', { kind: 'resource', tokens: [2, 2], resource }), s), seededRandom(1));
+  expect(() => buy('constructor')).toThrow('That fish action is unavailable'); expect(buy('ore').players[0]!.hand.ore).toBe(s.players[0]!.hand.ore! + 1);
+});
+it('Traders & Barbarians: a wagon that has finished its move drives nobody off', () => {
+  const s = ready('tradersBarbarians'); s.phase = 'action'; s.turn = 0; const state = s.moduleState.tradersBarbarians as any; const wagon = state.wagons.p0; wagon.level = 4;
+  const at = Object.values(s.board.vertices).find(v => v.edges.every(e => s.board.edges[e]!.hexes.length === 2))!; wagon.at = at.id; state.barbarians[0] = at.edges[0]!;
+  const drive = legalActions(s, 'p0').find(a => a.type === 'extension' && a.command === 'driveOff')!; expect(() => applyAction(s, 'p0', drive, seededRandom(1))).not.toThrow();
+  state.turn.ended = true; expect(() => applyAction(s, 'p0', drive, seededRandom(1))).toThrow('Cannot drive that barbarian off');
+});

@@ -197,7 +197,8 @@ label.setting-row { grid-template-columns: 1fr 1fr; }
   .route-stop strong { font-size: 14px; }
   .stop-head h1 { width: 100%; font-size: 22px; }
   .lobby-room { width: 100%; }
-  .lobby-room button { margin-left: auto !important; }
+  .lobby-room strong { margin-right: auto; }
+  .voyage .lobby-room .btn-secondary { margin-left: 0; padding: 0 9px; }
   .stop-cards, .mode-cards { gap: 12px; }
   .mode-cards, .map-cards, .map-cards:not(:has(> :nth-child(3))) { grid-template-columns: 1fr 1fr; }
   .map-cards:not(:has(> :nth-child(2))) { grid-template-columns: 1fr; }

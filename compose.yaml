@@ -15,9 +15,12 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.client
+      args:
+        VITE_SERVER_URL: ${VITE_SERVER_URL:-/server}
     ports:
       - "8080:80"
     mem_limit: ${CLIENT_MEMORY_LIMIT:-64m}
     depends_on:
-      - server
+      server:
+        condition: service_healthy
     restart: unless-stopped

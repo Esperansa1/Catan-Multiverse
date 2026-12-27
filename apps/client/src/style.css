@@ -138,7 +138,8 @@ svg.lucide { flex: none; width: 16px; height: 16px; stroke-width: 1.5; }
 }
 .placement-marker:hover, .placement-marker-selected { fill: var(--brass); stroke: var(--token); stroke-width: .05; }
 /* Legal spots bob like buoys so open choices read at a glance; units are board units (1 = hex radius). */
-.placement-marker { transform-box: fill-box; animation: marker-bob 1.4s ease-in-out infinite; }
+/* Motion on the board repaints all of it, so it calls for attention and then rests: endless, it kept half a processor core busy. */
+.placement-marker { transform-box: fill-box; animation: marker-bob 1.4s ease-in-out 5; }
 .placement-marker:hover, .placement-marker-selected { animation-play-state: paused; }
 .board-zoom { position: absolute; z-index: 4; left: 8px; bottom: 12px; display: grid; gap: 8px; }
 .board-zoom button { width: 32px; height: 32px; padding: 0; }
@@ -249,7 +250,7 @@ svg.lucide { flex: none; width: 16px; height: 16px; stroke-width: 1.5; }
 .choice-cost .missing { filter: grayscale(1); opacity: .4; }
 /* Pieces with something to do now carry a slow gold ring. */
 .action-anchor { fill: transparent; cursor: pointer; outline: none; }
-.action-anchor-cue { stroke: var(--brass); stroke-width: .045; stroke-dasharray: .16 .1; animation: anchor-turn 9s linear infinite; transform-box: fill-box; transform-origin: center; }
+.action-anchor-cue { stroke: var(--brass); stroke-width: .045; stroke-dasharray: .16 .1; animation: anchor-turn 9s steps(72) 2; transform-box: fill-box; transform-origin: center; }
 .action-anchor:hover, .action-anchor:focus-visible { fill: rgb(255 253 242 / 22%); stroke: var(--token); stroke-width: .05; }
 @keyframes anchor-turn { to { transform: rotate(360deg); } }
 /* Invisible click target on an empty spot that offers a piece outside a build mode. */
@@ -498,13 +499,13 @@ svg.lucide { flex: none; width: 16px; height: 16px; stroke-width: 1.5; }
 .voyage-route { fill: none; stroke: #d8f0f6; stroke-width: .045; stroke-dasharray: .1 .13; stroke-linecap: round; opacity: .65; }
 .voyage-buoy path { fill: #8a5a24; stroke: #2b1a0a; stroke-width: .025; }
 .voyage-buoy ellipse { fill: #e2a650; stroke: #2b1a0a; stroke-width: .025; }
-.voyage-buoy .voyage-buoy-ripple { fill: none; stroke: #d8f0f6; opacity: .5; animation: voyage-ripple 2.6s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+.voyage-buoy .voyage-buoy-ripple { fill: none; stroke: #d8f0f6; opacity: .5; animation: voyage-ripple 2.6s ease-in-out 3; transform-box: fill-box; transform-origin: center; }
 .voyage-buoy-passed path { fill: #7a1626; }
 .voyage-buoy-passed ellipse { fill: #c93347; }
 .voyage-ship { transition: transform 1.3s cubic-bezier(.45, .05, .3, 1); animation: fade-in 500ms both; }
 .voyage-sail .voyage-ship { transition-duration: .9s; }
-.voyage-hull { animation: voyage-rock 3.4s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 85%; }
-.voyage-wake ellipse { fill: #d8f0f6; opacity: .28; animation: voyage-ripple 2.2s ease-in-out infinite; transform-box: fill-box; transform-origin: 100% 50%; }
+.voyage-hull { animation: voyage-rock 3.4s ease-in-out 3; transform-box: fill-box; transform-origin: 50% 85%; }
+.voyage-wake ellipse { fill: #d8f0f6; opacity: .28; animation: voyage-ripple 2.2s ease-in-out 4; transform-box: fill-box; transform-origin: 100% 50%; }
 .voyage-foam { fill: none; stroke: #f1fbfd; stroke-width: .06; stroke-linecap: round; opacity: .85; }
 .voyage-sign text { fill: #fff1cf; }
 .voyage-points { stroke: #10253a; stroke-width: .05; paint-order: stroke; }
@@ -618,3 +619,43 @@ svg.lucide { flex: none; width: 16px; height: 16px; stroke-width: 1.5; }
 .replay-event { margin: 0; padding: 6px 16px; min-height: 1.5em; background: rgb(0 0 0 / 35%); font-size: 13px; color: var(--text-2); }
 .replay-controls input[type="range"] { flex: 1; min-width: 0; accent-color: var(--brass); }
 .replay-step { color: var(--text-3); font-size: 12px; white-space: nowrap; }
+
+/* Over any screen while the browser takes its seat back. */
+.reconnecting {
+  position: fixed; z-index: 40; top: 16px; left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100% - 32px);
+  padding: 12px 18px; border: 1px solid var(--brass); border-radius: 12px; background: #1c2a33; color: #fff; font-size: 14px; font-weight: 600; text-align: center;
+}
+.menu-action { margin-top: 8px; }
+.leave-check { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.leave-check p { flex-basis: 100%; margin: 0; font-size: 13px; line-height: 1.5; }
+.leave-check button { flex: 1; }
+.menu-title .btn-primary, .menu-title .btn-secondary { margin-top: 16px; }
+
+/* How to play: topics that open one by one, in the menu and at the table. */
+.help { max-height: max(220px, calc(100vh - 510px)); margin: 0 -8px 18px; padding: 0 8px; overflow-y: auto; }
+.help-topics details { border-top: 1px solid var(--line-strong); }
+.help > .help-topics:last-child > details:last-child, .guide-panel .help-topics details:last-child { border-bottom: 1px solid var(--line-strong); }
+.help-topics summary { padding: 11px 2px; cursor: pointer; font-size: 15px; font-weight: 600; }
+.help-topics ul { list-style: disc; margin: 0 0 14px; padding-left: 20px; font-size: 14px; line-height: 1.5; }
+.help-topics li + li { margin-top: 8px; }
+.help-topics .help-topics { margin: 0 0 12px 14px; }
+.guide-panel { max-height: calc(100% - 16px); overflow-y: auto; }
+.guide-panel .help-topics { margin-bottom: 20px; }
+.guide-panel .help-topics summary { font-size: 14px; }
+.guide-panel .help-topics ul { font-size: 13px; color: var(--text-2); }
+
+/* One-click messages. */
+.quick-chat { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.quick-chat button { padding: 4px 10px; border: 1px solid var(--line-strong); border-radius: 999px; background: transparent; color: inherit; font-size: 12px; cursor: pointer; }
+.quick-chat button:hover { background: rgb(128 128 128 / 22%); }
+
+/* What fair dice would have given, across each bar. */
+.dice-bar-space { position: relative; flex: 1; display: flex; align-items: flex-end; width: 100%; min-height: 0; }
+.dice-bar-fair { position: absolute; left: -2px; right: -2px; height: 3px; margin-bottom: -1px; border-radius: 2px; background: #e0705a; }
+.dice-note { display: block; margin-top: 8px; color: var(--text-2); font-size: 12px; }
+
+/* On a phone the panels open under the row of buttons, not behind it. */
+@media (max-width: 620px) {
+  .table-menu:not(.end-screen) { top: 60px; left: 8px; }
+  .guide-panel { max-height: calc(100% - 68px); }
+}

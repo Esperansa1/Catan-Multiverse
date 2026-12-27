@@ -1,13 +1,25 @@
-import { useRef, useState } from 'react';
-import { Client, Room } from '@colyseus/sdk';
+import { useEffect, useRef, useState } from 'react';
+import { Client, CloseCode, ErrorCode, Room } from '@colyseus/sdk';
 import type { Action, GameRecord } from '@hex/rules';
 import { DEVELOPMENT_ASSETS, GAME_ART, SERVER_URL } from './constants';
-import { playSound, type SoundCue } from './sound';
+import { completeSnapshot, type SentSnapshot } from './snapshot';
+import { cuesBetween } from './cues';
+import { playSound, playSounds, type SoundCue } from './sound';
 import type { ConnectionMode, FlyingCard, ResourceMotion, SelfPlayer, Snapshot } from './types';
 
 export const STORAGE = { name: 'hex-harbor:name', token: (id: string) => `hex-harbor:${id}` };
 /** `landingFraction`: share of the flight after which the card reaches its slot (the rest is the fade). */
 const FLIGHT = { durationMs: 1050, staggerMs: 110, maxCardsPerEvent: 8, landingFraction: .7 } as const;
+/** After a dropped connection the browser takes its seat back by itself: it tries at once, then ever less often, for as long as this. */
+const RECONNECT = { firstWaitMs: 400, longestWaitMs: 5000, giveUpMs: 5 * 60_000, answerMs: 4000 } as const;
+/** An error message goes away by itself after this long. */
+const ERROR_MS = 7000;
+/** The server is there and says no: the room is gone, or the seat was given to someone else. Trying again cannot help. */
+const codeOf = (cause: unknown) => Number((cause as { code?: unknown } | undefined)?.code);
+const refused = (cause: unknown) => { const code = codeOf(cause); return code >= ErrorCode.MATCHMAKE_NO_HANDLER && code <= ErrorCode.APPLICATION_ERROR || code === CloseCode.WITH_ERROR; };
+/** Games live in the server's memory only. */
+const GONE = 'This table is closed. The server was restarted, or nobody was at the table for a while.';
+const pause = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 const client = new Client(SERVER_URL);
 const TURN_TITLE_PREFIX = 'Your turn · ';
 /** Marks a background tab's title until the player looks at it again. */
@@ -39,6 +51,9 @@ export function useRoom() {
   const [room, setRoom] = useState<Room>();
   const [snapshot, setSnapshot] = useState<Snapshot>();
   const [error, setError] = useState('');
+  const [reconnecting, setReconnecting] = useState(false);
+  /** Counts what the player asked for (join, leave), so that a retry for an earlier table stops. */
+  const visit = useRef(0);
   const [flights, setFlights] = useState<FlyingCard[]>([]);
   const [clockOffset, setClockOffset] = useState(0);
   const viewerIdRef = useRef('');
@@ -99,12 +114,31 @@ export function useRoom() {
   // Browser tests (`vite build --mode e2e`) fast-forward a game through this; production builds drop it.
   if (import.meta.env.DEV || import.meta.env.MODE === 'e2e') (window as unknown as { hexSend?: typeof send }).hexSend = send;
   const act = (action: Action | object) => send({ type: 'action', action });
-  const leave = () => { void room?.leave(); setRoom(undefined); setSnapshot(undefined); setRecords({}); };
+  const leave = () => { visit.current++; void room?.leave(); setRoom(undefined); setSnapshot(undefined); setRecords({}); setReconnecting(false); setError(''); };
+  useEffect(() => {
+    if (!error || !room) return; // the menu keeps its message until the player does something
+    const timer = setTimeout(() => setError(''), ERROR_MS);
+    return () => clearTimeout(timer);
+  }, [error, room]);
+  // A device that slept or changed networks may hold a dead connection without knowing: ask, and drop it when no answer comes.
+  useEffect(() => {
+    if (!room) return;
+    let waiting: number | undefined;
+    const check = () => {
+      if (document.hidden || !room.connection.isOpen) return;
+      window.clearTimeout(waiting);
+      waiting = window.setTimeout(() => room.connection.close(CloseCode.MAY_TRY_RECONNECT), RECONNECT.answerMs); // with this code the SDK does not wait for the other side to say goodbye
+      room.ping(() => window.clearTimeout(waiting));
+    };
+    document.addEventListener('visibilitychange', check);
+    window.addEventListener('online', check);
+    return () => { window.clearTimeout(waiting); document.removeEventListener('visibilitychange', check); window.removeEventListener('online', check); };
+  }, [room]);
   const requestReplay = (id: number) => { if (!records[id]) send({ type: 'getReplay', id }); };
 
   async function connect(connectionMode: ConnectionMode, name: string, roomCode: string) {
     setError('');
-    developmentRef.current = undefined;
+    const mine = ++visit.current;
     try {
       // A blank name is sent as is: the server gives the player a generated one.
       const cleanName = name.trim();
@@ -116,49 +150,81 @@ export function useRoom() {
           name: cleanName,
           ...(connectionMode === 'reconnect' ? { token: localStorage.getItem(STORAGE.token(id)) } : {})
         });
-      setRoom(joined);
+      if (mine !== visit.current) { void joined.leave(); return; }
       history.replaceState(null, '', `?room=${joined.roomId}`);
-      joined.onMessage('identity', (data: { token: string; roomId: string }) =>
-        localStorage.setItem(STORAGE.token(data.roomId), data.token));
-      joined.onMessage('snapshot', (data: Snapshot) => {
-        viewerIdRef.current = data.viewerId;
-        const turnOwner = data.game?.players[data.game.turn]?.id;
-        if (turnOwner === data.viewerId && turnOwnerRef.current !== data.viewerId) {
-          playSound('turn');
-          if (document.hidden) alertTurnInTitle();
-        }
-        turnOwnerRef.current = turnOwner;
-        setClockOffset(data.serverNow - Date.now());
-        setSnapshot(data);
-        flyBoughtDevelopments(data);
-      });
-      joined.onMessage('resourceMotion', (motions: ResourceMotion[]) => launch(() => motions.map(motion => ({
-        source: document.querySelector(motion.sourceHex ? FLIGHT_TARGETS.hex(motion.sourceHex)
-          : motion.sourcePlayer ? FLIGHT_TARGETS.playerHand(motion.sourcePlayer)
-            : motion.resource ? FLIGHT_TARGETS.bankCard(motion.resource) : FLIGHT_TARGETS.bank)
-          ?? (motion.sourceHex || motion.sourcePlayer ? null : document.querySelector(FLIGHT_TARGETS.bank)),
-        destination: motion.toPlayer === viewerIdRef.current && motion.resource
-          ? FLIGHT_TARGETS.selfCard(motion.resource) : FLIGHT_TARGETS.playerHand(motion.toPlayer),
-        count: motion.count, resource: motion.resource
-      }))));
-      joined.onMessage('error', (data: { message: string }) => setError(data.message));
-      joined.onMessage('replay', (data: { id: number; record: GameRecord }) => setRecords(current => ({ ...current, [data.id]: data.record })));
-      joined.onMessage('gameCue', (data: { action: Action['type']; victimId?: string }) => {
-        const cues: Partial<Record<Action['type'], SoundCue>> = {
-          roll: 'dice', placeRoad: 'build', placeSettlement: 'settlement', upgradeCity: 'city',
-          offerTrade: 'trade', respondTrade: 'trade', acceptTrade: 'trade', bankTrade: 'trade',
-          moveRobber: 'robber', buyDevelopment: 'card', playDevelopment: 'card'
-        };
-        playSound(data.victimId === viewerIdRef.current ? 'robbed' : cues[data.action] ?? 'tap');
-      });
-      joined.onLeave(() => {
-        setRoom(undefined);
-        setError('Connection lost. Rejoin using this room code.');
-      });
-      joined.send('command', { type: 'hello' });
+      enter(joined, mine, connectionMode === 'watch');
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not join room');
     }
   }
-  return { room, snapshot, error, setError, flights, clockOffset, send, act, leave, connect, records, requestReplay };
+
+  /** Takes the lost seat back. The table stays on the screen meanwhile; the first snapshot brings it up to date. */
+  async function reconnect(id: string, mine: number, watching: boolean) {
+    setReconnecting(true);
+    let wait: number = RECONNECT.firstWaitMs, reason = '';
+    for (const start = Date.now(); !reason && Date.now() - start < RECONNECT.giveUpMs; wait = Math.min(wait * 2, RECONNECT.longestWaitMs)) {
+      await pause(wait);
+      if (mine !== visit.current) return;
+      try {
+        const joined = await client.joinById(id, watching ? { spectate: true } : { token: localStorage.getItem(STORAGE.token(id)), name: localStorage.getItem(STORAGE.name) ?? '' });
+        if (mine !== visit.current) { void joined.leave(); return; }
+        setReconnecting(false);
+        enter(joined, mine, watching);
+        return;
+      } catch (cause) { if (refused(cause)) reason = codeOf(cause) === ErrorCode.MATCHMAKE_INVALID_ROOM_ID ? GONE : `Connection lost. ${(cause as Error).message}. Rejoin using this room code.`; }
+    }
+    if (mine !== visit.current) return;
+    setReconnecting(false);
+    setRoom(undefined);
+    setError(reason || 'Connection lost. Rejoin using this room code.');
+  }
+
+  /** Listens to a room that let the player in. */
+  function enter(joined: Room, mine: number, watching: boolean) {
+    developmentRef.current = undefined;
+    joined.reconnection.enabled = false; // the SDK's own way needs the server to hold the session; the seat token does not
+    setRoom(joined);
+    joined.onMessage('identity', (data: { token: string; roomId: string }) =>
+      localStorage.setItem(STORAGE.token(data.roomId), data.token));
+    let latest: Snapshot | undefined, silentMove = false;
+    joined.onMessage('snapshot', (sent: SentSnapshot) => {
+      const before = latest, data = latest = completeSnapshot(sent, before), cues = cuesBetween(before, data);
+      playSounds(cues);
+      silentMove = !cues.length;
+      viewerIdRef.current = data.viewerId;
+      const turnOwner = data.game?.players[data.game.turn]?.id;
+      if (turnOwner === data.viewerId && turnOwnerRef.current !== data.viewerId && document.hidden) alertTurnInTitle();
+      turnOwnerRef.current = turnOwner;
+      setClockOffset(data.serverNow - Date.now());
+      setSnapshot(data);
+      flyBoughtDevelopments(data);
+    });
+    joined.onMessage('resourceMotion', (motions: ResourceMotion[]) => launch(() => motions.map(motion => ({
+      source: document.querySelector(motion.sourceHex ? FLIGHT_TARGETS.hex(motion.sourceHex)
+        : motion.sourcePlayer ? FLIGHT_TARGETS.playerHand(motion.sourcePlayer)
+          : motion.resource ? FLIGHT_TARGETS.bankCard(motion.resource) : FLIGHT_TARGETS.bank)
+        ?? (motion.sourceHex || motion.sourcePlayer ? null : document.querySelector(FLIGHT_TARGETS.bank)),
+      destination: motion.toPlayer === viewerIdRef.current && motion.resource
+        ? FLIGHT_TARGETS.selfCard(motion.resource) : FLIGHT_TARGETS.playerHand(motion.toPlayer),
+      count: motion.count, resource: motion.resource
+    }))));
+    joined.onMessage('error', (data: { message: string }) => { setError(data.message); playSound('refused'); });
+    joined.onMessage('replay', (data: { id: number; record: GameRecord }) => setRecords(current => ({ ...current, [data.id]: data.record })));
+    // The snapshot before this says what changed on the table (`cues.ts`); this names the moves it does not show.
+    joined.onMessage('gameCue', (data: { action: Action['type'] }) => {
+      const cues: Partial<Record<Action['type'], SoundCue>> = {
+        respondTrade: 'trade', acceptTrade: 'trade', bankTrade: 'trade', buyDevelopment: 'card', playDevelopment: 'card', discard: 'card'
+      };
+      const cue = cues[data.action] ?? (silentMove ? 'tap' : undefined);
+      if (cue) playSound(cue);
+    });
+    joined.onLeave(code => {
+      if (mine !== visit.current) return; // the player left
+      if (code !== CloseCode.CONSENTED) { void reconnect(joined.roomId, mine, watching); return; }
+      setRoom(undefined);
+      setError('Connection lost: your seat was opened in another tab or device. Rejoin using this room code.');
+    });
+    joined.send('command', { type: 'hello', changesOnly: true });
+  }
+  return { room, snapshot, error, reconnecting, setError, flights, clockOffset, send, act, leave, connect, records, requestReplay };
 }

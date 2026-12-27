@@ -14,6 +14,7 @@
     "test:all": "concurrently -n types,unit,browser \"tsc -b packages/rules\" \"vitest run\" \"playwright test\"",
     "test:pictures": "playwright test asset",
     "typecheck": "tsc -b",
+    "measure": "node scripts/measure.mjs",
     "smoke": "node scripts/smoke-multiplayer.mjs && node scripts/smoke-timers.mjs"
   },
   "devDependencies": {

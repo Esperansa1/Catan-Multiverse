@@ -66,8 +66,8 @@ function Voyage({ ctx }: { ctx: ModuleContext }) {
     </g>
     {/* Remounted once a landing is over, so the ship appears at the start instead of sailing backwards. */}
     <g key={fight ? number - 1 : number} className="voyage-ship" style={{ transform: `translate(${at.x}px, ${at.y}px)` }} data-voyage-ship>
-      <g className="voyage-wake"><ellipse cx="-.1" cy=".42" rx=".62" ry=".13"/><ellipse cx="-.28" cy=".46" rx=".5" ry=".09"/></g>
-      <g className="voyage-hull"><BoardImage x={0} y={0} href={art('barbarian_ship')} size={VOYAGE.ship}/></g>
+      <g key={`wake${step}`} className="voyage-wake"><ellipse cx="-.1" cy=".42" rx=".62" ry=".13"/><ellipse cx="-.28" cy=".46" rx=".5" ry=".09"/></g>
+      {/* A new key each step: the ship rocks again whenever it sails on. */}<g key={`hull${step}`} className="voyage-hull"><BoardImage x={0} y={0} href={art('barbarian_ship')} size={VOYAGE.ship}/></g>
       <path className="voyage-foam" d="M-.5 .42Q-.38 .33 -.26 .42T-.02 .43T.22 .42T.48 .39"/>
     </g>
     {fight === 'clash' && <g transform={`translate(${tower.x - .42} ${tower.y - .1})`}><path className="voyage-burst" d="M0 -.6L.14 -.2L.52 -.34L.26 0L.58 .26L.16 .2L0 .6L-.14 .2L-.56 .28L-.26 0L-.54 -.32L-.14 -.2Z"/></g>}
@@ -82,7 +82,7 @@ function Voyage({ ctx }: { ctx: ModuleContext }) {
     {/* Points won by beating the barbarians alone, kept under the sign. */}
     {ctx.game.players.filter(p => (view.defender[p.id] ?? 0) > 0).map((p, i) => <g key={p.id} role="img" aria-label={`${p.name}: defender points ${view.defender[p.id]}`}
       transform={`translate(${right + VOYAGE.defenders.x + i * VOYAGE.defenders.gap} ${top + VOYAGE.defenders.y})`}><title>{`${p.name}: ${view.defender[p.id]} points for defending the island`}</title>
-      <Piece x={0} y={0} name="knight_level1" seat={seatOf(ctx.game.players, p.id)} size={VOYAGE.defenders.size}/><text className="voyage-points" x="0" y=".32" fontSize=".2" textAnchor="middle">+{view.defender[p.id]}</text></g>)}
+      <BoardImage x={0} y={0} href={art(`knight_level1_${seatOf(ctx.game.players, p.id)}`)} size={VOYAGE.defenders.size}/><text className="voyage-points" x="0" y=".32" fontSize=".2" textAnchor="middle">+{view.defender[p.id]}</text></g>)}
     {fight === 'clash' && <g transform={`translate(${banner.x} ${banner.y})`}><g className="voyage-banner" role="status">
       <rect x={-VOYAGE.banner.width / 2} y={-VOYAGE.banner.height / 2} width={VOYAGE.banner.width} height={VOYAGE.banner.height} rx=".16" fill={held ? '#1f6b43' : '#8f1d2c'} stroke="#f3cc78" strokeWidth=".07"/>
       <text y="-.08" textAnchor="middle" fontSize=".52">{held ? 'The knights held!' : 'The barbarians won!'}</text>
@@ -180,6 +180,8 @@ const actions: ActionSpec = {
 registerClientModule({
   id: 'citiesKnights', cardArt: CARD_ART, actions, noDevelopment: true,
   boardLayers: ctx => <CkLayer ctx={ctx}/>,
+  cues: [{ field: 'lastAttack', cue: 'drums' }, { field: 'metro', cue: 'award' }, { field: 'tracks', cue: 'learn' }, { field: 'ship', cue: 'drum' }, { field: 'walls', cue: 'build' },
+    { field: 'knights', cue: 'steel' }, { field: 'progressCounts', cue: 'card' }],
   playerInfo: (ctx, id) => [{ icon: art('progress_back_politics'), value: state(ctx).progressCounts[id] ?? 0, label: 'Progress cards' }],
   hand: ctx => state(ctx).progress.map(id => ({ at: `card:${id}`, label: progressLabel(id), asset: art(`progress_${trackOfCard(id)}`), named: true })),
   purchases: [{ command: 'recruitKnight', label: 'Knight', icon: ctx => knightArt(ctx, 1), cost: CK_RULES.knightCost }]

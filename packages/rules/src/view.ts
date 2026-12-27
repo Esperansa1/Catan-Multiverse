@@ -7,7 +7,7 @@ import { copy, visiblePoints } from './util.js';
 
 /** Fields copied to every viewer. Anything not listed here never leaves the server. */
 export const PUBLIC_STATE_FIELDS = [
-  'board', 'phase', 'turn', 'setupStep', 'setupVertex', 'dice', 'pending', 'bank', 'longestRoad', 'largestArmy',
+  'board', 'phase', 'turn', 'setupStep', 'setupVertex', 'dice', 'diceCounts', 'pending', 'bank', 'longestRoad', 'largestArmy',
   'winner', 'lastEvent', 'mapId', 'seed', 'targetScore', 'expansions', 'scenarioId', 'playedDevelopmentThisTurn',
   'freeRoads', 'afterRobberPhase', 'pairedTurns', 'partnerOf', 'timers', 'deadline', 'settings'
 ] as const satisfies readonly (keyof GameState)[];

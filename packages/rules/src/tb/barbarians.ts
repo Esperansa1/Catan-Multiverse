@@ -157,6 +157,10 @@ export class BarbarianAttackModule extends BaseRuleModule {
   portActive(s: GameState, vertex: string): boolean { return !s.board.vertices[vertex]!.hexes.every(h => bs(s).conquered.includes(h)); }
   vertexAllowed(s: GameState, vertex: string): boolean { return !s.board.vertices[vertex]!.hexes.some(h => bs(s).conquered.includes(h)); }
   edgeOccupied(s: GameState, edge: string): boolean { return s.board.edges[edge]!.hexes.some(h => bs(s).conquered.includes(h)); }
+  owedActions(s: GameState): Action[] {
+    const castle = castleEdges(s);
+    return this.legalActions(s, active(s).id).filter(a => a.type === 'extension' && a.command === 'moveKnight' && castle.includes((a.payload as Payload).from as string) && !(a.payload as Payload).wheat);
+  }
   canEndTurn(s: GameState): boolean { return !knightsOn(bs(s), active(s).id).some(e => castleEdges(s).includes(e)); }
   points(s: GameState, p: Player): number {
     const lost = conqueredBuildings(s, p).reduce((n, v) => n + (p.cities.includes(v) ? 2 : 1), 0);

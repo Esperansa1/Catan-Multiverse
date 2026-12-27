@@ -9,7 +9,7 @@ import { GAME_RULES } from '../constants.js';
 import { active, fail, fromActive, shuffled } from '../util.js';
 import { applyCommand, settlesDecision } from './commands.js';
 import { barbarianAttack, drawProgress, enforceHandLimit } from './events.js';
-import { legalCommands } from './legal.js';
+import { discardActions, legalCommands } from './legal.js';
 import {
   CK, CK_RULES, PROGRESS, TRACKS, ck, commodities, freshTurn, hand, isCkDecision, level, resources, syncKnights, totalVictoryPoints, wallsOf, type CkState, type Track
 } from './state.js';
@@ -60,6 +60,7 @@ export class CitiesKnightsModule extends BaseRuleModule {
   }
   robberActive(s: GameState): boolean { return ck(s).attacked; }
   canEndTurn(s: GameState): boolean { return hand(s, active(s)).length <= CK_RULES.progressHandLimit; }
+  owedActions(s: GameState): Action[] { return this.canEndTurn(s) ? [] : discardActions(s, active(s)); }
   targetScore(): number { return CK_RULES.targetScore; }
   awards() { return { longestRoad: true, largestArmy: false }; }
   points(s: GameState, p: Player): number { return totalVictoryPoints(s, p); }

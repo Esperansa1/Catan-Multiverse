@@ -1,9 +1,10 @@
 import { useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
-import { ArrowRight, Check, ChevronLeft, ChevronRight, Copy, Pencil, Plus } from 'lucide-react';
+import { ArrowRight, Check, ChevronLeft, ChevronRight, Copy, LogOut, Pencil, Plus } from 'lucide-react';
 import { GAME_RULES, HOUSE_RULES as HOUSE_RULE_LIMITS, SETTING_LIMITS, TURN_TIMER_SECONDS, type LobbySettings } from '@hex/rules';
 import { BoardImage, art, paintOf, seatOf } from './art';
 import { Chat } from './Chat';
+import { copyText } from './copyText';
 import { COPY, HOUSE_RULE_ASSETS, MODE_ASSETS, MODE_DETAILS, NAME_MAX, PLAYER_PIECE_ASSETS, TERRAIN_ASSETS } from './constants';
 import { MapPreview } from './MapPreview';
 import { IsletPicture, Palm } from './voyage';
@@ -37,9 +38,9 @@ const seatStatus = (seat: Seat) => !seat.connected ? 'Offline' : seat.ready ? 'R
 const NAMES_MAX = 3;
 const listNames = new Intl.ListFormat('en');
 
-interface Props { snapshot: Snapshot; isHost: boolean; error: string; send: (command: object) => void }
+interface Props { snapshot: Snapshot; isHost: boolean; error: string; send: (command: object) => void; leave: () => void }
 
-export function Lobby({ snapshot, isHost, error, send }: Props) {
+export function Lobby({ snapshot, isHost, error, send, leave }: Props) {
   // A guest has nothing to set up, so they start with the crew.
   const [stop, setStop] = useState<Stop>(isHost ? 'game' : 'crew');
   const [renaming, setRenaming] = useState<string | null>(null);
@@ -76,7 +77,7 @@ export function Lobby({ snapshot, isHost, error, send }: Props) {
   const fewer = supported[supported.indexOf(snapshot.maxPlayers) - 1];
   const more = supported[supported.indexOf(snapshot.maxPlayers) + 1];
   const target = settings.targetScore ?? snapshot.defaultTarget;
-  const copy = () => { navigator.clipboard?.writeText(inviteUrl(snapshot.roomId)); setCopied(true); };
+  const copy = async () => setCopied(await copyText(inviteUrl(snapshot.roomId)));
 
   const index = STOPS.findIndex(({ id }) => id === stop), next = STOPS[index + 1];
   const rulesOn = HOUSE_RULES.filter(rule => settings[rule.id]);
@@ -177,7 +178,8 @@ export function Lobby({ snapshot, isHost, error, send }: Props) {
       <h1 ref={heading} tabIndex={-1}>{STOPS[index]!.question}</h1>
       {!isHost && stop !== 'crew' && <small>Only the host can change this.</small>}
       <div className="lobby-room"><span>Room</span><strong>{snapshot.roomId}</strong>
-        <button className="btn-secondary" aria-label="Copy invite link" onClick={copy}>{copied ? 'Copied' : 'Copy link'}{copied ? <Check/> : <Copy/>}</button></div>
+        <button className="btn-secondary" aria-label="Copy invite link" onClick={copy}>{copied ? 'Copied' : 'Copy link'}{copied ? <Check/> : <Copy/>}</button>
+        <button className="btn-secondary" onClick={leave}>Leave<LogOut/></button></div>
     </header>
     <div className="stop scroll" key={stop}>{stops[stop]}</div>
     <footer className="lobby-bar">

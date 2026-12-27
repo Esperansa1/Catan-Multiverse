@@ -1,8 +1,8 @@
 import { randomInt, randomUUID } from 'node:crypto';
-import { Client, Room } from '@colyseus/core';
+import { Client, CloseCode, Room } from '@colyseus/core';
 import {
   Action, DEFAULT_SETTINGS, EXPANSIONS, Expansion, GAME_RULES, GameInput, GameRecord, GameRecorder, GameState, LobbySettings, MAPS, MapDefinition,
-  Random, NO_TIMERS, TURN_TIMER_SECONDS, TimerSettings, applyAction, applyInput, baseModule, createGame, hooksFor, isPlayableExpansion, nextDeadline,
+  Random, NO_TIMERS, TURN_TIMER_SECONDS, TimerSettings, applyAction, applyInput, createGame, hooksFor, isPlayableExpansion, nextDeadline,
   parseAction, parseSettings, parseTimers, playerView, stampDeadlines, timersForTurn
 } from '@hex/rules';
 import { COLORS, GENERATED_NAMES, SERVER } from './config.js';
@@ -12,10 +12,15 @@ import { createSandboxGame, demoAcceptsTrade, prepareSandboxRobber, prepareSandb
 
 interface Seat { id: string; token: string; name: string; color: string; connected: boolean; ready: boolean }
 type Incoming = { type: string; [key: string]: unknown };
+/** The large parts of a board, which rarely change. A game that changes one makes a new object of it (editHex, editVertex). */
+const BOARD_PARTS = ['hexes', 'vertices', 'edges', 'frame'] as const;
+/** What a browser that asked for changes only already has. */
+interface Known { board?: GameState['board']; lastLogId: number; lists: boolean }
 /** A finished game, kept so the table can replay it after a rematch. */
 interface FinishedGame { id: number; winner: string; record: GameRecord }
 /** The only source of dice, steals and shuffles in a live game. */
 const serverRandom: Random = { int: max => randomInt(max) };
+const PLAYABLE = EXPANSIONS.filter(entry => isPlayableExpansion(entry.id));
 const mostPlayers = (map: MapDefinition): number => Math.max(...map.supportedPlayers);
 /** One stepper click from the current value, stopping at either end. The client sends the direction only, so quick clicks add up. */
 function stepped(steps: readonly number[], current: number, by: unknown): number {
@@ -42,13 +47,14 @@ export class GameRoom extends Room {
   private timeout?: ReturnType<typeof setTimeout>;
   private chat: { id: number; from: string; text: string }[] = [];
   private chatCount = 0;
-  private diceCounts: Record<number, number> = {};
   /** Writes down every change to the live game for its replay. Absent in the sandbox and once a game is archived. */
   private recorder?: GameRecorder;
   private finished: FinishedGame[] = [];
   private nextReplayId = 1;
   /** Session id to spectator id. Spectators have no seat and see only what every player can see. */
   private spectators = new Map<string, string>();
+  /** By session id: browsers that keep the last snapshot, and get only what changed of its large parts. Others get everything. */
+  private known = new Map<string, Known>();
 
   onCreate(options: { sandbox?: boolean }) {
     this.sandbox = options?.sandbox === true;
@@ -64,11 +70,12 @@ export class GameRoom extends Room {
       this.publish();
       return;
     }
-    if (this.emptyTimer) clearTimeout(this.emptyTimer);
     let seat = this.seats.find(s => s.token === options.token);
     if (seat) this.returnToSeat(seat);
     else seat = this.game ? this.takeOverSeat(this.game, options.name) : this.newSeat(options.name);
+    if (this.emptyTimer) clearTimeout(this.emptyTimer); // only now: a refused visitor leaves the room empty
     this.sessions.set(client.sessionId, seat.id);
+    this.passHost();
     this.sendIdentity(client, seat);
     this.resumeTimers();
     this.publish();
@@ -80,10 +87,11 @@ export class GameRoom extends Room {
       const previousSession = [...this.sessions].find(([, id]) => id === seat.id)?.[0];
       if (previousSession) {
         this.sessions.delete(previousSession);
-        this.clients.find(connected => connected.sessionId === previousSession)?.leave();
+        this.clients.find(connected => connected.sessionId === previousSession)?.leave(CloseCode.CONSENTED); // a browser that is told so does not take the seat back
       }
     }
     seat.connected = true;
+    if (this.replacementSeat === seat.id) this.replacementSeat = undefined; // the approval ends when the owner is back
     const gamePlayer = this.game?.players.find(p => p.id === seat.id);
     if (gamePlayer) gamePlayer.connected = true;
   }
@@ -105,12 +113,12 @@ export class GameRoom extends Room {
     if (this.seats.length >= this.seatLimit()) throw new Error('Lobby is full');
     const seat: Seat = { id: randomUUID(), token: randomUUID(), name: this.cleanName(name), color: COLORS[this.seats.length]!, connected: true, ready: false };
     this.seats.push(seat);
-    if (!this.hostId) this.hostId = seat.id;
     if (this.sandbox) this.game = createSandboxGame(seat, this.mapId, this.seed);
     return seat;
   }
 
   onLeave(client: Client) {
+    this.known.delete(client.sessionId);
     if (this.spectators.delete(client.sessionId)) { this.publish(); return; }
     const id = this.sessions.get(client.sessionId);
     if (!id) return;
@@ -120,12 +128,16 @@ export class GameRoom extends Room {
     if (this.game) {
       const gamePlayer = this.game.players.find(p => p.id === id);
       if (gamePlayer) gamePlayer.connected = false;
-    } else if (id === this.hostId) {
-      this.hostId = this.seats.find(s => s.connected)?.id ?? this.hostId;
     }
+    this.passHost();
     this.resumeTimers();
     this.publish();
     if (!this.seats.some(s => s.connected)) this.emptyTimer = setTimeout(() => this.disconnect(), SERVER.emptyRoomLifetimeMs);
+  }
+
+  /** Without its host a table could not start, or replace a missing player: the first connected seat takes over. */
+  private passHost() {
+    if (!this.seats.some(s => s.id === this.hostId && s.connected)) this.hostId = this.seats.find(s => s.connected)?.id ?? this.hostId;
   }
 
   private cleanName(name?: unknown): string {
@@ -148,7 +160,11 @@ export class GameRoom extends Room {
       const host = id === this.hostId;
       if (message.type === 'getReplay') { this.sendReplay(client, message.id); return; }
       if (message.type === 'action' && this.game) { this.play(this.game, id, message.action); return; }
-      if (message.type === 'hello') { if (!spectator) this.sendIdentity(client, this.seatOf(id)); }
+      if (message.type === 'hello') {
+        if (!spectator) this.sendIdentity(client, this.seatOf(id));
+        // From here on the browser listens; what was sent before may be lost, so it starts with everything.
+        if (message.changesOnly === true) this.known.set(client.sessionId, { lastLogId: 0, lists: false });
+      }
       else if (message.type === 'chat') this.say(id, message.text);
       else if (message.type === 'ready' && !this.game) this.seatOf(id).ready = Boolean(message.value);
       else if (message.type === 'rename' && !this.game) this.rename(id, message.name);
@@ -157,7 +173,7 @@ export class GameRoom extends Room {
         this.seats.forEach(s => s.ready = false);
       } else if (message.type === 'removeSeat' && !this.game && host) this.removeSeat(id, message.playerId);
       else if (message.type === 'start' && !this.game && host) {
-        if (this.seats.length < SERVER.minPlayers || this.seats.some(s => !s.connected || !s.ready)) throw new Error('All 3–4 players must be ready');
+        if (this.seats.length < SERVER.minPlayers || this.seats.some(s => !s.connected || !s.ready)) throw new Error(`At least ${SERVER.minPlayers} players must be here, and all of them ready`);
         this.startGame();
       } else if (message.type === 'rematch' && this.game?.phase === 'finished' && !this.sandbox && host) {
         if (this.seats.some(s => !s.connected)) throw new Error('Every player must be connected for a rematch');
@@ -211,6 +227,7 @@ export class GameRoom extends Room {
     const index = this.seats.findIndex(s => s.id === playerId && !s.connected && s.id !== hostId);
     if (index < 0) throw new Error('Select an offline seat');
     this.seats.splice(index, 1);
+    this.seats.forEach((seat, i) => { seat.color = COLORS[i]!; }); // the table paints by seat order
   }
 
   private sandboxCommand(game: GameState, id: string, message: Incoming): GameState {
@@ -247,10 +264,6 @@ export class GameRoom extends Room {
       if (!this.recorder) throw new Error('The game is over');
       next = this.recorder.apply(previous, { kind: 'action', actor: id, action, now });
     }
-    if (action.type === 'roll' && next.dice) {
-      const total = baseModule.rollTotal(next, next.dice);
-      this.diceCounts[total] = (this.diceCounts[total] ?? 0) + 1;
-    }
     const motions = resourceMotions(previous, next, action, id, tradePartner);
     this.game = next;
     this.schedule();
@@ -259,9 +272,7 @@ export class GameRoom extends Room {
   }
 
   private broadcastPlay(action: Action, id: string, motions: ResourceMotion[], tradePartner?: string) {
-    for (const peer of this.clients) peer.send('gameCue', {
-      action: action.type, victimId: action.type === 'moveRobber' ? action.victim : undefined
-    });
+    for (const peer of this.clients) peer.send('gameCue', { action: action.type });
     if (!motions.length) return;
     // Trade terms can include a private counter-offer: only the two parties see which cards moved.
     const faceDown = motions.map(motion => ({ ...motion, resource: undefined }));
@@ -282,7 +293,6 @@ export class GameRoom extends Room {
       this.expansions(), this.scenario, randomInt(1, SERVER.maxMapSeed), this.timers, this.settings);
     this.game = stampDeadlines(dealt, undefined, Date.now());
     this.recorder = new GameRecorder(this.game, serverRandom);
-    this.diceCounts = {};
     this.replacementSeat = undefined;
     this.schedule();
   }
@@ -383,7 +393,7 @@ export class GameRoom extends Room {
       try {
         this.game = this.advance(this.game, { kind: 'expire', now: Date.now() });
       } catch (error) {
-        // Known gap (Barbarian Attack): a turn the rules cannot force to end stays open instead of stopping the server.
+        // A turn the rules cannot force to end is a rules bug: it stays open instead of stopping the server.
         console.error('Timer expiry failed', error);
         this.publish();
         return;
@@ -406,16 +416,31 @@ export class GameRoom extends Room {
       const spectator = this.spectators.has(client.sessionId);
       const viewerId = this.sessions.get(client.sessionId) ?? this.spectators.get(client.sessionId);
       if (!viewerId) continue;
+      const known = this.known.get(client.sessionId), lists = known?.lists ? {} : { maps: MAPS, expansions: PLAYABLE };
+      if (known) known.lists = true;
       client.send('snapshot', {
-        roomId: this.roomId, viewerId, hostId: this.hostId, sandbox: this.sandbox, spectator, replays,
+        ...lists, roomId: this.roomId, viewerId, hostId: this.hostId, sandbox: this.sandbox, spectator, replays,
         seats: this.seats.map(({ id, name, color, connected, ready }) => ({ id, name, color, connected, ready })),
-        mapId: this.mapId, seed: this.seed, maps: MAPS, replacementSeat: this.replacementSeat,
+        mapId: this.mapId, seed: this.seed, replacementSeat: this.replacementSeat,
         maxPlayers: this.maxPlayers, settings: this.settings, defaultTarget: this.defaultTarget(),
         expansion: this.expansion, scenario: this.scenario, timers: this.timers, serverNow: Date.now(),
-        chat: this.chat, diceCounts: this.diceCounts,
-        expansions: EXPANSIONS.filter(entry => isPlayableExpansion(entry.id)),
-        game: this.game ? playerView(this.game, viewerId) : undefined
+        chat: this.chat,
+        game: this.game && this.gameFor(this.game, viewerId, known)
       });
     }
+  }
+
+  /**
+   * The game as a viewer sees it. A browser that keeps its last snapshot gets the parts of the board that changed and the
+   * new log entries (`logAfter`): the board and the log are nearly all of a snapshot, and most moves touch neither.
+   */
+  private gameFor(game: GameState, viewerId: string, known?: Known) {
+    const view = playerView(game, viewerId);
+    if (!known) return view;
+    const before = known.board, logAfter = before?.edges === game.board.edges ? known.lastLogId : undefined; // a new game has new edges
+    known.board = game.board; known.lastLogId = view.log.at(-1)?.id ?? 0;
+    const board = Object.fromEntries(Object.entries(view.board).filter(([part]) =>
+      !BOARD_PARTS.some(name => name === part && before?.[name] === game.board[name])));
+    return { ...view, board, log: logAfter === undefined ? view.log : view.log.filter(entry => entry.id > logAfter), logAfter };
   }
 }

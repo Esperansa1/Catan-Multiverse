@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SEAFARERS_SCENARIOS, applyAction, legalShipEdges, createGame, hooksFor, legalActions, pick, playerView, roadLength, seaState, seededRandom, type Action, type Terrain } from '../src/index.js';
+import { SEAFARERS_SCENARIOS, applyAction, legalShipEdges, createGame, hooksFor, legalActions, movableShips, pick, playerView, roadLength, seaState, seededRandom, type Action, type GameState, type Terrain } from '../src/index.js';
 import { CLOTH_RULES, type ClothState } from '../src/seafarers/cloth.js';
 import type { PirateState } from '../src/seafarers/pirates.js';
 import { scenarioMapBlueprint } from '../src/seafarers/scenarios.js';
@@ -225,4 +225,81 @@ describe('Seafarers rules', () => {
     me.settlements = [];
     expect(roadLength(s, me)).toBeLessThan(6);
   });
+});
+
+describe('ship lines', () => {
+  const ends = (s: GameState, e: string) => [s.board.edges[e]!.a, s.board.edges[e]!.b];
+  it('moves a loose ship off a line between two buildings, but no ship of the line', () => {
+    const s = game('headingForNewShores', 3); s.phase = 'action'; s.turn = 0; const me = s.players[0]!; seaState(s).pirate = null;
+    const open = Object.values(s.board.vertices).find(v => v.edges.length === 3 && v.edges.every(e => ends(s, e).every(x => s.board.vertices[x]!.hexes.every(h => s.board.hexes[h]!.terrain === 'sea'))))!;
+    const [left, right, loose] = open.edges as [string, string, string]; const far = (e: string) => ends(s, e).find(v => v !== open.id)!;
+    me.settlements = [far(left), far(right)]; me.pieces.ships = [left, right, loose];
+    expect(movableShips(s, me)).toEqual([loose]);
+    me.settlements = [far(left)]; expect(movableShips(s, me).sort()).toEqual([right, loose].sort());
+  });
+
+  /** Pirate Islands after setup, with nobody's ships and roads in the way. */
+  function pirates(players = 3, seed = 3, who = 0) {
+    const random = seededRandom(seed); let s = game('pirateIslands', players, seed);
+    while (s.phase.startsWith('setup')) { const id = s.players[s.turn]!.id; s = applyAction(s, id, pick(legalActions(s, id), random), random); }
+    s = { ...structuredClone(s), phase: 'action', turn: who }; const me = s.players[who], rival = s.players[(who + 1) % players]; const state = seaState(s).extra.pirates as PirateState; seaState(s).pirate = null;
+    for (const p of s.players) { p.pieces.ships = []; p.roads = []; }
+    const onMain = (v: string) => s.board.vertices[v]!.hexes.some(h => seaState(s).regions[h] === state.mainRegion);
+    const western = (e: string) => !s.board.edges[e]!.hexes.some(h => seaState(s).regions[h] === state.mainRegion);
+    const west = () => legalShipEdges(s, me!).filter(western);
+    /** Sails west by the first way offered, along the coast first where the line has to. */
+    const sail = (steps: number) => { for (let i = 0; i < steps; i++) { const next = west()[0] ?? (me!.pieces.ships!.some(western) ? undefined : legalShipEdges(s, me!)[0]); if (!next) break; me!.pieces.ships = [...me!.pieces.ships!, next]; } };
+    return { s, me: me!, rival: rival!, state, onMain, western, west, sail, goal: state.beachheads[state.colors[me!.id]!]!, fortress: state.fortresses[state.colors[me!.id]!]!.vertex };
+  }
+  it('Pirate Islands: a line starts only on the shortest way from its owner’s buildings', () => {
+    const { s, me, west, onMain } = pirates(); const coast = Object.keys(s.board.vertices).filter(onMain); const home = me.settlements;
+    me.settlements = coast; const all = west(); expect(all.length).toBeGreaterThan(0);
+    // From the shortest start any longer one is refused, although a building stands there too.
+    const reachable = coast.filter(v => { me.settlements = [v]; return west().length > 0; }); me.settlements = coast;
+    expect(new Set(west().flatMap(e => ends(s, e)).filter(onMain)).size).toBeLessThan(reachable.length); me.settlements = home;
+  });
+  it('Pirate Islands: a line sails on to its beachhead and fortress without coming back to the main island', () => {
+    const { s, me, western, onMain, sail, goal, fortress } = pirates(); sail(30);
+    const line = me.pieces.ships!.filter(western); const corners = line.flatMap(e => ends(s, e));
+    expect(corners).toEqual(expect.arrayContaining([goal, fortress])); expect(corners.filter(onMain)).toHaveLength(1); expect(me.pieces.ships!.length).toBeLessThan(15);
+    for (let i = 1; i < line.length; i++) expect(ends(s, line[i]!).some(v => ends(s, line[i - 1]!).includes(v))).toBe(true);
+  });
+  it('Pirate Islands: at every step a line goes around roads, past no rival line and never back to the coast', () => {
+    const { s, me, rival, west, sail, onMain, fortress } = pirates(); while (!west().length) sail(1);
+    const corners = () => new Set(me.pieces.ships!.flatMap(e => ends(s, e)));
+    const nearby = () => { const near = new Set(west().flatMap(e => ends(s, e))); for (let i = 0; i < 2; i++) for (const v of [...near]) for (const e of s.board.vertices[v]!.edges) for (const x of ends(s, e)) near.add(x);
+      return [...new Set([...near].flatMap(v => s.board.vertices[v]!.edges))].filter(e => !me.pieces.ships!.includes(e)); };
+    for (let step = 0; !corners().has(fortress); step++) {
+      expect(west().length, `step ${step}`).toBeGreaterThan(0);
+      for (const theirs of nearby()) {
+        const mine = corners(), ahead = () => west().flatMap(e => ends(s, e)).filter(v => !mine.has(v));
+        rival.roads = [theirs]; expect(west()).not.toContain(theirs); if (step) expect(ahead().filter(onMain)).toEqual([]);
+        rival.roads = []; rival.pieces.ships = [theirs]; if (step && !ends(s, theirs).some(onMain)) for (const v of ends(s, theirs)) expect(ahead()).not.toContain(v);
+        rival.pieces.ships = [];
+      }
+      sail(1);
+    }
+  });
+  it('Pirate Islands: a line that is shut in does not turn back to the main island', () => {
+    const { s, me, rival, west, western, sail, onMain } = pirates(4, 1, 3); while (me.pieces.ships!.filter(western).length < 2) sail(1);
+    const mine = new Set(me.pieces.ships!.flatMap(e => ends(s, e))); let shut = 0;
+    const around = [...new Set(ends(s, me.pieces.ships!.at(-1)!).flatMap(v => s.board.vertices[v]!.edges).flatMap(e => ends(s, e)).flatMap(v => s.board.vertices[v]!.edges))].filter(e => !me.pieces.ships!.includes(e));
+    for (const a of around) for (const b of around) { rival.roads = [a, b]; const ahead = west().flatMap(e => ends(s, e)).filter(v => !mine.has(v)); expect(ahead.filter(onMain)).toEqual([]); if (!ahead.length) shut++; }
+    expect(shut).toBeGreaterThan(0);
+  });
+  it('Pirate Islands: a lost battle sinks the ships nearest the fortress, also when the first ship was moved into the line last', () => {
+    const { s, me, western, sail, state } = pirates(); sail(30); const line = me.pieces.ships!.filter(western); const last = line.at(-1)!;
+    const coastal = (e: string) => s.board.edges[e]!.hexes.some(h => s.board.hexes[h]!.terrain === 'sea') && !me.pieces.ships!.includes(e);
+    const spare = me.settlements.flatMap(v => s.board.vertices[v]!.edges).find(coastal)!;
+    me.pieces.ships = [spare, ...me.pieces.ships!.filter(e => e !== last)]; expect(movableShips(s, me)).toContain(spare);
+    const moved = applyAction(s, me.id, { type: 'extension', module: 'seafarers', command: 'moveShip', payload: { from: spare, to: last } });
+    expect(moved.players[0]!.pieces.ships!.at(-1)).toBe(last);
+    const lost = applyAction(moved, me.id, { type: 'endTurn' }, { int: () => 5 }); expect(state.warships[me.id] ?? []).toEqual([]);
+    expect(lost.players[0]!.pieces.ships!.filter(western)).toEqual(line.slice(0, -2));
+  });
+});
+it('waits for the choice of a gold field card before anything else', () => {
+  const s = game('headingForNewShores', 3); s.phase = 'action'; s.turn = 0; s.pending = [{ id: 1, kind: 'gold', player: 'p1', count: 1 }];
+  expect(legalActions(s, 'p0')).toEqual([]); expect(() => applyAction(s, 'p0', { type: 'endTurn' })).toThrow('Choose gold resources first');
+  const chosen = applyAction(s, 'p1', pick(legalActions(s, 'p1'), seededRandom(1))); expect(applyAction(chosen, 'p0', { type: 'endTurn' }).turn).toBe(1);
 });

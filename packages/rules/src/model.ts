@@ -39,7 +39,7 @@ export interface TimerSettings { turnMs: number; decisionMs: number }
 export interface GameSettings { discardLimit: number; friendlyRobber: boolean; balancedDice: boolean; hideBank: boolean }
 export interface GameState {
   board: Board; players: Player[]; phase: Phase; turn: number; setupStep: number; setupVertex?: string;
-  dice?: number[]; pending: PendingDecision[]; nextPendingId: number;
+  dice?: number[]; /** How often each total was rolled this game. */ diceCounts: Record<number, number>; pending: PendingDecision[]; nextPendingId: number;
   bank: Hand; deck: Development[]; offers: TradeOffer[]; nextOfferId: number;
   longestRoad?: string; largestArmy?: string; winner?: string; lastEvent: string;
   log: LogEntry[]; nextLogId: number;

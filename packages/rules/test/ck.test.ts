@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyAction, createGame, legalActions, pick, playerView, seededRandom, ck, PROGRESS, TRACKS, type Action, type GameState } from '../src/index.js';
+import { applyAction, createGame, legalActions, pick, playerView, resolveExpiry, seededRandom, stampDeadlines, ck, PROGRESS, TRACKS, type Action, type GameState } from '../src/index.js';
 import { expectCardsConserved, people } from './helpers.js';
 
 const game = (players: number, seed = 1) => createGame(people(players), 'classic', seed, ['citiesKnights'], 'citiesKnights', seed);
@@ -188,4 +188,11 @@ describe('Cities & Knights rules', () => {
     const s = ready(); for (const p of s.players) { expect(p.settlements).toHaveLength(1); expect(p.cities).toHaveLength(1); }
     const seven = rollWith(s, [3, 4, 4]); expect(seven.phase).toBe('action'); expect(seven.board.robber).toBe('');
   });
+});
+
+it('a turn timer discards progress cards over the limit, which the turn cannot end without', () => {
+  const s = toAction(ready()); s.turn = 0; ck(s).progress.p0 = ['merchant', 'crane', 'mining', 'irrigation', 'warlord', 'merchant'];
+  expect(() => applyAction(s, 'p0', { type: 'endTurn' })).toThrow('Cannot end turn');
+  const next = resolveExpiry(stampDeadlines({ ...s, timers: { turnMs: 1000, decisionMs: 500 } }, undefined, 0), 1000, seededRandom(1));
+  expect(next.turn).toBe(1); expect(ck(next).progress.p0).toHaveLength(4);
 });

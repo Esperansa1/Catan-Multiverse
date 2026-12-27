@@ -11,7 +11,7 @@ This workspace is a private prototype. The base game and all four expansions (Se
 - Put rule quantities, costs, deck counts, scenario settings, map metadata, and user-facing labels in named constants or data definitions. Avoid raw numeric or string literals scattered through action handling. Use interfaces for extension contracts and the base class only for shared no-op behavior.
 - Preserve server authority and visibility: clients send intent, the server validates, and `playerView` removes other players' hidden information and the development deck. Test any new hidden state from two player views.
 - Rooms are independent and in memory. Do not add a database or persistence unless the requirement changes. Restarting the server ends games. Seat tokens stay private to the joining browser; a host-approved replacement invalidates the former token.
-- Keep asset lookup isolated in client constants and CSS. Use the supplied `assets/` SVGs where appropriate. Ask for new assets when an expansion needs visuals that cannot be clearly represented with simple SVG shapes.
+- Keep asset lookup in one place per kind: base art paths in `apps/client/src/constants.ts`, expansion art through `art(name)` in `apps/client/src/art.tsx`, and textures in the CSS files. Use the supplied `assets/` SVGs where appropriate. Ask for new assets when an expansion needs visuals that cannot be clearly represented with simple SVG shapes.
 
 ## Rule sources
 

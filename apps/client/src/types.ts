@@ -11,7 +11,7 @@ export interface Snapshot {
   expansion?: GameState['expansions'][number]; scenario: string; timers: TimerSettings; serverNow: number;
   expansions: typeof EXPANSIONS[number][];
   maxPlayers: number; settings: LobbySettings; defaultTarget: number;
-  chat: ChatMessage[]; diceCounts: Record<number, number>;
+  chat: ChatMessage[];
   /** True for a viewer who joined to watch: no seat, no hand, no actions. */
   spectator: boolean;
   /** Finished games of this room, newest last; fetch one with `getReplay`. */

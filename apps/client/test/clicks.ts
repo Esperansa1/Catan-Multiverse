@@ -69,10 +69,10 @@ function draw(state: GameState, viewerId: string): string {
   const spectator = !state.players.some(p => p.id === viewerId);
   const snapshot: Snapshot = { roomId: 'ROOM', viewerId, hostId: state.players[0]!.id, seats: state.players.map(({ id, name, color, connected }) => ({ id, name, color, connected, ready: true })),
     sandbox: false, mapId: state.mapId, seed: state.seed, maps: MAPS, expansion: state.expansions[0], scenario: state.scenarioId, timers: NO_TIMERS, serverNow: 0, expansions: [...EXPANSIONS],
-    maxPlayers: state.players.length, settings: DEFAULT_SETTINGS, defaultTarget: state.targetScore, chat: [], diceCounts: {}, spectator, replays: [] };
+    maxPlayers: state.players.length, settings: DEFAULT_SETTINGS, defaultTarget: state.targetScore, chat: [], spectator, replays: [] };
   const none = () => undefined;
   return renderToStaticMarkup(createElement(Table, { snapshot, game: playerView(state, viewerId) as VisibleGame, error: '', flights: [], clockOffset: 0,
-    send: none, act: none, leaveSandbox: none, records: {}, requestReplay: none }));
+    send: none, act: none, leave: none, records: {}, requestReplay: none }));
 }
 
 /** A random game of each scenario, clicking the actions it offers at every step. */

@@ -132,5 +132,7 @@ const bankInfo = (ctx: ModuleContext): Info[] => [{ icon: art('tile_fog'), value
 registerClientModule({
   id: 'explorersPirates', cardArt: CARD_ART, actions, tileArt, noDevelopment: true,
   boardLayers: ctx => <EpLayer ctx={ctx}/>, playerInfo, bankInfo,
+  cues: [{ field: 'tracks', cue: 'award' }, { field: 'unexplored', cue: 'discover' }, { field: 'lairs', cue: 'steel' }, { field: 'hauls', cue: 'splash' }, { field: 'pirate', cue: 'drum' },
+    { field: 'ships', cue: 'sail' }, { field: 'harbors', cue: 'build' }],
   purchases: [{ command: 'buyShip', label: 'Ship', icon: ctx => art(`ep_ship_falling_${seat(ctx)}`), cost: EP_RULES.cost.ship! }]
 });

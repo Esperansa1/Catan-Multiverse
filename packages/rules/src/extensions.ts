@@ -85,6 +85,8 @@ export interface RuleHooks {
   bankRate?(state: GameState, player: Player, give: string): number | undefined;
   /** False while the active player may not end the turn (too many progress cards). Any module may veto. */
   canEndTurn?(state: GameState): boolean;
+  /** What the active player still has to do before the turn can end; a turn timer picks one of these. */
+  owedActions?(state: GameState): Action[];
   /** False while a 7 does not move the robber. Any module may veto. */
   robberActive?(state: GameState): boolean;
   /** Replaces the default "points reach the target" win test for the player whose turn it is. */

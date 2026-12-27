@@ -1,0 +1,19 @@
+/* The 3D table. Its canvas fills the stage; the flat board lies on it, turned by tabletopScene.ts, and shows only spots, signs and menus. */
+.tabletop { position: absolute; inset: 0; overflow: hidden; background: #1d120a; }
+.tabletop canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* Lamp light: the far corners of the room are darker */
+.tabletop:after { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 45%, transparent 55%, rgb(12 6 2 / 55%)); pointer-events: none; }
+.tabletop-plane { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.tabletop:not([data-ready]) .tabletop-plane { visibility: hidden; }
+/* Clipped and without motion, because Chrome takes a moving part of a slanted drawing for boundless and paints what lies over it at a tiny, unreadable scale. The table moves the pieces itself. */
+.tabletop-plane .board { display: block; width: 100%; height: 100%; overflow: hidden; }
+.tabletop-plane, .tabletop-plane * { animation: none !important; transition: none !important; }
+/* Only its animation hides it */
+.tabletop-plane .stone-glow { display: none; }
+/* The islets stay upright and in place while the table moves behind them. */
+.board-camera-seated { transform: none; }
+.board-camera-seated .board { pointer-events: none; }
+.board-camera-seated .islets { pointer-events: auto; }
+.view-switch { font-size: 13px; font-weight: 700; }
+/* On wood the islets need no water around them */
+.board-camera-seated .islets ellipse[opacity] { display: none; }
