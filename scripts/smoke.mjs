@@ -1,6 +1,18 @@
+// Plays a few moves on a running server, such as `docker compose up`. SERVER_URL chooses which.
 import assert from 'node:assert/strict';
+import { Client } from '@colyseus/sdk';
 import { createGame, applyAction, legalRoadEdges, legalSettlementVertices } from '@hex/rules';
-import { api, leaveAll, waitFor } from './smoke-common.mjs';
+
+const api = new Client(process.env.SERVER_URL ?? 'ws://127.0.0.1:2567');
+/** The first snapshot a room sends from now on that fits. */
+function waitFor(room, predicate, timeoutMs = 5000) {
+  return new Promise((resolve, reject) => {
+    const timeout = setTimeout(() => reject(new Error('Timed out waiting for room snapshot')), timeoutMs);
+    room.onMessage('snapshot', data => {
+      if (predicate(data)) { clearTimeout(timeout); resolve(data); }
+    });
+  });
+}
 
 const rooms = [];
 const resourceMotions = [];
@@ -40,7 +52,7 @@ try {
   assert.equal(game.game.players[1].hand, undefined);
   assert.equal(game.game.deck, undefined);
   assert.equal(game.game.board.robber in game.game.board.hexes, true);
-  let expected = createGame(game.seats.map(seat => ({ id: seat.id, name: seat.name, color: seat.color })), game.mapId, game.seed);
+  let expected = createGame(game.seats.map(seat => ({ id: seat.id, name: seat.name })), game.mapId, game.seed);
   const byId = new Map([[a.viewerId, first], [b.viewerId, second], [c.viewerId, third]]);
   while (expected.phase.startsWith('setup')) {
     const actorId = expected.players[expected.turn].id;
@@ -69,5 +81,5 @@ try {
   await rolled;
   console.log('Multiplayer smoke passed: room isolation, setup, hidden state, replacement, and server roll.');
 } finally {
-  await leaveAll(rooms);
+  await Promise.all(rooms.map(room => room.leave().catch(() => {})));
 }

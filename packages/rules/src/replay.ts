@@ -87,13 +87,6 @@ export function* replayStates(record: GameRecord): Generator<GameState> {
   }
 }
 
-/** The state a recorded game ended in. */
-export function replayFinal(record: GameRecord): GameState {
-  let last = record.initial;
-  for (const s of replayStates(record)) last = s;
-  return last;
-}
-
 export interface PointsLine { label: string; points: number }
 /** Where a player's points come from. The lines add up to `victoryPoints`. */
 export function pointsBreakdown(s: GameState, p: Player): PointsLine[] {

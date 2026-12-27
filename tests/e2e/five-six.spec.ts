@@ -45,7 +45,7 @@ test('six players set up, roll, and play a paired turn', async ({ browser }) => 
 // On a sandbox table, which costs a quarter of a room. Ada sits three seats after Cam, so Cam's paired turn is hers.
 test('five players set up, roll, and play a paired turn', async ({ browser }) => {
   const { page, ids } = await sharedSandbox(browser);
-  const seats = NAMES.slice(0, 5).map((name, i) => ({ id: ids[i]!, name, color: `hsl(${i * 70} 50% 40%)` }));
+  const seats = NAMES.slice(0, 5).map((name, i) => ({ id: ids[i]!, name }));
   await loadState(page, createGame(seats, 'grandIsland', 1), 'five players');
   await expect(page.locator('.islet')).toHaveCount(seats.length);
   await playSetup(page, true);

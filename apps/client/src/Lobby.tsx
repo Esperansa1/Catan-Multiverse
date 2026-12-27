@@ -48,7 +48,7 @@ export function Lobby({ snapshot, isHost, error, send, leave }: Props) {
   const heading = useRef<HTMLHeadingElement>(null);
   const sailTo = (next: Stop) => { flushSync(() => setStop(next)); heading.current?.focus(); };
   const configure = (change: object) => send({ type: 'configure', ...change });
-  const setting = (change: Partial<LobbySettings> | { targetScore: null }) => configure({ settings: change });
+  const setting = (change: Partial<LobbySettings>) => configure({ settings: change });
   const { seats, viewerId, settings } = snapshot;
   const currentSeat = seats.find(seat => seat.id === viewerId);
   const map = snapshot.maps.find(candidate => candidate.id === snapshot.mapId);

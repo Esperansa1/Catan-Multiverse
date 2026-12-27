@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { GameRecorder, applyInput, createGame, playerView, replayFinal, seededRandom, summarizeGame } from '../src/index.js';
+import { GameRecorder, applyInput, createGame, playerView, seededRandom, summarizeGame } from '../src/index.js';
 import { casesFor, people } from './helpers.js';
-import { recordGame, testReplays } from './record.js';
+import { recordGame, replayFinal, testReplays } from './record.js';
 
 const BASE = casesFor(3)[0]!;
 

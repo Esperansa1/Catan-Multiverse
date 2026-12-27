@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   GAME_RULES, applyAction, createGame, legalActions, legalRoadEdges, legalSettlementVertices, nextDeadline, pick, playerView, roadLength, seededRandom, stampDeadlines,
-  type Action, type GameState, type Resource
+  type Action, type Hand, type GameState, type Resource
 } from '../src/index.js';
 import { expectCardsConserved, people } from './helpers.js';
 
@@ -122,7 +122,7 @@ describe('trade', () => {
   });
   it('refuses the same card on both sides, also when it answers an open offer', () => {
     const s = give(give(ready(), 0, { wool: 2, ore: 1 }), 1, { wool: 1, brick: 1 });
-    for (const receive of [{ wool: 1 }, { wool: 1, brick: 1 }]) expect(() => play(s, 'p0', { type: 'offerTrade', give: { wool: 2 }, receive })).toThrow('same card');
+    for (const receive of [{ wool: 1 }, { wool: 1, brick: 1 }] as Hand[]) expect(() => play(s, 'p0', { type: 'offerTrade', give: { wool: 2 }, receive })).toThrow('same card');
     const open = play(s, 'p0', { type: 'offerTrade', give: { wool: 2 }, receive: {}, receiveAny: true }); const offerId = open.offers[0]!.id;
     expect(legalActions(open, 'p1').flatMap(a => a.type === 'respondTrade' && a.accept ? [a.resource] : [])).toEqual(['brick']);
     expect(() => play(open, 'p1', { type: 'respondTrade', offerId, accept: true, resource: 'wool' })).toThrow('same card');

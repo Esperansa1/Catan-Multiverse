@@ -17,7 +17,7 @@ const changed = file => Math.max(statSync(file).mtimeMs, ...(statSync(file).isDi
 const sources = ['apps/client/src', 'apps/client/index.html', 'apps/client/vite.config.ts', 'packages/rules/src', 'package-lock.json', 'tests/e2e/serve.mjs'];
 const stale = !existsSync(stamp) || Math.max(...sources.map(file => changed(path(file)))) > Number(readFileSync(stamp, 'utf8'));
 const started = Date.now();
-const server = spawn(process.execPath, [bin('tsx/cli'), '--tsconfig', path('tests/e2e/tsconfig.json'), 'src/index.ts'], { cwd: path('apps/server'), stdio: ['ignore', 'pipe', 'inherit'], env: { ...process.env, HEX_E2E_HOOKS: '1' } })
+const server = spawn(process.execPath, [bin('tsx/cli'), '--tsconfig', path('tests/tsconfig.json'), 'src/index.ts'], { cwd: path('apps/server'), stdio: ['ignore', 'pipe', 'inherit'], env: { ...process.env, HEX_E2E_HOOKS: '1' } })
   .on('exit', code => process.exit(code ?? 1));
 const listening = new Promise(resolve => server.stdout.on('data', text => { if (String(text).includes('listening')) resolve(); }));
 if (stale) {

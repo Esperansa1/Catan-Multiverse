@@ -5,9 +5,9 @@ import { Action, BaseRuleModule, pendingDiscards, GameState, MAPS, RESOURCES, ap
 afterAll(() => { vi.resetModules(); });
 
 const people = [
-  { id: 'a', name: 'Ada', color: '#f00' },
-  { id: 'b', name: 'Bea', color: '#0f0' },
-  { id: 'c', name: 'Cam', color: '#00f' }
+  { id: 'a', name: 'Ada' },
+  { id: 'b', name: 'Bea' },
+  { id: 'c', name: 'Cam' }
 ];
 const run = (state: GameState, actor: string, action: Action) => applyAction(state, actor, action);
 function finishSetup(state = createGame(people, 'classic', 1)) {
@@ -79,12 +79,12 @@ describe('base board and game', () => {
     state.players[1]!.development.push('victoryPoint');
     state.players[1]!.victoryPoints++;
     const view = playerView(state, 'a');
-    expect(view.players[0]!.hand).toBeDefined();
-    expect(view.players[1]!.hand).toBeUndefined();
-    expect(view.players[1]!.development).toBeUndefined();
+    expect(view.players[0]).toHaveProperty('hand');
+    expect(view.players[1]).not.toHaveProperty('hand');
+    expect(view.players[1]).not.toHaveProperty('development');
     expect(view.players[1]!.developmentCount).toBe(1);
     expect(view.players[1]!.victoryPoints).toBe(state.players[1]!.victoryPoints - 1);
-    expect(view.deck).toBeUndefined();
+    expect(view).not.toHaveProperty('deck');
     for (const player of state.players) {
       expect(view.roadLengths[player.id]).toBe(roadLength(state, player));
       expect(playerView(state, 'b').roadLengths[player.id]).toBe(view.roadLengths[player.id]);

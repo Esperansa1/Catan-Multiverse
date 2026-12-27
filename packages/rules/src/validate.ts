@@ -1,7 +1,7 @@
 import { cardIdsFor, isCardId, isResource } from './cards.js';
 import { hooksFor } from './base.js';
 import type { Action, Development, GameSettings, GameState, TimerSettings } from './model.js';
-import { DECISION_TIMER, GAME_RULES, SETTING_LIMITS, TIMER_LIMITS } from './constants.js';
+import { DECISION_TIMER, GAME_RULES, SETTING_LIMITS } from './constants.js';
 
 const DEVELOPMENTS: readonly Development[] = ['knight', 'roadBuilding', 'yearPlenty', 'monopoly', 'victoryPoint'];
 const bad = (what: string): never => { throw new Error(`Invalid ${what}`); };
@@ -54,12 +54,6 @@ export function parseAction(raw: unknown, state: Pick<GameState, 'expansions' | 
   }
 }
 
-export function parseTimers(raw: unknown): TimerSettings {
-  const t = (raw ?? {}) as Record<string, unknown>;
-  const within = (v: unknown, max: number) => Number.isSafeInteger(v) && (v as number) >= 0 && (v as number) <= max ? v as number : bad('timer');
-  return { turnMs: within(t.turnMs ?? 0, TIMER_LIMITS.maxTurnMs), decisionMs: within(t.decisionMs ?? 0, TIMER_LIMITS.maxDecisionMs) };
-}
-
 /** Timers for a lobby turn-timer step; zero seconds turns both off. */
 export function timersForTurn(seconds: number): TimerSettings {
   const turnMs = seconds * 1000;
@@ -69,18 +63,14 @@ export function timersForTurn(seconds: number): TimerSettings {
 export const DEFAULT_SETTINGS: GameSettings = { discardLimit: GAME_RULES.discardThreshold, friendlyRobber: false, balancedDice: false, hideBank: false };
 /** Host settings from the lobby. `targetScore` is undefined when the host keeps the mode's own target. */
 export type LobbySettings = GameSettings & { targetScore?: number };
-/** Check a partial settings update from the host and merge it into the current settings. */
+/** Check the numbers the host set and merge them into the current settings. */
 export function parseSettings(raw: unknown, current: LobbySettings): LobbySettings {
   if (!raw || typeof raw !== 'object') bad('settings');
   const r = raw as Record<string, unknown>;
   const next = { ...current };
   const inRange = (v: unknown, { min, max }: { min: number; max: number }, what: string) =>
     Number.isInteger(v) && (v as number) >= min && (v as number) <= max ? v as number : bad(what);
-  if ('targetScore' in r) next.targetScore = r.targetScore === null ? undefined : inRange(r.targetScore, SETTING_LIMITS.targetScore, 'points to win');
+  if ('targetScore' in r) next.targetScore = inRange(r.targetScore, SETTING_LIMITS.targetScore, 'points to win');
   if ('discardLimit' in r) next.discardLimit = inRange(r.discardLimit, SETTING_LIMITS.discardLimit, 'discard limit');
-  for (const flag of ['friendlyRobber', 'balancedDice', 'hideBank'] as const) if (flag in r) {
-    if (typeof r[flag] !== 'boolean') bad(flag);
-    next[flag] = r[flag] as boolean;
-  }
   return next;
 }

@@ -52,7 +52,7 @@ export function roadLength(s: GameState, p: Player): number {
 }
 /** The card a hex of this terrain pays, if any. */
 export const producedCard = (s: GameState, terrain: string): CardId | undefined => cardTypesFor(s.expansions).find(t => t.terrain === terrain)?.id;
-export function createGame(names: { id: string; name: string; color: string }[], mapId: string, seed: number,
+export function createGame(names: { id: string; name: string }[], mapId: string, seed: number,
   expansions: GameState['expansions'] = [], scenarioId = 'base', deckSeed = seed, timers: TimerSettings = NO_TIMERS,
   settings: Partial<LobbySettings> = {}): GameState {
   const hooks = hooksFor({ expansions, scenarioId });

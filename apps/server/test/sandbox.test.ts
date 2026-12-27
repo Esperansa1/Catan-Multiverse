@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { GAME_RULES, MAPS, RESOURCES, applyAction, playerView } from '@hex/rules';
 import { SANDBOX, createSandboxGame, prepareSandboxRobber, prepareSandboxRoll, refillSandbox } from '../src/sandbox.js';
 
-const owner = { id: 'owner', name: 'Explorer', color: '#d42' };
+const owner = { id: 'owner', name: 'Explorer' };
 const makeGame = (mapId = MAPS[0]!.id) => createSandboxGame(owner, mapId, 123);
 
 describe('sandbox table', () => {
@@ -23,8 +23,8 @@ describe('sandbox table', () => {
     }
     expect(state.players[0]!.development).toEqual(expect.arrayContaining(SANDBOX.previewDevelopment));
     const demoView = playerView(state, state.players[1]!.id);
-    expect(demoView.players[0]!.hand).toBeUndefined();
-    expect(demoView.players[0]!.development).toBeUndefined();
+    expect(demoView.players[0]).not.toHaveProperty('hand');
+    expect(demoView.players[0]).not.toHaveProperty('development');
   });
 
   it('refills resources and prepares another turn without altering other rooms', () => {

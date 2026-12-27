@@ -1,16 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { GameState, MAPS, RESOURCES, applyAction, createBoard, createGame, legalActions, legalRoadEdges, legalSettlementVertices, playerView, sumHand } from '../src/index.js';
-import { expectCardsConserved, expectViewsHideSecrets, people } from './helpers.js';
-
-function finishSetup(state: GameState) {
-  while (state.phase.startsWith('setup')) {
-    const id = state.players[state.turn]!.id;
-    state = applyAction(state, id, state.phase === 'setupSettlement'
-      ? { type: 'placeSettlement', vertex: legalSettlementVertices(state, id)[0]! }
-      : { type: 'placeRoad', edge: legalRoadEdges(state, id)[0]! });
-  }
-  return state;
-}
+import { MAPS, RESOURCES, applyAction, createBoard, createGame, legalActions, playerView, sumHand } from '../src/index.js';
+import { expectCardsConserved, expectViewsHideSecrets, finishSetup, people } from './helpers.js';
 
 describe('the 5–6 player board', () => {
   it.each(['grandIsland'])('%s has 30 land hexes, 28 tokens, 2 deserts and 11 harbors', id => {

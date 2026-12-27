@@ -17,7 +17,7 @@ export interface Edge { id: string; a: string; b: string; hexes: string[] }
 export interface FrameCell { id: string; q: number; r: number; x: number; y: number }
 export interface Board { hexes: Record<string, Hex>; vertices: Record<string, Vertex>; edges: Record<string, Edge>; frame: FrameCell[]; robber: string }
 export interface Player {
-  id: string; name: string; color: string; hand: Hand; development: Development[];
+  id: string; name: string; hand: Hand; development: Development[];
   newDevelopment: Development[]; playedKnights: number; roads: string[]; settlements: string[]; cities: string[];
   /** Pieces added by expansion modules, keyed by piece type (ships, knights, walls...). */
   pieces: Record<string, string[]>;

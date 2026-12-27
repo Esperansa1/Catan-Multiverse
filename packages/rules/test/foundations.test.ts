@@ -1,23 +1,13 @@
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import {
-  BaseRuleModule, GameState, applyAction, configuredModules, createGame, legalActions, legalRoadEdges, legalSettlementVertices,
-  nextDeadline, parseAction, parseTimers, playerView, registerCardType, registerRuleModule, resolveExpiry,
+  BaseRuleModule, GameState, applyAction, configuredModules, createGame, legalActions,
+  nextDeadline, parseAction, playerView, registerCardType, registerRuleModule, resolveExpiry,
   seededRandom, stampDeadlines, sumHand, cardIdsFor, startingBank, emptyHand
 } from '../src/index.js';
-import { expectCardsConserved, expectViewsHideSecrets, people } from './helpers.js';
+import { expectCardsConserved, expectViewsHideSecrets, finishSetup, people } from './helpers.js';
 
 // The next test file in this worker loads the rules anew, without the module and card registered here.
 afterAll(() => { vi.resetModules(); });
-
-function finishSetup(state: GameState) {
-  while (state.phase.startsWith('setup')) {
-    const id = state.players[state.turn]!.id;
-    state = applyAction(state, id, state.phase === 'setupSettlement'
-      ? { type: 'placeSettlement', vertex: legalSettlementVertices(state, id)[0]! }
-      : { type: 'placeRoad', edge: legalRoadEdges(state, id)[0]! });
-  }
-  return state;
-}
 
 describe('server-owned randomness', () => {
   it('ignores client dice when the server supplies a random source, and needs dice without one', () => {
@@ -48,7 +38,7 @@ describe('server-owned randomness', () => {
 });
 
 describe('input validators', () => {
-  const ctx = { expansions: [], scenarioId: 'base' } as const;
+  const ctx = { expansions: [], scenarioId: 'base' };
   it('drops fields only the server may set', () => {
     expect(parseAction({ type: 'roll', dice: [6, 6] }, ctx)).toEqual({ type: 'roll' });
     expect(parseAction({ type: 'buyDevelopment', card: 'victoryPoint' }, ctx)).toEqual({ type: 'buyDevelopment' });
@@ -60,11 +50,6 @@ describe('input validators', () => {
       { type: 'extension', module: 'seafarers', command: 'x' }]) {
       expect(() => parseAction(bad, ctx), JSON.stringify(bad)).toThrow();
     }
-  });
-  it('validates timer settings', () => {
-    expect(parseTimers(undefined)).toEqual({ turnMs: 0, decisionMs: 0 });
-    expect(() => parseTimers({ turnMs: -1 })).toThrow();
-    expect(() => parseTimers({ turnMs: 1e12 })).toThrow();
   });
 });
 

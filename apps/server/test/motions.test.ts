@@ -3,7 +3,7 @@ import { MAPS, RESOURCES, applyAction, seededRandom, sumHand, type GameState } f
 import { resourceMotions } from '../src/motions.js';
 import { createSandboxGame, demoAcceptsTrade, prepareSandboxRobber, prepareSandboxRoll } from '../src/sandbox.js';
 
-const owner = { id: 'owner', name: 'Explorer', color: '#d42' };
+const owner = { id: 'owner', name: 'Explorer' };
 const table = () => createSandboxGame(owner, MAPS[0]!.id, 123);
 const cardsOf = (state: GameState, id: string) => sumHand(state.players.find(player => player.id === id)!.hand);
 

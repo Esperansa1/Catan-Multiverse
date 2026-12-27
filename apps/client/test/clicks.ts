@@ -67,7 +67,7 @@ const DRAW_EVERY = 50, VIEWERS = [...Array.from({ length: PLAYERS }, (_, i) => `
 /** The table as HTML. A drawing that crashes fails here for every scenario; in the browser, one scenario per expansion plays a whole game. */
 function draw(state: GameState, viewerId: string): string {
   const spectator = !state.players.some(p => p.id === viewerId);
-  const snapshot: Snapshot = { roomId: 'ROOM', viewerId, hostId: state.players[0]!.id, seats: state.players.map(({ id, name, color, connected }) => ({ id, name, color, connected, ready: true })),
+  const snapshot: Snapshot = { roomId: 'ROOM', viewerId, hostId: state.players[0]!.id, seats: state.players.map(({ id, name, connected }) => ({ id, name, connected, ready: true })),
     sandbox: false, mapId: state.mapId, seed: state.seed, maps: MAPS, expansion: state.expansions[0], scenario: state.scenarioId, timers: NO_TIMERS, serverNow: 0, expansions: [...EXPANSIONS],
     maxPlayers: state.players.length, settings: DEFAULT_SETTINGS, defaultTarget: state.targetScore, chat: [], spectator, replays: [] };
   const none = () => undefined;
@@ -80,7 +80,7 @@ export const playByClicking = () => it.each(EXPANSIONS.flatMap(e => e.scenarios.
   const seen = new Map<string, number>(), offered = new Map<string, number>();
   const random = seededRandom(SEED);
   const map = MAPS.find(m => m.scenario === scenario) ?? MAPS.find(m => !m.expansions.length && m.supportedPlayers.includes(PLAYERS))!;
-  let state = createGame(Array.from({ length: PLAYERS }, (_, i) => ({ id: `p${i}`, name: `P${i}`, color: '#888' })), map.id, SEED, [expansion], scenario, SEED);
+  let state = createGame(Array.from({ length: PLAYERS }, (_, i) => ({ id: `p${i}`, name: `P${i}` })), map.id, SEED, [expansion], scenario, SEED);
   for (let step = 0; step < STEPS[expansion]! && state.phase !== 'finished'; step++) {
     // Full hands open the costly actions that random play rarely reaches.
     if (step % TOP_UP_EVERY === 0 && state.phase === 'action') for (const p of state.players) {

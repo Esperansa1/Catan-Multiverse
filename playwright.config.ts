@@ -10,7 +10,7 @@ const WATCHED = PICTURES || Boolean(process.env.PWDEBUG) || process.argv.some(ar
 
 export default defineConfig({
   testDir: './tests/e2e',
-  tsconfig: './tests/e2e/tsconfig.json',
+  tsconfig: './tests/tsconfig.json',
   timeout: 90_000,
   expect: { timeout: 20_000 }, // costs nothing while tests pass, and a busy computer fails none
   fullyParallel: true,

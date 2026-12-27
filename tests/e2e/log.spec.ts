@@ -5,7 +5,7 @@ import { SCENES } from './asset-scenes';
 import { hostTable, joinBots, loadState, menuPage, playSetup, sandboxSeats, sharedSandbox, startGame } from './lobby';
 
 const table = (ids: string[]) => SCENES.find(scene => scene.name === 'cities-knights-trade')!.build(ids);
-const fresh = (ids: string[]) => createSandboxGame({ id: ids[0]!, name: 'Ada', color: '#d36b4c' }, 'classic', 1);
+const fresh = (ids: string[]) => createSandboxGame({ id: ids[0]!, name: 'Ada' }, 'classic', 1);
 const tell = (state: GameState, text: string, to?: string[]) => { state.log.push({ id: state.nextLogId++, text, ...(to ? { to } : {}) }); };
 const LONG_NAMES = ['Captain Beatrice Longnam', 'Commodore Camille Farrow'] as const; // as long as the server keeps
 /** A sandbox table whose clock moves only when told to: a flag must not leave because the computer is slow. */

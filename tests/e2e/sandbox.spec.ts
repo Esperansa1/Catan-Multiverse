@@ -93,7 +93,7 @@ test('one player can open and reset a sandbox table', async ({ browser }) => {
 
 test('a 7: cards to discard are staged and put back, then the robber chooses between two players', async ({ browser }) => {
   const { page, ids: [owner] } = await sharedSandbox(browser) as { page: Page; ids: [string] };
-  const start = createSandboxGame({ id: owner, name: 'Ada', color: '#d36b4c' }, 'classic', 1);
+  const start = createSandboxGame({ id: owner, name: 'Ada' }, 'classic', 1);
   const hex = Object.values(start.board.hexes).find(h => h.id !== start.board.robber && !start.players[0]!.settlements.some(v => h.vertices.includes(v)))!;
   start.players[1]!.settlements = [hex.vertices[0]!]; start.players[2]!.settlements = [hex.vertices[2]!];
   // The viewer holds four of every card; the others hold too few to discard.

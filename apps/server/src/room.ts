@@ -3,14 +3,14 @@ import { Client, CloseCode, Room } from '@colyseus/core';
 import {
   Action, DEFAULT_SETTINGS, EXPANSIONS, Expansion, GAME_RULES, GameInput, GameRecord, GameRecorder, GameState, LobbySettings, MAPS, MapDefinition,
   Random, NO_TIMERS, TURN_TIMER_SECONDS, TimerSettings, applyAction, applyInput, createGame, hooksFor, isPlayableExpansion, nextDeadline,
-  parseAction, parseSettings, parseTimers, playerView, stampDeadlines, timersForTurn
+  parseAction, parseSettings, playerView, stampDeadlines, timersForTurn
 } from '@hex/rules';
-import { COLORS, GENERATED_NAMES, SERVER } from './config.js';
+import { GENERATED_NAMES, SERVER } from './config.js';
 import { E2E_HOOKS, advanceRandomly } from './e2e.js';
 import { ResourceMotion, resourceMotions } from './motions.js';
 import { createSandboxGame, demoAcceptsTrade, prepareSandboxRobber, prepareSandboxRoll, refillSandbox, rerollWithoutRobber } from './sandbox.js';
 
-interface Seat { id: string; token: string; name: string; color: string; connected: boolean; ready: boolean }
+interface Seat { id: string; token: string; name: string; connected: boolean; ready: boolean }
 type Incoming = { type: string; [key: string]: unknown };
 /** The large parts of a board, which rarely change. A game that changes one makes a new object of it (editHex, editVertex). */
 const BOARD_PARTS = ['hexes', 'vertices', 'edges', 'frame'] as const;
@@ -111,7 +111,7 @@ export class GameRoom extends Room {
 
   private newSeat(name?: string): Seat {
     if (this.seats.length >= this.seatLimit()) throw new Error('Lobby is full');
-    const seat: Seat = { id: randomUUID(), token: randomUUID(), name: this.cleanName(name), color: COLORS[this.seats.length]!, connected: true, ready: false };
+    const seat: Seat = { id: randomUUID(), token: randomUUID(), name: this.cleanName(name), connected: true, ready: false };
     this.seats.push(seat);
     if (this.sandbox) this.game = createSandboxGame(seat, this.mapId, this.seed);
     return seat;
@@ -227,7 +227,6 @@ export class GameRoom extends Room {
     const index = this.seats.findIndex(s => s.id === playerId && !s.connected && s.id !== hostId);
     if (index < 0) throw new Error('Select an offline seat');
     this.seats.splice(index, 1);
-    this.seats.forEach((seat, i) => { seat.color = COLORS[i]!; }); // the table paints by seat order
   }
 
   private sandboxCommand(game: GameState, id: string, message: Incoming): GameState {
@@ -289,7 +288,7 @@ export class GameRoom extends Room {
   private startGame() {
     // Every game gets fresh terrain and numbers on the chosen map's shape.
     this.seed = randomInt(1, SERVER.maxMapSeed);
-    const dealt = createGame(this.seats.map(({ id, name, color }) => ({ id, name, color })), this.mapId, this.seed,
+    const dealt = createGame(this.seats.map(({ id, name }) => ({ id, name })), this.mapId, this.seed,
       this.expansions(), this.scenario, randomInt(1, SERVER.maxMapSeed), this.timers, this.settings);
     this.game = stampDeadlines(dealt, undefined, Date.now());
     this.recorder = new GameRecorder(this.game, serverRandom);
@@ -330,13 +329,7 @@ export class GameRoom extends Room {
     const supported = MAPS.find(m => m.id === this.mapId)!.supportedPlayers;
     // A new map opens all the seats it supports; the host may then lower it.
     if (this.mapId !== before.mapId) this.maxPlayers = Math.max(...supported);
-    if ('maxPlayers' in message) {
-      if (!supported.includes(message.maxPlayers as number)) throw new Error('This map does not support that many players');
-      if (this.seats.length > (message.maxPlayers as number)) throw new Error('More players are already seated');
-      this.maxPlayers = message.maxPlayers as number;
-    }
     if ('maxPlayersStep' in message) this.maxPlayers = stepped(supported.filter(n => n >= this.seats.length), this.maxPlayers, message.maxPlayersStep);
-    if ('timers' in message) this.timers = parseTimers(message.timers);
     if ('timerStep' in message) this.timers = timersForTurn(stepped(TURN_TIMER_SECONDS, this.timers.turnMs / 1000, message.timerStep));
     // A new mode or scenario starts from its own points to win.
     if (this.expansion !== before.expansion || this.scenario !== before.scenario) this.settings = { ...this.settings, targetScore: undefined };
@@ -420,7 +413,7 @@ export class GameRoom extends Room {
       if (known) known.lists = true;
       client.send('snapshot', {
         ...lists, roomId: this.roomId, viewerId, hostId: this.hostId, sandbox: this.sandbox, spectator, replays,
-        seats: this.seats.map(({ id, name, color, connected, ready }) => ({ id, name, color, connected, ready })),
+        seats: this.seats.map(({ id, name, connected, ready }) => ({ id, name, connected, ready })),
         mapId: this.mapId, seed: this.seed, replacementSeat: this.replacementSeat,
         maxPlayers: this.maxPlayers, settings: this.settings, defaultTarget: this.defaultTarget(),
         expansion: this.expansion, scenario: this.scenario, timers: this.timers, serverNow: Date.now(),

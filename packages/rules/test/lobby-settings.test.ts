@@ -1,20 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   BASE_NUMBERS, BASE_TILES, DEFAULT_SETTINGS, EXTENDED_NUMBERS, EXTENDED_TILES, GameState, MAPS, applyAction, createBoard, createGame,
-  hooksFor, legalActions, legalRoadEdges, legalSettlementVertices, parseSettings, playerView, seededRandom, timersForTurn
+  hooksFor, legalActions, parseSettings, playerView, seededRandom, timersForTurn
 } from '../src/index.js';
-import { expectViewsHideSecrets, people } from './helpers.js';
+import { expectViewsHideSecrets, finishSetup, people } from './helpers.js';
 
 const BOARDS_PER_MAP = 300;
-function finishSetup(state: GameState) {
-  while (state.phase.startsWith('setup')) {
-    const id = state.players[state.turn]!.id;
-    state = applyAction(state, id, state.phase === 'setupSettlement'
-      ? { type: 'placeSettlement', vertex: legalSettlementVertices(state, id)[0]! }
-      : { type: 'placeRoad', edge: legalRoadEdges(state, id)[0]! });
-  }
-  return state;
-}
 const touching = (a: { q: number; r: number }, b: { q: number; r: number }) =>
   Math.max(Math.abs(a.q - b.q), Math.abs(a.r - b.r), Math.abs(a.q + a.r - b.q - b.r)) === 1;
 const sorted = (values: readonly (string | number)[]) => [...values].sort();
@@ -42,11 +33,10 @@ describe('fresh boards every game', () => {
 
 describe('host settings', () => {
   it('parses partial updates and rejects values out of range', () => {
-    const merged = parseSettings({ targetScore: 12, hideBank: true }, DEFAULT_SETTINGS);
+    const merged = parseSettings({ targetScore: 12 }, { ...DEFAULT_SETTINGS, hideBank: true });
     expect(merged).toEqual({ ...DEFAULT_SETTINGS, targetScore: 12, hideBank: true });
-    expect(parseSettings({ targetScore: null }, merged).targetScore).toBeUndefined();
     for (const bad of [{ targetScore: 2 }, { targetScore: 21 }, { targetScore: 10.5 }, { discardLimit: 4 }, { discardLimit: 21 },
-      { discardLimit: '9' }, { friendlyRobber: 'yes' }, null]) expect(() => parseSettings(bad, DEFAULT_SETTINGS)).toThrow();
+      { discardLimit: '9' }, { targetScore: null }, null]) expect(() => parseSettings(bad, DEFAULT_SETTINGS)).toThrow();
   });
   it('derives the decision timer from the turn timer step', () => {
     expect(timersForTurn(0)).toEqual({ turnMs: 0, decisionMs: 0 });

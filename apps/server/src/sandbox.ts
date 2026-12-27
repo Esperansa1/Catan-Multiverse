@@ -1,7 +1,6 @@
 import {
   Action, Development, GAME_RULES, GameState, Player, Random, amount, applyAction, createGame, legalActions
 } from '@hex/rules';
-import { COLORS } from './config.js';
 
 export const SANDBOX = {
   targetScore: 99,
@@ -11,7 +10,7 @@ export const SANDBOX = {
   previewDevelopment: ['knight', 'roadBuilding', 'yearPlenty', 'monopoly'] as Development[]
 } as const;
 
-type Identity = Pick<Player, 'id' | 'name' | 'color'>;
+type Identity = Pick<Player, 'id' | 'name'>;
 
 function topUp(state: GameState, player: Player, target: number): void {
   for (const card of Object.keys(state.bank)) {
@@ -22,9 +21,7 @@ function topUp(state: GameState, player: Player, target: number): void {
 }
 
 export function createSandboxGame(owner: Identity, mapId: string, seed: number): GameState {
-  const identities = [owner, ...SANDBOX.demoNames.map((name, index) => ({
-    id: `${owner.id}:demo:${index}`, name, color: COLORS[index + 1]!
-  }))];
+  const identities = [owner, ...SANDBOX.demoNames.map((name, index) => ({ id: `${owner.id}:demo:${index}`, name }))];
   let state = createGame(identities, mapId, seed);
   while (state.phase === 'setupSettlement' || state.phase === 'setupRoad') {
     const actor = state.players[state.turn]!;

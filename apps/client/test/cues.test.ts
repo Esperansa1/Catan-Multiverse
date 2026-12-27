@@ -8,7 +8,7 @@ vi.stubGlobal('location', new URL('http://localhost'));
 const [{ cuesBetween }, { clientModulesFor }] = await Promise.all([import('../src/cues'), import('../src/modules')]);
 await Promise.all([import('../src/seafarers'), import('../src/ck'), import('../src/tb'), import('../src/ep')]);
 
-const seats = ['a', 'b', 'c'].map(id => ({ id, name: id.toUpperCase(), color: '#fff', connected: true, ready: true }));
+const seats = ['a', 'b', 'c'].map(id => ({ id, name: id.toUpperCase(), connected: true, ready: true }));
 /** What the browser holds: like the real one, it keeps the board parts that did not change. */
 const see = (game: GameState | undefined, viewerId = 'a', before?: Snapshot, more: Partial<Snapshot> = {}): Snapshot => {
   const view = game && playerView(game, viewerId);

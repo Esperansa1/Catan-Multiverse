@@ -16,9 +16,6 @@ export const SERVER = {
   replayHistory: 3
 } as const;
 
-/** The client's SEAT_PAINT, in seat order; a client test compares the two. */
-export const COLORS = ['#f21c1c', '#19d936', '#ff8a24', '#1c94ff', '#8a2cff', '#17cfe6'] as const;
-
 /** Names for players who join without one, e.g. "Captain Cedar". */
 export const GENERATED_NAMES = {
   titles: ['Captain', 'Admiral', 'Mayor', 'Ranger', 'Pilot', 'Keeper', 'Skipper', 'Warden'],

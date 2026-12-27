@@ -2,11 +2,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Client } from '@colyseus/core';
 import { TURN_TIMER_SECONDS, legalActions, pick, playerView, seededRandom, type GameState } from '@hex/rules';
 import { completeSnapshot, type SentSnapshot } from '../../client/src/snapshot.js';
-import { COLORS, SERVER } from '../src/config.js';
+import { SERVER } from '../src/config.js';
 import { GameRoom } from '../src/room.js';
 
 /** What a browser gets from the room; the fields these tests read. */
-interface Snapshot { hostId: string; viewerId: string; replacementSeat?: string; seats: { id: string; name: string; color: string; connected: boolean }[]; game?: GameState }
+interface Snapshot { hostId: string; viewerId: string; replacementSeat?: string; seats: { id: string; name: string; connected: boolean }[]; game?: GameState }
 type Join = Parameters<GameRoom['onJoin']>[1];
 
 /** A room with fake connections: no network, the same room code. */
@@ -88,11 +88,6 @@ describe('the host', () => {
   it('stays the host while connected, also when others come and go', () => {
     const { join, seats, ada, bea } = table(); const token = bea.token; bea.leave(); join({ token }); expect(seats[0]!.view.hostId).toBe(idOf(ada));
   });
-});
-
-it('gives every seat its own colour after an earlier seat was removed', () => {
-  const { join, ada, bea } = table(); const seat = idOf(bea); bea.leave(); ada.send({ type: 'removeSeat', playerId: seat }); join({ name: 'Dov' });
-  expect(ada.view.seats.map(s => s.color)).toEqual(COLORS.slice(0, 3));
 });
 
 describe('an empty room', () => {

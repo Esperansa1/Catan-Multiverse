@@ -167,9 +167,9 @@ describe('The pirate ship', () => {
     let s = ready(); s.phase = 'roll';
     s = applyAction(s, 'p0', { type: 'roll', dice: [3, 4] });
     expect(s.phase).toBe('robber');
-    const options = legalActions(s, 'p0').filter(a => a.type === 'extension' && a.command === 'placePirate');
+    const options = legalActions(s, 'p0').flatMap(a => a.type === 'extension' && a.command === 'placePirate' ? [a.payload as { hex: string }] : []);
     expect(options.length).toBeGreaterThan(0);
-    const hex = (options[0]!.type === 'extension' && (options[0]!.payload as { hex: string }).hex)!;
+    const { hex } = options[0]!;
     const edge = Object.values(s.board.edges).find(e => e.hexes.includes(hex) && seaEdge(s, e.id))!;
     const near = s.board.vertices[edge.a]!.edges.find(e => e !== edge.id && seaEdge(s, e) && !s.board.edges[e]!.hexes.includes(hex) && !edgeTouchesFog(s, e))!;
     addShip(s, 'p1', edge.id); s.players[1]!.hand.wool = 1; s.bank.wool!--;

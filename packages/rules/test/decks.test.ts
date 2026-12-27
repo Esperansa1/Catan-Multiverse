@@ -1,22 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
   COST, DEVELOPMENT_COUNTS, EXTENDED_DEVELOPMENT_COUNTS, PROGRESS, TRACKS, TRADERS_RULES, applyAction, createGame,
-  legalRoadEdges, legalSettlementVertices, type GameState
+  type GameState
 } from '../src/index.js';
-import { people } from './helpers.js';
+import { finishSetup, people } from './helpers.js';
 
 const tally = (cards: readonly string[]) => cards.reduce<Record<string, number>>((n, c) => ({ ...n, [c]: (n[c] ?? 0) + 1 }), {});
 const moduleState = (s: GameState, id: string) => (s.moduleState as Record<string, Record<string, unknown>>)[id]!;
-
-function finishSetup(state: GameState) {
-  while (state.phase.startsWith('setup')) {
-    const id = state.players[state.turn]!.id;
-    state = applyAction(state, id, state.phase === 'setupSettlement'
-      ? { type: 'placeSettlement', vertex: legalSettlementVertices(state, id)[0]! }
-      : { type: 'placeRoad', edge: legalRoadEdges(state, id)[0]! });
-  }
-  return state;
-}
 
 describe('development decks at game start', () => {
   it('base 3–4 players: 14 knights, 5 victory points, 2 of each progress card', () => {

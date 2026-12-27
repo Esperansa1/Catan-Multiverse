@@ -169,7 +169,7 @@ describe('Merchant Trains', () => {
   it('extends a train nose to tail without branching and scores a building between two wagons', () => {
     const s = ready('caravans', 3, 7); const state = st(s); const [a] = state.starts as { edge: string; from: string; to: string }[];
     state.wagons = [{ edge: a!.edge, from: a!.from, to: a!.to }]; state.heads = [a!.to];
-    const sites = (x: GameState) => (legalActions(Object.assign(structuredClone(x), { pending: [{ id: 99, kind: 'tbWagon', player: 'p0' }] }), 'p0')).filter(m => m.type === 'extension' && m.command === 'placeWagon').map(m => (m.payload as any).edge) as string[];
+    const sites = (x: GameState) => (legalActions(Object.assign(structuredClone(x), { pending: [{ id: 99, kind: 'tbWagon', player: 'p0' }] }), 'p0')).flatMap(m => m.type === 'extension' && m.command === 'placeWagon' ? [(m.payload as { edge: string }).edge] : []);
     const open = sites(s);
     for (const edge of open) expect(edge === state.starts[1].edge || edge === state.starts[2].edge || s.board.vertices[a!.to]!.edges.includes(edge)).toBe(true);
     expect(open).not.toContain(a!.edge);
@@ -289,7 +289,7 @@ describe('Barbarian Attack', () => {
   it('lets a knight walk 3 edges, 5 with a wheat, never end on the castle or on another knight, once a turn', () => {
     const s = turn(ready('barbarianAttack', 3, 4)); const state = st(s); const p = s.players[0]!; const from = Object.keys(s.board.edges).find(e => !edgesOf(s, state.castle).includes(e) && s.board.edges[e]!.hexes.length === 2)!;
     state.knights[from] = p.id; p.hand.grain = 1; s.bank.grain -= 1;
-    const moves = legalActions(s, p.id).filter(a => a.type === 'extension' && a.command === 'moveKnight').map(a => a.payload as any);
+    const moves = legalActions(s, p.id).flatMap(a => a.type === 'extension' && a.command === 'moveKnight' ? [a.payload as any] : []);
     expect(moves.some(m => m.wheat)).toBe(true); expect(moves.some(m => !m.wheat)).toBe(true);
     for (const m of moves) { expect(edgesOf(s, state.castle)).not.toContain(m.to); expect(m.to).not.toBe(from); }
     const far = moves.find(m => m.wheat)!; const t = applyAction(s, p.id, ext('moveKnight', far));
@@ -364,7 +364,7 @@ describe('Traders & Barbarians (combined)', () => {
   it('moves a wagon for 1 MP on own roads, 2 off roads, +2 over a barbarian, and pays 1 gold on a rival road', () => {
     const s = turn(ready('tradersBarbarians', 3, 4)); const state = st(s); const p = s.players[0]!; state.barbarians = [];
     const own = p.roads[0]!; const e = s.board.edges[own]!;
-    state.wagons.p0.at = e.a; const mine = legalActions(s, 'p0').filter(a => a.type === 'extension' && a.command === 'moveWagon').map(a => (a.payload as any).to);
+    state.wagons.p0.at = e.a; const mine = legalActions(s, 'p0').flatMap(a => a.type === 'extension' && a.command === 'moveWagon' ? [(a.payload as { to: string }).to] : []);
     expect(mine).toContain(e.b);
     const a1 = applyAction(s, 'p0', ext('moveWagon', { to: e.b })); expect(st(a1).turn.mp).toBe(3);
     const bare = Object.values(s.board.vertices[e.a]!.edges).map(id => s.board.edges[id]!).find(x => !s.players.some(o => o.roads.includes(x.id)) && isLandEdge(s, x.id))!;
@@ -400,8 +400,8 @@ describe('Traders & Barbarians (combined)', () => {
   });
   it('keeps development cards hidden and counts hidden victory point cards toward the win', () => {
     const s = turn(ready('tradersBarbarians', 3, 4)); const state = st(s); state.cards.p0 = ['victoryPoint', 'victoryPoint', 'knight'];
-    expect(playerView(s, 'p0').moduleState.tradersBarbarians.cards).toHaveLength(3); expect(playerView(s, 'p1').moduleState.tradersBarbarians.cards).toEqual([]);
-    expect(playerView(s, 'p1').moduleState.tradersBarbarians.cardCounts.p0).toBe(3); expectViewsHideSecrets(s);
+    expect(view(s, 'p0').cards).toHaveLength(3); expect(view(s, 'p1').cards).toEqual([]);
+    expect(view(s, 'p1').cardCounts.p0).toBe(3); expectViewsHideSecrets(s);
     const w = turn(s); st(w).wagons.p0.delivered = 11 - w.players[0]!.settlements.length - 2 * w.players[0]!.cities.length;
     st(w).cards.p0 = ['victoryPoint', 'knight']; w.players[0]!.hand.wool = 0; expect(applyAction(w, 'p0', ext('playCard', { card: 'knight' })).winner).toBeUndefined();
     st(w).cards.p0 = ['victoryPoint', 'victoryPoint', 'knight'];

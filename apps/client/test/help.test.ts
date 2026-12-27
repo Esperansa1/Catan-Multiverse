@@ -21,7 +21,7 @@ describe('how to play', () => {
 });
 
 it('the guide of a scenario agrees with the rules about the robber, the pirate, the awards and the bank', () => {
-  const people = ['a', 'b', 'c'].map(id => ({ id, name: id, color: '#fff' }));
+  const people = ['a', 'b', 'c'].map(id => ({ id, name: id }));
   for (const { id, scenarios } of EXPANSIONS) for (const scenario of scenarios) {
     const map = MAPS.find(m => m.expansions.includes(id) && m.scenario === scenario)?.id ?? 'classic';
     const game = createGame(people, map, 3, [id], scenario, 3), hooks = hooksFor(game), awards = hooks.awards(game), text = JSON.stringify(helpFor(id, scenario));
@@ -35,7 +35,7 @@ it('the guide of a scenario agrees with the rules about the robber, the pirate, 
 });
 
 it('a greyed-out button says why', () => {
-  const people = ['a', 'b', 'c'].map(id => ({ id, name: id, color: '#fff' })), random = seededRandom(3);
+  const people = ['a', 'b', 'c'].map(id => ({ id, name: id })), random = seededRandom(3);
   let game = createGame(people, 'classic', 3, [], undefined, 3);
   const why = (viewer: string, cost?: Record<string, number>, left?: number) => { const view = playerView(game, viewer) as VisibleGame;
     return whyNot(view, view.players[view.turn]!.id === viewer, view.players.find(p => p.id === viewer) as SelfPlayer | undefined, cost, left); };

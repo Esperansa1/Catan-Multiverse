@@ -11,7 +11,7 @@ const SEAT_COLORS = ['red', 'green', 'orange', 'blue', 'purple', 'teal'] as cons
 export const SEAT_PAINT = ['#f21c1c', '#19d936', '#ff8a24', '#1c94ff', '#8a2cff', '#17cfe6'] as const;
 export const seatOf = (players: readonly { id: string }[], id?: string): string =>
   SEAT_COLORS[players.findIndex(p => p.id === id)] ?? 'grey';
-/** By seat, as the pieces are: a player's own `color` is dealt on joining and goes stale when an earlier seat leaves the lobby. */
+/** By seat, as the pieces are. */
 export const paintOf = (players: readonly { id: string }[], id: string): string => SEAT_PAINT[players.findIndex(p => p.id === id)] ?? '#888';
 
 /** Board hex size in board units (pointy-top, unit radius). */

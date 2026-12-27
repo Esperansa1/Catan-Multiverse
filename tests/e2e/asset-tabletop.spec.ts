@@ -19,7 +19,7 @@ test.afterEach(() => expect(crashes, 'client errors').toEqual([]));
 
 const table = () => page.locator('.tabletop[data-ready]');
 const show3D = async () => { if (!await table().count()) await page.getByRole('button', { name: 'Show the 3D table' }).click(); await expect(table()).toBeVisible(); };
-const deal = () => loadState(page, createSandboxGame({ id: ids[0]!, name: 'Ada', color: '#d36b4c' }, 'classic', 1), `a new table ${Math.random()}`);
+const deal = () => loadState(page, createSandboxGame({ id: ids[0]!, name: 'Ada' }, 'classic', 1), `a new table ${Math.random()}`);
 const roads = () => page.locator('[data-road-piece]');
 /** Turns and tilts the table, as a drag with the right button does. */
 const walk = async (dx: number, dy: number) => {

@@ -1,10 +1,21 @@
 import { expect } from 'vitest';
 import {
-  BARB_RULES, EP_RULES, GAME_RULES, GameState, MAPS, PUBLIC_STATE_FIELDS, SEAFARERS_SCENARIOS, amount, applyAction, cardIdsFor, createGame, legalActions, parseAction, pick, playerView, seededRandom, startingBank, sumHand,
+  BARB_RULES, EP_RULES, GAME_RULES, GameState, MAPS, PUBLIC_STATE_FIELDS, SEAFARERS_SCENARIOS, amount, applyAction, cardIdsFor, createGame, legalActions, legalRoadEdges, legalSettlementVertices, parseAction, pick, playerView, seededRandom, startingBank, sumHand,
   type Action, type BarbState, type EpState, type Expansion, type Random
 } from '../src/index.js';
 
-export const people = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `p${i}`, name: `Player ${i}`, color: `#00${i}` }));
+export const people = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `p${i}`, name: `Player ${i}` }));
+
+/** Plays the setup, each player on the first free spot. */
+export function finishSetup(state: GameState) {
+  while (state.phase.startsWith('setup')) {
+    const id = state.players[state.turn]!.id;
+    state = applyAction(state, id, state.phase === 'setupSettlement'
+      ? { type: 'placeSettlement', vertex: legalSettlementVertices(state, id)[0]! }
+      : { type: 'placeRoad', edge: legalRoadEdges(state, id)[0]! });
+  }
+  return state;
+}
 
 const VIEW_KEYS = new Set<string>([...PUBLIC_STATE_FIELDS, 'cardTypes', 'developmentRemaining', 'bankRates', 'roadLengths', 'moduleState', 'log', 'players', 'offers', 'legal']);
 const HIDDEN_PLAYER_KEYS = ['hand', 'development', 'newDevelopment'] as const;

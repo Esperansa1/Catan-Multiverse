@@ -1,4 +1,3 @@
-import { COLORS } from '../../apps/server/src/config';
 import { expect, type Locator, type Page } from '@playwright/test';
 import { MAPS, ck, createGame, legalActions, applyAction, legalShipEdges, pick, seaState, seededRandom, sumHand,
   type EpState, type GameState } from '@hex/rules';
@@ -25,7 +24,7 @@ function start(ids: string[], expansion: GameState['expansions'][number], scenar
   const random = seededRandom(SEED);
   // Cities & Knights has no map of its own: it plays on the base maps.
   const map = MAPS.find(m => m.scenario === scenario) ?? MAPS.find(m => !m.expansions.length && m.supportedPlayers.includes(ids.length))!;
-  let s = createGame(ids.map((id, i) => ({ id, name: NAMES[i]!, color: COLORS[i]! })), map.id, SEED, [expansion], scenario);
+  let s = createGame(ids.map((id, i) => ({ id, name: NAMES[i]! })), map.id, SEED, [expansion], scenario);
   while (s.phase === 'setupSettlement' || s.phase === 'setupRoad') {
     const actor = s.players[s.turn]!.id;
     s = applyAction(s, actor, pick(legalActions(s, actor), random), random);

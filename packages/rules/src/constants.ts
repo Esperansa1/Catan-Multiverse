@@ -12,7 +12,6 @@ export const GAME_RULES = {
 export const BOARD_GEOMETRY = { radius: 2, coordinatePrecision: 10000, harborOffset: 0.4, frameDepth: 1 } as const;
 /** Zero turns a timer off. */
 export const NO_TIMERS = { turnMs: 0, decisionMs: 0 } as const;
-export const TIMER_LIMITS = { maxTurnMs: 600_000, maxDecisionMs: 300_000 } as const;
 /** Turn timer steps offered in the lobby, in seconds; zero is off. The decision timer follows from the turn timer. */
 export const TURN_TIMER_SECONDS = [0, 30, 60, 90, 120, 180] as const;
 /** Decision time is a third of the turn (as in the old presets: 180 s → 60 s, 75 s → 30 s), at least 30 s, never longer than the turn. */

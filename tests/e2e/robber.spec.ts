@@ -1,11 +1,10 @@
 import { test, expect } from '@playwright/test';
 import { createSandboxGame } from '../../apps/server/src/sandbox';
-import { SEAT_PAINT } from '../../apps/client/src/art';
 import { hostTable, joinBots, loadState, menuPage, openStop, sharedSandbox, startGame, tap } from './lobby';
 
 test('a robber spot is the whole hex and leaves its number in view', async ({ browser }) => {
   const { page, ids } = await sharedSandbox(browser);
-  const start = createSandboxGame({ id: ids[0]!, name: 'Ada', color: SEAT_PAINT[0] }, 'classic', 1);
+  const start = createSandboxGame({ id: ids[0]!, name: 'Ada' }, 'classic', 1);
   start.phase = 'robber';
   await loadState(page, start, 'the robber moves');
   await page.mouse.move(0, 0); // the shared page keeps the pointer where the last test left it, and a hovered spot is filled

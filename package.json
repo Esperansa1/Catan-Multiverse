@@ -4,18 +4,15 @@
   "type": "module",
   "workspaces": ["packages/*", "apps/*"],
   "scripts": {
-    "check:assets": "node scripts/check-client-assets.mjs",
-    "prebuild": "npm run check:assets",
     "predev": "npm run build -w @hex/rules",
     "dev": "concurrently -k \"npm run dev -w @hex/server\" \"npm run dev -w @hex/client\"",
     "build": "npm run build -w @hex/rules && npm run build -w @hex/server && npm run build -w @hex/client",
     "test": "vitest run",
     "test:e2e": "playwright test",
-    "test:all": "concurrently -n types,unit,browser \"tsc -b packages/rules\" \"vitest run\" \"playwright test\"",
+    "test:all": "concurrently -n types,unit,browser \"npm run typecheck\" \"vitest run\" \"playwright test\"",
     "test:pictures": "playwright test asset",
-    "typecheck": "tsc -b",
-    "measure": "node scripts/measure.mjs",
-    "smoke": "node scripts/smoke-multiplayer.mjs && node scripts/smoke-timers.mjs"
+    "typecheck": "tsc -b && tsc -p tests",
+    "smoke": "node scripts/smoke.mjs"
   },
   "devDependencies": {
     "@playwright/test": "^1.56.1",

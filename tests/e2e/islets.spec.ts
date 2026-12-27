@@ -7,7 +7,7 @@ const LONG_NAME = 'Bartholomew the Longname';
 /** A table with a long name, both awards on one islet and a hidden bank. */
 async function table(browser: Browser) {
   const { page, ids } = await sharedSandbox(browser);
-  const state = createSandboxGame({ id: ids[0]!, name: 'Ada', color: '#d36b4c' }, 'classic', 1);
+  const state = createSandboxGame({ id: ids[0]!, name: 'Ada' }, 'classic', 1);
   state.players[1]!.name = LONG_NAME; state.players[1]!.playedKnights = 3;
   state.longestRoad = state.largestArmy = ids[1]!; state.targetScore = 12; state.settings.hideBank = true; state.bank.ore = 0;
   await loadState(page, state, 'awards');

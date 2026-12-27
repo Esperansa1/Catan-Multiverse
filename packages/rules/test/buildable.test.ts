@@ -1,16 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { applyAction, createGame, legalRoadEdges, legalSettlementVertices, playerView, type GameState } from '../src/index.js';
-import { people } from './helpers.js';
-
-function finishSetup(state: GameState) {
-  while (state.phase.startsWith('setup')) {
-    const id = state.players[state.turn]!.id;
-    state = applyAction(state, id, state.phase === 'setupSettlement'
-      ? { type: 'placeSettlement', vertex: legalSettlementVertices(state, id)[0]! }
-      : { type: 'placeRoad', edge: legalRoadEdges(state, id)[0]! });
-  }
-  return state;
-}
+import { createGame, legalRoadEdges, playerView } from '../src/index.js';
+import { finishSetup, people } from './helpers.js';
 
 describe('buildable spots in the player view', () => {
   it('lists spots the viewer could build on with enough cards, for the viewer only', () => {

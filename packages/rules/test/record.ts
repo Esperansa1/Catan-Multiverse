@@ -1,6 +1,9 @@
 import { expect, it } from 'vitest';
-import { GAME_RULES, GameRecorder, nextDeadline, playerView, pointsBreakdown, replayFinal, seededRandom, stampDeadlines } from '../src/index.js';
+import { GAME_RULES, GameRecorder, nextDeadline, playerView, pointsBreakdown, replayStates, seededRandom, stampDeadlines, type GameRecord, type GameState } from '../src/index.js';
 import { createCase, playRandomly, type Case } from './helpers.js';
+
+/** The state a recorded game ended in. */
+export const replayFinal = (record: GameRecord): GameState => [...replayStates(record)].at(-1)!;
 
 const TIMERS = { turnMs: 60_000, decisionMs: 20_000 };
 const STEP_MS = 1_000;

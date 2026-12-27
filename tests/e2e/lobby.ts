@@ -204,7 +204,7 @@ export async function sharedSandbox(browser: Browser, viewport = { width: 1280, 
 /** The shared table with a new game, as the menu's Sandbox button deals it. */
 export async function newSandbox(browser: Browser): Promise<Page> {
   const { page, ids } = await sharedSandbox(browser);
-  await loadState(page, createSandboxGame({ id: ids[0]!, name: 'Ada', color: '#d36b4c' }, 'classic', 1), 'a new table');
+  await loadState(page, createSandboxGame({ id: ids[0]!, name: 'Ada' }, 'classic', 1), 'a new table');
   return page;
 }
 
