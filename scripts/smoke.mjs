@@ -18,6 +18,7 @@ const rooms = [];
 const resourceMotions = [];
 async function hello(room) {
   room.onMessage('identity', () => {});
+  room.onMessage('gameCue', () => {});
   room.onMessage('resourceMotion', motions => resourceMotions.push(...motions));
   room.onMessage('error', data => console.error('Room error:', data.message));
   const next = waitFor(room, data => Boolean(data.viewerId));
