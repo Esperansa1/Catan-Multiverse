@@ -63,10 +63,12 @@ describe('what the table sounds like', () => {
   it('every state an expansion wants heard exists, and is heard in play', () => {
     const missed: string[] = [];
     for (const id of ['seafarers', 'citiesKnights', 'tradersBarbarians', 'explorersPirates']) {
-      const wanted = new Set(clientModulesFor([id])[0]!.cues!.map(c => c.field)), fields = new Set<string>(), cues = new Set<string>();
+      const wanted = clientModulesFor([id])[0]!.cues!.map(c => c.field), fields = new Set<string>(), cues = new Set<string>();
+      const own = { seafarers: 'sail', citiesKnights: 'drum', tradersBarbarians: 'coin', explorersPirates: 'sail' }[id]!;
+      const done = () => cues.has(own) && wanted.every(field => fields.has(field)); // nothing left to listen for
       for (const { mapId, expansions, scenario } of casesFor(3).filter(c => c[3][0] === id).map(([, mapId, , expansions, scenario]) => ({ mapId, expansions, scenario }))) {
         const random = seededRandom(5); let game = createGame(seats, mapId, 5, expansions, scenario, 9); let seen = see(game);
-        for (let step = 0; step < 250 && game.phase !== 'finished'; step++) {
+        for (let step = 0; step < 250 && game.phase !== 'finished' && !done(); step++) {
           const moves = game.players.flatMap(p => legalActions(game, p.id).map(action => ({ id: p.id, action })));
           const useful = moves.filter(m => !['endTurn', 'offerTrade', 'cancelTrade', 'respondTrade', 'bankTrade'].includes(m.action.type));
           const move = pick(useful.length && random.int(5) ? useful : moves, random);
@@ -76,7 +78,6 @@ describe('what the table sounds like', () => {
         }
       }
       for (const field of wanted) if (!fields.has(field)) missed.push(`${id}.${field}`);
-      const own = { seafarers: 'sail', citiesKnights: 'drum', tradersBarbarians: 'coin', explorersPirates: 'sail' }[id]!;
       if (!cues.has(own)) missed.push(`${id} never plays ${own}`);
     }
     expect(missed).toEqual([]);

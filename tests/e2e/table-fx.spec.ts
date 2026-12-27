@@ -147,7 +147,8 @@ test('low-time warning ticks at 10 and 5 seconds only for the player who must ac
   await Promise.all(contexts.map(context => context.close()));
 });
 
-test('every cue can be heard, none is distorted, and the sea is a choice', async ({ page }) => {
+test('every cue can be heard, none is distorted, and the sea is a choice', async ({ browser }) => {
+  const page = await menuPage(browser);
   await page.goto('/');
   const measured = await page.evaluate(async () => {
     const { cues, synthesize } = (window as unknown as { hexSound: { cues: string[]; synthesize(audio: BaseAudioContext, cue: string, begin: number, loudness: number): void } }).hexSound;

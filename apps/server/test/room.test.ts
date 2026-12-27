@@ -134,7 +134,6 @@ it('refuses an action from a player whose turn it is not, and changes nothing', 
 });
 
 describe('a browser that asks for changes only', () => {
-  const wire = (value: unknown) => JSON.parse(JSON.stringify(value));
   it.each([[undefined, undefined], ['explorersPirates', 'landHo']])('ends up with the same game as one that is sent everything (%s)', (expansion, scenario) => {
     const { room, start, seats, ada, bea } = table(), random = seededRandom(7); if (expansion) ada.send({ type: 'configure', expansion, scenario });
     let kept: ReturnType<typeof completeSnapshot> | undefined, whole = 0, sent = 0, revealed = 0;
@@ -145,7 +144,7 @@ describe('a browser that asks for changes only', () => {
       // The test's own move, sent by whoever may make it: a real one goes through the room.
       const moves = live().players.flatMap(p => legalActions(live(), p.id).map(action => ({ id: p.id, action })));
       const { id, action } = pick(moves, random); seats.find(seat => idOf(seat) === id)!.send({ type: 'action', action });
-      expect(wire(kept!.game)).toEqual(wire(playerView(live(), idOf(bea))));
+      expect(JSON.stringify(kept!.game)).toBe(JSON.stringify(playerView(live(), idOf(bea)))); // toEqual took most of this test
     }
     expect(kept!.maps.length).toBeGreaterThan(0); expect(whole, 'the edges are sent once').toBe(1); expect(sent).toBeGreaterThan(250);
     // Random play need not explore, so turn a hex over the way a rule does: the hexes are sent again, and nothing else of the board.
@@ -156,6 +155,6 @@ describe('a browser that asks for changes only', () => {
     // The host's rematch deals a new board: everything again.
     const edges = kept!.game!.board.edges;
     (room as unknown as { startGame(): void; publish(): void }).startGame(); (room as unknown as { publish(): void }).publish();
-    expect(kept!.game!.board.edges).not.toBe(edges); expect(wire(kept!.game)).toEqual(wire(playerView(live(), idOf(bea))));
+    expect(kept!.game!.board.edges).not.toBe(edges); expect(JSON.stringify(kept!.game)).toBe(JSON.stringify(playerView(live(), idOf(bea)))); // toEqual took most of this test
   }, 20_000);
 });
