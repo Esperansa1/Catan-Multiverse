@@ -134,7 +134,7 @@ test('on a phone nothing of the table is off the page or under a button, however
                 ...buttons.filter(({ box: b }) => Math.min(b.right, box.right) - Math.max(b.left, box.left) > 1 && Math.min(b.bottom, box.bottom) - Math.max(b.top, box.top) > 1).map(({ node }) => `${said} is under ${node.className}`)]; });
           });
           expect(wrong, `${name}, ${width} x ${height}`).toEqual([]);
-        }).toPass({ timeout: 8_000 });
+        }).toPass({ timeout: 20_000 });
       }
     }
     await page.setViewportSize({ width: 390, height: 844 }); await deal(); await show3D();

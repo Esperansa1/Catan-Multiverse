@@ -120,7 +120,7 @@ export function layHand({ scene, picture, move, stop, draw }: Shop) {
     /** A card goes from one block of the table to another, in an arc, and lands as the cards there lie. */
     fly: ({ asset, from, to, delay, duration }: Flight) => {
       const card = new Mesh(shape, paper({ asset, disabled: false })), all = delay + duration; card.castShadow = true; card.visible = false; card.rotation.order = 'YXZ'; scene.add(card);
-      const end = (block: Block) => ({ x: block.x, y: (block.bottom ?? 0) + (block.height ?? 0) * .5 + .06, z: block.y, turn: block.turn, tip: (block.height ?? 0) > .3 ? STAND.lean - Math.PI / 2 : -Math.PI / 2, size: Math.min(1, Math.max(.5, block.width ? block.width / CARD.width : .8)) });
+      const end = (block: Block) => ({ x: block.x, y: (block.bottom ?? 0) + (block.height ?? 0) * .5 * (block.scale ?? 1) + .06, z: block.y, turn: block.turn, tip: (block.height ?? 0) > .3 ? STAND.lean - Math.PI / 2 : -Math.PI / 2, size: Math.min(1, Math.max(.5, block.width ? block.width / CARD.width : .8)) * (block.scale ?? 1) });
       const a = end(from), b = end(to), rise = ARC.rise + Math.hypot(b.x - a.x, b.z - a.z) * ARC.slope, spin = Math.atan2(Math.sin(b.turn - a.turn), Math.cos(b.turn - a.turn));
       const body = shape.boundingBox ?? (shape.computeBoundingBox(), shape.boundingBox!), middle = (body.min.y + body.max.y) / 2;
       move(card, all, passed => {
