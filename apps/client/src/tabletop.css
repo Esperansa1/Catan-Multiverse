@@ -27,9 +27,12 @@
 .table-press { position: absolute; inset: 0; clip-path: var(--block); pointer-events: auto; cursor: pointer; outline: none; }
 .table-press:focus-visible { background: rgb(255 224 102 / 40%); }
 .table-seat > button { pointer-events: auto; }
-.table-chat { position: absolute; left: 64px; bottom: 112px; padding: 12px; border-width: 3px; font-size: 14px; animation: none; }
+.table-chat { position: absolute; z-index: 1; left: 64px; bottom: 112px; padding: 12px; border-width: 3px; font-size: 14px; animation: none; }
 .table-chat:after { display: none; }
-.table-chat .chat-box .chat-messages { font-size: 14px; }
+.table-chat .chat-box :is(.chat-messages, .quick-chat button) { font-size: 14px; }
+/* On a phone the chat keeps clear of the buttons: above them upright, beside them on its side */
+@media (max-width: 620px) { .table-chat { left: 8px; bottom: 152px; } }
+@media (max-height: 640px) and (min-width: 621px) { .table-chat { left: 108px; bottom: 8px; } .table-chat .chat-box .chat-messages { max-height: calc(100dvh - 215px); } }
 
 /* Hand: the viewer's cards, dice and sign lie on the table; prompts keep clear of the cards (--over-hand, TableHand.tsx) */
 .table-cards.table-cards { display: contents; }

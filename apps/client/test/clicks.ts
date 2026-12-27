@@ -9,6 +9,8 @@ import type { Snapshot, VisibleGame } from '../src/types';
 // The client reads its server address from the page it runs on.
 vi.stubGlobal('location', new URL('http://localhost'));
 vi.stubGlobal('localStorage', { getItem: () => null });
+vi.stubGlobal('innerWidth', 1600);
+vi.stubGlobal('innerHeight', 1000);
 const { DEVELOPMENT, TRADE, begin, locate, menusFor, openChoices } = await import('../src/actions');
 const { clientModulesFor } = await import('../src/modules');
 const { Table } = await import('../src/Table');
