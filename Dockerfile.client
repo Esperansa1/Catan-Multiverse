@@ -14,7 +14,7 @@ ENV VITE_SERVER_URL=$VITE_SERVER_URL
 RUN npm run build -w @hex/rules && npm run build -w @hex/client
 RUN find apps/client/dist -type f \( -name '*.js' -o -name '*.css' -o -name '*.svg' -o -name '*.html' -o -name '*.webmanifest' \) -exec gzip -9 -k {} +
 
-FROM nginx:1.27-alpine
+FROM nginx:stable-alpine
 COPY deployment/nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /app/apps/client/dist /usr/share/nginx/html
 EXPOSE 80

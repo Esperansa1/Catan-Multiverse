@@ -91,6 +91,11 @@ describe('the host', () => {
 });
 
 describe('an empty room', () => {
+  it('closes when nobody ever takes a seat, also when someone only watched', () => {
+    const { disconnect, join } = openRoom(); join({ spectate: true }).leave();
+    vi.advanceTimersByTime(SERVER.emptyRoomLifetimeMs - 1); expect(disconnect).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1); expect(disconnect).toHaveBeenCalledOnce();
+  });
   it('closes after its lifetime, also when a visitor was refused meanwhile', () => {
     const { disconnect, join, start, seats } = table(); start(seats); for (const seat of seats) seat.leave();
     vi.advanceTimersByTime(SERVER.emptyRoomLifetimeMs / 2); expect(() => join({ name: 'Eve' })).toThrow('Game already started');

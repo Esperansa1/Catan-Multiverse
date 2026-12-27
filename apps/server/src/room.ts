@@ -29,6 +29,7 @@ function stepped(steps: readonly number[], current: number, by: unknown): number
 }
 export class GameRoom extends Room {
   maxClients = SERVER.maxPlayers + SERVER.reconnectAllowance + SERVER.maxSpectators;
+  maxMessagesPerSecond = SERVER.maxMessagesPerSecond;
   private seats: Seat[] = [];
   private sessions = new Map<string, string>();
   private hostId = '';
@@ -59,6 +60,7 @@ export class GameRoom extends Room {
   onCreate(options: { sandbox?: boolean }) {
     this.sandbox = options?.sandbox === true;
     this.autoDispose = false;
+    this.closeWhenEmpty(); // nobody may ever take a seat
     this.onMessage('command', (client, message: Incoming) => this.handle(client, message));
   }
 
@@ -73,7 +75,7 @@ export class GameRoom extends Room {
     let seat = this.seats.find(s => s.token === options.token);
     if (seat) this.returnToSeat(seat);
     else seat = this.game ? this.takeOverSeat(this.game, options.name) : this.newSeat(options.name);
-    if (this.emptyTimer) clearTimeout(this.emptyTimer); // only now: a refused visitor leaves the room empty
+    clearTimeout(this.emptyTimer); // only now: a refused visitor leaves the room empty
     this.sessions.set(client.sessionId, seat.id);
     this.passHost();
     this.sendIdentity(client, seat);
@@ -132,7 +134,12 @@ export class GameRoom extends Room {
     this.passHost();
     this.resumeTimers();
     this.publish();
-    if (!this.seats.some(s => s.connected)) this.emptyTimer = setTimeout(() => this.disconnect(), SERVER.emptyRoomLifetimeMs);
+    if (!this.seats.some(s => s.connected)) this.closeWhenEmpty();
+  }
+
+  /** Close the room after a while, unless a player takes a seat first. */
+  private closeWhenEmpty() {
+    this.emptyTimer = setTimeout(() => this.disconnect(), SERVER.emptyRoomLifetimeMs);
   }
 
   /** Without its host a table could not start, or replace a missing player: the first connected seat takes over. */
