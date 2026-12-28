@@ -29,6 +29,8 @@ const LEAN = .45;
 const SHARP = { scale: 2, pixels: 16e6 } as const;
 /** The table rests this many milliseconds after a movement. */
 const CALM = 160;
+/** Software that draws in place of a graphics card. Browsers do not always own up to it when asked. */
+const SOFTWARE = /swiftshader|llvmpipe|softpipe|basic render/i;
 /** What this computer has shown so far, kept for the next time the table is laid. */
 const pace = newPace(navigator.hardwareConcurrency);
 
@@ -59,10 +61,11 @@ export interface Table3D {
 
 /** Draws on `canvas`, and keeps `plane`, which shows the board's frame at `pixels` a unit, lying on the tiles. Throws where there is no WebGL. */
 export function createTable(canvas: HTMLCanvasElement, plane: HTMLElement, pixels: number): Table3D {
-  // Without a graphics card, as in the browser tests, the processor draws. The browser then refuses the first of these, and smoothing edges would cost too much.
+  // Without a graphics card, as in the browser tests, the processor draws. A browser may then refuse the first of these, and smoothing edges would cost too much.
   const wish = { alpha: true, antialias: true, powerPreference: 'high-performance' } as const;
-  const strong = canvas.getContext('webgl2', { ...wish, failIfMajorPerformanceCaveat: true }), software = !strong, context = strong ?? canvas.getContext('webgl2', { ...wish, antialias: false });
+  const strong = canvas.getContext('webgl2', { ...wish, failIfMajorPerformanceCaveat: true }), context = strong ?? canvas.getContext('webgl2', { ...wish, antialias: false });
   if (!context) throw new Error('No WebGL');
+  const card = context.getExtension('WEBGL_debug_renderer_info'), software = !strong || SOFTWARE.test(String(context.getParameter(card ? card.UNMASKED_RENDERER_WEBGL : context.RENDERER)));
   const renderer = new WebGLRenderer({ canvas, context });
   renderer.toneMapping = NeutralToneMapping; renderer.toneMappingExposure = 1.05;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = PCFShadowMap; renderer.shadowMap.autoUpdate = false;
