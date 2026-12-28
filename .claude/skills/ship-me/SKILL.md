@@ -44,14 +44,17 @@ LOGS=$(mktemp -d)
 # Free ports and CI=1: otherwise the browser tests may reuse another checkout's server.
 read E2E_CLIENT_PORT E2E_SERVER_PORT < <(node -e 'const n=require("net"),a=n.createServer().listen(0,()=>{const b=n.createServer().listen(0,()=>{console.log(a.address().port,b.address().port);a.close();b.close()})})')
 export E2E_CLIENT_PORT E2E_SERVER_PORT CI=1
+SECONDS=0
 npm run typecheck > "$LOGS/types.log" 2>&1 & TYPES=$!
 npm test > "$LOGS/unit.log" 2>&1 & UNIT=$!
 npm run test:e2e > "$LOGS/browser.log" 2>&1 & BROWSER=$!
 wait $TYPES; TYPES=$?; wait $UNIT; UNIT=$?; wait $BROWSER; BROWSER=$?
-echo "types=$TYPES unit=$UNIT browser=$BROWSER logs=$LOGS"; tail -n 15 "$LOGS"/*.log
+echo "types=$TYPES unit=$UNIT browser=$BROWSER seconds=$SECONDS logs=$LOGS"; tail -n 15 "$LOGS"/*.log
 ```
 
 All three must be 0. They run side by side to save time, each with its own log.
+
+**Time budget: 60 seconds on a quiet computer.** Over it, check the load with `powershell -c "(Get-CimInstance Win32_Processor).LoadPercentage"` once the tests have ended. Above 40, something else slowed them: put the time in the report and carry on. Otherwise treat it as a failed check, and find which test or commit made them slower. Never raise the budget without asking.
 
 ## 4. If anything fails
 
