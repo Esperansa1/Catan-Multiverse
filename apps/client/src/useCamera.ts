@@ -80,6 +80,7 @@ export function useCamera(onDrag: () => void, tabletop: boolean) {
   const onPointerDown = (event: PointerEvent<HTMLElement>) => {
     const turns = tabletop && (event.button === 2 || (event.button === 0 && event.shiftKey));
     if (event.button !== 0 && !turns) return;
+    justDragged.current = false; // a new press may come before the next frame, which a slow computer takes long to draw
     drag.current = { x: event.clientX, y: event.clientY, from: latest.current, turns, moved: false };
   };
   const onPointerMove = (event: PointerEvent<HTMLElement>) => {

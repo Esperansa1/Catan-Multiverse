@@ -77,7 +77,7 @@ Old and new Docker images, run one after the other on the same computer, twice e
 
 # Lighter on weak computers (28 and 29 December 2026)
 
-Production builds from before and after, in Chrome on the same computer (i7-8700K, GTX 1070). Weak computers were imitated: Chrome slowed the processor down 6 times, or drew without the graphics card. Frames a second, more is smoother; the screen shows at most 144, and 60 without a graphics card.
+Production builds from before and after, in Chrome on the same computer (i7-8700K, GTX 1070). Weak computers were imitated: Chrome slowed the processor down 6 times, or drew without the graphics card. Frames a second, more is smoother; the screen shows at most 144, and 60 without a graphics card. The window was 1920×1080 with the slowed processor, and 1366×768 for its zooming row and in the other columns.
 
 | | Slowed processor | | No graphics driver (Microsoft Basic Render Driver) | | No graphics card | |
 |---|---|---|---|---|---|---|
@@ -92,10 +92,11 @@ Production builds from before and after, in Chrome on the same computer (i7-8700
 At full speed with the graphics card the 3D table opens in 0.7 s instead of 1.8–2.0 s, and the page stands still for 0.2 s of it instead of 1.1 s.
 
 - **Flat board:** dragging it no longer restyles every piece on it. Zooming stretches the picture there is while the wheel turns, and draws it sharp once it stops. Markers and ships move in small steps for a few seconds instead of repainting the board on every frame.
-- **3D table, drawing:** 135,000 triangles in some 215 draws a frame instead of 510,000 in 470. Shadows are drawn again only when something that casts one has moved. What lies on top is drawn first, so nothing is painted twice.
+- **3D table, drawing:** 135,000 triangles in some 215 draws a frame instead of 510,000 in 470. Shadows are drawn again only when something that casts one has moved. What lies on top is drawn first, so less is painted twice.
 - **3D table, opening:** the ground of each terrain takes a fraction of the painting it did, there are 17 graphics programs instead of 23 and they are prepared side by side, and pictures go to the graphics card while the page waits for those. The board takes clicks only once it can be seen.
+- **Clicks:** a quick click right after a drag was ignored until the next frame, which a slow computer takes long to draw. Now it counts.
 - **On a slow computer** the 3D table notices slow frames and draws coarser while something moves, then as fine as the screen again. Computers with 4 processor threads or fewer do not get the extra-fine picture. Without a graphics card it is always coarser, with a simpler light and hard-edged shadows.
 
-The rules did not change. Besides the above, small round things in 3D, such as wheat and wool, have a few corners more.
+The rules did not change. Small round things in 3D, such as wheat and wool, look slightly more angular than before. The dark specks that software drawing left on the sea are gone.
 
 Not checked: a real weak computer or built-in graphics, and any browser but Chrome and Chromium.

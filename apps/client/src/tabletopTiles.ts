@@ -133,7 +133,8 @@ export function tileMaker({ picture, facing }: Shop) {
     if (cells.length) {
       spread(shore, new MeshStandardMaterial({ vertexColors: true, roughness: .9 }), land);
       const sheet = new Mesh(water(cells, land, open.filter(hex => tileArt[hex.id])), new MeshStandardMaterial({ vertexColors: true, roughness: .26, bumpMap: ripples(), bumpScale: 1.2 })); sheet.receiveShadow = true; sheet.renderOrder = 1; ground.add(sheet);
-      spread(seaBody, new MeshStandardMaterial({ color: SEA.side, roughness: .6 }), cells).renderOrder = 2;
+      // Its top touches the troughs of the waves: the offset keeps it under them.
+      spread(seaBody, new MeshStandardMaterial({ color: SEA.side, roughness: .6, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 4 }), cells).renderOrder = 2;
       // Only sea that ships sail on shows its edges.
       if (open.length) spread(seaLine, new MeshStandardMaterial({ color: SEA.line, transparent: true, opacity: .4, depthWrite: false }), open, SEA_TOP + SEA.wave);
     }
