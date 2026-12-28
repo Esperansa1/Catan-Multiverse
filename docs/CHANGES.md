@@ -77,7 +77,7 @@ Old and new Docker images, run one after the other on the same computer, twice e
 
 # Lighter on weak computers (28 December 2026)
 
-Production builds from before and after, in Chrome on the same computer (i7-8700K, GTX 1070), whose processor Chrome slowed down 6 times for the first table. The rules and the look did not change.
+Production builds from before and after, in Chrome on the same computer (i7-8700K, GTX 1070), whose processor Chrome slowed down 6 times for the first table. The rules did not change. Two things look different: markers and ships on the flat board move in small steps, and a slow computer sees a coarser 3D table while something moves.
 
 | Slowed processor, 1920×1080 | Before | After |
 |---|---|---|
@@ -86,7 +86,7 @@ Production builds from before and after, in Chrome on the same computer (i7-8700
 | Zooming the flat board | 87–91 | 92–95 |
 | Turning the 3D table | 13–18 | 26–36 |
 | Dragging the 3D table | 16–21 | 31–43 |
-| Opening the 3D table | 8.3–8.4 s | 7.3–8.7 s |
+| Opening the 3D table, until its first picture | 8.0–9.6 s | 6.8–8.0 s |
 
 | No graphics card, 1366×768 | Before | After |
 |---|---|---|
@@ -102,6 +102,6 @@ Production builds from before and after, in Chrome on the same computer (i7-8700
 - **Flat board:** dragging it no longer restyles every piece on it, and markers and ships move in small steps for a few seconds instead of repainting the board on every frame.
 - **3D table:** less than half the shapes to draw. Shadows are drawn again only when something that casts one has moved.
 - **3D table on a slow computer:** it notices slow frames and draws coarser while something moves, then as fine as the screen again. Computers with 4 processor threads or fewer do not get the extra-fine picture.
-- **Opening the 3D table** takes 0.8 s instead of 1.9 s at full speed, because the graphics card prepares its programs side by side. On a very slow processor it still takes seconds, and the page stands still for about 4 of them.
+- **Opening the 3D table** takes 1.2–1.4 s instead of 1.9–2.0 s at full speed, and the page stands still for 0.5 s of it instead of 1.2 s, because the graphics card prepares its programs side by side. On a very slow processor it still takes about 7 seconds, and the page stands still for 3 to 4 of them. The board takes clicks only once it can be seen.
 
 Not checked: a real weak computer or built-in graphics, and any browser but Chrome and Chromium. The flat board, which is what a table opens with, stays the right choice for a computer without a graphics card.

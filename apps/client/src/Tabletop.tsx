@@ -26,12 +26,12 @@ interface Props {
 /** The game on a real table: three.js draws it, and the same board as in the flat view lies on it and takes the clicks. */
 export function Tabletop({ board, tileArt, sitters, camera, dice, roll, fail, children, parts }: Props) {
   const stage = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null), plane = useRef<HTMLDivElement>(null);
-  const [table, setTable] = useState<Table3D>();
+  const [table, setTable] = useState<Table3D>(), [shown, setShown] = useState(false);
   useEffect(() => {
     let closed = false, made: Table3D | undefined;
     import('./tabletopScene').then(({ createTable }) => {
       if (closed) return;
-      made = createTable(canvas.current!, plane.current!, PIXELS); setTable(made);
+      made = createTable(canvas.current!, plane.current!, PIXELS, () => setShown(true)); setTable(made);
     }).catch(error => { console.error(error); if (!closed) fail(); });
     return () => { closed = true; made?.dispose(); };
   }, []);
@@ -70,7 +70,7 @@ export function Tabletop({ board, tileArt, sitters, camera, dice, roll, fail, ch
   };
 
   const frame = frameOf(board);
-  return <TableContext value={table}><div ref={stage} className="tabletop" onClick={clickPiece} data-ready={table ? '' : undefined}>
+  return <TableContext value={table}><div ref={stage} className="tabletop" onClick={clickPiece} data-ready={shown ? '' : undefined}>
     <canvas ref={canvas} aria-hidden="true"/>
     <div ref={plane} className="tabletop-plane" style={{ width: frame.width * PIXELS, height: frame.height * PIXELS }}><StandContext value={stand}>{children}</StandContext></div>
     {table && parts}

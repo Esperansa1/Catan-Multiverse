@@ -59,8 +59,8 @@ export interface Table3D {
   dispose: () => void;
 }
 
-/** Draws on `canvas`, and keeps `plane`, which shows the board's frame at `pixels` a unit, lying on the tiles. Throws where there is no WebGL. */
-export function createTable(canvas: HTMLCanvasElement, plane: HTMLElement, pixels: number): Table3D {
+/** Draws on `canvas`, and keeps `plane`, which shows the board's frame at `pixels` a unit, lying on the tiles. Tells `shown` once the first picture is there. Throws where there is no WebGL. */
+export function createTable(canvas: HTMLCanvasElement, plane: HTMLElement, pixels: number, shown: () => void): Table3D {
   // Without a graphics card, as in the browser tests, the processor draws. A browser may then refuse the first of these, and smoothing edges would cost too much.
   const wish = { alpha: true, antialias: true, powerPreference: 'high-performance' } as const;
   const strong = canvas.getContext('webgl2', { ...wish, failIfMajorPerformanceCaveat: true }), context = strong ?? canvas.getContext('webgl2', { ...wish, antialias: false });
@@ -110,7 +110,7 @@ export function createTable(canvas: HTMLCanvasElement, plane: HTMLElement, pixel
 
   const ready = () => view && seating && stage.width && stage.height ? { view, seating } : undefined;
   // `coarse` while something moves. What happened since the last frame: something on the table changed, or the player looks another way; `moved` when that frame was one of a movement.
-  let frame = 0, pause = 0, coarse = false, changed = false, looked = false, moved = false, sweeping = false, last = 0, turned = '', shades = true;
+  let frame = 0, pause = 0, coarse = false, changed = false, looked = false, moved = false, sweeping = false, last = 0, turned = '', shades = true, open = false;
   /** Without a graphics card, a frame as fine as the screen takes most of a second. */
   const atRest = software ? 3 : 1; if (software) pace.step = Math.max(pace.step, atRest);
   const wanted = () => {
@@ -148,6 +148,7 @@ export function createTable(canvas: HTMLCanvasElement, plane: HTMLElement, pixel
     const lean = -(Math.PI / 2 - now.view.tilt) * LEAN, tip = Math.min(0, now.view.tilt - HOME.tilt);
     for (const thing of facing) { thing.rotation.y = now.view.turn; (thing.userData.walk as ((turn: number) => void) | undefined)?.(now.view.turn); if (thing.userData.leans) thing.children[0]!.rotation.x = lean; else if (thing.userData.tips) thing.children[0]!.rotation.x = tip; }
     renderer.render(scene, camera);
+    if (!open) { open = true; shown(); }
   }
 
   const followers = new Map<HTMLElement, Block>(); let astray = false;
