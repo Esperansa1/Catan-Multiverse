@@ -18,7 +18,7 @@ text.islet-points { fill: #fff; stroke: #1d1207; stroke-width: .06; paint-order:
 .islet.current .islet-good text { fill: #7a5200; }
 .islet.current .islet-bad text { fill: #a02a12; }
 /* Whom to rob: strong without motion, because reduced motion stops it at the base style */
-.islet-rob { fill: #ffe066; fill-opacity: .45; stroke: #fff; stroke-width: .11; animation: islet-rob 1.1s ease-in-out 8; }
+.islet-rob { fill: #ffe066; fill-opacity: .45; stroke: #fff; stroke-width: .11; animation: islet-rob 1.1s steps(6) 8; }
 @keyframes islet-rob { 50% { fill-opacity: .05; stroke: #ffe066; stroke-width: .05; } }
 .robbing .islet:not(.robbable), .robbing .islet-bank { opacity: .6; }
 .islet-hit { fill: transparent; stroke-width: .07; cursor: pointer; outline: none; }

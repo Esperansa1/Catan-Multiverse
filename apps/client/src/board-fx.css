@@ -13,7 +13,7 @@
 /* City spot: the viewer's settlement bobs and is the click target. */
 .placement-marker-piece {
   transform-box: fill-box; cursor: pointer;
-  animation: marker-bob 1.4s ease-in-out 5;
+  animation: marker-bob 1.4s steps(6) 5;
 }
 .placement-ring { fill: rgb(255 253 242 / 35%); stroke: var(--brass); stroke-width: .05; }
 

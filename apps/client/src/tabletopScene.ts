@@ -7,6 +7,7 @@ import { diceCup } from './tabletopDice';
 import { layHand } from './tabletopHand';
 import { buildHarbors } from './tabletopHarbors';
 import type { Sitter } from './tabletopPeople';
+import { STEPS, newPace } from './tabletopPace';
 import { buildPiece, placeOf, type Spots } from './tabletopPieces';
 import { ROOM_COLOR, furnish } from './tabletopRoom';
 import { laySeats } from './tabletopSeats';
@@ -22,12 +23,14 @@ const MOVE = { duration: 420, lift: .55 } as const;
 /** How far a cardboard figure leans back from upright towards a player looking down on it. */
 const LEAN = .45;
 /**
- * Drawn this many times finer than the screen, which the browser then shrinks: small numbers and prints stay clear from afar. Never more
- * than `pixels` in all, and only as fine as the screen once `patience` moving frames in a row took longer than `slow` milliseconds.
+ * The table is drawn `scale` times finer than the screen, which the browser then shrinks: small numbers and prints stay clear from afar. Never
+ * more than `pixels` in all. A computer too slow for that draws as fine as the screen, and coarser yet while something moves (tabletopPace.ts).
  */
-const SHARP = { scale: 2, pixels: 16e6, slow: 40, patience: 8 } as const;
-/** Without a graphics card, as in the browser tests, the processor draws: at `SOFT_SCALE` of the screen, or a frame takes most of a second. */
-const SOFTWARE = /swiftshader|llvmpipe|softpipe|basic render/i, SOFT_SCALE = .5;
+const SHARP = { scale: 2, pixels: 16e6 } as const;
+/** The table rests this many milliseconds after a movement. */
+const CALM = 160;
+/** What this computer has shown so far, kept for the next time the table is laid. */
+const pace = newPace(navigator.hardwareConcurrency);
 
 const easeOut = (t: number) => 1 - (1 - t) ** 3;
 
@@ -56,19 +59,15 @@ export interface Table3D {
 
 /** Draws on `canvas`, and keeps `plane`, which shows the board's frame at `pixels` a unit, lying on the tiles. Throws where there is no WebGL. */
 export function createTable(canvas: HTMLCanvasElement, plane: HTMLElement, pixels: number): Table3D {
-  const renderer = new WebGLRenderer({ canvas, antialias: true });
-  const gl = renderer.getContext(), card = gl.getExtension('WEBGL_debug_renderer_info');
-  const software = SOFTWARE.test(String(gl.getParameter(card ? card.UNMASKED_RENDERER_WEBGL : gl.RENDERER))); let coarse = software, drawn = 0, late = 0;
-  /** Gives the canvas its pixels for the stage it has. */
-  const fit = () => {
-    const plain = Math.min(devicePixelRatio, 2);
-    renderer.setPixelRatio(software ? Math.min(devicePixelRatio, SOFT_SCALE) : coarse ? plain : Math.max(plain, Math.min(SHARP.scale, Math.sqrt(SHARP.pixels / (stage.width * stage.height)))));
-    renderer.setSize(stage.width, stage.height, false);
-  };
+  // Without a graphics card, as in the browser tests, the processor draws. The browser then refuses the first of these, and smoothing edges would cost too much.
+  const wish = { alpha: true, antialias: true, powerPreference: 'high-performance' } as const;
+  const strong = canvas.getContext('webgl2', { ...wish, failIfMajorPerformanceCaveat: true }), software = !strong, context = strong ?? canvas.getContext('webgl2', { ...wish, antialias: false });
+  if (!context) throw new Error('No WebGL');
+  const renderer = new WebGLRenderer({ canvas, context });
   renderer.toneMapping = NeutralToneMapping; renderer.toneMappingExposure = 1.05;
-  renderer.shadowMap.enabled = true; renderer.shadowMap.type = PCFShadowMap;
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = PCFShadowMap; renderer.shadowMap.autoUpdate = false;
   const scene = new Scene(), camera = new PerspectiveCamera(), caster = new Raycaster(); renderer.setClearColor(ROOM_COLOR);
-  let view: CameraView | undefined, stage = { width: 0, height: 0 }, seating: Seating | undefined, frame = 0, closed = false;
+  let view: CameraView | undefined, stage = { width: 0, height: 0 }, seating: Seating | undefined, closed = false;
   const { shop, advance, close } = openShop(scene, camera, draw), { facing, discard, move, stop } = shop;
   const room = furnish(shop), layTiles = tileMaker(shop), dice = diceCup(shop), sign = postSign(shop), seats = laySeats(shop), hand = layHand(shop);
 
@@ -107,22 +106,48 @@ export function createTable(canvas: HTMLCanvasElement, plane: HTMLElement, pixel
   };
 
   const ready = () => view && seating && stage.width && stage.height ? { view, seating } : undefined;
+  // `coarse` while something moves. What happened since the last frame: something on the table changed, or the player looks another way; `moved` when that frame was one of a movement.
+  let frame = 0, pause = 0, coarse = false, changed = false, looked = false, moved = false, sweeping = false, last = 0, turned = '', shades = true;
+  /** Without a graphics card, a frame as fine as the screen takes most of a second. */
+  const atRest = software ? 3 : 1; if (software) pace.step = Math.max(pace.step, atRest);
+  const wanted = () => {
+    const plain = Math.min(devicePixelRatio, 2), step = coarse ? pace.step : Math.min(pace.step, atRest);
+    return step ? plain * STEPS[step - 1]! : Math.max(plain, Math.min(SHARP.scale, Math.sqrt(SHARP.pixels / (stage.width * stage.height))));
+  };
   /** Draws the next frame, and goes on for as long as something moves. A table where nothing happens costs nothing. */
-  function draw() { if (!frame && !closed) frame = requestAnimationFrame(render); }
-  function render() {
+  function ask() { if (!frame && !closed) frame = requestAnimationFrame(render); }
+  function draw() { changed = true; ask(); }
+  const rest = () => { coarse = false; if (shades || wanted() !== renderer.getPixelRatio()) draw(); };
+  function render(time: number) {
     frame = 0;
-    const now = ready(); if (!now) return;
-    const time = performance.now(), gap = time - drawn, busy = advance(time);
-    late = drawn && gap > SHARP.slow ? late + 1 : 0; drawn = busy ? time : 0;
-    if (!coarse && late >= SHARP.patience) { coarse = true; fit(); }
+    const now = ready(); if (!now || !compiled()) return;
+    const busy = advance(performance.now()), moving = busy || looked;
+    if (moved) pace.frame(time - last); moved = moving; last = time; coarse ||= moving;
+    if (moving || changed) { paint(now, looked && !changed && !busy); clearTimeout(pause); if (coarse) pause = window.setTimeout(rest, CALM); }
+    if (!looked && astray) pinAll();
+    sweeping = looked; changed = looked = false;
+    // Once more after the last movement, to see how long its frame took.
+    if (moving) ask();
+  }
+  let programs: { isReady: () => boolean }[] | undefined;
+  /** Graphics cards take a second or more for their programs. They are asked for all at once, and the page goes on meanwhile. */
+  function compiled() {
+    if (!programs) { renderer.compile(scene, camera); programs = renderer.info.programs as unknown as typeof programs; }
+    if (programs!.every(program => program.isReady())) return true;
+    setTimeout(ask, 20); return false;
+  }
+  function paint(now: { view: CameraView }, onlyLooked: boolean) {
+    const ratio = wanted(), way = `${now.view.turn}:${now.view.tilt}`; if (ratio !== renderer.getPixelRatio()) renderer.setPixelRatio(ratio);
+    // Shadows are drawn again only when something that casts one has moved. What faces the player moves when they walk around the table.
+    if (!onlyLooked || way !== turned) shades = true; turned = way;
+    if (shades && !(coarse && pace.shadowsWait)) { renderer.shadowMap.needsUpdate = true; shades = false; }
     // Numbers and cardboard figures face the player wherever they walk to, and signs tip back for one who looks down on them.
     const lean = -(Math.PI / 2 - now.view.tilt) * LEAN, tip = Math.min(0, now.view.tilt - HOME.tilt);
     for (const thing of facing) { thing.rotation.y = now.view.turn; (thing.userData.walk as ((turn: number) => void) | undefined)?.(now.view.turn); if (thing.userData.leans) thing.children[0]!.rotation.x = lean; else if (thing.userData.tips) thing.children[0]!.rotation.x = tip; }
     renderer.render(scene, camera);
-    if (busy) draw();
   }
 
-  const followers = new Map<HTMLElement, Block>();
+  const followers = new Map<HTMLElement, Block>(); let astray = false;
   /** The pixels a block takes on the stage; `behind` when some of it is behind the player. */
   const boxOf = (block: Block, camera: PerspectiveCamera, stage: { width: number; height: number }) => {
     const { width, depth, bottom = 0, height = 0, scale = 1 } = block;
@@ -136,14 +161,18 @@ export function createTable(canvas: HTMLCanvasElement, plane: HTMLElement, pixel
     element.style.setProperty('--block', `polygon(${hull(xs.map((x, i) => [x - left, ys[i]! - top] as const)).map(([x, y]) => `${x.toFixed(1)}px ${y.toFixed(1)}px`).join()})`);
     Object.assign(element.style, { left: `${left}px`, top: `${top}px`, width: `${right - left}px`, height: `${bottom - top}px`, visibility: behind ? 'hidden' : '' });
   };
+  const pinAll = () => { astray = false; followers.forEach((block, element) => pin(element, block)); };
   const point = (camera: PerspectiveCamera, view: CameraView, seating: Seating, stage: { width: number; height: number }) => {
     return aim(camera, view, seating.view, freeRoom(stage), stage);
   };
-  /** The camera, the flat board and the followers move together at once, so a click right after always finds its spot. */
+  /**
+   * The camera, the flat board and the followers move together at once, so a click right after always finds its spot. Only the later frames of
+   * a long movement leave the followers for its end (`render`): nobody sees or clicks them meanwhile, and laying out dozens took a third of the frame.
+   */
   const settle = () => {
     const now = ready(); if (!now) return;
     room.look(point(camera, now.view, now.seating, stage), now.view);
-    plane.style.transform = layOnTable(camera, origin, pixels, stage); followers.forEach((block, element) => pin(element, block)); draw();
+    plane.style.transform = layOnTable(camera, origin, pixels, stage); if (sweeping) astray = true; else pinAll(); looked = true; ask();
   };
   let origin = { x: 0, y: 0 };
 
@@ -153,8 +182,8 @@ export function createTable(canvas: HTMLCanvasElement, plane: HTMLElement, pixel
       const key = JSON.stringify([upright, sitters.length, Object.values(board.hexes).map(hex => [hex.id, hex.terrain, hex.number]), Object.values(board.vertices).filter(v => v.port).map(v => [v.id, v.port]), tileArt]);
       if (key !== printed) { printed = key; origin = frameOf(board); build(board, tileArt, sitters.length, upright); }
       else if (size.width === stage.width && size.height === stage.height) { room.sit(seating!, sitters); return; }
-      const resized = size.width !== stage.width || size.height !== stage.height; stage = size; if (resized) fit();
-      room.sit(seating!, sitters); settle();
+      const resized = size.width !== stage.width || size.height !== stage.height; stage = size; if (resized) renderer.setSize(stage.width, stage.height, false);
+      room.sit(seating!, sitters); changed = true; settle();
     },
     seating: () => seating,
     firstView: (seating, stage, block) => { const first = new PerspectiveCamera(); point(first, homeOf(stage), seating, stage); return boxOf(block, first, stage); },
@@ -175,6 +204,6 @@ export function createTable(canvas: HTMLCanvasElement, plane: HTMLElement, pixel
       return { x: (base.x + 1) / 2 * stage.width, y: (1 - base.y) / 2 * stage.height };
     },
     /** Browsers allow only a few 3D pictures at a time, so this one is given back at once. */
-    dispose: () => { closed = true; cancelAnimationFrame(frame); sign.dispose(); close(); renderer.dispose(); renderer.forceContextLoss(); }
+    dispose: () => { closed = true; cancelAnimationFrame(frame); clearTimeout(pause); sign.dispose(); close(); renderer.dispose(); renderer.forceContextLoss(); }
   };
 }

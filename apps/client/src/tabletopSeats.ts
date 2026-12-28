@@ -51,8 +51,8 @@ function rounded(width: number, height: number, corner: number): Shape {
   shape.absarc(-x + r, y - r, r, Math.PI / 2, Math.PI); shape.absarc(-x + r, -y + r, r, Math.PI, Math.PI * 1.5); return shape;
 }
 /** A board cut from `shape`, its back at 0 and a picture over the whole of its front (material 0; the edge is material 1). */
-function slab(shape: Shape, thickness: number, bevel = .012): BufferGeometry {
-  const cut = new ExtrudeGeometry(shape, { depth: thickness - 2 * bevel, bevelThickness: bevel, bevelSize: bevel, bevelOffset: -bevel, bevelSegments: 2, curveSegments: 8 }).translate(0, 0, bevel);
+function slab(shape: Shape, thickness: number, bevel = .012, curveSegments = 8): BufferGeometry {
+  const cut = new ExtrudeGeometry(shape, { depth: thickness - 2 * bevel, bevelEnabled: bevel > 0, bevelThickness: bevel, bevelSize: bevel, bevelOffset: -bevel, bevelSegments: 2, curveSegments }).translate(0, 0, bevel);
   cut.computeBoundingBox(); const { min, max } = cut.boundingBox!, at = cut.getAttribute('position'), print = cut.getAttribute('uv');
   for (let i = 0; i < at.count; i++) print.setXY(i, (at.getX(i) - min.x) / (max.x - min.x), (at.getY(i) - min.y) / (max.y - min.y));
   return cut;
@@ -101,7 +101,8 @@ export function laySeats({ scene, picture, pictures, facing, discard, draw, move
   const paint = (color: string, roughness = .7) => new MeshStandardMaterial({ color, roughness });
   const looks = { edge: paint(COLOR.edge), sand: paint(COLOR.sand, .9), paper: paint(COLOR.paper), cards: paint('#efe6d2', .9), brass: paint(COLOR.brass, .4), gold: paint('#f4c430', .35), red: paint('#c3202f', .45), post: paint('#6b4220') };
   const tagShape = slab(rounded(TAG.width, TAG.height, .08), TAG.thickness).translate(0, TAG.height / 2, 0), tabShape = slab(rounded(TAB.width, TAB.height, .12), .05).translate(0, TAB.height / 2, 0);
-  const cardShape = lying(slab(rounded(CARD.width, CARD.height, .06), CARD.thickness, .003));
+  // Over a hundred of them lie on the table: with finer corners they were a third of all its triangles.
+  const cardShape = lying(slab(rounded(CARD.width, CARD.height, .06), CARD.thickness, 0, 3));
 
   /** Something that stands upright and turns to the player, wherever they walk to. */
   const stand = (parent: Group, { x, y }: { x: number; y: number }, height: number, scale: number, ...things: [Object3D, ...Object3D[]]) => {

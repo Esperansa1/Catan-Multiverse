@@ -120,6 +120,10 @@ svg.lucide { flex: none; width: 16px; height: 16px; stroke-width: 1.5; }
   cursor: grab; touch-action: none;
 }
 .board-stage:active { cursor: grabbing; }
+/* Not inherited: a drag sets them on every frame, and restyling every piece on the board took most of that frame */
+@property --pan-x { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@property --pan-y { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@property --zoom { syntax: '<number>'; inherits: false; initial-value: 1; }
 .board-camera {
   position: absolute; inset: 0 8px 0 60px; pointer-events: none; transform-origin: center;
   transform: translate(var(--pan-x), var(--pan-y)) scale(var(--zoom));
@@ -137,8 +141,8 @@ svg.lucide { flex: none; width: 16px; height: 16px; stroke-width: 1.5; }
 }
 .placement-marker:hover, .placement-marker-selected { fill: var(--brass); stroke: var(--token); stroke-width: .05; }
 /* Legal spots bob like buoys so open choices read at a glance; units are board units (1 = hex radius). */
-/* Motion on the board repaints all of it, so it calls for attention and then rests: endless, it kept half a processor core busy. */
-.placement-marker { transform-box: fill-box; animation: marker-bob 1.4s ease-in-out 5; }
+/* Motion on the board repaints all of it, so it calls for attention and then rests: endless, it kept half a processor core busy. Steps of about a pixel look the same and repaint a tenth as often. */
+.placement-marker { transform-box: fill-box; animation: marker-bob 1.4s steps(6) 5; }
 .placement-marker:hover, .placement-marker-selected { animation-play-state: paused; }
 .board-zoom { position: absolute; z-index: 4; left: 8px; bottom: 12px; display: grid; gap: 8px; }
 .board-zoom button { width: 32px; height: 32px; padding: 0; }
@@ -498,13 +502,13 @@ svg.lucide { flex: none; width: 16px; height: 16px; stroke-width: 1.5; }
 .voyage-route { fill: none; stroke: #d8f0f6; stroke-width: .045; stroke-dasharray: .1 .13; stroke-linecap: round; opacity: .65; }
 .voyage-buoy path { fill: #8a5a24; stroke: #2b1a0a; stroke-width: .025; }
 .voyage-buoy ellipse { fill: #e2a650; stroke: #2b1a0a; stroke-width: .025; }
-.voyage-buoy .voyage-buoy-ripple { fill: none; stroke: #d8f0f6; opacity: .5; animation: voyage-ripple 2.6s ease-in-out 3; transform-box: fill-box; transform-origin: center; }
+.voyage-buoy .voyage-buoy-ripple { fill: none; stroke: #d8f0f6; opacity: .5; animation: voyage-ripple 2.6s steps(8) 3; transform-box: fill-box; transform-origin: center; }
 .voyage-buoy-passed path { fill: #7a1626; }
 .voyage-buoy-passed ellipse { fill: #c93347; }
 .voyage-ship { transition: transform 1.3s cubic-bezier(.45, .05, .3, 1); animation: fade-in 500ms both; }
 .voyage-sail .voyage-ship { transition-duration: .9s; }
-.voyage-hull { animation: voyage-rock 3.4s ease-in-out 3; transform-box: fill-box; transform-origin: 50% 85%; }
-.voyage-wake ellipse { fill: #d8f0f6; opacity: .28; animation: voyage-ripple 2.2s ease-in-out 4; transform-box: fill-box; transform-origin: 100% 50%; }
+.voyage-hull { animation: voyage-rock 3.4s steps(8) 3; transform-box: fill-box; transform-origin: 50% 85%; }
+.voyage-wake ellipse { fill: #d8f0f6; opacity: .28; animation: voyage-ripple 2.2s steps(8) 4; transform-box: fill-box; transform-origin: 100% 50%; }
 .voyage-foam { fill: none; stroke: #f1fbfd; stroke-width: .06; stroke-linecap: round; opacity: .85; }
 .voyage-sign text { fill: #fff1cf; }
 .voyage-points { stroke: #10253a; stroke-width: .05; paint-order: stroke; }

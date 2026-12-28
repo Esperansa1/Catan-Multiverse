@@ -119,13 +119,13 @@ export function berth(harbor: Spot & { ends: Spot[] }, all: readonly Spot[]): Sp
 
 export function buildHarbors(shop: Shop, ground: Group, board: Board) {
   const paint = new MeshStandardMaterial({ vertexColors: true, roughness: .75, side: DoubleSide }), plank = new MeshStandardMaterial({ color: WOOD.pier, roughness: .8 });
-  const known = new Map<Port, ReturnType<typeof raft>>(), harbors = harborsOf(board);
+  const known = new Map<Port, ReturnType<typeof raft>>(), harbors = harborsOf(board), piers: BufferGeometry[] = [];
   for (const harbor of harbors) {
     const { x, y, scale } = berth(harbor, harbors);
     for (const end of harbor.ends) {
-      const dx = (x - end.x) * PIER.reach, dy = (y - end.y) * PIER.reach, pier = solid(new RoundedBoxGeometry(Math.hypot(dx, dy), PIER.height, PIER.width, 1, .015), plank);
-      pier.position.set(end.x + dx / 2, PIER.height / 2, end.y + dy / 2); pier.rotation.y = -Math.atan2(dy, dx); ground.add(pier);
-      const post = solid(new CylinderGeometry(PIER.post, PIER.post, PIER.height - BED, 8), plank); post.position.set(end.x + dx * .7, (PIER.height + BED) / 2 + .02, end.y + dy * .7); ground.add(post);
+      const dx = (x - end.x) * PIER.reach, dy = (y - end.y) * PIER.reach, pier = new RoundedBoxGeometry(Math.hypot(dx, dy), PIER.height, PIER.width, 1, .015).rotateY(-Math.atan2(dy, dx)).translate(end.x + dx / 2, PIER.height / 2, end.y + dy / 2);
+      const post = new CylinderGeometry(PIER.post, PIER.post, PIER.height - BED, 8).translate(end.x + dx * .7, (PIER.height + BED) / 2 + .02, end.y + dy * .7);
+      piers.push(pier.index ? pier.toNonIndexed() : pier, post.toNonIndexed());
     }
     if (!known.has(harbor.port)) known.set(harbor.port, raft(harbor.port));
     const { goods, board: numbers } = known.get(harbor.port)!, marker = new Group(), sign = solid(numbers, paint), [a, b] = harbor.ends as [Spot, Spot];
@@ -133,4 +133,5 @@ export function buildHarbors(shop: Shop, ground: Group, board: Board) {
     marker.userData.walk = (turn: number) => { const { up, z } = boardStand(Math.cos(coast - turn)); sign.position.set(0, RAFT.height + up, z); };
     marker.add(solid(goods, paint), sign); marker.position.set(x, SEA_TOP, y); marker.scale.setScalar(scale); ground.add(marker); shop.facing.add(marker);
   }
+  if (piers.length) ground.add(solid(join(piers), plank));
 }
