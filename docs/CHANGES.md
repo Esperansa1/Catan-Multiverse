@@ -75,33 +75,27 @@ Old and new Docker images, run one after the other on the same computer, twice e
 - **The sounds were checked by measurement, not by ear.** The volume slider and mute cover all of them. To change one, edit its line in `NOTES` in `apps/client/src/sound.ts`.
 - Only Chromium was tested, not Safari or Firefox, and no real phone. Lost connections were simulated by closing them and by restarting nginx, not by pulling a cable or losing Wi-Fi.
 
-# Lighter on weak computers (28 December 2026)
+# Lighter on weak computers (28 and 29 December 2026)
 
-Production builds from before and after, in Chrome on the same computer (i7-8700K, GTX 1070), whose processor Chrome slowed down 6 times for the first table. The rules did not change. Two things look different: markers and ships on the flat board move in small steps, and a slow computer sees a coarser 3D table while something moves.
+Production builds from before and after, in Chrome on the same computer (i7-8700K, GTX 1070). Weak computers were imitated: Chrome slowed the processor down 6 times, or drew without the graphics card. Frames a second, more is smoother; the screen shows at most 144, and 60 without a graphics card.
 
-| Slowed processor, 1920×1080 | Before | After |
-|---|---|---|
-| Dragging the flat board | 27–28 frames a second | 114–135 |
-| Flat board while you choose a spot | 91–94 | 139–141 |
-| Zooming the flat board | 87–91 | 92–95 |
-| Turning the 3D table | 13–18 | 26–36 |
-| Dragging the 3D table | 16–21 | 31–43 |
-| Opening the 3D table, until its first picture | 8.0–9.6 s | 6.8–8.0 s |
+| | Slowed processor | | No graphics driver (Microsoft Basic Render Driver) | | No graphics card | |
+|---|---|---|---|---|---|---|
+| | Before | After | Before | After | Before | After |
+| Dragging the flat board | 27–31 | 114–135 | 118–132 | 118–133 | 60 | 60 |
+| Zooming the flat board with the wheel | 53–54 | 127–128 | 10–13 | 116 | 60 | 60 |
+| Flat board while you choose a spot | 91–95 | 127–141 | 34–37 | 121–130 | 60 | 60 |
+| Turning or dragging the 3D table | 13–22 | 42–44 | 18–21 | 72–74 | 4–5 | 26–31 |
+| Opening the 3D table, until its first picture | 7.3–9.6 s | 4.2–4.5 s | 2.0–2.1 s | 0.8 s | 2.9–3.1 s | 1.6 s |
+| Longest standstill of the page meanwhile | 3.1–4.3 s | 1.0–1.1 s | 1.1–1.2 s | 0.2 s | 1.9–2.0 s | 1.0 s |
 
-| No graphics card, 1366×768 | Before | After |
-|---|---|---|
-| Turning or dragging the 3D table | 4 frames a second | 12–14 |
-| Flat board | 60 | 60 |
+At full speed with the graphics card the 3D table opens in 0.7 s instead of 1.8–2.0 s, and the page stands still for 0.2 s of it instead of 1.1 s.
 
-| Windows without a graphics driver (Microsoft Basic Render Driver), 1366×768, one run | Before | After |
-|---|---|---|
-| Flat board while you choose a spot | 34 frames a second | 130 |
-| Zooming the flat board | 35 | 31 |
-| Turning or dragging the 3D table | 18–19 | 33–34 |
+- **Flat board:** dragging it no longer restyles every piece on it. Zooming stretches the picture there is while the wheel turns, and draws it sharp once it stops. Markers and ships move in small steps for a few seconds instead of repainting the board on every frame.
+- **3D table, drawing:** 135,000 triangles in some 215 draws a frame instead of 510,000 in 470. Shadows are drawn again only when something that casts one has moved. What lies on top is drawn first, so nothing is painted twice.
+- **3D table, opening:** the ground of each terrain takes a fraction of the painting it did, there are 17 graphics programs instead of 23 and they are prepared side by side, and pictures go to the graphics card while the page waits for those. The board takes clicks only once it can be seen.
+- **On a slow computer** the 3D table notices slow frames and draws coarser while something moves, then as fine as the screen again. Computers with 4 processor threads or fewer do not get the extra-fine picture. Without a graphics card it is always coarser, with a simpler light and hard-edged shadows.
 
-- **Flat board:** dragging it no longer restyles every piece on it, and markers and ships move in small steps for a few seconds instead of repainting the board on every frame.
-- **3D table:** less than half the shapes to draw. Shadows are drawn again only when something that casts one has moved.
-- **3D table on a slow computer:** it notices slow frames and draws coarser while something moves, then as fine as the screen again. Computers with 4 processor threads or fewer do not get the extra-fine picture.
-- **Opening the 3D table** takes 1.2–1.4 s instead of 1.9–2.0 s at full speed, and the page stands still for 0.5 s of it instead of 1.2 s, because the graphics card prepares its programs side by side. On a very slow processor it still takes about 7 seconds, and the page stands still for 3 to 4 of them. The board takes clicks only once it can be seen.
+The rules did not change. Besides the above, small round things in 3D, such as wheat and wool, have a few corners more.
 
-Not checked: a real weak computer or built-in graphics, and any browser but Chrome and Chromium. The flat board, which is what a table opens with, stays the right choice for a computer without a graphics card.
+Not checked: a real weak computer or built-in graphics, and any browser but Chrome and Chromium.
