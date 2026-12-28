@@ -1,4 +1,4 @@
-import { BackSide, BasicShadowMap, DoubleSide, Group, InstancedMesh, Mesh, MeshDepthMaterial, NeutralToneMapping, PCFShadowMap, PerspectiveCamera, Plane, Raycaster, Scene, ShaderLib, Vector2, Vector3, WebGLRenderTarget, WebGLRenderer, type MeshStandardMaterial, type Object3D, type Texture } from 'three';
+import { BackSide, DoubleSide, Group, InstancedMesh, Mesh, MeshDepthMaterial, NeutralToneMapping, PCFShadowMap, PerspectiveCamera, Plane, Raycaster, Scene, ShaderLib, Vector2, Vector3, WebGLRenderTarget, WebGLRenderer, type MeshStandardMaterial, type Object3D, type Texture } from 'three';
 import type { Board } from '@hex/rules';
 import type { StandingPiece } from './art';
 import { frameOf } from './Board';
@@ -31,8 +31,16 @@ const SHARP = { scale: 2, pixels: 16e6 } as const;
 const CALM = 160;
 /** Milliseconds of a frame that may go to sending pictures to the graphics card while the table is laid. */
 const UPLOAD = 12;
+const WISH = { alpha: true, powerPreference: 'high-performance' } as const;
 /** Software that draws in place of a graphics card. Browsers do not always own up to it when asked. */
 const SOFTWARE = /swiftshader|llvmpipe|softpipe|basic render/i;
+let software: boolean | undefined;
+/** Whether the processor has to draw, as in the browser tests. Asked of a canvas of its own, because a canvas cannot change its mind about smooth edges. */
+function drawsItself() {
+  const gl = document.createElement('canvas').getContext('webgl2', { ...WISH, failIfMajorPerformanceCaveat: true }); if (!gl) return true;
+  const card = gl.getExtension('WEBGL_debug_renderer_info'), name = String(gl.getParameter(card ? card.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+  gl.getExtension('WEBGL_lose_context')?.loseContext(); return SOFTWARE.test(name);
+}
 /** What this computer has shown so far, kept for the next time the table is laid. */
 const pace = newPace(navigator.hardwareConcurrency);
 
@@ -63,17 +71,15 @@ export interface Table3D {
 
 /** Draws on `canvas`, and keeps `plane`, which shows the board's frame at `pixels` a unit, lying on the tiles. Tells `shown` once the first picture is there. Throws where there is no WebGL. */
 export function createTable(canvas: HTMLCanvasElement, plane: HTMLElement, pixels: number, shown: () => void): Table3D {
-  // Without a graphics card, as in the browser tests, the processor draws. A browser may then refuse the first of these, and smoothing edges would cost too much.
-  const wish = { alpha: true, antialias: true, powerPreference: 'high-performance' } as const;
-  const strong = canvas.getContext('webgl2', { ...wish, failIfMajorPerformanceCaveat: true }), context = strong ?? canvas.getContext('webgl2', { ...wish, antialias: false });
+  // Smoothing edges costs a processor that draws in place of a graphics card too much.
+  const context = canvas.getContext('webgl2', { ...WISH, antialias: !(software ??= drawsItself()) });
   if (!context) throw new Error('No WebGL');
-  const card = context.getExtension('WEBGL_debug_renderer_info'), software = !strong || SOFTWARE.test(String(context.getParameter(card ? card.UNMASKED_RENDERER_WEBGL : context.RENDERER)));
   const renderer = new WebGLRenderer({ canvas, context });
   // Asking for them makes the page wait for the graphics card.
   renderer.debug.checkShaderErrors = import.meta.env.DEV;
   renderer.toneMapping = NeutralToneMapping; renderer.toneMappingExposure = 1.05;
-  renderer.shadowMap.enabled = true; renderer.shadowMap.type = software ? BasicShadowMap : PCFShadowMap; renderer.shadowMap.autoUpdate = false;
-  // The simpler light of three.js, without shine, which the processor works out half again as fast. It takes the same materials.
+  renderer.shadowMap.enabled = !software; renderer.shadowMap.type = PCFShadowMap; renderer.shadowMap.autoUpdate = false;
+  // No shadows for software, and the simpler light of three.js, without shine: the processor works that out twice as fast. It takes the same materials.
   if (software) ShaderLib.physical.fragmentShader = `#undef STANDARD\n${ShaderLib.lambert.fragmentShader}`;
   const scene = new Scene(), camera = new PerspectiveCamera(), caster = new Raycaster(); renderer.setClearColor(ROOM_COLOR);
   let view: CameraView | undefined, stage = { width: 0, height: 0 }, seating: Seating | undefined, closed = false;
@@ -81,12 +87,12 @@ export function createTable(canvas: HTMLCanvasElement, plane: HTMLElement, pixel
   const room = furnish(shop), layTiles = tileMaker(shop), dice = diceCup(shop), sign = postSign(shop), seats = laySeats(shop), hand = layHand(shop);
 
   // The board: rebuilt only when a tile, a number, a harbour or the number of players is another one.
-  let printed = '', later: (() => void) | undefined, spots: Spots = { corners: [], edges: [] }, ground = new Group(); scene.add(ground);
+  let printed = '', jobs: (() => void)[] = [], spots: Spots = { corners: [], edges: [] }, ground = new Group(); scene.add(ground);
+  /** Does a part of the board now, or, before the first picture is there, in one of the next frames, so that the page can answer meanwhile. */
+  const soon = (job: () => void) => { if (open) job(); else jobs.push(job); };
   const build = (board: Board, tileArt: Record<string, string>, players: number, upright: boolean) => {
-    discard(ground); ground = new Group(); scene.add(ground);
-    layTiles(ground, board, tileArt);
-    // They take as long as all the rest, so before the first picture they get a frame of their own.
-    const harbors = () => buildHarbors(shop, ground, board); if (open) harbors(); else later = harbors;
+    discard(ground); ground = new Group(); scene.add(ground); jobs = [];
+    layTiles(ground, board, tileArt, soon); soon(() => buildHarbors(shop, ground, board));
     spots = { corners: Object.values(board.vertices), edges: Object.values(board.edges).map(edge => { const a = board.vertices[edge.a]!, b = board.vertices[edge.b]!;
       return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, angle: -Math.atan2(b.y - a.y, b.x - a.x) }; }) };
     seating = seatingOf(board, players, upright);
@@ -140,13 +146,19 @@ export function createTable(canvas: HTMLCanvasElement, plane: HTMLElement, pixel
     // Once more after the last movement, to see how long its frame took.
     if (moving) ask();
   }
+  const gl = renderer.getContext() as WebGL2RenderingContext; let finished: WebGLSync | undefined;
   let programs: { isReady: () => boolean }[] | undefined; const prints = new Set<Texture>();
   /** Graphics cards take a second or more for their programs. They are asked for all at once, and the page goes on meanwhile. */
   function compiled() {
     const start = performance.now();
-    if (later) { later(); later = undefined; ask(); return false; }
+    if (finished) {
+      if (gl.clientWaitSync(finished, 0, 0) === gl.TIMEOUT_EXPIRED) { setTimeout(ask, 20); return false; }
+      finished = undefined; shown();
+    }
+    if (open) return true;
+    if (jobs.length) { do jobs.shift()!(); while (jobs.length && performance.now() - start < UPLOAD); ask(); return false; }
     // Without the flush the last of them may lie unsent for seconds.
-    if (!programs) { renderer.compile(scene, camera); askForShadows(); renderer.getContext().flush(); programs = renderer.info.programs as unknown as typeof programs;
+    if (!programs) { renderer.compile(scene, camera); if (!software) askForShadows(); gl.flush(); programs = renderer.info.programs as unknown as typeof programs;
       scene.traverse(node => { if (node instanceof Mesh) for (const { map } of [node.material].flat() as MeshStandardMaterial[]) if (map) prints.add(map); }); }
     // Meanwhile the pictures are sent, a few at a time, so the first frame need not send them all.
     for (const print of prints) { if (performance.now() - start > UPLOAD) break; renderer.initTexture(print); prints.delete(print); }
@@ -170,7 +182,8 @@ export function createTable(canvas: HTMLCanvasElement, plane: HTMLElement, pixel
     const lean = -(Math.PI / 2 - now.view.tilt) * LEAN, tip = Math.min(0, now.view.tilt - HOME.tilt);
     for (const thing of facing) { thing.rotation.y = now.view.turn; (thing.userData.walk as ((turn: number) => void) | undefined)?.(now.view.turn); if (thing.userData.leans) thing.children[0]!.rotation.x = lean; else if (thing.userData.tips) thing.children[0]!.rotation.x = tip; }
     renderer.render(scene, camera);
-    if (!open) { open = true; shown(); }
+    // Showing it sooner makes the page wait for the graphics card, or a second for the software in place of one.
+    if (!open) { open = true; finished = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)!; gl.flush(); ask(); }
   }
 
   const followers = new Map<HTMLElement, Block>(); let astray = false;

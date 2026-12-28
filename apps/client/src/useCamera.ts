@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent, type WheelEvent } from 'react';
 
-const CAMERA = { minZoom: .65, maxZoom: 2.5, maxLean: 5, zoomStep: 1.18, dragThreshold: 5, /** Zooming is over this many milliseconds after its last step. */ calm: 160,
+const CAMERA = { minZoom: .65, maxZoom: 2.5, maxLean: 5, zoomStep: 1.18, dragThreshold: 5, /** Zooming is over this many milliseconds after its last step. */ calm: 250,
   /** The 3D table: how near a player may lean in, radians a dragged pixel turns it, how flat and how steep it is seen, and a press of a turn button in frames. */
   turnPerPixel: .006, minTilt: .02, maxTilt: 1.3, turnStep: Math.PI / 6, turnFrames: 14 } as const;
 /** `x` and `y` are pixels. `turn` and `tilt` are how the 3D table is seen: walked around it, and away from straight above. */

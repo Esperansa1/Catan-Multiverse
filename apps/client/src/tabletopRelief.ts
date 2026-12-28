@@ -166,14 +166,14 @@ const shapes = new Map<string, BufferGeometry>();
 export const propShape = (kind: string) => shapes.get(kind) ?? shapes.set(kind, mergeGeometries(PROPS[kind]!.build())).get(kind)!;
 export const PROP_KINDS = Object.keys(PROPS), RELIEF_KEYS = Object.keys(RELIEF);
 
-/** Puts the landscape of all tiles in `ground`: one mesh for each kind of prop. */
-export function layRelief(ground: Group, tiles: readonly (Tile & { x: number; y: number; height: number })[]) {
+/** Puts the landscape of all tiles in `ground`: one mesh for each kind of prop, and each of them a job for `soon`. */
+export function layRelief(ground: Group, tiles: readonly (Tile & { x: number; y: number; height: number })[], soon: (job: () => void) => void) {
   const material = new MeshStandardMaterial({ vertexColors: true, roughness: .78 });
   const kinds = new Map<string, (Prop & { height: number })[]>();
   for (const tile of tiles) for (const prop of reliefOf(tile)) { const all = kinds.get(prop.kind) ?? []; kinds.set(prop.kind, all); all.push({ ...prop, x: tile.x + prop.x, y: tile.y + prop.y, height: tile.height }); }
   const up = new Vector3(0, 1, 0);
-  for (const [kind, all] of kinds) {
+  for (const [kind, all] of kinds) soon(() => {
     const mesh = new InstancedMesh(propShape(kind), material, all.length); mesh.castShadow = mesh.receiveShadow = true; ground.add(mesh);
     all.forEach(({ x, y, height, size, turn, shade }, i) => { mesh.setMatrixAt(i, new Matrix4().compose(new Vector3(x, height, y), new Quaternion().setFromAxisAngle(up, turn), new Vector3(size, size, size))); mesh.setColorAt(i, new Color(shade, shade, shade)); });
-  }
+  });
 }

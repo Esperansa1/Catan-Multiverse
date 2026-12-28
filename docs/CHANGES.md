@@ -85,17 +85,29 @@ Production builds from before and after, in Chrome on the same computer (i7-8700
 | Dragging the flat board | 27–31 | 114–135 | 118–132 | 118–133 | 60 | 60 |
 | Zooming the flat board with the wheel | 53–54 | 127–128 | 10–13 | 116 | 60 | 60 |
 | Flat board while you choose a spot | 91–95 | 127–141 | 34–37 | 121–130 | 60 | 60 |
-| Turning or dragging the 3D table | 13–22 | 42–44 | 18–21 | 72–74 | 4–5 | 26–31 |
-| Opening the 3D table, until its first picture | 7.3–9.6 s | 4.2–4.5 s | 2.0–2.1 s | 0.8 s | 2.9–3.1 s | 1.6 s |
-| Longest standstill of the page meanwhile | 3.1–4.3 s | 1.0–1.1 s | 1.1–1.2 s | 0.2 s | 1.9–2.0 s | 1.0 s |
+| Turning or dragging the 3D table | 13–22 | 40–47 | 18–21 | 93–107 | 4–5 | 41–51 |
+| Opening the 3D table, until its first picture | 7.3–9.6 s | 4.6–4.7 s | 2.0–2.1 s | 0.7 s | 2.9–3.1 s | 1.3–1.4 s |
+| Longest standstill of the page meanwhile | 3.1–4.3 s | 0.5 s | 1.1–1.2 s | 0.15 s | 1.9–2.0 s | 0.1 s |
 
-At full speed with the graphics card the 3D table opens in 0.7 s instead of 1.8–2.0 s, and the page stands still for 0.2 s of it instead of 1.1 s.
+At full speed with the graphics card the 3D table opens in 0.7 s instead of 1.8–2.0 s, and the page stands still for 0.1 s of it instead of 1.1 s.
+
+The same with the whole browser kept to one of the computer's six cores, which is nearer to a real weak computer (1366×768, one to four runs):
+
+| One core | Graphics card | | No graphics driver | | No graphics card | |
+|---|---|---|---|---|---|---|
+| | Before | After | Before | After | Before | After |
+| Dragging the flat board | 126 | 130 | 36 | 35 | 60 | 60 |
+| Zooming the flat board with the wheel | 122 | 131 | 4 | 82–103 | 31 | 60 |
+| Flat board while you choose a spot | 132 | 130 | 9 | 24 | 60 | 60 |
+| Turning or dragging the 3D table | 121–127 | 126–130 | 6 | 20–28 | 4 | 33–50 |
+| Opening the 3D table, until its first picture | 2.0 s | 1.5 s | 3.7 s | 1.7–2.2 s | 3.2 s | 1.5–1.6 s |
+| Longest standstill of the page meanwhile | 1.2 s | 0.7 s | 1.6 s | 0.2–1.0 s | 2.0 s | 0.15 s |
 
 - **Flat board:** dragging it no longer restyles every piece on it. Zooming stretches the picture there is while the wheel turns, and draws it sharp once it stops. Markers and ships move in small steps for a few seconds instead of repainting the board on every frame.
-- **3D table, drawing:** 135,000 triangles in some 215 draws a frame instead of 510,000 in 470. Shadows are drawn again only when something that casts one has moved. What lies on top is drawn first, so less is painted twice.
-- **3D table, opening:** the ground of each terrain takes a fraction of the painting it did, there are 17 graphics programs instead of 23 and they are prepared side by side, and pictures go to the graphics card while the page waits for those. The board takes clicks only once it can be seen.
+- **3D table, drawing:** some 120,000 triangles in 210 draws a frame instead of 510,000 in 470. Shadows are drawn again only when something that casts one has moved. What lies on top is drawn first, so less is painted twice.
+- **3D table, opening:** the ground of each terrain takes a fraction of the painting it did, there are 17 graphics programs instead of 23 and they are prepared side by side, and pictures go to the graphics card while the page waits for those. The board is laid a part at a time, a frame each, and the table is shown once its first picture is finished, so the page never waits for that. It takes clicks only from then on.
 - **Clicks:** a quick click right after a drag was ignored until the next frame, which a slow computer takes long to draw. Now it counts.
-- **On a slow computer** the 3D table notices slow frames and draws coarser while something moves, then as fine as the screen again. Computers with 4 processor threads or fewer do not get the extra-fine picture. Without a graphics card it is always coarser, with a simpler light and hard-edged shadows.
+- **On a slow computer** the 3D table notices slow frames and draws coarser while something moves, then as fine as the screen again. Computers with 4 processor threads or fewer do not get the extra-fine picture. Without a graphics card it is always coarser, with a simpler light, no shadows and no smoothing of edges.
 
 The rules did not change. Small round things in 3D, such as wheat and wool, look slightly more angular than before. The dark specks that software drawing left on the sea are gone.
 

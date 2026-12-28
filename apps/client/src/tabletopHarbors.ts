@@ -40,13 +40,13 @@ const foam = (width: number, depth: number) => ([[1.16, FOAM.ripple], [1, FOAM.s
   return painted(patch.scale(width * size, 1, depth * size).translate(0, FOAM.up * (i + 1), 0), color);
 });
 
-/** The goods of the resource cards, each about .5 wide and .45 high, with their best side to the front. */
-const GOODS: Record<Resource, () => BufferGeometry> = {
-  brick: () => {
+/** The goods of the resource cards, each about .5 wide and .45 high, with their best side to the front. `small`: one of five on a raft. */
+const GOODS: Record<Resource, (small: boolean) => BufferGeometry> = {
+  brick: small => {
     const shades = ['#d4603f', '#e0795a', '#c04e31'], size = { width: .16, height: .1, depth: .15, gap: .008 }, bricks: BufferGeometry[] = [];
     for (let row = 0; row < 4; row++) for (let deep = 0; deep < 2; deep++) {
       const count = row > 2 ? 2 : 3;
-      for (let i = 0; i < count; i++) bricks.push(box(size.width - size.gap, size.height - size.gap, size.depth - size.gap, shades[(row * 2 + i + deep) % 3]!, .014)
+      for (let i = 0; i < count; i++) bricks.push(box(size.width - size.gap, size.height - size.gap, size.depth - size.gap, shades[(row * 2 + i + deep) % 3]!, small ? 0 : .014)
         .translate((i - (count - 1) / 2) * size.width + (row === 1 ? .025 : row === 2 ? -.02 : 0), .05 + (row + .5) * size.height, (deep - .5) * size.depth));
     }
     return join(bricks, box(.54, .03, .34, WOOD.light).translate(0, .035, 0), [-.2, 0, .2].map(x => box(.07, .03, .34, WOOD.dark).translate(x, .01, 0)));
@@ -102,7 +102,7 @@ function raft(port: Port): { goods: BufferGeometry; board: BufferGeometry } {
   let from = -[...ratio(port)].reduce((sum, sign) => sum + CUT[sign]!.width + SPACE, -SPACE) / 2;
   const numbers = [...ratio(port)].flatMap(sign => { const { width, shapes } = CUT[sign]!, left = from; from += width + SPACE;
     return shapes.map(points => painted(new ExtrudeGeometry(new Shape(points.map(([x, y]) => new Vector2((left + x) * unit, y * unit))), { depth: .03, bevelSize: .008, bevelThickness: .008, bevelSegments: 1 }), (_, __, z) => z > .032 ? WOOD.cream : '#c99a5c')); });
-  const load = port === 'any' ? KINDS.map((kind, i) => GOODS[kind]().scale(.62, .62, .62).translate([-.25, .25, 0, -.14, .15][i]!, [0, 0, .14, .05, .05][i]!, [-.04, -.04, -.16, .08, .08][i]!)) : [GOODS[port]().scale(RAFT.goods, RAFT.goods, RAFT.goods)];
+  const load = port === 'any' ? KINDS.map((kind, i) => GOODS[kind](true).scale(.62, .62, .62).translate([-.25, .25, 0, -.14, .15][i]!, [0, 0, .14, .05, .05][i]!, [-.04, -.04, -.16, .08, .08][i]!)) : [GOODS[port](false).scale(RAFT.goods, RAFT.goods, RAFT.goods)];
   return { goods: join(foam(RAFT.radius * 2.12, RAFT.radius * 2.12), planks, [-.3, .3].map(x => box(.05, .03, .6, WOOD.dark).translate(x, RAFT.height, 0)), load.map(goods => goods.translate(0, RAFT.height, 0))),
     board: join([-1, 1].map(side => rod(.022, STAND.high.up + .1, WOOD.dark).translate(side * RAFT.board.width * .36, -STAND.high.up / 2, -.05)),
     [box(RAFT.board.width, RAFT.board.height, .04, '#4a2a14', .015).translate(0, RAFT.number / 2, -.02), ...numbers].map(part => part.rotateX(-RAFT.board.lean))) };

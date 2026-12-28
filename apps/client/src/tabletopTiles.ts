@@ -88,7 +88,7 @@ export function tileMaker({ picture, facing }: Shop) {
   tileShape.rotateX(-Math.PI / 2).translate(0, TILE.bevel - TILE.thickness, 0);
   const seaBottom = SEA_TOP - SEA.wave, seaBody = new CylinderGeometry(1, 1, TILE.thickness + seaBottom, 6).translate(0, (seaBottom - TILE.thickness) / 2, 0), seaLine = new RingGeometry(.975, 1, 6, 1, Math.PI / 6).rotateX(-Math.PI / 2), shore = shoreShape();
   const { radius, thickness, bevel } = TOKEN, bend = Array.from({ length: 3 }, (_, i) => new Vector2(radius - bevel + bevel * Math.cos(i * Math.PI / 4), thickness - bevel + bevel * Math.sin(i * Math.PI / 4)));
-  const tokenShape = new LatheGeometry([new Vector2(radius, 0), ...bend, new Vector2(0, thickness)], 40), tokenFace = new CircleGeometry(radius - bevel * .4, 40).rotateX(-Math.PI / 2).translate(0, thickness + .001, 0);
+  const tokenShape = new LatheGeometry([new Vector2(radius, 0), ...bend, new Vector2(0, thickness)], 28), tokenFace = new CircleGeometry(radius - bevel * .4, 28).rotateX(-Math.PI / 2).translate(0, thickness + .001, 0);
 
   const tilePicture = (key: string, overlay?: string) => {
     const width = Math.round(PICTURE * HEX.width / HEX.height);
@@ -118,8 +118,8 @@ export function tileMaker({ picture, facing }: Shop) {
     sheet.wrapS = sheet.wrapT = RepeatWrapping; return sheet;
   };
 
-  /** Lays all tiles and tokens of a board in `ground`. */
-  return (ground: Group, board: Board, tileArt: Record<string, string>) => {
+  /** Lays all tiles and tokens of a board in `ground`, in jobs for `soon`. */
+  return (ground: Group, board: Board, tileArt: Record<string, string>, soon: (job: () => void) => void) => {
     /** One shape at many spots, drawn at once. */
     const spread = (shape: BufferGeometry, material: Material | Material[], spots: readonly Spot[], height = 0) => { const mesh = new InstancedMesh(shape, material, spots.length); mesh.receiveShadow = true; ground.add(mesh); spots.forEach(({ x, y }, i) => mesh.setMatrixAt(i, new Matrix4().makeTranslation(x, height, y))); return mesh; };
     const hexes = Object.values(board.hexes), isWater = (hex: (typeof hexes)[number]) => tileArt[hex.id] === SHOAL || (hex.terrain === 'sea' && !tileArt[hex.id]);
@@ -129,22 +129,22 @@ export function tileMaker({ picture, facing }: Shop) {
     const kinds = new Map<string, Spot[]>();
     for (const hex of land) { const named = tileArt[hex.id], look = !named ? hex.terrain : GROUND[named] ? named : `${hex.terrain}:${named}`; kinds.set(look, [...kinds.get(look) ?? [], hex]); }
     const wood = new MeshStandardMaterial({ color: TILE.edge, roughness: .7 });
-    for (const [look, spots] of kinds) { const [key, overlay] = look.split(':'); spread(tileShape, [new MeshStandardMaterial({ map: tilePicture(key!, overlay), roughness: .82 }), wood], spots).castShadow = true; }
-    if (cells.length) {
+    for (const [look, spots] of kinds) soon(() => { const [key, overlay] = look.split(':'); spread(tileShape, [new MeshStandardMaterial({ map: tilePicture(key!, overlay), roughness: .82 }), wood], spots).castShadow = true; });
+    if (cells.length) soon(() => {
       spread(shore, new MeshStandardMaterial({ vertexColors: true, roughness: .9 }), land);
       const sheet = new Mesh(water(cells, land, open.filter(hex => tileArt[hex.id])), new MeshStandardMaterial({ vertexColors: true, roughness: .26, bumpMap: ripples(), bumpScale: 1.2 })); sheet.receiveShadow = true; sheet.renderOrder = 1; ground.add(sheet);
       // Its top touches the troughs of the waves: the offset keeps it under them.
       spread(seaBody, new MeshStandardMaterial({ color: SEA.side, roughness: .6, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 4 }), cells).renderOrder = 2;
       // Only sea that ships sail on shows its edges.
       if (open.length) spread(seaLine, new MeshStandardMaterial({ color: SEA.line, transparent: true, opacity: .4, depthWrite: false }), open, SEA_TOP + SEA.wave);
-    }
+    });
     const barbarians = Object.values(tileArt).includes('tile_castle');
-    layRelief(ground, hexes.map(hex => ({ ...hex, art: tileArt[hex.id], barbarians, height: isWater(hex) ? SEA_TOP : 0 })));
+    layRelief(ground, hexes.map(hex => ({ ...hex, art: tileArt[hex.id], barbarians, height: isWater(hex) ? SEA_TOP : 0 })), soon);
 
     if (numbered.length) spread(tokenShape, new MeshStandardMaterial({ color: TOKEN.side, roughness: .6 }), numbered.map(({ x, y }) => ({ x, y: y + TOKEN.y }))).castShadow = true;
-    for (const hex of numbered) {
+    soon(() => { for (const hex of numbered) {
       const face = new Mesh(tokenFace, new MeshStandardMaterial({ map: tokenPicture(hex.number!), roughness: .75 }));
       face.position.set(hex.x, 0, hex.y + TOKEN.y); face.receiveShadow = true; ground.add(face); facing.add(face);
-    }
+    } });
   };
 }

@@ -1,7 +1,7 @@
 /** How finely the 3D table is drawn, learned from how long its frames take on this computer. */
 
 /** Step 0 is the finest picture. Every later one is a share of the screen's own pixels. */
-export const STEPS = [1, .75, .5, .35] as const;
+export const STEPS = [1, .75, .5, .35, .25] as const;
 /** Frames that count together, the milliseconds the middle one of them may take, and the share of its time a step must bring it down to. */
 const SLOW = { frames: 8, ms: 22, gain: .9 } as const;
 /** Computers with no more processor threads than this start without the finest picture. */
