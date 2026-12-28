@@ -35,7 +35,7 @@ Run from the repository root.
 
 `npm run dev`, the client build, and the unit and browser tests read the rules' source, so they need no build first.
 
-There is no linter, formatter, CI or database. Match the surrounding code style.
+`.github/workflows/ci.yml` runs the type check, unit and browser tests on every push; on `main` it then pushes the `hex-harbor-server` and `hex-harbor-client` images to Docker Hub. There is no linter, formatter or database. Match the surrounding code style.
 
 Environment variables:
 - Server: `PORT`, `EMPTY_ROOM_LIFETIME_MS`. `HEX_E2E_HOOKS=1` enables test commands; only Playwright may set it.
@@ -115,6 +115,6 @@ Flow: the client sends intent (`command` message) → `room.ts` runs `parseActio
 ## Limits set by the owner
 
 - Official rulebooks are the authority, and an expansion's book overrides the base book. Links are in `AGENTS.md` under "Rule sources". Never copy rulebook prose or art into the app or the docs.
-- Keep the project private until publication rights are resolved. No official logos and no claim of affiliation.
+- Keep the project private until publication rights are resolved. The owner's one exception is the public Docker images (`docs/ROADMAP.md`, decision 7). No official logos and no claim of affiliation.
 - Bots and saving games across restarts reverse recorded decisions (`docs/ROADMAP.md`, "Decisions"): ask first.
 - Keep each verified milestone on `main`; use a branch for larger work and merge once its checks pass. Never commit build output, dependencies or temporary screenshots.

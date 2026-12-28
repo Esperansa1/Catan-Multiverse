@@ -16,4 +16,4 @@ Expansions are not combined: one expansion per game.
 
 ## Publication
 
-Keep the project private until publication rights are resolved. CATAN's [IP guidelines](https://www.catan.com/guidelines-dealing-intellectual-property-catan) say authorization is needed to publish derivative works, including free software. Do not claim official affiliation or add official logos without authorization.
+Keep the project private until publication rights are resolved. The owner's one exception is the public Docker images (`docs/ROADMAP.md`, decision 7). CATAN's [IP guidelines](https://www.catan.com/guidelines-dealing-intellectual-property-catan) say authorization is needed to publish derivative works, including free software. Do not claim official affiliation or add official logos without authorization.
