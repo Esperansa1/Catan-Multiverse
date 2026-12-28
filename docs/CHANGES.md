@@ -74,3 +74,28 @@ Old and new Docker images, run one after the other on the same computer, twice e
 - **Bots and games that survive a restart** need your decision (`ROADMAP.md`, "Decisions" 1 and 2). A server restart still ends every game.
 - **The sounds were checked by measurement, not by ear.** The volume slider and mute cover all of them. To change one, edit its line in `NOTES` in `apps/client/src/sound.ts`.
 - Only Chromium was tested, not Safari or Firefox, and no real phone. Lost connections were simulated by closing them and by restarting nginx, not by pulling a cable or losing Wi-Fi.
+
+# Lighter on weak computers (28 December 2026)
+
+Production builds from before and after, in Chrome on the same computer (i7-8700K, GTX 1070), whose processor Chrome slowed down 6 times for the first table. The rules and the look did not change.
+
+| Slowed processor, 1920×1080 | Before | After |
+|---|---|---|
+| Dragging the flat board | 27–28 frames a second | 116–135 |
+| Flat board while you choose a spot | 91–93 | 139–141 |
+| Zooming the flat board | 87–91 | 92–94 |
+| Turning the 3D table | 13–18 | 29–36 |
+| Dragging the 3D table | 16–21 | 33–43 |
+| Opening the 3D table | 8.4 s | 7.9–8.7 s |
+
+| No graphics card, 1366×768 | Before | After |
+|---|---|---|
+| Turning or dragging the 3D table | 4 frames a second | 12–14 |
+| Flat board | 60 | 60 |
+
+- **Flat board:** dragging it no longer restyles every piece on it, and markers and ships move in small steps for a few seconds instead of repainting the board on every frame.
+- **3D table:** less than half the shapes to draw. Shadows are drawn again only when something that casts one has moved.
+- **3D table on a slow computer:** it notices slow frames and draws coarser while something moves, then as fine as the screen again. Computers with 4 processor threads or fewer do not get the extra-fine picture.
+- **Opening the 3D table** takes 0.8 s instead of 1.9 s at full speed, because the graphics card prepares its programs side by side. On a very slow processor it still takes seconds, and the page stands still for about 4 of them.
+
+Not checked: a real weak computer or built-in graphics, and any browser but Chrome and Chromium. The flat board, which is what a table opens with, stays the right choice for a computer without a graphics card.
