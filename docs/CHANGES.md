@@ -81,17 +81,23 @@ Production builds from before and after, in Chrome on the same computer (i7-8700
 
 | Slowed processor, 1920×1080 | Before | After |
 |---|---|---|
-| Dragging the flat board | 27–28 frames a second | 116–135 |
-| Flat board while you choose a spot | 91–93 | 139–141 |
-| Zooming the flat board | 87–91 | 92–94 |
-| Turning the 3D table | 13–18 | 29–36 |
-| Dragging the 3D table | 16–21 | 33–43 |
-| Opening the 3D table | 8.4 s | 7.9–8.7 s |
+| Dragging the flat board | 27–28 frames a second | 114–135 |
+| Flat board while you choose a spot | 91–94 | 139–141 |
+| Zooming the flat board | 87–91 | 92–95 |
+| Turning the 3D table | 13–18 | 26–36 |
+| Dragging the 3D table | 16–21 | 31–43 |
+| Opening the 3D table | 8.3–8.4 s | 7.3–8.7 s |
 
 | No graphics card, 1366×768 | Before | After |
 |---|---|---|
 | Turning or dragging the 3D table | 4 frames a second | 12–14 |
 | Flat board | 60 | 60 |
+
+| Windows without a graphics driver (Microsoft Basic Render Driver), 1366×768, one run | Before | After |
+|---|---|---|
+| Flat board while you choose a spot | 34 frames a second | 130 |
+| Zooming the flat board | 35 | 31 |
+| Turning or dragging the 3D table | 18–19 | 33–34 |
 
 - **Flat board:** dragging it no longer restyles every piece on it, and markers and ships move in small steps for a few seconds instead of repainting the board on every frame.
 - **3D table:** less than half the shapes to draw. Shadows are drawn again only when something that casts one has moved.
