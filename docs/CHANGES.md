@@ -84,7 +84,7 @@ Production builds from before and after, in Chrome on the same computer (i7-8700
 | | Before | After | Before | After | Before | After |
 | Dragging the flat board | 27–31 | 114–135 | 118–132 | 118–133 | 60 | 60 |
 | Zooming the flat board with the wheel | 53–54 | 127–128 | 10–13 | 116 | 60 | 60 |
-| Flat board while you choose a spot | 91–95 | 127–141 | 34–37 | 121–130 | 60 | 60 |
+| Flat board while you choose a spot | 91–95 | 127–141 | 34–37 | 116–130 | 60 | 60 |
 | Turning or dragging the 3D table | 13–22 | 40–47 | 18–21 | 93–107 | 4–5 | 41–51 |
 | Opening the 3D table, until its first picture | 7.3–9.6 s | 4.6–4.7 s | 2.0–2.1 s | 0.7 s | 2.9–3.1 s | 1.3–1.4 s |
 | Longest standstill of the page meanwhile | 3.1–4.3 s | 0.5 s | 1.1–1.2 s | 0.15 s | 1.9–2.0 s | 0.1 s |
@@ -105,7 +105,7 @@ The same with the whole browser kept to one of the computer's six cores, which i
 
 - **Flat board:** dragging it no longer restyles every piece on it. Zooming stretches the picture there is while the wheel turns, and draws it sharp once it stops. Markers and ships move in small steps for a few seconds instead of repainting the board on every frame.
 - **3D table, drawing:** some 120,000 triangles in 210 draws a frame instead of 510,000 in 470. Shadows are drawn again only when something that casts one has moved. What lies on top is drawn first, so less is painted twice.
-- **3D table, opening:** the ground of each terrain takes a fraction of the painting it did, there are 17 graphics programs instead of 23 and they are prepared side by side, and pictures go to the graphics card while the page waits for those. The board is laid a part at a time, a frame each, and the table is shown once its first picture is finished, so the page never waits for that. It takes clicks only from then on.
+- **3D table, opening:** the ground of each terrain takes a fraction of the painting it did, there are 17 graphics programs instead of 23 and they are prepared side by side, and pictures go to the graphics card while the page waits for those. The board is laid a part at a time, a frame each, and the table is shown once its first picture is finished, so the page rarely has to wait for it. It takes clicks only from then on.
 - **Clicks:** a quick click right after a drag was ignored until the next frame, which a slow computer takes long to draw. Now it counts.
 - **On a slow computer** the 3D table notices slow frames and draws coarser while something moves, then as fine as the screen again. Computers with 4 processor threads or fewer do not get the extra-fine picture. Without a graphics card it is always coarser, with a simpler light, no shadows and no smoothing of edges.
 
