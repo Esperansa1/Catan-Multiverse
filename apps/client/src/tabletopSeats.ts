@@ -1,4 +1,4 @@
-import { CanvasTexture, CylinderGeometry, DoubleSide, ExtrudeGeometry, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, SRGBColorSpace, Shape, type BufferGeometry, type Material, type Object3D } from 'three';
+import { CanvasTexture, Color, CylinderGeometry, ExtrudeGeometry, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, SRGBColorSpace, Shape, type BufferGeometry, type Material, type Object3D } from 'three';
 import { SEAT_PAINT, seatOf } from './art';
 import { GAME_ART } from './constants';
 import type { Award } from './IsletCard';
@@ -43,6 +43,8 @@ const PIXELS = 200;
 const GROW = { from: 20, most: 1.35 } as const;
 const HOP = { duration: 450, height: 1.2 } as const;
 
+/** Changes nothing, but lets these share the graphics program of the landscape (tabletopRelief.ts), whose props differ in shade. Every program less opens the table sooner. */
+const AS_PAINTED = new Color('#fff');
 type Ink = CanvasRenderingContext2D;
 const roundRect = (ink: Ink, x: number, y: number, width: number, height: number, corner: number) => { ink.beginPath(); ink.roundRect(x, y, width, height, corner); };
 function rounded(width: number, height: number, corner: number): Shape {
@@ -50,9 +52,12 @@ function rounded(width: number, height: number, corner: number): Shape {
   shape.moveTo(-x + r, -y); shape.absarc(x - r, -y + r, r, -Math.PI / 2, 0); shape.absarc(x - r, y - r, r, 0, Math.PI / 2);
   shape.absarc(-x + r, y - r, r, Math.PI / 2, Math.PI); shape.absarc(-x + r, -y + r, r, Math.PI, Math.PI * 1.5); return shape;
 }
-/** A board cut from `shape`, its back at 0 and a picture over the whole of its front (material 0; the edge is material 1). */
-function slab(shape: Shape, thickness: number, bevel = .012, curveSegments = 8): BufferGeometry {
-  const cut = new ExtrudeGeometry(shape, { depth: thickness - 2 * bevel, bevelEnabled: bevel > 0, bevelThickness: bevel, bevelSize: bevel, bevelOffset: -bevel, bevelSegments: 2, curveSegments }).translate(0, 0, bevel);
+/**
+ * A board cut from `shape`, its back at 0 and a picture over the whole of its front (material 0; the edge is material 1). With one material
+ * the edge takes the colour the picture has there, for one draw instead of two.
+ */
+function slab(shape: Shape, thickness: number, bevel = .012, curveSegments = 4): BufferGeometry {
+  const cut = new ExtrudeGeometry(shape, { depth: thickness - 2 * bevel, bevelEnabled: bevel > 0, bevelThickness: bevel, bevelSize: bevel, bevelOffset: -bevel, bevelSegments: 1, curveSegments }).translate(0, 0, bevel);
   cut.computeBoundingBox(); const { min, max } = cut.boundingBox!, at = cut.getAttribute('position'), print = cut.getAttribute('uv');
   for (let i = 0; i < at.count; i++) print.setXY(i, (at.getX(i) - min.x) / (max.x - min.x), (at.getY(i) - min.y) / (max.y - min.y));
   return cut;
@@ -79,12 +84,12 @@ function wrap(ink: Ink, text: string, room: number): string[] {
   return lines;
 }
 
-export function laySeats({ scene, picture, pictures, facing, discard, draw, move, stop }: Shop) {
+export function laySeats({ scene, picture, pictures, facing, discard, draw, move, stop, slant }: Shop) {
   // Pictures that say something of the moment, painted again when it changes. `picture` keeps every one it ever made, so it is only for those that come back.
   const prints = new Set<() => void>();
   const print = (width: number, height: number, paint: (ink: Ink) => void) => {
     const sheet = document.createElement('canvas'); sheet.width = Math.round(width * PIXELS); sheet.height = Math.round(height * PIXELS);
-    const ink = sheet.getContext('2d')!, texture = new CanvasTexture(sheet); texture.colorSpace = SRGBColorSpace; texture.anisotropy = 8;
+    const ink = sheet.getContext('2d')!, texture = new CanvasTexture(sheet); texture.colorSpace = SRGBColorSpace; texture.anisotropy = slant;
     const again = () => { ink.setTransform(PIXELS, 0, 0, PIXELS, 0, 0); ink.clearRect(0, 0, width, height); paint(ink); texture.needsUpdate = true; draw(); };
     again(); prints.add(again); return { texture, again, drop: () => { prints.delete(again); texture.dispose(); } };
   };
@@ -101,7 +106,6 @@ export function laySeats({ scene, picture, pictures, facing, discard, draw, move
   const paint = (color: string, roughness = .7) => new MeshStandardMaterial({ color, roughness });
   const looks = { edge: paint(COLOR.edge), sand: paint(COLOR.sand, .9), paper: paint(COLOR.paper), cards: paint('#efe6d2', .9), brass: paint(COLOR.brass, .4), gold: paint('#f4c430', .35), red: paint('#c3202f', .45), post: paint('#6b4220') };
   const tagShape = slab(rounded(TAG.width, TAG.height, .08), TAG.thickness).translate(0, TAG.height / 2, 0), tabShape = slab(rounded(TAB.width, TAB.height, .12), .05).translate(0, TAB.height / 2, 0);
-  // Over a hundred of them lie on the table: with finer corners they were a third of all its triangles.
   const cardShape = lying(slab(rounded(CARD.width, CARD.height, .06), CARD.thickness, 0, 3));
 
   /** Something that stands upright and turns to the player, wherever they walk to. */
@@ -126,7 +130,7 @@ export function laySeats({ scene, picture, pictures, facing, discard, draw, move
     const tag = solid(tagShape, looks.paper), sign = stand(upright, spotIn(place, at.x, at.y + tagAt), height, scale, tag);
     return ({ count }: Pile) => {
       cards.count = Math.min(PILE.most, count === '?' ? PILE.hidden : Number(count)); empty.visible = !cards.count;
-      tag.material = [tagLook(String(count)), looks.paper]; sign.position.y = WOOD_TOP + (height + cards.count * CARD.thickness) * (place.scale ?? 1);
+      tag.material = tagLook(String(count)); sign.position.y = WOOD_TOP + (height + cards.count * CARD.thickness) * (place.scale ?? 1);
     };
   };
   /** A row of a player's wooden pieces, as they stand on the board. */
@@ -135,7 +139,7 @@ export function laySeats({ scene, picture, pictures, facing, discard, draw, move
     model.traverse(part => {
       if (!(part instanceof Mesh)) return;
       const many = new InstancedMesh(part.geometry as BufferGeometry, part.material as Material, spots.length); many.castShadow = many.receiveShadow = true; many.frustumCulled = false;
-      spots.forEach(({ x, y }, i) => many.setMatrixAt(i, new Matrix4().makeRotationY(turn).setPosition(x, TRAY.top, y).multiply(part.matrixWorld)));
+      spots.forEach(({ x, y }, i) => { many.setMatrixAt(i, new Matrix4().makeRotationY(turn).setPosition(x, TRAY.top, y).multiply(part.matrixWorld)); many.setColorAt(i, AS_PAINTED); });
       flat.add(many); all.push(many);
     });
     return (count: number) => { for (const many of all) many.count = Math.max(0, Math.min(spots.length, count)); };
@@ -168,7 +172,7 @@ export function laySeats({ scene, picture, pictures, facing, discard, draw, move
         const text = fit(ink, String(value), cell - .3, .24, .1); ink.fillText(text, x + .28, y + .085);
       });
     });
-    board.add(solid(slab(rounded(SIGN.width, height, SIGN.corner), SIGN.thickness).translate(0, height / 2 + SIGN.lift, 0), [new MeshStandardMaterial({ map: face.texture, roughness: .8 }), looks.edge]));
+    board.add(solid(slab(rounded(SIGN.width, height, SIGN.corner), SIGN.thickness).translate(0, height / 2 + SIGN.lift, 0), new MeshStandardMaterial({ map: face.texture, roughness: .8 })));
     // On posts, so the houses in front of it hide nothing.
     const foot = solid(slab(rounded(SIGN.width * .8, .1, .04), .3).translate(0, .05, -.12), looks.post);
     for (const side of [-1, 1]) board.add(solid(new CylinderGeometry(.05, .06, SIGN.lift + .1, 10).translate(side * SIGN.width * .34, (SIGN.lift + .1) / 2, -.03), looks.post));
@@ -182,7 +186,7 @@ export function laySeats({ scene, picture, pictures, facing, discard, draw, move
       ink.fillStyle = COLOR.paper; ink.fillRect(0, 0, .7, .5); ink.fillStyle = COLOR.edge; for (const x of [.2, .35, .5]) { ink.beginPath(); ink.arc(x, .25, .05, 0, 7); ink.fill(); }
       if (unread) { ink.fillStyle = '#e0564a'; ink.beginPath(); ink.arc(.59, .11, .08, 0, 7); ink.fill(); }
     });
-    const group = stand(upright, at, WOOD_TOP, scale, solid(bubble(.7, .5), [new MeshStandardMaterial({ map: face.texture, roughness: .8 }), looks.edge]));
+    const group = stand(upright, at, WOOD_TOP, scale, solid(bubble(.7, .5), new MeshStandardMaterial({ map: face.texture, roughness: .8 })));
     return { drop: face.drop, show: (talk: Talk) => { group.visible = !!talk; if (unread !== (talk === 'unread')) { unread = !unread; face.again(); } } };
   };
   /** A speech bubble with its tail on the table. */
@@ -204,9 +208,9 @@ export function laySeats({ scene, picture, pictures, facing, discard, draw, move
   /** The tray and what always lies on it. `glow` lights its edge. */
   const tray = (flat: Group, { width, depth }: { width: number; depth: number }, rim: Material) => {
     const plate = (inset: number, top: number, material: Material) => { const mesh = solid(lying(slab(rounded(width - 2 * inset, depth - 2 * inset, TRAY.corner - inset * .5), top, TRAY.bevel)), material); flat.add(mesh); return mesh; };
-    const light = new MeshBasicMaterial({ color: COLOR.lit }), band = plate(0, TRAY.low, light); band.castShadow = false;
+    const light = new MeshBasicMaterial({ color: COLOR.lit, toneMapped: false }), band = plate(0, TRAY.low, light); band.castShadow = false;
     plate(TRAY.band, TRAY.middle, rim); plate(TRAY.band + TRAY.rim, TRAY.top, looks.sand);
-    const spill = .5, halo = new Mesh(new PlaneGeometry(width + spill * 2, depth + spill * 2).rotateX(-Math.PI / 2), new MeshBasicMaterial({ transparent: true, depthWrite: false, color: COLOR.lit, side: DoubleSide,
+    const spill = .5, halo = new Mesh(new PlaneGeometry(width + spill * 2, depth + spill * 2).rotateX(-Math.PI / 2), new MeshBasicMaterial({ transparent: true, depthWrite: false, toneMapped: false, color: COLOR.lit,
       map: picture(`halo:${width}`, (width + spill * 2) * 50, (depth + spill * 2) * 50, [], ink => { ink.filter = 'blur(9px)'; ink.fillStyle = '#fff'; roundRect(ink, spill * 32, spill * 32, width * 50 + spill * 36, depth * 50 + spill * 36, 14); ink.fill(); }) }));
     halo.position.y = .006; flat.add(halo);
     return (color?: string) => { band.visible = halo.visible = !!color; if (color) { light.color.set(color); halo.material.color.set(color); } };

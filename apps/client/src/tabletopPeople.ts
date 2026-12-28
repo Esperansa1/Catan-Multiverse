@@ -17,14 +17,14 @@ const CHAIR = { wood: '#6b4123', width: 3.3, back: 1.15, seat: -2.6, z: 2.75, po
 /** From this side on (the cosine between the player's way of looking and theirs) someone would sit in the way, and is gone at the second. */
 const ASIDE = { from: .1, gone: .45 } as const;
 
-const ball = (radius: number, x: number, y: number, z: number) => new SphereGeometry(radius, 20, 14).translate(x, y, z);
+const ball = (radius: number, x: number, y: number, z: number) => new SphereGeometry(radius, radius > .5 ? 20 : 12, radius > .5 ? 14 : 8).translate(x, y, z);
 const both = (part: (side: 1 | -1) => BufferGeometry[]) => [...part(1), ...part(-1)];
 
 /** Jumper, and arms that rest on the edge of the table. */
 const jumper = () => mergeGeometries([
   new LatheGeometry([[0, -2.5], [1.05, -2.5], [1.15, -1], [1.12, .1], [.98, .65], [.66, 1], [.34, 1.18], [0, 1.2]].map(([x, y]) => new Vector2(x, y)), 28).scale(1.2, 1, .78).translate(0, 0, 1.35),
   ...both(side => [ball(.4, side * 1.12, .58, 1.3),
-    new TubeGeometry(new CatmullRomCurve3([[1.15, .6, 1.3], [1.6, .1, .95], [1.5, .22, .35], [.95, .26, .02]].map(([x, y, z]) => new Vector3(side * x!, y, z))), 18, .27, 12)])
+    new TubeGeometry(new CatmullRomCurve3([[1.15, .6, 1.3], [1.6, .1, .95], [1.5, .22, .35], [.95, .26, .02]].map(([x, y, z]) => new Vector3(side * x!, y, z))), 12, .27, 9)])
 ])!;
 const skin = () => mergeGeometries([ball(HEAD.radius, 0, HEAD.y, HEAD.z), ball(.1, 0, HEAD.y - .06, HEAD.z - HEAD.radius),
   ...both(side => [ball(.24, side * .84, .25, -.06), ball(.17, side * HEAD.radius, HEAD.y - .04, HEAD.z)])])!;
@@ -45,7 +45,7 @@ const TOPS: readonly { color: string; parts: () => BufferGeometry[] }[] = [
 ];
 
 const chair = (floor: number) => {
-  const { width, back, seat, z, post } = CHAIR, half = width / 2 - post / 2, box = (w: number, h: number, d: number, x: number, y: number, at: number) => new RoundedBoxGeometry(w, h, d, 2, .06).translate(x, y, at);
+  const { width, back, seat, z, post } = CHAIR, half = width / 2 - post / 2, box = (w: number, h: number, d: number, x: number, y: number, at: number) => new RoundedBoxGeometry(w, h, d, 1, .06).translate(x, y, at);
   return mergeGeometries([box(width, .3, 2.7, 0, seat, 1.45),
     ...both(side => [box(post, back - floor, post, side * half, (back + floor) / 2, z), box(post, seat - floor, post, side * half, (seat + floor) / 2, .25)]),
     ...[-.9, -.15, .65].map(y => box(width - post, .42, .14, 0, y, z))])!;

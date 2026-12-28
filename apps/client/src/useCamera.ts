@@ -1,6 +1,6 @@
-import { useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent, type WheelEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent, type WheelEvent } from 'react';
 
-const CAMERA = { minZoom: .65, maxZoom: 2.5, maxLean: 5, zoomStep: 1.18, dragThreshold: 5,
+const CAMERA = { minZoom: .65, maxZoom: 2.5, maxLean: 5, zoomStep: 1.18, dragThreshold: 5, /** Zooming is over this many milliseconds after its last step. */ calm: 160,
   /** The 3D table: how near a player may lean in, radians a dragged pixel turns it, how flat and how steep it is seen, and a press of a turn button in frames. */
   turnPerPixel: .006, minTilt: .02, maxTilt: 1.3, turnStep: Math.PI / 6, turnFrames: 14 } as const;
 /** `x` and `y` are pixels. `turn` and `tilt` are how the 3D table is seen: walked around it, and away from straight above. */
@@ -53,10 +53,15 @@ export function useCamera(onDrag: () => void, tabletop: boolean) {
     watch.current?.(next);
   };
   const moveTo = (next: typeof camera) => { apply(next); setCamera(next); };
+  const zooming = useRef(0); useEffect(() => () => clearTimeout(zooming.current), []);
   const changeZoom = (factor: number) => {
     const { x, y, zoom: before } = latest.current, zoom = Math.max(CAMERA.minZoom, Math.min(tabletop ? CAMERA.maxLean : CAMERA.maxZoom, before * factor));
     const keep = tabletop ? zoom / before : 1; // leaning in to a 3D table keeps the same spot in the middle
-    moveTo({ ...latest.current, x: x * keep, y: y * keep, zoom });
+    apply({ ...latest.current, x: x * keep, y: y * keep, zoom });
+    // A turn of the wheel is many steps: from the second on the picture there is is stretched, and it is drawn sharp once they stop.
+    if (zooming.current) element.current?.classList.add('board-camera-dragging');
+    clearTimeout(zooming.current);
+    zooming.current = window.setTimeout(() => { zooming.current = 0; if (!drag.current) element.current?.classList.remove('board-camera-dragging'); setCamera(latest.current); }, CAMERA.calm);
   };
   const zoomIn = () => changeZoom(CAMERA.zoomStep);
   const zoomOut = () => changeZoom(1 / CAMERA.zoomStep);

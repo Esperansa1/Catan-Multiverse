@@ -32,7 +32,7 @@ type Ink = CanvasRenderingContext2D;
 function paintGround(ink: Ink, key: string) {
   const { color, light, dark, lines } = GROUND[key]!, random = seededRandom(key.length * 7919 + key.charCodeAt(key.length - 1)), at = () => random.int(2000) / 1000 - 1;
   ink.fillStyle = color; ink.fillRect(-1, -1, 2, 2);
-  for (let i = 0; i < 46; i++) { const x = at(), y = at(), reach = .1 + Math.abs(at()) * .22, tone = i % 2 ? light : dark, patch = ink.createRadialGradient(x, y, 0, x, y, reach); patch.addColorStop(0, `${tone}66`); patch.addColorStop(1, `${tone}00`); ink.fillStyle = patch; ink.fillRect(-1, -1, 2, 2); }
+  for (let i = 0; i < 46; i++) { const x = at(), y = at(), reach = .1 + Math.abs(at()) * .22, tone = i % 2 ? light : dark, patch = ink.createRadialGradient(x, y, 0, x, y, reach); patch.addColorStop(0, `${tone}66`); patch.addColorStop(1, `${tone}00`); ink.fillStyle = patch; ink.fillRect(x - reach, y - reach, 2 * reach, 2 * reach); }
   ink.lineCap = 'round';
   if (lines) { const furrows = lines === 'furrows'; ink.lineWidth = furrows ? .028 : .014;
     for (let row = -9; row < 10; row++) { ink.strokeStyle = `${row % 2 ? dark : light}${furrows ? 'aa' : '77'}`; ink.beginPath(); for (let x = -1; x <= 1; x += .1) ink.lineTo(x, row * .105 + (furrows ? .01 * Math.sin(x * 5) : .035 * Math.sin(x * 5 + row * 1.9))); ink.stroke(); } }
@@ -70,7 +70,7 @@ function water(cells: readonly Spot[], land: readonly Spot[], shoals: readonly S
 }
 /** The rings of `SHORE` around a hex, with its corners rounded off. */
 function shoreShape() {
-  const around = 48, spots: number[] = [], colors: number[] = [], half = HEX.width / 2;
+  const around = 24, spots: number[] = [], colors: number[] = [], half = HEX.width / 2;
   const at = (ring: number, step: number) => { const [reach, height, color] = SHORE[ring]!, angle = step / around * Math.PI * 2;
     // Corners point away at every sixth of the way around, starting at the viewer's side.
     const fromSide = Math.abs(angle % (Math.PI / 3) - Math.PI / 6), far = Math.min(half / Math.cos(fromSide) * reach, 1 + (reach - 1) * .6);
@@ -82,12 +82,12 @@ function shoreShape() {
 
 export function tileMaker({ picture, facing }: Shop) {
   const hexShape = new Shape(Array.from({ length: 6 }, (_, i) => { const angle = Math.PI * (i / 3 - 1 / 6), reach = TILE.radius - TILE.bevel; return new Vector2(reach * Math.cos(angle), reach * Math.sin(angle)); }));
-  const tileShape = new ExtrudeGeometry(hexShape, { depth: TILE.thickness - 2 * TILE.bevel, bevelThickness: TILE.bevel, bevelSize: TILE.bevel, bevelSegments: 3 });
+  const tileShape = new ExtrudeGeometry(hexShape, { depth: TILE.thickness - 2 * TILE.bevel, bevelThickness: TILE.bevel, bevelSize: TILE.bevel, bevelSegments: 2 });
   const corners = tileShape.getAttribute('position'), print = tileShape.getAttribute('uv');
   for (let i = 0; i < corners.count; i++) print.setXY(i, corners.getX(i) / HEX.width + .5, corners.getY(i) / HEX.height + .5);
   tileShape.rotateX(-Math.PI / 2).translate(0, TILE.bevel - TILE.thickness, 0);
   const seaBottom = SEA_TOP - SEA.wave, seaBody = new CylinderGeometry(1, 1, TILE.thickness + seaBottom, 6).translate(0, (seaBottom - TILE.thickness) / 2, 0), seaLine = new RingGeometry(.975, 1, 6, 1, Math.PI / 6).rotateX(-Math.PI / 2), shore = shoreShape();
-  const { radius, thickness, bevel } = TOKEN, bend = Array.from({ length: 5 }, (_, i) => new Vector2(radius - bevel + bevel * Math.cos(i * Math.PI / 8), thickness - bevel + bevel * Math.sin(i * Math.PI / 8)));
+  const { radius, thickness, bevel } = TOKEN, bend = Array.from({ length: 3 }, (_, i) => new Vector2(radius - bevel + bevel * Math.cos(i * Math.PI / 4), thickness - bevel + bevel * Math.sin(i * Math.PI / 4)));
   const tokenShape = new LatheGeometry([new Vector2(radius, 0), ...bend, new Vector2(0, thickness)], 40), tokenFace = new CircleGeometry(radius - bevel * .4, 40).rotateX(-Math.PI / 2).translate(0, thickness + .001, 0);
 
   const tilePicture = (key: string, overlay?: string) => {
@@ -132,8 +132,8 @@ export function tileMaker({ picture, facing }: Shop) {
     for (const [look, spots] of kinds) { const [key, overlay] = look.split(':'); spread(tileShape, [new MeshStandardMaterial({ map: tilePicture(key!, overlay), roughness: .82 }), wood], spots).castShadow = true; }
     if (cells.length) {
       spread(shore, new MeshStandardMaterial({ vertexColors: true, roughness: .9 }), land);
-      const sheet = new Mesh(water(cells, land, open.filter(hex => tileArt[hex.id])), new MeshStandardMaterial({ vertexColors: true, roughness: .26, bumpMap: ripples(), bumpScale: 1.2 })); sheet.receiveShadow = true; ground.add(sheet);
-      spread(seaBody, new MeshStandardMaterial({ color: SEA.side, roughness: .6 }), cells);
+      const sheet = new Mesh(water(cells, land, open.filter(hex => tileArt[hex.id])), new MeshStandardMaterial({ vertexColors: true, roughness: .26, bumpMap: ripples(), bumpScale: 1.2 })); sheet.receiveShadow = true; sheet.renderOrder = 1; ground.add(sheet);
+      spread(seaBody, new MeshStandardMaterial({ color: SEA.side, roughness: .6 }), cells).renderOrder = 2;
       // Only sea that ships sail on shows its edges.
       if (open.length) spread(seaLine, new MeshStandardMaterial({ color: SEA.line, transparent: true, opacity: .4, depthWrite: false }), open, SEA_TOP + SEA.wave);
     }

@@ -7,6 +7,8 @@ export interface Shop {
   /** A picture painted on a canvas. Paints at once with what there is (`images` empty), and again when its files are in. The same `key` is the same picture. */
   picture: (key: string, width: number, height: number, hrefs: string[], paint: (ink: CanvasRenderingContext2D, images: (HTMLImageElement | undefined)[]) => void) => Texture;
   pictures: Pictures;
+  /** Samples a slanted picture is read with (`Texture.anisotropy`). */
+  slant: number;
   /** Asks for the next frame. */
   draw: () => void;
   /** Runs `at` every frame with the share of `duration` that has passed, from 0 to 1. A second move of the same thing replaces the first. */
@@ -23,7 +25,7 @@ ShaderChunk.map_fragment = ShaderChunk.map_fragment.replace('texture2D( map, vMa
 const PICTURE = 512;
 const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-export function openShop(scene: Scene, camera: Camera, draw: () => void) {
+export function openShop(scene: Scene, camera: Camera, draw: () => void, slant: number) {
   let closed = false;
   // Pictures: SVG files painted on canvases, because WebGL takes pixels only. Until a file arrives, and if it never does, the plain colour shows.
   const files = new Map<string, Promise<HTMLImageElement | undefined>>();
@@ -34,7 +36,7 @@ export function openShop(scene: Scene, camera: Camera, draw: () => void) {
     const known = textures.get(key); if (known) return known;
     const sheet = document.createElement('canvas'); sheet.width = width; sheet.height = height;
     const ink = sheet.getContext('2d', { willReadFrequently: true })!; paint(ink, []);
-    const texture = new CanvasTexture(sheet); texture.colorSpace = SRGBColorSpace; texture.anisotropy = 8; textures.set(key, texture);
+    const texture = new CanvasTexture(sheet); texture.colorSpace = SRGBColorSpace; texture.anisotropy = slant; textures.set(key, texture);
     if (hrefs.length) void Promise.all(hrefs.map(file)).then(images => { if (closed) return; paint(ink, images); texture.needsUpdate = true; draw(); });
     return texture;
   };
@@ -51,7 +53,7 @@ export function openShop(scene: Scene, camera: Camera, draw: () => void) {
     });
   } };
   const moving = new Map<object, { start: number; duration: number; at: (t: number) => void }>(), facing = new Set<Object3D>();
-  const shop: Shop = { scene, camera, picture, pictures, draw, moving, facing, stop: what => { moving.delete(what); },
+  const shop: Shop = { scene, camera, picture, pictures, slant, draw, moving, facing, stop: what => { moving.delete(what); },
     move: (what, duration, at) => { if (still()) { moving.delete(what); at(1); } else { at(0); moving.set(what, { start: performance.now(), duration, at }); } draw(); },
     discard: object => { object.removeFromParent(); object.traverse(node => { facing.delete(node); if (node instanceof InstancedMesh) node.dispose(); if (node instanceof Mesh) { node.geometry.dispose(); for (const material of [node.material].flat() as Material[]) material.dispose(); } }); } };
   return { shop,

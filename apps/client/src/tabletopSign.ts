@@ -25,9 +25,9 @@ export function wrap(text: string, width: number, most: number, measure: (line: 
     while (line && measure(`${line}…`) > width) line = line.slice(0, -1); return `${line.trimEnd()}…`; });
 }
 
-export function postSign({ scene, draw }: Shop) {
+export function postSign({ scene, draw, slant }: Shop) {
   const sheet = document.createElement('canvas'); sheet.width = INK.width; sheet.height = INK.height;
-  const ink = sheet.getContext('2d')!, writing = new CanvasTexture(sheet); writing.colorSpace = SRGBColorSpace; writing.anisotropy = 8;
+  const ink = sheet.getContext('2d')!, writing = new CanvasTexture(sheet); writing.colorSpace = SRGBColorSpace; writing.anisotropy = slant;
   const board = new MeshStandardMaterial({ roughness: .6 }), post = new MeshStandardMaterial({ color: LOOK.frame, roughness: .7 }), group = new Group(), slope = new Group();
   const add = (parent: Group, mesh: Mesh, x: number, y: number, z: number) => { mesh.position.set(x, y, z); mesh.castShadow = mesh.receiveShadow = true; parent.add(mesh); return mesh; };
   add(slope, new Mesh(new RoundedBoxGeometry(SIGN.width, SIGN.height, THICK, 3, .03), post), 0, SIGN.height / 2, -THICK / 2);

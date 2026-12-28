@@ -1,4 +1,4 @@
-import { DoubleSide, ExtrudeGeometry, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Shape } from 'three';
+import { ExtrudeGeometry, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Shape } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { GAME_ART } from './constants';
 import { CARD, STAND, type HandLayout } from './handLayout';
@@ -64,7 +64,7 @@ export function layHand({ scene, picture, move, stop, draw }: Shop) {
     ink.fillStyle = '#6f6246'; ink.beginPath(); ink.roundRect(2, 2, 124, 92, 22); ink.fill(); ink.fillStyle = '#fffdf2'; ink.beginPath(); ink.roundRect(8, 8, 112, 80, 17); ink.fill();
     ink.fillStyle = '#1f2a22'; ink.font = "700 78px 'Figtree Variable', sans-serif"; ink.textAlign = 'center'; ink.fillText(String(count), 64, 76, 104); }) })).get(count)!;
   const gold = new MeshBasicMaterial({ color: GOLD, toneMapped: false });
-  const wood = new MeshStandardMaterial({ color: RACK.wood, roughness: .6 }), felt = new MeshStandardMaterial({ roughness: 1, side: DoubleSide });
+  const wood = new MeshStandardMaterial({ color: RACK.wood, roughness: .6 }), felt = new MeshStandardMaterial({ roughness: 1 });
 
   /** The stand and its cards. Everything on `slope` is built upright, its foot at the origin, and leans back with it. */
   const stand = new Group(), slope = new Group(), cards = new Group(); let rack: Mesh[] = [], built = '', racked = '', lifted: number | undefined;

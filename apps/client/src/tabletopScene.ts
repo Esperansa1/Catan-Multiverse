@@ -1,4 +1,4 @@
-import { Group, NeutralToneMapping, PCFShadowMap, PerspectiveCamera, Plane, Raycaster, Scene, Vector2, Vector3, WebGLRenderer, type Object3D } from 'three';
+import { BackSide, BasicShadowMap, DoubleSide, Group, InstancedMesh, Mesh, MeshDepthMaterial, NeutralToneMapping, PCFShadowMap, PerspectiveCamera, Plane, Raycaster, Scene, ShaderLib, Vector2, Vector3, WebGLRenderTarget, WebGLRenderer, type MeshStandardMaterial, type Object3D, type Texture } from 'three';
 import type { Board } from '@hex/rules';
 import type { StandingPiece } from './art';
 import { frameOf } from './Board';
@@ -29,6 +29,8 @@ const LEAN = .45;
 const SHARP = { scale: 2, pixels: 16e6 } as const;
 /** The table rests this many milliseconds after a movement. */
 const CALM = 160;
+/** Milliseconds of a frame that may go to sending pictures to the graphics card while the table is laid. */
+const UPLOAD = 12;
 /** Software that draws in place of a graphics card. Browsers do not always own up to it when asked. */
 const SOFTWARE = /swiftshader|llvmpipe|softpipe|basic render/i;
 /** What this computer has shown so far, kept for the next time the table is laid. */
@@ -67,18 +69,24 @@ export function createTable(canvas: HTMLCanvasElement, plane: HTMLElement, pixel
   if (!context) throw new Error('No WebGL');
   const card = context.getExtension('WEBGL_debug_renderer_info'), software = !strong || SOFTWARE.test(String(context.getParameter(card ? card.UNMASKED_RENDERER_WEBGL : context.RENDERER)));
   const renderer = new WebGLRenderer({ canvas, context });
+  // Asking for them makes the page wait for the graphics card.
+  renderer.debug.checkShaderErrors = import.meta.env.DEV;
   renderer.toneMapping = NeutralToneMapping; renderer.toneMappingExposure = 1.05;
-  renderer.shadowMap.enabled = true; renderer.shadowMap.type = PCFShadowMap; renderer.shadowMap.autoUpdate = false;
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = software ? BasicShadowMap : PCFShadowMap; renderer.shadowMap.autoUpdate = false;
+  // The simpler light of three.js, without shine, which the processor works out half again as fast. It takes the same materials.
+  if (software) ShaderLib.physical.fragmentShader = `#undef STANDARD\n${ShaderLib.lambert.fragmentShader}`;
   const scene = new Scene(), camera = new PerspectiveCamera(), caster = new Raycaster(); renderer.setClearColor(ROOM_COLOR);
   let view: CameraView | undefined, stage = { width: 0, height: 0 }, seating: Seating | undefined, closed = false;
-  const { shop, advance, close } = openShop(scene, camera, draw), { facing, discard, move, stop } = shop;
+  const { shop, advance, close } = openShop(scene, camera, draw, software ? 1 : 8), { facing, discard, move, stop } = shop;
   const room = furnish(shop), layTiles = tileMaker(shop), dice = diceCup(shop), sign = postSign(shop), seats = laySeats(shop), hand = layHand(shop);
 
   // The board: rebuilt only when a tile, a number, a harbour or the number of players is another one.
-  let printed = '', spots: Spots = { corners: [], edges: [] }, ground = new Group(); scene.add(ground);
+  let printed = '', later: (() => void) | undefined, spots: Spots = { corners: [], edges: [] }, ground = new Group(); scene.add(ground);
   const build = (board: Board, tileArt: Record<string, string>, players: number, upright: boolean) => {
     discard(ground); ground = new Group(); scene.add(ground);
-    layTiles(ground, board, tileArt); buildHarbors(shop, ground, board);
+    layTiles(ground, board, tileArt);
+    // They take as long as all the rest, so before the first picture they get a frame of their own.
+    const harbors = () => buildHarbors(shop, ground, board); if (open) harbors(); else later = harbors;
     spots = { corners: Object.values(board.vertices), edges: Object.values(board.edges).map(edge => { const a = board.vertices[edge.a]!, b = board.vertices[edge.b]!;
       return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, angle: -Math.atan2(b.y - a.y, b.x - a.x) }; }) };
     seating = seatingOf(board, players, upright);
@@ -132,12 +140,26 @@ export function createTable(canvas: HTMLCanvasElement, plane: HTMLElement, pixel
     // Once more after the last movement, to see how long its frame took.
     if (moving) ask();
   }
-  let programs: { isReady: () => boolean }[] | undefined;
+  let programs: { isReady: () => boolean }[] | undefined; const prints = new Set<Texture>();
   /** Graphics cards take a second or more for their programs. They are asked for all at once, and the page goes on meanwhile. */
   function compiled() {
-    if (!programs) { renderer.compile(scene, camera); programs = renderer.info.programs as unknown as typeof programs; }
-    if (programs!.every(program => program.isReady())) return true;
+    const start = performance.now();
+    if (later) { later(); later = undefined; ask(); return false; }
+    // Without the flush the last of them may lie unsent for seconds.
+    if (!programs) { renderer.compile(scene, camera); askForShadows(); renderer.getContext().flush(); programs = renderer.info.programs as unknown as typeof programs;
+      scene.traverse(node => { if (node instanceof Mesh) for (const { map } of [node.material].flat() as MeshStandardMaterial[]) if (map) prints.add(map); }); }
+    // Meanwhile the pictures are sent, a few at a time, so the first frame need not send them all.
+    for (const print of prints) { if (performance.now() - start > UPLOAD) break; renderer.initTexture(print); prints.delete(print); }
+    if (!prints.size && programs!.every(program => program.isReady())) return true;
     setTimeout(ask, 20); return false;
+  }
+  /** three.js asks for the programs that draw shadows one by one, and waits for each, in the first picture. It finds them ready when the same ones were asked for before. */
+  function askForShadows() {
+    const kinds = new Map<string, Mesh>(), sheet = new WebGLRenderTarget(1, 1);
+    scene.traverse(node => { if (node instanceof Mesh && node.castShadow) for (const { map, side } of [node.material].flat() as MeshStandardMaterial[]) {
+      const key = [node instanceof InstancedMesh && (node.instanceColor ? 'shades' : 'many'), !!map, side].join(); if (kinds.has(key)) continue;
+      const twin = node.clone(false); twin.material = new MeshDepthMaterial({ map, side: side === DoubleSide ? side : BackSide }); kinds.set(key, twin); } });
+    const { fog } = scene; scene.fog = null; renderer.setRenderTarget(sheet); renderer.compile(new Group().add(...kinds.values()), camera, scene); renderer.setRenderTarget(null); scene.fog = fog; sheet.dispose();
   }
   function paint(now: { view: CameraView }, onlyLooked: boolean) {
     const ratio = wanted(), way = `${now.view.turn}:${now.view.tilt}`; if (ratio !== renderer.getPixelRatio()) renderer.setPixelRatio(ratio);

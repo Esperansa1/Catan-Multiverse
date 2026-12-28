@@ -12,8 +12,8 @@ type Paint = string | readonly [string, string];
 
 const part = (shape: BufferGeometry, paint: Paint, at: Triple = [0, 0, 0], turn: Triple = [0, 0, 0], stretch: Triple = [1, 1, 1]) => {
   const solid = shape.index ? shape.toNonIndexed() : shape, spots = solid.getAttribute('position'), [low, high] = (typeof paint === 'string' ? [paint, paint] : paint).map(color => new Color(color)) as [Color, Color];
-  solid.computeBoundingBox(); const { min, max } = solid.boundingBox!, colors: number[] = [];
-  for (let i = 0; i < spots.count; i++) colors.push(...low.clone().lerp(high, (spots.getY(i) - min.y) / (max.y - min.y || 1)).toArray());
+  solid.computeBoundingBox(); const { min, max } = solid.boundingBox!, colors = new Float32Array(spots.count * 3), mix = new Color();
+  for (let i = 0; i < spots.count; i++) mix.lerpColors(low, high, (spots.getY(i) - min.y) / (max.y - min.y || 1)).toArray(colors, i * 3);
   solid.setAttribute('color', new Float32BufferAttribute(colors, 3)); solid.deleteAttribute('uv');
   return solid.applyMatrix4(new Matrix4().compose(new Vector3(...at), new Quaternion().setFromEuler(new Euler(...turn)), new Vector3(...stretch)));
 };
@@ -42,7 +42,7 @@ function peak(radius: number, height: number, at: Triple, wobble: number): Buffe
   return facets.translate(...at);
 }
 const stem = (x: number, z: number, height: number, lean = 0) => [part(post(.007, .009, height, 5), ['#4f6b1f', '#7f9a35'], [x, 0, z], [0, 0, lean])];
-const ear = (x: number, z: number) => [part(post(.03, .014, .085, 5), ['#a86a12', '#e0a028'], [x, 0, z]), part(new SphereGeometry(.036, 6, 4), ['#e9a925', '#ffe08a'], [x, .105, z], [0, 0, 0], [1, 1.35, 1])];
+const ear = (x: number, z: number) => [part(new CylinderGeometry(.03, .014, .085, 5, 1, true).translate(0, .0425, 0), ['#a86a12', '#e0a028'], [x, 0, z]), part(new SphereGeometry(.036, 5, 3), ['#e9a925', '#ffe08a'], [x, .105, z], [0, 0, 0], [1, 1.35, 1])];
 const tower = (x: number, z: number, radius: number, height: number) => [part(post(radius, radius * 1.08, height, 10), ['#a9b4c0', '#eef1f4'], [x, 0, z]), part(post(radius * 1.28, radius * 1.1, .035, 10), '#ffffff', [x, height, z]), part(cone(radius * 1.3, radius * 1.9, 10), ['#2c4f86', '#4f86cc'], [x, height + .035, z])];
 const crate = (x: number, y: number, z: number, size: number, turn = 0) => part(box(size, size, size), ['#aebdca', '#fbfdff'], [x, y, z], [0, turn, 0]);
 

@@ -31,7 +31,9 @@ export function Tabletop({ board, tileArt, sitters, camera, dice, roll, fail, ch
     let closed = false, made: Table3D | undefined;
     import('./tabletopScene').then(({ createTable }) => {
       if (closed) return;
-      made = createTable(canvas.current!, plane.current!, PIXELS, () => setShown(true)); setTable(made);
+      made = createTable(canvas.current!, plane.current!, PIXELS, () => setShown(true));
+      // The page may answer a click before the table is laid.
+      requestAnimationFrame(() => { if (!closed) setTable(made); });
     }).catch(error => { console.error(error); if (!closed) fail(); });
     return () => { closed = true; made?.dispose(); };
   }, []);
