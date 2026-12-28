@@ -33,6 +33,7 @@ Every requirement names the person who asked for it. **Esperansa** owns the proj
 | Results, rematch and replay, also of earlier games | Esperansa, confirmed 27 Dec when asked | Keep. Claude's idea at first. The recorder also proves that the rules repeat exactly |
 | House rules (Friendly Robber, balanced dice) | Esperansa, confirmed 27 Dec when asked | Keep. Part of the lobby design picked on 26 Dec |
 | 5–6 players, also in the expansions | Esperansa, confirmed 27 Dec when asked | Keep. Base games follow an official rule. The expansion layouts are our own, because we have no 5–6 rulebooks |
+| GitHub tests every push, and `main` puts public images on Docker Hub once the tests pass | Esperansa, 28 Dec | Keep: `.github/workflows/ci.yml`. Decision 7 |
 
 ### Cut and put back
 
@@ -46,8 +47,9 @@ Made by the owner. Ask before reversing one.
 2. **Bots:** not needed for now. `legalActions` drives the random-play test and the sandbox demo players.
 3. **Turn timers:** in scope. Chat and spectators were called a bonus and out of scope at first; the owner has since asked to keep both.
 4. **Combinations:** not allowed for now. A game uses the base game plus at most one expansion.
-5. **Art:** new assets come from downloads, our own generated art, or colonist.io. The project will not be published, so asset licensing is not a blocker.
+5. **Art:** new assets come from downloads, our own generated art, or colonist.io. This assumed that the project would not be published; decision 7 has since made the client image, with its art, public.
 6. **Timer expiry:** the turn ends automatically. A decision that must be made before the game can go on gets the smallest forced default: required discards are picked at random, open trade offers are declined, and a required robber or placement move picks a random legal option.
+7. **Docker images:** public on Docker Hub (28 December 2026), an exception to the limit on keeping the project private. The publisher's permission and the rights to third-party art are still unresolved.
 
 ## What the rules leave out
 
