@@ -11,7 +11,7 @@ Stack: TypeScript (ESM, npm workspaces), Colyseus + Express server, React 19 + V
 - `apps/client`: entry `src/main.tsx` (Menu → Lobby → Table); `src/useRoom.ts` is the connection; `src/modules.ts` is the client expansion registry; `src/actions.tsx` turns legal actions into clicks; `src/cues.ts` works out the sounds from two snapshots; `src/help.tsx` holds the in-app rules. `src/Tabletop.tsx` is the 3D view of the table: three.js (`tabletop*.ts`, one file a part, joined by `tabletopScene.ts`, loaded on first use) draws everything, and the same SVG `Board` lies on the tiles, slanted by CSS and unseen, to take the clicks. `tabletopSeating.ts` says where everything lies.
 - `assets/`: Vite's `publicDir`. Everything in it is served publicly and copied into the client build. Expansion art is in `assets/exp/`.
 - `tests/e2e`: Playwright specs. `scripts/`: `smoke.mjs` plays a game against a running server, `measure.mjs` reports what a game costs a browser. `references/`: the owner's pictures of the look they want.
-- `docs/rules/*.md`: our rules specs, one per expansion plus 5–6 players. `docs/ROADMAP.md`: each requirement and who asked for it, owner decisions, and what is left out or unchecked. `docs/ART.md`: art formats and names. `docs/CHANGES.md`: what changed on 26 and 27 December 2026, with measurements.
+- `docs/rules/*.md`: our rules specs, one per expansion plus 5–6 players. `docs/ROADMAP.md`: each requirement and who asked for it, owner decisions, and what is left out or unchecked. `docs/ART.md`: art formats and names. `docs/CHANGES.md`: what changed from 26 to 28 December 2026, with measurements.
 
 ## Commands
 
