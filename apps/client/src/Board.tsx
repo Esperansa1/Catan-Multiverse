@@ -46,6 +46,8 @@ const HARBOR = { offshore: .58, pier: .62, wood: '#dd952f', edge: '#603913', wid
 const CITY_SPOT_RING = .36;
 /** The sea is one sheet of water reaching this far past the board, so panning and zooming out never show its edge. */
 const SEA_REACH = 40;
+/** The waves on it stop sooner, still out of sight: a browser draws far more than the screen shows, and patterns take it long. */
+const WAVES_REACH = 16;
 /** Solid, and one shape each: see-through ones, a hex at a time, took a third of the time the whole board does. */
 const COAST = { shallow: '#1a87b7', shallowWidth: .85, surf: '#54adcf', surfWidth: .34 } as const;
 // Sea inside the map draws like the surrounding frame water, without a land tile border.
@@ -86,16 +88,16 @@ export function frameOf(board: BoardModel) {
 /** Sea, tiles, harbours and tile art. They are most of the drawing and rarely change, so React skips them on every other move. */
 const Ground = memo(function Ground({ board, tileArt }: Required<Pick<Props, 'board' | 'tileArt'>>) {
   const own = frameOf(board), harbors = harborsOf(board);
+  const land = Object.values(board.hexes).filter(hex => !isSea(hex)).map(hex => `M${hexPoints(hex.x, hex.y)}Z`).join('');
   return <><defs>
     <pattern id="sea-lines" width="2.4" height="1.6" patternUnits="userSpaceOnUse">
       <path d="M.2 .4Q.35 .28 .5 .4T.8 .4M1.5 1.15Q1.65 1.03 1.8 1.15T2.1 1.15M1.35 .3Q1.45 .22 1.55 .3M.35 1.3Q.45 1.22 .55 1.3" fill="none" stroke="#b7e4ee" strokeWidth=".025" strokeLinecap="round" opacity=".28"/>
     </pattern>
   </defs>
   <g pointerEvents="none" data-sea>
-    {[TERRAIN.sea.color, 'url(#sea-lines)'].map(fill => <rect key={fill} x={own.x - SEA_REACH} y={own.y - SEA_REACH}
-      width={own.width + 2 * SEA_REACH} height={own.height + 2 * SEA_REACH} fill={fill}/>)}
-    {([[COAST.shallow, COAST.shallowWidth], [COAST.surf, COAST.surfWidth]] as const).map(([color, width]) => <path key={color} fill={color} stroke={color} strokeWidth={width} strokeLinejoin="round"
-      d={Object.values(board.hexes).filter(hex => !isSea(hex)).map(hex => `M${hexPoints(hex.x, hex.y)}Z`).join('')}/>)}
+    {([[TERRAIN.sea.color, SEA_REACH], ['url(#sea-lines)', WAVES_REACH]] as const).map(([fill, reach]) => <rect key={fill} x={own.x - reach} y={own.y - reach}
+      width={own.width + 2 * reach} height={own.height + 2 * reach} fill={fill}/>)}
+    {([[COAST.shallow, COAST.shallowWidth], [COAST.surf, COAST.surfWidth]] as const).map(([color, width]) => <path key={color} fill={color} stroke={color} strokeWidth={width} strokeLinejoin="round" d={land}/>)}
     {/* Only sea that ships sail on shows its edges. */}
     {Object.values(board.hexes).filter(isSea).map(hex => <polygon key={hex.id} points={hexPoints(hex.x, hex.y)} fill="none" stroke="#a9dcec" strokeWidth=".02" opacity=".35"/>)}
   </g>
@@ -106,12 +108,10 @@ const Ground = memo(function Ground({ board, tileArt }: Required<Pick<Props, 'bo
           width={HEX.width} height={HEX.height} preserveAspectRatio="none" pointerEvents="none"/>
       : <polygon key={hex.id} points={hexPoints(hex.x, hex.y)} fill={TERRAIN[hex.terrain].color}/>;
   })}
-  {Object.values(board.hexes).filter(hex => !isSea(hex)).map(hex => <g key={`border:${hex.id}`} pointerEvents="none">
-    <polygon points={hexPoints(hex.x, hex.y)} fill="none" stroke={TILE_BORDER.outer}
-      strokeWidth={TILE_BORDER.outerWidth} strokeLinejoin="round"/>
-    <polygon points={hexPoints(hex.x, hex.y)} fill="none" stroke={TILE_BORDER.gold}
-      strokeWidth={TILE_BORDER.goldWidth} strokeLinejoin="round"/>
-  </g>)}
+  <g pointerEvents="none" fill="none" strokeLinejoin="round">
+    <path d={land} stroke={TILE_BORDER.outer} strokeWidth={TILE_BORDER.outerWidth}/>
+    <path d={land} stroke={TILE_BORDER.gold} strokeWidth={TILE_BORDER.goldWidth}/>
+  </g>
   {harbors.map(h => <g key={h.id} data-harbor={h.port} pointerEvents="none">
     {([[HARBOR.edge, HARBOR.edgeWidth], [HARBOR.wood, HARBOR.width]] as const).map(([color, width]) => h.ends.map((end, i) => <line key={`${color}${i}`}
       x1={end.x} y1={end.y} x2={end.x + (h.x - end.x) * HARBOR.pier} y2={end.y + (h.y - end.y) * HARBOR.pier} stroke={color} strokeWidth={width} strokeLinecap="round"/>))}

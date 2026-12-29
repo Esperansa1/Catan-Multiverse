@@ -96,14 +96,14 @@ The same with the whole browser kept to one of the computer's six cores, which i
 | One core | Graphics card | | No graphics driver | | No graphics card | |
 |---|---|---|---|---|---|---|
 | | Before | After | Before | After | Before | After |
-| Dragging the flat board | 126 | 130 | 34–37 | 38–41 | 60 | 60 |
+| Dragging the flat board | 126 | 130 | 34–37 | 42 | 60 | 60 |
 | Zooming the flat board with the wheel | 122 | 131 | 4 | 82–103 | 31 | 60 |
-| Flat board while you choose a spot | 132 | 130 | 9–10 | 59–67 | 60 | 60 |
+| Flat board while you choose a spot | 132 | 130 | 9–10 | 66–69 | 60 | 60 |
 | Turning or dragging the 3D table | 121–127 | 126–130 | 6 | 20–28 | 4 | 33–50 |
 | Opening the 3D table, until its first picture | 2.0 s | 1.5 s | 3.7 s | 1.7–2.2 s | 3.2 s | 1.5–1.6 s |
 | Longest standstill of the page meanwhile | 1.2 s | 0.7 s | 1.6 s | 0.2–1.0 s | 2.0 s | 0.15 s |
 
-- **Flat board:** dragging it no longer restyles every piece on it, nor draws the wood that lies unseen under the sea: on one core without a graphics driver, a drag that goes on now shows 103–116 frames a second instead of 70–87. The coast is drawn in solid colours, which look the same and take far less time. Zooming stretches the picture there is while the wheel turns, and draws it sharp once it stops. Markers and ships move in small steps for a few seconds instead of repainting the board on every frame.
+- **Flat board:** dragging it no longer restyles every piece on it, nor draws the wood that lies unseen under the sea: on one core without a graphics driver, a drag that goes on now shows 103–116 frames a second instead of 70–87. The coast is drawn in solid colours, which look the same and take far less time, all gold borders are one shape, and the waves stop where no screen shows them: drawing the board afresh takes a quarter less. On that one core a single press of a zoom button still stutters. Zooming stretches the picture there is while the wheel turns, and draws it sharp once it stops. Markers and ships move in small steps for a few seconds instead of repainting the board on every frame.
 - **3D table, drawing:** some 120,000 triangles in 210 draws a frame instead of 510,000 in 470. Shadows are drawn again only when something that casts one has moved. What lies on top is drawn first, so less is painted twice.
 - **3D table, opening:** the ground of each terrain takes a fraction of the painting it did, there are 17 graphics programs instead of 23 and they are prepared side by side, and pictures go to the graphics card while the page waits for those. The board is laid a part at a time, a frame each, and the table is shown once its first picture is finished, so the page rarely has to wait for it. It takes clicks only from then on.
 - **Clicks:** a quick click right after a drag was ignored until the next frame, which a slow computer takes long to draw. Now it counts.
