@@ -118,6 +118,8 @@ svg.lucide { flex: none; width: 16px; height: 16px; stroke-width: 1.5; }
   /* clip, not hidden: focusing an islet off the screen must not scroll the board away from its dice and buttons */
   grid-column: 1; grid-row: 1; position: relative; min-width: 0; min-height: 0; overflow: clip;
   cursor: grab; touch-action: none;
+  /* The sea's own colour (TERRAIN), unseen under the board: without it the screen's wood is drawn there too, on every frame of a drag */
+  background: #0875ad;
 }
 .board-stage:active { cursor: grabbing; }
 /* Not inherited: a drag sets them on every frame, and restyling every piece on the board took most of that frame */
@@ -142,7 +144,7 @@ svg.lucide { flex: none; width: 16px; height: 16px; stroke-width: 1.5; }
 .placement-marker:hover, .placement-marker-selected { fill: var(--brass); stroke: var(--token); stroke-width: .05; }
 /* Legal spots bob like buoys so open choices read at a glance; units are board units (1 = hex radius). */
 /* Motion on the board repaints all of it, so it calls for attention and then rests: endless, it kept half a processor core busy. Steps of about a pixel look the same and repaint a tenth as often. */
-.placement-marker { transform-box: fill-box; animation: marker-bob 1.4s steps(6) 5; }
+.placement-marker { transform-box: fill-box; animation: marker-bob 1.4s steps(4) 5; }
 .placement-marker:hover, .placement-marker-selected { animation-play-state: paused; }
 .board-zoom { position: absolute; z-index: 4; left: 8px; bottom: 12px; display: grid; gap: 8px; }
 .board-zoom button { width: 32px; height: 32px; padding: 0; }

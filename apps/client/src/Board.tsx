@@ -46,7 +46,8 @@ const HARBOR = { offshore: .58, pier: .62, wood: '#dd952f', edge: '#603913', wid
 const CITY_SPOT_RING = .36;
 /** The sea is one sheet of water reaching this far past the board, so panning and zooming out never show its edge. */
 const SEA_REACH = 40;
-const COAST = { shallow: '#2f9cc4', shallowWidth: .85, surf: '#8fd3e6', surfWidth: .34 } as const;
+/** Solid, and one shape each: see-through ones, a hex at a time, took a third of the time the whole board does. */
+const COAST = { shallow: '#1a87b7', shallowWidth: .85, surf: '#54adcf', surfWidth: .34 } as const;
 // Sea inside the map draws like the surrounding frame water, without a land tile border.
 const isSea = (hex: { terrain: string }) => hex.terrain === 'sea';
 /** One entry per harbor: its two corners, and where its ship lies out at sea. */
@@ -93,8 +94,8 @@ const Ground = memo(function Ground({ board, tileArt }: Required<Pick<Props, 'bo
   <g pointerEvents="none" data-sea>
     {[TERRAIN.sea.color, 'url(#sea-lines)'].map(fill => <rect key={fill} x={own.x - SEA_REACH} y={own.y - SEA_REACH}
       width={own.width + 2 * SEA_REACH} height={own.height + 2 * SEA_REACH} fill={fill}/>)}
-    {([[COAST.shallow, COAST.shallowWidth, .45], [COAST.surf, COAST.surfWidth, .5]] as const).map(([color, width, opacity]) => <g key={color} opacity={opacity}>
-      {Object.values(board.hexes).filter(hex => !isSea(hex)).map(hex => <polygon key={hex.id} points={hexPoints(hex.x, hex.y)} fill={color} stroke={color} strokeWidth={width} strokeLinejoin="round"/>)}</g>)}
+    {([[COAST.shallow, COAST.shallowWidth], [COAST.surf, COAST.surfWidth]] as const).map(([color, width]) => <path key={color} fill={color} stroke={color} strokeWidth={width} strokeLinejoin="round"
+      d={Object.values(board.hexes).filter(hex => !isSea(hex)).map(hex => `M${hexPoints(hex.x, hex.y)}Z`).join('')}/>)}
     {/* Only sea that ships sail on shows its edges. */}
     {Object.values(board.hexes).filter(isSea).map(hex => <polygon key={hex.id} points={hexPoints(hex.x, hex.y)} fill="none" stroke="#a9dcec" strokeWidth=".02" opacity=".35"/>)}
   </g>
