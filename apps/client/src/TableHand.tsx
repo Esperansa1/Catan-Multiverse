@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCardPeek } from './CardPeek';
 import { COPY, GAME_ART, cardAsset } from './constants';
 import { clockText, COUNTDOWN_WARNINGS, useSecondsLeft } from './Countdown';
 import { withShortcut, type HeldCard, type HeldCards } from './Dock';
@@ -53,12 +54,11 @@ export function TableHand({ game, upright, held, flights, turn, freeRoads, paire
   useEffect(() => () => table.setHand(null), [table]);
 
   // The card under the mouse or with the keyboard's focus stands out; one that can do nothing stays put.
-  const [over, setOver] = useState<string>();
+  const { over, watch, peek } = useCardPeek(held);
   const lifted = all.findIndex(card => card.key === over && !card.disabled);
   useLayoutEffect(() => table.liftCard(lifted < 0 ? undefined : lifted), [table, lifted]);
-  const spot = (card: HeldCard, x: number) => <TableSpot key={card.key} block={cardBlock(seating.hand, x, layout.scale)} onPointerEnter={() => setOver(card.key)} onPointerLeave={() => setOver(undefined)}
-    onFocus={() => setOver(card.key)} onBlur={() => setOver(undefined)}>
-    <button data-self-resource={card.resource} disabled={card.disabled} title={card.title} aria-label={card.count === undefined ? card.label : `${card.label} ${card.count}`} onClick={event => card.press(event.currentTarget)}>
+  const spot = (card: HeldCard, x: number) => <TableSpot key={card.key} block={cardBlock(seating.hand, x, layout.scale)} {...watch(card)}>
+    <button data-self-resource={card.resource} disabled={card.disabled} title={card.title} aria-description={card.text} aria-label={card.count === undefined ? card.label : `${card.label} ${card.count}`} onClick={event => card.press(event.currentTarget)}>
       {card.count !== undefined && <strong className="sr-only">{card.count}</strong>}</button></TableSpot>;
 
   const flown = useRef(flights.at(-1)?.id ?? -1);
@@ -80,6 +80,7 @@ export function TableHand({ game, upright, held, flights, turn, freeRoads, paire
       {held.resources.map((card, i) => spot(card, layout.piles[i]!))}
       <div className="table-cards development-cards">{held.developments.map((card, i) => spot(card, layout.singles[i]!))}</div>
       <div className="table-cards development-cards module-cards">{held.extras.map((card, i) => spot(card, layout.singles[held.developments.length + i]!))}</div>
+      {peek}
     </div>}
     <TableSpot block={trayBlock(seating.dice)}><button aria-label={mayRoll ? 'Roll dice' : 'Dice result'} title={mayRoll ? withShortcut('Roll dice', 'roll') : undefined} disabled={!roll} onClick={roll}/></TableSpot>
     <TableSpot block={signBlock(seating.dice)} title={note}><p className="sr-only" role="status">{text}</p></TableSpot>

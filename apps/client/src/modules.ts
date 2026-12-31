@@ -25,8 +25,8 @@ export interface SpotChoice {
 export type SpotKind = 'vertex' | 'edge';
 /** A piece bought from the dock and then placed on the board. */
 export interface Purchase { command: string; label: string; icon: (ctx: ModuleContext) => string; cost: Hand }
-/** A card or token in the viewer's hand. `at` is the menu it opens (see `actions.tsx`); `named` cards share one picture, so they carry their name. */
-export interface HandCard { at: string; label: string; asset: string; named?: boolean }
+/** A card or token in the viewer's hand. `at` is the menu it opens (see `actions.tsx`); `named` cards share one picture, so they carry their name. `text` says what a card does, on the large card that pops up. */
+export interface HandCard { at: string; label: string; asset: string; named?: boolean; text?: string }
 /** One small number with its picture; `label` says what it is on hover. `good` and `bad` stand out. */
 export interface Info { icon: string; label: string; value?: string | number; tone?: 'good' | 'bad' }
 /**
