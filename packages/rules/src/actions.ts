@@ -202,8 +202,9 @@ function offerTrade({ s, p, onTurn }: Turn, action: ActionOf<'offerTrade'>): voi
   validHand(s, action.give); validHand(s, action.receive);
   if (!sumHand(action.give) || (action.receiveAny ? sumHand(action.receive) !== 0 : !sumHand(action.receive)) || !hasCards(p.hand, action.give)) fail('Invalid trade offer');
   if (Object.keys(action.give).some(id => amount(action.give, id) > 0 && amount(action.receive, id) > 0)) fail(SAME_CARD);
-  s.offers = [{ id: s.nextOfferId++, from: p.id, give: { ...action.give },
-    receive: { ...action.receive }, receiveAny: action.receiveAny === true, responses: {} }];
+  if (s.offers.length >= GAME_RULES.maxOpenOffers) fail(`You already have ${GAME_RULES.maxOpenOffers} open offers. Cancel one first`);
+  s.offers.push({ id: s.nextOfferId++, from: p.id, give: { ...action.give },
+    receive: { ...action.receive }, receiveAny: action.receiveAny === true, responses: {} });
   log(s, `${p.name} offered a trade.`);
 }
 /** What the partner of an offer pays: the asked cards, or one card of their choice for an open offer. */
@@ -228,7 +229,13 @@ function acceptTrade({ s, p, onTurn }: Turn, action: ActionOf<'acceptTrade'>): v
   const payment = offerPayment(offer, response.resource);
   if (!hasCards(p.hand, offer.give) || !hasCards(partner.hand, payment)) fail('Trade cards changed');
   transfer(p.hand, partner.hand, offer.give); transfer(partner.hand, p.hand, payment);
-  s.offers = []; log(s, `${p.name} traded with ${partner.name}.`);
+  // Offers may count on the same cards: those the trade used up are withdrawn, and so is a yes the partner can no longer pay for.
+  s.offers = s.offers.filter(o => o !== offer && hasCards(p.hand, o.give));
+  for (const o of s.offers) {
+    const said = o.responses[partner.id];
+    if (said?.status === 'accepted' && !hasCards(partner.hand, offerPayment(o, said.resource))) delete o.responses[partner.id];
+  }
+  log(s, `${p.name} traded with ${partner.name}.`);
 }
 function cancelTrade({ s, p }: Turn, action: ActionOf<'cancelTrade'>): void {
   const offer = s.offers.find(o => o.id === action.offerId);

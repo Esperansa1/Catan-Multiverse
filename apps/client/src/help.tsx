@@ -14,7 +14,7 @@ const BASICS = {
   build: `A road costs ${price(COST.road)}, a settlement ${price(COST.settlement)}. Settlements stay at least two edges apart from every other building, and join your own road.`,
   city: `A city (${price(COST.city)}) takes the place of a settlement. It is ${G.cityPoints} points and gets 2 cards instead of 1.`,
   bank: `The bank swaps ${G.defaultTradeRate} equal cards for 1 of your choice. A building at a harbor makes that ${G.genericPortRate}, or ${G.resourcePortRate} for the harbor's own resource.`,
-  trade: 'You may trade cards with the other players on your turn.',
+  trade: `You may trade cards with the other players on your turn. Up to ${G.maxOpenOffers} of your offers can be open at once, and they may count on the same cards.`,
   seven: '',
   robber: 'After a 7 you move the robber. It blocks its hex, and you take a card from a player beside it.',
   development: `A development card costs ${price(COST.development)}. You may play one a turn, but not on the turn you bought it.`,

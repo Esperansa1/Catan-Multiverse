@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
 import { Minus, X } from 'lucide-react';
-import { amount, emptyHand, hasCards, sumHand, type Hand } from '@hex/rules';
+import { GAME_RULES, amount, emptyHand, hasCards, sumHand, type Hand } from '@hex/rules';
 import { GAME_ART, bankHas, cardAsset, cardLabel } from './constants';
 import type { MenuItem } from './actions';
 import type { VisibleGame, SelfPlayer } from './types';
@@ -30,10 +30,11 @@ export function TradePanel({ game, self, isTurn, draft, setDraft, close, act, ex
       ? { give: from, receive: to, rate, count } : null;
   })();
   const canOffer = isTurn && sumHand(give) > 0 && hasCards(self?.hand ?? {}, give) && (receiveAny || sumHand(receive) > 0);
+  const full = game.offers.length >= GAME_RULES.maxOpenOffers;
   const other = { give: receive, receive: give };
   const reset = () => setDraft(() => ({ give: emptyHand(game.expansions), receive: emptyHand(game.expansions), receiveAny: false }));
   const submit = (target: 'bank' | 'players') => {
-    if (!canOffer || (target === 'bank' && !bankTrade)) return;
+    if (!canOffer || (target === 'bank' ? !bankTrade : full)) return;
     if (target === 'bank' && bankTrade) {
       const { count, ...trade } = bankTrade;
       for (let i = 0; i < count; i++) act({ type: 'bankTrade', ...trade });
@@ -73,7 +74,8 @@ export function TradePanel({ game, self, isTurn, draft, setDraft, close, act, ex
         <button className="btn-secondary tray-close" aria-label="Close trade" onClick={close}><X/></button>
         <button className="btn-secondary" disabled={!bankTrade || !canOffer} onClick={() => submit('bank')}
           title={bankTrade ? undefined : 'Give one kind of card at the rate shown under it and ask for a different one, e.g. 4 Brick for 1 Ore'}>Trade with bank</button>
-        <button className="btn-primary" disabled={!canOffer} onClick={() => submit('players')}>Offer to everyone</button>
+        <button className="btn-primary" disabled={!canOffer || full} onClick={() => submit('players')}
+          title={full ? `You have ${GAME_RULES.maxOpenOffers} open offers. Cancel one to make another` : undefined}>Offer to everyone</button>
       </div>
     </div>
   </div></div>;

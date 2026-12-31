@@ -7,6 +7,8 @@ export const GAME_RULES = {
   startingBankPerResource: 19, maxSettlements: 5, maxCities: 4, maxRoads: 15,
   discardThreshold: 7, robberRoll: 7, longestRoadMinimum: 5, largestArmyMinimum: 3,
   defaultTradeRate: 4, genericPortRate: 3, resourcePortRate: 2,
+  /** Trade offers one player may have open at once. */
+  maxOpenOffers: 3,
   freeRoadsCard: 2, baseDiceCount: 2, cityPoints: 2, awardPoints: 2
 } as const;
 export const BOARD_GEOMETRY = { radius: 2, coordinatePrecision: 10000, harborOffset: 0.4, frameDepth: 1 } as const;

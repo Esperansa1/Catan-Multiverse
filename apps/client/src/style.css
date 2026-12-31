@@ -340,21 +340,29 @@ svg.lucide { flex: none; width: 16px; height: 16px; stroke-width: 1.5; }
 .trade-extra button { width: 26px; height: 37px; padding: 0; border: 0; background: none; transition: transform var(--fast) var(--ease); }
 .trade-extra button:hover { transform: translateY(-3px); }
 .trade-extra button img { width: 100%; height: 100%; object-fit: contain; }
-/* An open offer: speech at the islets. TradeOffer.tsx puts each sign in its place. */
-.trade-offers { position: absolute; inset: 0; grid-area: 1 / 1 / 2 / 2; z-index: 8; overflow: hidden; pointer-events: none; }
+/* The open offers: speech at the islets. TradeOffer.tsx puts each sign in its place. The trade tray and the prompts lie over them. */
+.trade-offers { position: absolute; inset: 0; grid-area: 1 / 1 / 2 / 2; z-index: 6; overflow: hidden; pointer-events: none; }
 .trade-offers > * {
   position: absolute; left: 0; top: 0; width: max-content; border: 3px solid #4a2c0b; background: var(--token); color: var(--parchment-ink);
   pointer-events: auto; animation: fade-in var(--enter) var(--ease) both;
 }
-.offer-bubble { display: grid; gap: 6px; max-width: min(460px, 100% - 16px); padding: 6px 12px 8px; border-radius: 14px; font-size: 13px; }
+.offer-bubble { display: flex; flex-direction: column; gap: 6px; max-width: min(460px, 100% - 16px); max-height: var(--board-room); padding: 6px 12px 8px; border-radius: 14px; font-size: 13px; }
 .offer-bubble:after { content: ''; position: absolute; left: var(--tail); top: -10px; width: 14px; height: 14px; margin-left: -7px; border: solid #4a2c0b; border-width: 3px 0 0 3px; background: var(--token); rotate: 45deg; }
 .offer-bubble[data-side=above]:after { top: auto; bottom: -10px; rotate: 225deg; }
 .offer-bubble[data-side=right]:after { left: -10px; top: var(--tail); margin: -7px 0 0; rotate: -45deg; }
 .offer-bubble[data-side=left]:after { left: auto; right: -10px; top: var(--tail); margin: -7px 0 0; rotate: 135deg; }
 /* At its own islet a sign needs no name; one kept on the screen while its islet is far off does. */
 .offer-name { display: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-[data-adrift] .offer-name { display: block; }
+:is([data-adrift], [data-over]) > .offer-name { display: block; }
+.offer-bubble[data-over]:after { display: none; }
+.offer-bubble > .offer-name { flex: none; }
 .offer-name:before { content: ''; display: inline-block; width: 12px; height: 12px; margin-right: 6px; border: 2px solid #4a2c0b; border-radius: 3px; background: var(--seat); vertical-align: -1px; }
+/* The padding keeps the counts and the ring of a picked card, which stick out, from being cut off. */
+.offer-list { display: grid; gap: 8px; margin: -4px; padding: 4px; overflow-y: auto;
+  /* A shade at the lower edge while there is more to scroll to: the first layer moves with the rows and hides it at the end. */
+  background: linear-gradient(transparent, var(--token) 60%) 0 100% / 100% 28px no-repeat local, linear-gradient(transparent, #4a2c0b66) 0 100% / 100% 14px no-repeat; }
+.offer-row { display: grid; gap: 6px; }
+.offer-row + .offer-row { padding-top: 8px; border-top: 2px solid #4a2c0b40; }
 .offer-swap { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 6px 10px; }
 .offer-swap > svg.lucide { width: 22px; height: 22px; margin-bottom: 14px; stroke-width: 2.5; }
 .offer-swap > .btn-secondary { margin: 0 0 8px 4px; }
@@ -372,9 +380,14 @@ svg.lucide { flex: none; width: 16px; height: 16px; stroke-width: 1.5; }
 .offer-reply { display: flex; align-items: center; gap: 4px; max-width: 200px; min-height: 28px; padding: 2px 8px; border-radius: 14px; font-size: 13px; font-weight: 700; }
 .offer-reply svg.lucide { stroke-width: 3; }
 .offer-reply.rejected { color: #a02a12; }
-.trade-offers > .accepted { min-height: 36px; padding: 2px 12px; border-radius: 18px; background: #1c7a3a; color: #fff; }
-.trade-offers > .accepted:hover { background: #166130; }
+.offer-reply.accepted { min-height: 36px; padding: 2px 12px; border-radius: 18px; background: #1c7a3a; color: #fff; }
+.offer-reply.accepted:hover { background: #166130; }
 .offer-reply img { width: 20px; height: 28px; object-fit: contain; }
+.offer-said { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.offer-said > .offer-reply { border: 2px solid #4a2c0b; }
+.offer-said .offer-name { display: block; }
+/* On an upright phone the maker of several offers keeps the island in view above them. */
+@media (max-width: 620px) { .offer-bubble:has(.offer-said) { max-height: calc(var(--board-room) * .5); } }
 .development-picker {
   position: absolute; z-index: 9; grid-area: 1 / 1 / 2 / 2; left: var(--islet-room); right: var(--dice-room); bottom: 10px; width: fit-content; margin-inline: auto;
   display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 16px; padding: 6px 12px;
@@ -463,7 +476,7 @@ svg.lucide { flex: none; width: 16px; height: 16px; stroke-width: 1.5; }
 @media (max-width: 1100px), (max-height: 640px) {
   .trade-offers > :is(.accepted, .rejected) { flex-wrap: wrap; justify-content: center; max-width: 92px; gap: 0 4px; padding: 3px 8px; border-radius: 12px; }
   .trade-offers > .accepted > svg.lucide { display: none; }
-  :is(.accepted, .rejected) > .offer-name { display: block; flex: 0 0 100%; font-size: 11px; line-height: 13px; text-align: center; }
+  .trade-offers > :is(.accepted, .rejected) > .offer-name { display: block; flex: 0 0 100%; font-size: 11px; line-height: 13px; text-align: center; }
 }
 /* Whom to rob is answered on the islets, and a small screen has them right above the dock. The hex is chosen by then, so the hint lies on the island. */
 @media (max-width: 1100px), (max-height: 640px) {

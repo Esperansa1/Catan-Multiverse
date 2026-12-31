@@ -1,5 +1,5 @@
 import { test, expect, type Locator, type Page } from '@playwright/test';
-import { ck, type GameState } from '@hex/rules';
+import { ck, type GameState, type TradeOffer } from '@hex/rules';
 import { SCENES } from './asset-scenes';
 import { loadState, sharedSandbox } from './lobby';
 
@@ -114,6 +114,102 @@ test('the replies to an offer appear at the islets and stay reachable however fa
   await expect(page.locator('.last-event')).toContainText('traded with Cam');
   await expect(signs).toHaveCount(0);
   await page.getByRole('button', { name: 'Reset board view' }).click();
+});
+
+/** Three offers of one seat: the first two count on the same wool. */
+const threeFrom = (state: GameState, seat: number, responses: GameState['offers'][number]['responses'][] = [{}, {}, {}]) => {
+  Object.assign(state.players[seat]!.hand, { wool: 1, lumber: 2 });
+  offerFrom(state, seat, {});
+  const from = state.players[seat]!.id;
+  const terms: Partial<TradeOffer>[] = [{ give: { wool: 1 }, receive: { ore: 1 } }, { give: { wool: 1 }, receive: { grain: 1 } }, { give: { lumber: 2 }, receive: {}, receiveAny: true }];
+  state.offers = terms.map((offer, i) => ({ id: i + 1, from, give: {}, receive: {}, receiveAny: false, ...offer, responses: responses[i]! }));
+  state.nextOfferId = 4;
+  return state;
+};
+/** Nothing of an offer may lie off the board or under another sign, or its button could not be pressed. */
+const expectReachable = async (page: Page) => expect(async () => {
+  const area = await box(page.locator('.board-stage')), signs = await Promise.all((await page.locator('.trade-offers > *').all()).map(box));
+  signs.forEach((at, i) => {
+    expect(at.x).toBeGreaterThanOrEqual(area.x); expect(at.y).toBeGreaterThanOrEqual(area.y);
+    expect(at.x + at.width).toBeLessThanOrEqual(area.x + area.width); expect(at.y + at.height).toBeLessThanOrEqual(area.y + area.height);
+    for (const other of signs.slice(i + 1)) expect(overlap(at, other)).toBe(false);
+  });
+  for (const button of await page.locator('.trade-offers button:enabled').all()) await button.click({ trial: true, timeout: 1_000 });
+}).toPass({ timeout: 10_000 });
+
+test('several offers of one player are answered one by one', async ({ browser }) => {
+  const { page, ids } = await sharedSandbox(browser, { width: 1440, height: 900 });
+  const state = threeFrom(scene(ids), 2);
+  Object.assign(state.players[0]!.hand, { brick: 1, lumber: 0, wool: 0, grain: 1, ore: 0 });
+  await loadState(page, state, 'three offers');
+  const offers = page.getByRole('status', { name: 'Trade offers' }), nth = (n: number) => offers.getByRole('group', { name: `Offer ${n}` });
+  await expect(offers.getByRole('group')).toHaveCount(3);
+  await expect(nth(1)).toContainText('You are missing 1 Ore');
+  await nth(2).getByRole('button', { name: 'Accept' }).click();
+  await expect(nth(2)).toContainText('Accepted. Cam chooses');
+  await nth(3).getByRole('button', { name: 'Pay with Brick' }).click();
+  await nth(3).getByRole('button', { name: 'Reject' }).click();
+  await expect(nth(3)).toContainText('You rejected this');
+  await expect(nth(2), 'the other answer stays').toContainText('Accepted. Cam chooses');
+  for (const [width, height] of [[1440, 900], [390, 844], [844, 390]] as const) { await page.setViewportSize({ width, height }); await expectReachable(page); }
+});
+
+test('the maker of several offers picks a partner for each, and a trade withdraws the ones it used up', async ({ browser }) => {
+  const { page, ids } = await sharedSandbox(browser, { width: 1440, height: 900 });
+  const yes = { status: 'accepted' } as const, [, bea, cam, dov] = ids as [string, string, string, string];
+  const state = threeFrom(scene(ids), 0, [{ [bea]: yes, [cam]: yes }, { [bea]: yes, [dov]: { status: 'rejected' } }, { [bea]: { ...yes, resource: 'ore' } }]);
+  Object.assign(state.players[1]!.hand, { ore: 2, grain: 1 });
+  await loadState(page, state, 'three offers with answers');
+  const offers = page.getByRole('status', { name: 'Trade offer' }), rows = page.locator('.offer-row'), islets = page.locator('.trade-offers > .offer-reply');
+  await expect(rows).toHaveCount(3);
+  for (const [width, height] of [[390, 844], [844, 390], [1440, 900]] as const) { await page.setViewportSize({ width, height }); await expectReachable(page); }
+  // On a phone their maker still reaches the board, to build on it and to drag the rest of it into view.
+  const uncovered = async () => {
+    const bubble = await box(offers), tiles = await Promise.all((await page.locator('[data-hex-id]').all()).map(box));
+    return tiles.map(at => !overlap({ x: at.x + at.width / 2, y: at.y + at.height / 2, width: 0, height: 0 }, bubble));
+  };
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(async () => {
+    const tiles = await uncovered();
+    expect(tiles.filter(Boolean).length).toBeGreaterThan(tiles.length / 2);
+  }).toPass({ timeout: 5_000 });
+  await page.mouse.move(15, 280); await page.mouse.down(); await page.mouse.move(15, 170, { steps: 4 }); await page.mouse.up();
+  await expect(async () => expect(await uncovered()).not.toContain(false)).toPass({ timeout: 5_000 });
+  await page.getByRole('button', { name: 'Reset board view' }).click();
+  const second = offers.getByRole('group', { name: 'Offer 2' });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(second.getByRole('img', { name: 'Dov: rejected' })).toBeVisible();
+
+  // No fourth offer before one of the three is gone.
+  await page.getByRole('button', { name: 'Trade', exact: true }).click();
+  const tray = page.getByRole('dialog', { name: 'Trade' }), offer = tray.getByRole('button', { name: 'Offer to everyone' });
+  await tray.getByRole('button', { name: 'Give Lumber' }).click();
+  await tray.getByRole('button', { name: 'Receive Brick' }).click();
+  await expect(offer).toBeDisabled();
+  await expect(offer).toHaveAttribute('title', /You have 3 open offers/);
+
+  await second.getByRole('button', { name: 'Accept trade with Bea' }).click();
+  await expect(page.locator('.last-event')).toContainText('traded with Bea');
+  await expect(rows, 'both offers of the wool are gone').toHaveCount(1);
+  await expect(offers.getByRole('img', { name: '2 Lumber' })).toBeVisible();
+  await expect(islets, 'a single offer has its answers at the islets again').toHaveCount(3);
+  await expect(page.getByRole('button', { name: 'Accept trade with Bea' })).toBeVisible();
+  await expect(offer).toBeEnabled();
+  await tray.getByRole('button', { name: 'Clear' }).click();
+  await tray.getByRole('button', { name: 'Close trade' }).click();
+  await offers.getByRole('button', { name: 'Cancel trade offer' }).click();
+  await expect(rows).toHaveCount(0);
+
+  // A knight played meanwhile: the offers wait until the robber stands.
+  const robbing = threeFrom(scene(ids), 0); robbing.phase = 'robber'; robbing.afterRobberPhase = 'action'; ck(robbing).attacked = true;
+  await loadState(page, robbing, 'the robber first');
+  await expect(page.locator('[data-legal-placement="robber"]').first()).toBeVisible();
+  await expect(page.locator('.trade-offers')).toHaveCount(0);
+  const free = Object.values(robbing.board.hexes).find(hex => hex.id !== robbing.board.robber && !['sea', 'fog'].includes(hex.terrain)
+    && !robbing.players.slice(1).some(player => [...player.settlements, ...player.cities].some(at => hex.vertices.includes(at))))!;
+  await page.locator(`[data-hex-id="${free.id}"] [data-legal-placement="robber"]`).click();
+  await page.getByRole('button', { name: 'Confirm robber' }).click();
+  await expect(rows).toHaveCount(3);
 });
 
 test('on small screens the hint about whom to rob covers no islet and no button', async ({ browser }) => {

@@ -9,7 +9,7 @@ const TIMERS = { turnMs: 60_000, decisionMs: 20_000 };
 const STEP_MS = 1_000;
 /** Per scenario, a seed from 1 to 400 whose game ends soon, and uses its rarer commands and branches on the way. If a rules change leaves one unused, try another before suspecting the rules. Most others work too, but a few stall Pirate Islands with every ship spent. */
 const SEEDS: Record<string, number> = {
-  'base': 125, 'C&K': 14, 'Seafarers headingForNewShores': 324, 'Seafarers fourIslands': 12, 'Seafarers fogIslands': 398, 'Seafarers throughTheDesert': 240,
+  'base': 125, 'C&K': 1, 'Seafarers headingForNewShores': 324, 'Seafarers fourIslands': 12, 'Seafarers fogIslands': 398, 'Seafarers throughTheDesert': 240,
   'Seafarers forgottenTribe': 3, 'Seafarers clothForCatan': 22, 'Seafarers pirateIslands': 21, 'Seafarers wondersOfCatan': 261,
   'Seafarers newWorld': 295, 'T&B fishermen': 163, 'T&B rivers': 328, 'T&B caravans': 220, 'T&B barbarianAttack': 21, 'T&B tradersBarbarians': 161,
   'E&P landHo': 181, 'E&P pirateLairs': 358, 'E&P fishForCatan': 86, 'E&P spicesForCatan': 181, 'E&P explorersPirates': 126

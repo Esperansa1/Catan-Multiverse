@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  GAME_RULES, applyAction, createGame, legalActions, legalRoadEdges, legalSettlementVertices, nextDeadline, pick, playerView, roadLength, seededRandom, stampDeadlines,
+  GAME_RULES, applyAction, createGame, legalActions, legalRoadEdges, legalSettlementVertices, nextDeadline, pick, playerView, resolveExpiry, roadLength, seededRandom, stampDeadlines,
   type Action, type Hand, type GameState, type Resource
 } from '../src/index.js';
 import { expectCardsConserved, people } from './helpers.js';
@@ -127,6 +127,40 @@ describe('trade', () => {
     expect(legalActions(open, 'p1').flatMap(a => a.type === 'respondTrade' && a.accept ? [a.resource] : [])).toEqual(['brick']);
     expect(() => play(open, 'p1', { type: 'respondTrade', offerId, accept: true, resource: 'wool' })).toThrow('same card');
     expect(play(open, 'p1', { type: 'respondTrade', offerId, accept: true, resource: 'brick' }).offers[0]!.responses.p1!.status).toBe('accepted');
+  });
+  describe('with several offers open', () => {
+    const offer = (give: Hand, receive: Hand) => ({ type: 'offerTrade', give, receive }) as const;
+    const yes = (offerId: number) => ({ type: 'respondTrade', offerId, accept: true }) as const;
+    /** Offers 1 and 2 count on the same wool, offer 3 on the brick. p1 can pay for any one of them with a single ore. */
+    const three = () => [offer({ wool: 1 }, { ore: 1 }), offer({ wool: 1 }, { grain: 1 }), offer({ brick: 1 }, { ore: 1 })]
+      .reduce((s, action) => play(s, 'p0', action), give(give(give(ready(), 0, { wool: 1, brick: 1 }), 1, { ore: 1 }), 2, { grain: 1, ore: 1 }));
+    it('keeps them side by side up to the limit, for every player to see', () => {
+      const s = three();
+      for (const id of ['p0', 'p1', 'p2']) expect(playerView(s, id).offers.map(o => o.id)).toEqual([1, 2, 3]);
+      expect(() => play(s, 'p0', offer({ brick: 1 }, { wool: 1 }))).toThrow('already have 3 open offers');
+      expect(legalActions(s, 'p0').some(a => a.type === 'offerTrade')).toBe(false);
+      const fewer = play(s, 'p0', { type: 'cancelTrade', offerId: 2 });
+      expect(fewer.offers.map(o => o.id)).toEqual([1, 3]);
+      expect(legalActions(fewer, 'p0').some(a => a.type === 'offerTrade')).toBe(true);
+      expect(play(fewer, 'p0', offer({ brick: 1 }, { grain: 1 })).offers.map(o => o.id)).toEqual([1, 3, 4]);
+    });
+    it('a trade withdraws the offers and the answers that can no longer be paid, and leaves the rest open', () => {
+      let s = three();
+      for (const [id, offerId] of [['p1', 1], ['p1', 3], ['p2', 2], ['p2', 3]] as const) s = play(s, id, yes(offerId));
+      const next = play(s, 'p0', { type: 'acceptTrade', offerId: 1, partnerId: 'p1' });
+      expect(next.offers.map(o => o.id)).toEqual([3]);
+      expect(next.offers[0]!.responses).toEqual({ p2: { status: 'accepted', resource: undefined } });
+      expect(() => play(next, 'p0', { type: 'acceptTrade', offerId: 2, partnerId: 'p2' })).toThrow('Offer unavailable');
+      expect(() => play(next, 'p0', { type: 'acceptTrade', offerId: 3, partnerId: 'p1' })).toThrow('Offer unavailable');
+      const last = play(next, 'p0', { type: 'acceptTrade', offerId: 3, partnerId: 'p2' });
+      expect(last.players[0]!.hand).toMatchObject({ wool: 0, brick: 0, ore: 2 }); expect(last.offers).toEqual([]); expectCardsConserved(last);
+    });
+    it('the end of the turn, also a timed-out one, closes them all', () => {
+      const s = three();
+      expect(play(s, 'p0', { type: 'endTurn' }).offers).toEqual([]);
+      const late = resolveExpiry({ ...s, deadline: 1 }, 2, seededRandom(1));
+      expect(late.offers).toEqual([]); expect(late.turn).not.toBe(s.turn);
+    });
   });
 });
 

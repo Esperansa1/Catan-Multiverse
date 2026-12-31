@@ -1,6 +1,7 @@
 import { amount, handCards, hasCards, isResource, RESOURCES, sumHand, type Hand } from './cards.js';
 import { bankCards, bankRater, legalCityVertices, legalRoadEdges, legalSettlementVertices } from './engine.js';
 import { hooksFor, robberTargets } from './base.js';
+import { GAME_RULES } from './constants.js';
 import type { Action, Development, GameState } from './model.js';
 import { active, canTradeWithPlayers, isLand, player } from './util.js';
 
@@ -53,7 +54,7 @@ export function legalActions(s: GameState, playerId: string): Action[] {
       }
       if (s.deck.length && hasCards(p.hand, hooks.cost(s, p, 'development'))) out.push({ type: 'buyDevelopment' });
       const offers: Action[] = [];
-      if (!s.offers.length && canTradeWithPlayers(s)) for (const give of tradeCards) if (amount(p.hand, give) > 0) for (const receive of tradeCards)
+      if (s.offers.length < GAME_RULES.maxOpenOffers && canTradeWithPlayers(s)) for (const give of tradeCards) if (amount(p.hand, give) > 0) for (const receive of tradeCards)
         if (receive !== give) offers.push({ type: 'offerTrade', give: { [give]: 1 }, receive: { [receive]: 1 } });
       out.push(...offers.slice(0, MAX_TRADE_OFFERS));
       for (const offer of s.offers) {

@@ -35,6 +35,7 @@ Every requirement names the person who asked for it. **Esperansa** owns the proj
 | The host chooses in the lobby which of nine robbers the game has, eight of them new and with a big nose | Esperansa, 31 Dec | Keep. Only its look changes |
 | 5–6 players, also in the expansions | Esperansa, confirmed 27 Dec when asked | Keep. Base games follow an official rule. The expansion layouts are our own, because we have no 5–6 rulebooks |
 | GitHub tests every push, and `main` puts public images on Docker Hub once the tests pass | Esperansa, 28 Dec | Keep: `.github/workflows/ci.yml`. Decision 7 |
+| Several trade offers from one player open at the same time, to everyone | Esperansa, 31 Dec | Keep. Up to 3 (`maxOpenOffers`), our own number. They are alternatives: two may count on the same card, and a trade withdraws those its maker can no longer pay |
 
 ### Cut and put back
 
