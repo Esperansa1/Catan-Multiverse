@@ -2,7 +2,7 @@ import { useContext, useLayoutEffect, useRef, useState } from 'react';
 import { CK_RULES, PROGRESS, TRACKS, progressLabel, type Board, type CkState, type Track } from '@hex/rules';
 import { Footprints, Swords, Zap } from 'lucide-react';
 import type { ActionSpec, Slot } from './actions';
-import { DICE_ASSETS, GAME_ART } from './constants';
+import { DICE_ASSETS, robberArt } from './constants';
 import { registerClientModule, type ModuleContext } from './modules';
 import { BoardImage, Piece, SCALE, StandContext, Standing, art, seatOf } from './art';
 import { Stones, TRACK_LABEL } from './stones';
@@ -122,7 +122,7 @@ const option = {
     ...(state(ctx).turn.freePromotes > 0 ? { note: 'Free' } : { cost: CK_RULES.promoteCost }), chosen: { vertex: at } }),
   move: (at: string): Slot => ({ at, label: 'Move', icon: <Footprints/>, chosen: { from: at } }),
   displace: (at: string): Slot => ({ at, label: 'Displace a knight', icon: <Swords/>, chosen: { from: at } }),
-  chase: (at: string): Slot => ({ at, label: 'Chase the robber', icon: GAME_ART.robber, chosen: { from: at } }),
+  chase: (ctx: ModuleContext, at: string): Slot => ({ at, label: 'Chase the robber', icon: robberArt(ctx.game), chosen: { from: at } }),
   wall: (ctx: ModuleContext, at: string): Slot => ({ at, label: 'City wall', icon: art(`wall_${seatOf(ctx.game.players, ctx.viewerId)}`), cost: CK_RULES.wallCost, chosen: { city: at } }),
   improve: (ctx: ModuleContext, at: string, track: Track): Slot => {
     const level = state(ctx).tracks[ctx.viewerId]?.[track] ?? 0; const need = level + 1 - (state(ctx).turn.crane ? 1 : 0);
@@ -150,7 +150,7 @@ const actions: ActionSpec = {
       case 'promoteKnight': return [option.promote(ctx, v)];
       case 'moveKnight': return [option.move(v)];
       case 'displaceKnight': return [option.displace(v)];
-      case 'chaseRobber': return [option.chase(v)];
+      case 'chaseRobber': return [option.chase(ctx, v)];
       case 'buildWall': return [option.wall(ctx, v)];
       // A level that brings a metropolis names its city; any other level is the same from every city.
       case 'improve': return (payload.city ? [payload.city as string] : ownCities(ctx)).map(at => ({ ...option.improve(ctx, at, payload.track as Track), chosen: payload }));
@@ -168,7 +168,7 @@ const actions: ActionSpec = {
           : Object.values(view.knights).filter(o => o.owner === ctx.viewerId && o.level === k.level + 1).length >= CK_RULES.knightsPerLevel ? `Only ${CK_RULES.knightsPerLevel} per level` : undefined;
       return [{ ...option.activate(at), command: 'activateKnight', ...(k.active ? { note: 'Already active' } : {}) }, { ...option.promote(ctx, at), command: 'promoteKnight', ...(promote ? { note: promote } : {}) },
         { ...option.move(at), command: 'moveKnight', note: rest ?? 'No free corner' }, { ...option.displace(at), command: 'displaceKnight', note: rest ?? 'No weaker knight near' },
-        { ...option.chase(at), command: 'chaseRobber', note: rest ?? 'Robber not next to it' }];
+        { ...option.chase(ctx, at), command: 'chaseRobber', note: rest ?? 'Robber not next to it' }];
     });
     return [...knights, ...ownCities(ctx).flatMap(at => [
       { ...option.wall(ctx, at), command: 'buildWall', ...(view.walls.includes(at) ? { note: 'Already walled' } : walls >= CK_RULES.wallsMax ? { note: `${CK_RULES.wallsMax} walls at most` } : {}) },

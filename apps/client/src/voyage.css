@@ -90,6 +90,10 @@
 .map-cards { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
 .map-cards:not(:has(> :nth-child(3))) { grid-template-columns: repeat(auto-fit, minmax(230px, 420px)); }
 .rule-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.robber-cards { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+@media (min-width: 1400px) { .robber-cards { grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 12px; } }
+.stop-heading { margin: 22px 4px 12px; font-size: 22px; font-weight: 700; }
+.stop-note a { color: inherit; text-decoration: underline; }
 .voyage .stop-card { position: relative; display: grid; justify-items: center; align-content: center; gap: 5px; padding: 14px 16px; text-align: center; transition: background-color var(--fast) var(--ease); }
 .stop-card:hover:not(:disabled) { background: #fff6d8; }
 .stop-card:disabled { opacity: 1; cursor: default; }
@@ -104,6 +108,9 @@
 .rule-cards .stop-card::after { display: block; }
 .rule-cards .stop-card[aria-pressed=false]::after { background-image: none; }
 .stop-card img { width: 64px; height: 64px; object-fit: contain; }
+.robber-cards .stop-card { padding-inline: 6px; }
+.robber-cards .stop-card::after { top: 5px; right: 5px; width: 22px; height: 22px; background-size: 15px; }
+.robber-cards strong { font-size: 16px; }
 .mode-cards img { width: clamp(56px, 13vh, 112px); height: clamp(56px, 13vh, 112px); }
 .stop-card strong { font-size: 19px; line-height: 1.2; }
 .stop-card span { color: var(--text-2); font-size: 15px; line-height: 1.35; }
@@ -202,6 +209,7 @@ label.setting-row { grid-template-columns: 1fr 1fr; }
   .stop-cards, .mode-cards { gap: 12px; }
   .mode-cards, .map-cards, .map-cards:not(:has(> :nth-child(3))) { grid-template-columns: 1fr 1fr; }
   .map-cards:not(:has(> :nth-child(2))) { grid-template-columns: 1fr; }
+  .robber-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .rule-cards, .crew, .voyage .settings-grid { grid-template-columns: minmax(0, 1fr); }
   .voyage .stop-card { padding: 12px 8px; }
   .stop-card strong { font-size: 16px; }

@@ -1,11 +1,11 @@
 import { useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { ArrowRight, Check, ChevronLeft, ChevronRight, Copy, LogOut, Pencil, Plus } from 'lucide-react';
-import { GAME_RULES, HOUSE_RULES as HOUSE_RULE_LIMITS, SETTING_LIMITS, TURN_TIMER_SECONDS, type LobbySettings } from '@hex/rules';
+import { GAME_RULES, HOUSE_RULES as HOUSE_RULE_LIMITS, ROBBERS, SETTING_LIMITS, TURN_TIMER_SECONDS, type LobbySettings } from '@hex/rules';
 import { BoardImage, art, paintOf, seatOf } from './art';
 import { Chat } from './Chat';
 import { copyText } from './copyText';
-import { COPY, HOUSE_RULE_ASSETS, MODE_ASSETS, MODE_DETAILS, NAME_MAX, PLAYER_PIECE_ASSETS, TERRAIN_ASSETS } from './constants';
+import { COPY, HOUSE_RULE_ASSETS, MODE_ASSETS, MODE_DETAILS, NAME_MAX, PLAYER_PIECE_ASSETS, ROBBER_LOOKS, TERRAIN_ASSETS, hasRobber } from './constants';
 import { MapPreview } from './MapPreview';
 import { IsletPicture, Palm } from './voyage';
 import type { Seat, Snapshot } from './types';
@@ -77,6 +77,7 @@ export function Lobby({ snapshot, isHost, error, send, leave }: Props) {
   const fewer = supported[supported.indexOf(snapshot.maxPlayers) - 1];
   const more = supported[supported.indexOf(snapshot.maxPlayers) + 1];
   const target = settings.targetScore ?? snapshot.defaultTarget;
+  const robbed = hasRobber(snapshot.expansion, snapshot.scenario);
   const copy = async () => setCopied(await copyText(inviteUrl(snapshot.roomId)));
 
   const index = STOPS.findIndex(({ id }) => id === stop), next = STOPS[index + 1];
@@ -105,10 +106,19 @@ export function Lobby({ snapshot, isHost, error, send, leave }: Props) {
     map: <>
       <div className="stop-cards map-cards" role="group" aria-label="Map">{mapTiles.map(({ map: m, active, choose }) =>
         <button key={m.id} data-map={m.id} data-scenario={m.scenario} className="stop-card paper" aria-pressed={active} disabled={!isHost} onClick={choose}>
-          <MapPreview mapId={m.id} players={active ? snapshot.maxPlayers : Math.max(...m.supportedPlayers)}/>
+          <MapPreview mapId={m.id} players={active ? snapshot.maxPlayers : Math.max(...m.supportedPlayers)} robber={active && robbed ? ROBBER_LOOKS[settings.robber].asset : undefined}/>
           <strong>{m.name}</strong><span>{m.description}</span><small>{range(m.supportedPlayers)}</small>
         </button>)}</div>
       <p className="stop-note">{map?.fixedSeed === undefined ? 'Terrain and numbers are dealt fresh at the start of every game.' : 'This scenario uses the layout from its rulebook.'}</p>
+      {robbed && <>
+        <h2 className="stop-heading" id="robber-heading">Who is the robber?</h2>
+        <div className="stop-cards robber-cards" role="group" aria-labelledby="robber-heading">{ROBBERS.map(id =>
+          <button key={id} data-robber={id} className="stop-card paper" aria-pressed={settings.robber === id} disabled={!isHost} onClick={() => setting({ robber: id })}>
+            <img src={ROBBER_LOOKS[id].asset} alt=""/><strong>{ROBBER_LOOKS[id].name}</strong>
+          </button>)}</div>
+        <p className="stop-note">Every robber plays the same. {ROBBERS.flatMap(id => { const { name, after } = ROBBER_LOOKS[id]; return after ? [<span key={id}>{name}: changed from <a href={after.url} target="_blank" rel="noreferrer">{after.title}</a> by {after.author}. </span>] : []; })}
+          Licence of these models: <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noreferrer">CC BY 3.0</a>.</p>
+      </>}
     </>,
     rules: <>
       <div className="stop-cards rule-cards" role="group" aria-label="House rules">{HOUSE_RULES.map(rule =>

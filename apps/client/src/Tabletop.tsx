@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
-import type { Board } from '@hex/rules';
+import type { Board, RobberId } from '@hex/rules';
 import { StandContext, type StandingPiece } from './art';
 import { frameOf } from './Board';
 import { TableContext } from './table3d';
@@ -13,6 +13,8 @@ const PIXELS = 100;
 interface Props {
   /** Who sits around the table, the viewer's place first and then in turn order. */
   sitters: readonly Sitter[];
+  /** Its model is fetched before the table is laid, so another robber needs another table. */
+  robber: RobberId;
   board: Board; tileArt: Record<string, string>; camera: ReturnType<typeof useCamera>;
   dice: readonly number[]; roll: number;
   /** There is no 3D here: no WebGL, or its code did not load. */
@@ -24,12 +26,12 @@ interface Props {
 }
 
 /** The game on a real table: three.js draws it, and the same board as in the flat view lies on it and takes the clicks. */
-export function Tabletop({ board, tileArt, sitters, camera, dice, roll, fail, children, parts }: Props) {
+export function Tabletop({ robber, board, tileArt, sitters, camera, dice, roll, fail, children, parts }: Props) {
   const stage = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null), plane = useRef<HTMLDivElement>(null);
   const [table, setTable] = useState<Table3D>(), [shown, setShown] = useState(false);
   useEffect(() => {
     let closed = false, made: Table3D | undefined;
-    import('./tabletopScene').then(({ createTable }) => {
+    Promise.all([import('./tabletopScene'), import('./tabletopRobbers').then(({ loadRobber }) => loadRobber(robber))]).then(([{ createTable }]) => {
       if (closed) return;
       made = createTable(canvas.current!, plane.current!, PIXELS, () => setShown(true));
       // The page may answer a click before the table is laid.

@@ -9,7 +9,7 @@ const WOOD = { oak: '#b9772f', dark: '#6b4320', rope: '#e2b469' } as const;
 const STONE = '#8d9097', IRON = '#b9c0ca', STEEL = '#e8edf2', NIGHT = '#20222b', CREAM = '#f7efdc', GOLD = '#f2b92c', LIT = '#ffd76a', FISH = '#58c4ee';
 /** The seat's own colour, and what is made from it: a darker roof, a darkest foot that sets the piece off from the board, and a lit edge. */
 type Tone = 'paint' | 'roof' | 'foot' | 'light' | `#${string}`;
-type Part = readonly [BufferGeometry, Tone];
+export type Part = readonly [BufferGeometry, Tone];
 type Point = readonly [number, number, number];
 const TONES: Record<string, (paint: Color) => Color> = { paint: c => c, roof: c => c.multiplyScalar(.6), foot: c => c.multiplyScalar(.13), light: c => c.lerp(new Color('#fff'), .4) };
 
@@ -17,7 +17,7 @@ const box = (width: number, height: number, depth: number, x = 0, y = 0, z = 0) 
 const disc = (radius: number, height: number, x = 0, y = 0, z = 0, sides = 20, top = radius * .94) => new CylinderGeometry(top, radius, height, sides).translate(x, y + height / 2, z);
 const ball = (radius: number, x: number, y: number, z = 0, wide = 1, high = 1, deep = 1) => new SphereGeometry(radius, 12, 8).scale(wide, high, deep).translate(x, y, z);
 const turned = (...profile: [number, number][]) => new LatheGeometry(profile.map(([x, y]) => new Vector2(x, y)), 20);
-const flat = (shape: BufferGeometry) => { const faces = shape.index ? shape.toNonIndexed() : shape; faces.computeVertexNormals(); return faces; };
+export const flat = (shape: BufferGeometry) => { const faces = shape.index ? shape.toNonIndexed() : shape; faces.computeVertexNormals(); return faces; };
 /** A silhouette cut from a plank of this thickness, its edges broken so they catch the light. It stands with its side to the player. */
 function cut(points: readonly (readonly [number, number])[], thickness: number, z = 0, bevel = .01) {
   const shape = new Shape(points.map(([x, y]) => new Vector2(x, y)));

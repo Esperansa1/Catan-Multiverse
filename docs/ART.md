@@ -14,4 +14,17 @@ Base art is in `assets/`, expansion art in `assets/exp/`. The code names every f
 
 **Player colours:** one file per colour, named `<piece>_<colour>.svg`: red, green, orange, blue, purple and teal. Expansion pieces also have a `grey` one, for pieces nobody owns.
 
+**Robbers:** the host picks one of `ROBBERS` (`packages/rules/src/constants.ts`); `ROBBER_LOOKS` in the client's `constants.ts` gives its name and picture. Each needs `icon_robber_<id>.svg` for the flat board and `robbers/<id>.glb` for the 3D table: one mesh a colour and no textures, standing at height 0 and facing +z, about .65 tall and at most .4 from the middle to any side, under 7,000 triangles. Leave out the normals of faceted parts. The flat pictures were drawn from the models.
+
+| Robber | Made from | Licence | Changes |
+|---|---|---|---|
+| Burglar, Woolly hat, In the sack | Our own, made in Blender | | |
+| Gnome | [Merk, Gnome explorer](https://poly.pizza/m/9TdQV2fc24t) by Thomas DR | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | Bigger nose, mask, fewer colours, no magnifying glass |
+| Convict | [Prisoner](https://poly.pizza/m/5X70x024kR) by J-Toastie | CC BY 3.0 | Big nose, mask |
+| Assassin | [Cloaked Assassin](https://poly.pizza/m/6o_T1kAF_C5) by Thomas DR | CC BY 3.0 | Big nose, other colours |
+| Pirate captain | [Pirate Captain](https://poly.pizza/m/sN18LyyHAU) by Quaternius | CC0 | Big nose, mask |
+| Ninja | [Ninja](https://poly.pizza/m/xGYmeDpfTu) by Quaternius | CC0 | Big nose, other colours |
+
+CC BY asks for a credit where players can see it: the lobby has one under the choice of robber.
+
 **Limits:** no official logos and no scans of the printed components. Art in the same style is fine ([decision 5](ROADMAP.md#decisions)).

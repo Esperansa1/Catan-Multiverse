@@ -1,7 +1,7 @@
 import { cardIdsFor, isCardId, isResource } from './cards.js';
 import { hooksFor } from './base.js';
 import type { Action, Development, GameSettings, GameState, TimerSettings } from './model.js';
-import { DECISION_TIMER, GAME_RULES, SETTING_LIMITS } from './constants.js';
+import { DECISION_TIMER, GAME_RULES, ROBBERS, SETTING_LIMITS } from './constants.js';
 
 const DEVELOPMENTS: readonly Development[] = ['knight', 'roadBuilding', 'yearPlenty', 'monopoly', 'victoryPoint'];
 const bad = (what: string): never => { throw new Error(`Invalid ${what}`); };
@@ -61,10 +61,10 @@ export function timersForTurn(seconds: number): TimerSettings {
   return { turnMs, decisionMs: turnMs && Math.min(turnMs, Math.max(DECISION_TIMER.minMs, Math.round(turnMs * DECISION_TIMER.turnShare))) };
 }
 
-export const DEFAULT_SETTINGS: GameSettings = { discardLimit: GAME_RULES.discardThreshold, friendlyRobber: false, balancedDice: false, hideBank: false };
+export const DEFAULT_SETTINGS: GameSettings = { discardLimit: GAME_RULES.discardThreshold, friendlyRobber: false, balancedDice: false, hideBank: false, robber: ROBBERS[0] };
 /** Host settings from the lobby. `targetScore` is undefined when the host keeps the mode's own target. */
 export type LobbySettings = GameSettings & { targetScore?: number };
-/** Check the numbers the host set and merge them into the current settings. */
+/** Check what the host set and merge them into the current settings. */
 export function parseSettings(raw: unknown, current: LobbySettings): LobbySettings {
   if (!raw || typeof raw !== 'object') bad('settings');
   const r = raw as Record<string, unknown>;
@@ -73,5 +73,6 @@ export function parseSettings(raw: unknown, current: LobbySettings): LobbySettin
     Number.isInteger(v) && (v as number) >= min && (v as number) <= max ? v as number : bad(what);
   if ('targetScore' in r) next.targetScore = inRange(r.targetScore, SETTING_LIMITS.targetScore, 'points to win');
   if ('discardLimit' in r) next.discardLimit = inRange(r.discardLimit, SETTING_LIMITS.discardLimit, 'discard limit');
+  if ('robber' in r) next.robber = ROBBERS.find(id => id === r.robber) ?? bad('robber');
   return next;
 }

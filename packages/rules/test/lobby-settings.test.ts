@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  BASE_NUMBERS, BASE_TILES, DEFAULT_SETTINGS, EXTENDED_NUMBERS, EXTENDED_TILES, GameState, MAPS, applyAction, createBoard, createGame,
+  BASE_NUMBERS, BASE_TILES, DEFAULT_SETTINGS, EXTENDED_NUMBERS, EXTENDED_TILES, GameState, MAPS, ROBBERS, applyAction, createBoard, createGame,
   hooksFor, legalActions, parseSettings, playerView, seededRandom, timersForTurn
 } from '../src/index.js';
 import { expectViewsHideSecrets, finishSetup, people } from './helpers.js';
@@ -37,6 +37,13 @@ describe('host settings', () => {
     expect(merged).toEqual({ ...DEFAULT_SETTINGS, targetScore: 12, hideBank: true });
     for (const bad of [{ targetScore: 2 }, { targetScore: 21 }, { targetScore: 10.5 }, { discardLimit: 4 }, { discardLimit: 21 },
       { discardLimit: '9' }, { targetScore: null }, null]) expect(() => parseSettings(bad, DEFAULT_SETTINGS)).toThrow();
+  });
+  it('takes every robber on the list, refuses any other, and the whole table sees the chosen one', () => {
+    for (const robber of ROBBERS) expect(parseSettings({ robber }, DEFAULT_SETTINGS)).toEqual({ ...DEFAULT_SETTINGS, robber });
+    for (const robber of ['nobody', '', '../secret', 0, null, undefined, ['ninja']]) expect(() => parseSettings({ robber }, DEFAULT_SETTINGS)).toThrow('Invalid robber');
+    expect(createGame(people(3), 'classic', 1).settings.robber).toBe('classic');
+    const game = createGame(people(3), 'classic', 1, [], 'base', 1, undefined, { robber: 'ninja' });
+    for (const viewer of [game.players[1]!.id, 'nobody']) expect(playerView(game, viewer).settings.robber).toBe('ninja');
   });
   it('derives the decision timer from the turn timer step', () => {
     expect(timersForTurn(0)).toEqual({ turnMs: 0, decisionMs: 0 });

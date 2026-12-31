@@ -88,6 +88,24 @@ test('a click on the body of a tall piece is a click on its spot', async () => {
   await page.keyboard.press('Escape');
 });
 
+test('the robber the host chose stands on the table, and the classic one when its model does not come', async () => {
+  // Another robber lays the table anew, so each one starts from the flat board.
+  const toFlat = () => page.getByRole('button', { name: 'Show the flat board' }).click();
+  const failures: string[] = [], listen = (message: { type(): string; text(): string }) => { if (message.type() === 'error') failures.push(message.text()); };
+  page.on('console', listen); await page.route('**/robbers/gnome.glb', route => route.abort());
+  try {
+    for (const [robber, fails] of [['ninja', false], ['gnome', true]] as const) {
+      const state = createSandboxGame({ id: ids[0]!, name: 'Ada' }, 'classic', 1); state.settings.robber = robber;
+      if (await table().count()) await toFlat();
+      const model = page.waitForRequest(`**/robbers/${robber}.glb`);
+      await loadState(page, state, `the ${robber}`); await show3D(); await model;
+      await picture(page, `3d-robber-${robber}`, 1500);
+      expect(failures.length > 0, failures.join()).toBe(fails);
+    }
+    await toFlat();
+  } finally { page.off('console', listen); await page.unroute('**/robbers/gnome.glb'); }
+});
+
 test('dice, cards, players and bank lie on the table, and only buttons on the screen', async () => {
   const state = createSandboxGame({ id: ids[0]!, name: 'Ada' }, 'classic', 1); state.phase = 'roll'; delete state.dice;
   await loadState(page, state, 'before the roll'); await show3D();

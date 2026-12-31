@@ -37,7 +37,21 @@ test('the host changes every lobby setting, the others see it read-only, and the
     await expect(host.locator('[data-map="classic"] svg .preview-land')).toHaveCount(19);
     await expect(host.locator('[data-map="classic"] svg .preview-harbor')).toHaveCount(18);
 
+    // The chosen robber stands on the map; a scenario without a robber offers none.
+    const robbers = (page: Page) => page.getByRole('group', { name: 'Who is the robber?' }), standing = (page: Page) => page.locator('.map-cards [aria-pressed="true"] svg image');
+    await expect(robbers(host).getByRole('button', { name: 'Classic', pressed: true })).toBeVisible();
+    await expect(standing(host)).toHaveAttribute('href', '/icon_robber.svg');
+    await chooseMode(host, 'tradersBarbarians', 'barbarianAttack');
+    await expect(robbers(host)).toHaveCount(0); await expect(standing(host)).toHaveCount(0);
+    await chooseMode(host, 'base');
+    await openStop(host, 'Map');
+    await tap(robbers(host).getByRole('button', { name: 'Burglar' }));
+    await expect(standing(host)).toHaveAttribute('href', '/icon_robber_burglar.svg');
+
     await joinTable(guest, host.url(), 'Bea');
+    await openStop(guest, 'Map');
+    await expect(robbers(guest).getByRole('button', { name: 'Burglar', pressed: true })).toBeDisabled();
+    await expect(standing(guest)).toHaveAttribute('href', '/icon_robber_burglar.svg');
     const [third] = await joinBots(host, ['Cam']);
 
     // Host: house rules on, 60 s turns, 3 players, 3 points to win, discard above 5.
@@ -78,6 +92,7 @@ test('the host changes every lobby setting, the others see it read-only, and the
     // The settings reached the game: target, discard limit, timer and the hidden bank.
     await expect(host.locator('.islet.current [role="timer"]')).toBeVisible();
     for (const page of [host, guest]) {
+      await expect(page.locator('image.board-robber')).toHaveAttribute('href', '/icon_robber_burglar.svg');
       await expect(page.locator('.islet-bank [data-bank-resource] .islet-count').first()).toHaveText('?');
       await tap(page.getByRole('button', { name: 'Table menu' }).first());
       await expect(page.getByText('First to 3 points · Discard above 5 cards')).toBeVisible();

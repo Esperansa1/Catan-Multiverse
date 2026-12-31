@@ -32,6 +32,7 @@ Every requirement names the person who asked for it. **Esperansa** owns the proj
 | Spectators | Esperansa, confirmed 27 Dec when asked | Keep. Claude's idea at first; this replaces decision 3 |
 | Results, rematch and replay, also of earlier games | Esperansa, confirmed 27 Dec when asked | Keep. Claude's idea at first. The recorder also proves that the rules repeat exactly |
 | House rules (Friendly Robber, balanced dice) | Esperansa, confirmed 27 Dec when asked | Keep. Part of the lobby design picked on 26 Dec |
+| The host chooses in the lobby which of nine robbers the game has, eight of them new and with a big nose | Esperansa, 31 Dec | Keep. Only its look changes |
 | 5–6 players, also in the expansions | Esperansa, confirmed 27 Dec when asked | Keep. Base games follow an official rule. The expansion layouts are our own, because we have no 5–6 rulebooks |
 | GitHub tests every push, and `main` puts public images on Docker Hub once the tests pass | Esperansa, 28 Dec | Keep: `.github/workflows/ci.yml`. Decision 7 |
 

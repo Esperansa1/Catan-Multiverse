@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { BoardImage } from './art';
-import { GAME_ART, PLAYER_PIECE_ASSETS } from './constants';
+import { GAME_ART, PLAYER_PIECE_ASSETS, robberArt } from './constants';
 import { Countdown } from './Countdown';
 import { Flag, IsletButton, Medal, onPress } from './IsletCard';
 import { bankFacts, playerFacts, spotOf } from './isletFacts';
@@ -111,7 +111,7 @@ export function Islets({ ctx, layout, isHost, send, deadline, clockOffset, alert
         {!player.connected && <text x="1.45" y="-.74" fontSize=".23" textAnchor="end">Offline</text>}
         {current && player.connected && deadline !== undefined && <Html x={.62} y={-1.2} width={1.06} height={.46}><div className="islet-timer"><img src={GAME_ART.hourglass} alt=""/>
           <Countdown deadline={deadline} offset={clockOffset} label="Time left" alert={alert}/></div></Html>}
-        {robbable && <BoardImage href={GAME_ART.robber} x={1} y={-1} size={.72}/>}
+        {robbable && <BoardImage href={robberArt(game)} x={1} y={-1} size={.72}/>}
         <IsletButton justDragged={justDragged} height={extra.length ? BUTTON.withInfo : BUTTON.height} rob={robbable ? () => rob!.pick(player.id) : undefined} facts={words}/>
         {replaceable && <g className="islet-replace" role="button" tabIndex={0} onClick={() => { if (!justDragged.current) replace(); }} onKeyDown={onPress(replace)}>
           <rect x=".16" y=".2" width="1.6" height=".95" fill="transparent"/>{/* a finger needs more than the sign's height */}<Sign x={.3} y={.45} width={1.28} height={.4}/>

@@ -15,6 +15,8 @@ interface Pile { icon: string; count: string | number }
 type Talk = 'read' | 'unread' | undefined;
 export interface PlaceFacts {
   seat: number; name: string; points: number; current: boolean; offline: boolean; robbable: boolean;
+  /** The robber that comes to a place that can be robbed. */
+  thief: string;
   supply: { road: number; settlement: number; city: number }; resources: Pile; developments?: Pile;
   stats: Info[]; awards: Award[]; clock?: { text: string; urgent: boolean };
   /** Words on the button for the host, while the player is away. */
@@ -236,7 +238,7 @@ export function laySeats({ scene, picture, pictures, facing, discard, draw, move
     const tab = solid(tabShape, [new MeshStandardMaterial({ map: tabFace.texture, roughness: .8 }), looks.edge]); tab.position.set(SIGN.width / 2 - TAB.width / 2 - .08, name.height, .01); name.board.add(tab);
     let replaceText = ''; const replaceFace = print(1.5, .42, ink => { ink.fillStyle = COLOR.brass; ink.fillRect(0, 0, 1.5, .42); ink.fillStyle = COLOR.inkLit; ink.textAlign = 'center'; ink.fillText(fit(ink, replaceText, 1.3, .28, .1), .75, .31); });
     const replace = stand(upright, place, WOOD_TOP + TRAY.top, scale, solid(slab(rounded(1.5, .42, .08), .08).translate(0, .25, 0), [new MeshStandardMaterial({ map: replaceFace.texture, roughness: .6 }), looks.brass]));
-    const thief = stand(upright, place, WOOD_TOP + TRAY.top, 1.25, new Group()); thief.children[0]!.add(buildPiece({ name: 'robber', x: 0, y: 0, size: .7 }, pictures)); thief.visible = thief.userData.tips = false;
+    const thief = stand(upright, place, WOOD_TOP + TRAY.top, 1.25, new Group()); thief.children[0]!.add(buildPiece({ name: first.thief, x: 0, y: 0, size: .7 }, pictures)); thief.visible = thief.userData.tips = false;
     let speech: { group: Group; drop: () => void } | undefined, before: Partial<PlaceFacts> = {};
     const say = (text?: string) => {
       if (speech) { stop(speech.group); discard(speech.group); speech.drop(); speech = undefined; }

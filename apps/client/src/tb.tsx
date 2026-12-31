@@ -2,7 +2,7 @@ import { FISH_RULES, RIVER_RULES, TRADERS_RULES } from '@hex/rules';
 import type { ReactElement } from 'react';
 import { ArrowUpCircle, Coins, Fish, Footprints, Swords, Warehouse } from 'lucide-react';
 import { DEVELOPMENT, TRADE, label, locate, type ActionSpec, type Slot } from './actions';
-import { BUILD_ASSETS, GAME_ART, cardAsset } from './constants';
+import { BUILD_ASSETS, GAME_ART, cardAsset, robberArt } from './constants';
 import { registerClientModule, type HandCard, type Info, type ModuleContext } from './modules';
 import { Piece, SCALE, Standing, art, seatOf } from './art';
 
@@ -69,8 +69,8 @@ function TbLayer({ ctx }: { ctx: ModuleContext }) {
 }
 
 const FISH_LABEL: Record<string, string> = { removeRobber: 'Send the robber away', steal: 'Steal a card', resource: 'Take a resource', road: 'Free road', development: 'Development card' };
-const FISH_ICON: Record<string, string> = { removeRobber: GAME_ART.robber, steal: GAME_ART.resourceBack, resource: GAME_ART.wildcard, road: BUILD_ASSETS.road, development: GAME_ART.developmentBack };
-const fishSlot = (ctx: ModuleContext, kind: string): Slot => ({ at: state(ctx).lake, label: FISH_LABEL[kind] ?? label(kind), icon: FISH_ICON[kind] ?? <Fish/>, note: `${FISH_RULES.costs[kind]} fish`, chosen: { kind } });
+const FISH_ICON: Record<string, string> = { steal: GAME_ART.resourceBack, resource: GAME_ART.wildcard, road: BUILD_ASSETS.road, development: GAME_ART.developmentBack };
+const fishSlot = (ctx: ModuleContext, kind: string): Slot => ({ at: state(ctx).lake, label: FISH_LABEL[kind] ?? label(kind), icon: kind === 'removeRobber' ? robberArt(ctx.game) : FISH_ICON[kind] ?? <Fish/>, note: `${FISH_RULES.costs[kind]} fish`, chosen: { kind } });
 /** A wagon stands on a corner; before it is on the road its owner's first building stands in for it. */
 const wagonAt = (ctx: ModuleContext): string => { const me = ctx.game.players.find(p => p.id === ctx.viewerId); return state(ctx).wagons[ctx.viewerId]?.at || (me?.cities[0] ?? me?.settlements[0] ?? ''); };
 const wagonSlots = (ctx: ModuleContext) => ({

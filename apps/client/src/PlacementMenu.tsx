@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef } from 'react';
 import { COST, amount } from '@hex/rules';
-import { BUILD_ASSETS, GAME_ART, cardAsset, cardLabel } from './constants';
+import { BUILD_ASSETS, cardAsset, cardLabel, robberArt } from './constants';
 import type { PendingPlacement, VisibleGame, SelfPlayer } from './types';
 
 /** Keeps the choice menu on screen near the window edges. */
@@ -29,7 +29,7 @@ export function PlacementMenu({ pending, game, self, allowed, confirm }: Props) 
     </div>}
     <button className="placement-confirm" disabled={!allowed}
       aria-label={`Confirm ${pending.kind}`} onClick={confirm}>
-      <img src={pending.kind === 'robber' ? GAME_ART.robber : BUILD_ASSETS[pending.kind]} alt=""/>
+      <img src={pending.kind === 'robber' ? robberArt(game) : BUILD_ASSETS[pending.kind]} alt=""/>
     </button>
     {missing.length > 0 && <span className="sr-only">Need {missing.map(cardLabel).join(', ')}</span>}
   </div>;
