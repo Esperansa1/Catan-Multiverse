@@ -386,8 +386,8 @@ svg.lucide { flex: none; width: 16px; height: 16px; stroke-width: 1.5; }
 .offer-said { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .offer-said > .offer-reply { border: 2px solid #4a2c0b; }
 .offer-said .offer-name { display: block; }
-/* On an upright phone the maker of several offers keeps the island in view above them. */
-@media (max-width: 620px) { .offer-bubble:has(.offer-said) { max-height: calc(var(--board-room) * .5); } }
+/* On an upright phone the maker of several offers keeps the island in view above them. It lies in the middle of the board: at half the height they would cover its middle row of tiles. */
+@media (max-width: 620px) { .offer-bubble:has(.offer-said) { max-height: calc(var(--board-room) * .42); } }
 .development-picker {
   position: absolute; z-index: 9; grid-area: 1 / 1 / 2 / 2; left: var(--islet-room); right: var(--dice-room); bottom: 10px; width: fit-content; margin-inline: auto;
   display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 16px; padding: 6px 12px;

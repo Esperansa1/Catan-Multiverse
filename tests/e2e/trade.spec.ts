@@ -162,17 +162,15 @@ test('the maker of several offers picks a partner for each, and a trade withdraw
   await loadState(page, state, 'three offers with answers');
   const offers = page.getByRole('status', { name: 'Trade offer' }), rows = page.locator('.offer-row'), islets = page.locator('.trade-offers > .offer-reply');
   await expect(rows).toHaveCount(3);
-  for (const [width, height] of [[390, 844], [844, 390], [1440, 900]] as const) { await page.setViewportSize({ width, height }); await expectReachable(page); }
+  // The upright phone comes last: only once the signs lie still can the tiles be counted, because a page being resized shows them all for a moment.
+  for (const [width, height] of [[844, 390], [1440, 900], [390, 844]] as const) { await page.setViewportSize({ width, height }); await expectReachable(page); }
   // On a phone their maker still reaches the board, to build on it and to drag the rest of it into view.
   const uncovered = async () => {
     const bubble = await box(offers), tiles = await Promise.all((await page.locator('[data-hex-id]').all()).map(box));
     return tiles.map(at => !overlap({ x: at.x + at.width / 2, y: at.y + at.height / 2, width: 0, height: 0 }, bubble));
   };
-  await page.setViewportSize({ width: 390, height: 844 });
-  await expect(async () => {
-    const tiles = await uncovered();
-    expect(tiles.filter(Boolean).length).toBeGreaterThan(tiles.length / 2);
-  }).toPass({ timeout: 5_000 });
+  const clear = await uncovered();
+  expect(clear.filter(Boolean).length).toBeGreaterThan(clear.length / 2);
   await page.mouse.move(15, 280); await page.mouse.down(); await page.mouse.move(15, 170, { steps: 4 }); await page.mouse.up();
   await expect(async () => expect(await uncovered()).not.toContain(false)).toPass({ timeout: 5_000 });
   await page.getByRole('button', { name: 'Reset board view' }).click();
