@@ -177,10 +177,7 @@ registerScenarioRules('pirateIslands', {
     const color = mine.colors[p.id]; const bh = color ? mine.beachheads[color] : undefined;
     return vertex === bh && lineReaches(s, p, bh!);
   },
-  beforeAction(s, actorId, action, random) {
-    if (action.type !== 'endTurn') return;
-    conquer(s, player(s, actorId), random);
-  },
+  turnEnding: conquer,
   winCheck(s, current) {
     const mine = state(s); const color = mine.colors[current.id];
     return Boolean(color && mine.fortresses[color]?.owner === current.id) && current.victoryPoints >= s.targetScore;

@@ -3,7 +3,7 @@ import { sumHand, type Hand } from './cards.js';
 import { moduleFor, type RuleHooks, type RuleModule } from './extensions.js';
 import type { Action, Development, GameState, Player } from './model.js';
 import type { Random } from './random.js';
-import { isLand, ownsVertex, shuffled, visiblePoints } from './util.js';
+import { isLand, ownsVertex, shuffled } from './util.js';
 
 const DICE_OUTCOMES = GAME_RULES.diceSides * GAME_RULES.diceSides;
 /**
@@ -18,17 +18,20 @@ export function productionDice(s: GameState, random: Random): number[] {
   const outcome = s.diceDeck.pop()!;
   return [1 + Math.floor(outcome / GAME_RULES.diceSides), 1 + outcome % GAME_RULES.diceSides];
 }
+/** Points a player shows on the table, without hidden victory point cards. */
+export const visiblePoints = (s: GameState, p: Player): number => p.victoryPoints - hooksFor(s).hiddenPoints(s, p);
 /** Friendly robber: only points other players can see count (victory point cards stay hidden). */
 const friendlyRobberSpares = (s: GameState, hex: string) => s.board.hexes[hex]!.vertices.some(v =>
-  s.players.some(p => ownsVertex(p, v) && visiblePoints(p) <= HOUSE_RULES.friendlyRobberMaxPoints));
+  s.players.some(p => ownsVertex(p, v) && visiblePoints(s, p) <= HOUSE_RULES.friendlyRobberMaxPoints));
 
 /** The number a roll stands for: the two production dice, without an expansion's third. */
 export const rollTotal = (dice: readonly number[]): number => dice.slice(0, GAME_RULES.baseDiceCount).reduce((a, b) => a + b, 0);
 /** Players the robber may rob after moving to `hex`. */
 export const robberTargets = (s: GameState, hex: string, actor: string): string[] =>
   s.players.filter(p => p.id !== actor && sumHand(p.hand) > 0 && s.board.hexes[hex]!.vertices.some(v => ownsVertex(p, v))).map(p => p.id);
+const victoryPointCards = (p: Player): number => p.development.filter(d => d === 'victoryPoint').length;
 const basePoints = (s: GameState, p: Player): number =>
-  p.settlements.length + p.cities.length * GAME_RULES.cityPoints + p.development.filter(d => d === 'victoryPoint').length
+  p.settlements.length + p.cities.length * GAME_RULES.cityPoints + victoryPointCards(p)
   + (s.longestRoad === p.id ? GAME_RULES.awardPoints : 0) + (s.largestArmy === p.id ? GAME_RULES.awardPoints : 0);
 
 /** The base game's answer to every hook that an expansion may answer instead. */
@@ -60,6 +63,7 @@ const BASE = {
   settlementPieces: (_s: GameState, p: Player): number => p.settlements.length,
   bankRate: (_s: GameState, _p: Player, _give: string): number | undefined => undefined,
   canEndTurn: (_s: GameState): boolean => true,
+  turnEnding: (_s: GameState, _p: Player, _random?: Random): void => {},
   owedActions: (_s: GameState): Action[] => [],
   winCheck: (_s: GameState, _current: Player): boolean | undefined => undefined
 } satisfies RuleHooks;
@@ -69,6 +73,7 @@ export type Hooks = typeof BASE & {
   module?: RuleModule;
   cost(s: GameState, p: Player, item: BuildItem): Hand;
   points(s: GameState, p: Player): number;
+  hiddenPoints(s: GameState, p: Player): number;
 };
 
 // Modules are registered once at load, so each one's hooks are put together once.
@@ -89,6 +94,7 @@ function buildHooks(module?: RuleModule): Hooks {
     ...answers, module,
     cost: (s, p, item) => module?.cost?.(s, p, item, COST[item]) ?? COST[item],
     points: (s, p) => basePoints(s, p) + (module?.points?.(s, p) ?? 0),
+    hiddenPoints: (s, p) => victoryPointCards(p) + (module?.hiddenPoints?.(s, p) ?? 0),
     robberHexAllowed: (s, hex) => {
       const allowed = answers.robberHexAllowed(s, hex);
       if (!allowed || !s.settings.friendlyRobber || !friendlyRobberSpares(s, hex)) return allowed;

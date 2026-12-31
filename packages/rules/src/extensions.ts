@@ -33,6 +33,8 @@ export interface RuleHooks {
   cost?(state: GameState, player: Player, item: BuildItem, base: Hand): Hand;
   /** Points a player scores from this module. */
   points?(state: GameState, player: Player): number;
+  /** Which of those points the other players cannot see yet (victory point cards). Added to the base game's. */
+  hiddenPoints?(state: GameState, player: Player): number;
   targetScore?(state: GameState): number;
   /** Player indexes in the order they place during setup. */
   setupOrder?(state: GameState): number[] | undefined;
@@ -76,6 +78,8 @@ export interface RuleHooks {
   bankRate?(state: GameState, player: Player, give: string): number | undefined;
   /** False while the active player may not end the turn (too many progress cards). */
   canEndTurn?(state: GameState): boolean;
+  /** What happens as this player's turn ends, while it is still theirs: points it brings can win them the game. */
+  turnEnding?(state: GameState, player: Player, random?: Random): void;
   /** What the active player still has to do before the turn can end; a turn timer picks one of these. */
   owedActions?(state: GameState): Action[];
   /** False while a 7 does not move the robber. */

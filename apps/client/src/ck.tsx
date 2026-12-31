@@ -181,7 +181,7 @@ const actions: ActionSpec = {
   face: (ctx, key, value) => {
     if (key === 'deck') return { label: TRACK_LABEL[value as Track], images: [art(`progress_back_${value as Track}`)], note: `${state(ctx).deckCounts[value as Track]} left` };
     if (key === 'card' && trackOfCard(value as string)) return { label: progressLabel(value as string), images: [art(`progress_${trackOfCard(value as string)}`)], named: true };
-    if (key === 'dice') return { label: (value as number[]).join(' + '), images: (value as number[]).map(n => DICE_ASSETS[n]!) };
+    if (key === 'red' || key === 'yellow') return { label: `${key === 'red' ? 'Red' : 'Yellow'} die ${value}`, images: [DICE_ASSETS[value as number]!] };
     if (key === 'level') return { label: `Level ${value}`, images: [knightArt(ctx, value as number)] };
     if (key === 'track') return { label: TRACK_LABEL[value as Track], images: [art(`track_icon_${value as Track}`)] };
     if (value === true) return { label: key === 'remove' ? 'Remove it' : key === 'skip' ? 'Do not place it' : 'Give the resource back' };

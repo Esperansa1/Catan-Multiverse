@@ -3,7 +3,7 @@ import { baseBlueprint, placeTokens, registerMapDefinition, rng, shuffle, type M
 import { BASE_NUMBERS, EXTENDED_NUMBERS } from '../constants.js';
 import { BaseRuleModule } from '../extensions.js';
 import type { Action, GameState, Player, Terrain } from '../model.js';
-import { gain, pay } from '../hands.js';
+import { pay, payOut } from '../hands.js';
 import { str, type Payload } from '../payload.js';
 import { active, fail, log, ownsVertex, pieceOwnerAt, player } from '../util.js';
 import { TB, act, buildingWeight, tbState } from './common.js';
@@ -99,7 +99,7 @@ export class RiversModule extends BaseRuleModule {
   afterProduction(s: GameState, total: number): void {
     const st = rs(s); if (!RIVER_RULES.doubleNumbers.includes(total) || total === 12 || s.board.robber === st.twoHex) return;
     const hex = s.board.hexes[st.twoHex]!; const card = hex.terrain as string;
-    for (const p of s.players) gain(s, p, card, buildingWeight(p, hex.vertices));
+    payOut(s, card, new Map(s.players.map((p): [string, number] => [p.id, buildingWeight(p, hex.vertices)]).filter(([, n]) => n > 0)));
   }
   afterAction(s: GameState, actorId: string, action: Action): void {
     const st = rs(s); const p = player(s, actorId);

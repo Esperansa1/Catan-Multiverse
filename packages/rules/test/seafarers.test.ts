@@ -161,6 +161,15 @@ describe('Seafarers rules', () => {
     expect([west.a, west.b, main].map(v => hooksFor(won).vertexAllowed(won, v, me.id))).toEqual([false, false, true]);
     const rolled = applyAction({ ...won, phase: 'roll' }, won.players[won.turn]!.id, { type: 'roll', dice: [1, 2] }); expect(seaState(rolled).pirate).toBeNull();
   });
+  it('Pirate Islands: recapturing the fortress at the end of the turn wins, given enough points', () => {
+    const s = game('pirateIslands', 3); s.phase = 'action'; s.turn = 0; const me = s.players[0]!;
+    const pirates = seaState(s).extra.pirates as PirateState; const mine = pirates.fortresses[pirates.colors[me.id]!]!;
+    mine.lairs = 1; me.pieces.ships = [...me.pieces.ships!, s.board.vertices[mine.vertex]!.edges[0]!]; pirates.warships[me.id] = [...me.pieces.ships];
+    const end = (points: number, die: number) => { seaState(s).vpTokens[me.id] = points; return applyAction(s, me.id, { type: 'endTurn' }, { int: () => die - 1 }); };
+    const won = end(8, 1); expect([won.phase, won.winner, won.turn]).toEqual(['finished', me.id, 0]); expect(won.players[0]!.victoryPoints).toBe(10);
+    const short = end(7, 1); expect([short.phase, short.winner, short.turn]).toEqual(['roll', undefined, 1]); // the fortress, but only 9 points
+    const lost = end(20, 6); expect([lost.phase, lost.winner, lost.turn]).toEqual(['roll', undefined, 1]); // the points, but no fortress
+  });
   it('Pirate Islands: a fortress walled in by rival ships cannot be sailed to', () => {
     const s = game('pirateIslands', 3); s.phase = 'action'; s.turn = 0; const [me, rival] = s.players; const pirates = seaState(s).extra.pirates as PirateState;
     const onMain = (v: string) => s.board.vertices[v]!.hexes.some(h => seaState(s).regions[h] === pirates.mainRegion);

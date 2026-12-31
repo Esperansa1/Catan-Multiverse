@@ -30,7 +30,7 @@ Source: the 2025 CATAN Seafarers rulebook (linked in `AGENTS.md`). This file res
 | The Wonders of Catan | 3-4 | 10 + wonder rules | +1 VP for each small island; wonders |
 | New World | 3-4 | 12 | random islands; +1 VP for each unexplored island |
 
-Winning always means reaching the goal during your own turn.
+Winning always means reaching the goal during your own turn. What happens as you end it, such as recapturing a fortress, still counts as your turn.
 
 ## Fog
 

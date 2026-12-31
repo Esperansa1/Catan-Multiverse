@@ -4,7 +4,7 @@ export * from './random.js';
 export * from './board.js';
 export { applyAction } from './actions.js';
 export {
-  bankCards, bankRate, bankRater, createGame, finishSetupPiece, legalCityVertices, legalRoadEdges, legalSettlementVertices, pendingDiscards, roadBuildingRoads, roadLength
+  bankCards, bankRate, bankRater, createGame, finishSetupPiece, legalCityVertices, legalRoadEdges, legalSettlementVertices, grantFreeRoads, pendingDiscards, roadLength
 } from './engine.js';
 export * from './legal.js';
 export * from './validate.js';

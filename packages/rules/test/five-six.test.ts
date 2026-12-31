@@ -22,6 +22,15 @@ describe('the 5–6 player board', () => {
   });
 });
 
+describe('every map', () => {
+  it('has a known terrain on each hex and a number or none, at every table size it supports', () => {
+    const terrains = ['brick', 'lumber', 'wool', 'grain', 'ore', 'desert', 'sea', 'fog', 'gold'];
+    const bad = MAPS.flatMap(map => map.supportedPlayers.flatMap(players => [1, 2, 3].flatMap(seed => Object.values(createBoard(map.id, seed, players).hexes)
+      .filter(h => !terrains.includes(h.terrain) || !(h.number === null || Number.isInteger(h.number))).map(h => `${map.id} ${players}p ${h.id}`))));
+    expect(bad).toEqual([]);
+  });
+});
+
 describe('5–6 player games', () => {
   it.each([5, 6])('start with %i players, a 24-card bank and a 34-card deck', n => {
     const s = createGame(people(n), 'grandIsland', 3);

@@ -117,9 +117,10 @@ function playProgress(c: Command): void {
 function relocateKnight(c: Command): void {
   const { s, p, state, data } = c;
   const d = owed(c, 'ckRelocate'); const { from, level: knightLevel, active: isActive } = d.data as { from: string; level: 1 | 2 | 3; active: boolean };
-  if (data.remove === true) log(s, `${p.name}'s knight was removed.`);
+  const spots = reach(s, p, from).empty;
+  if (data.remove === true) { if (spots.length) fail('Your knight still has a corner to move to'); log(s, `${p.name}'s knight was removed.`); }
   else {
-    const to = text(c, 'to'); if (!reach(s, p, from).empty.includes(to)) fail('Cannot move there');
+    const to = text(c, 'to'); if (!spots.includes(to)) fail('Cannot move there');
     state.knights[to] = { owner: p.id, level: knightLevel, active: isActive }; syncKnights(s);
   }
   settlePending(s, d);
