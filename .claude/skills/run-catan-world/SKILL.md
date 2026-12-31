@@ -1,9 +1,9 @@
 ---
 name: run-catan-world
-description: Start, open, screenshot or drive Catan World locally (Colyseus server + Vite client) and play a Sandbox game in the browser. Use when asked to run or start the app, to see a UI change working, or to take a screenshot.
+description: Start, open, screenshot or drive OrCatan locally (Colyseus server + Vite client) and play a Sandbox game in the browser. Use when asked to run or start the app, to see a UI change working, or to take a screenshot.
 ---
 
-# Run Catan World
+# Run OrCatan
 
 Game server on port 2567, Vite client on port 5173. Paths are relative to the repo root.
 

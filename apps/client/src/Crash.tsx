@@ -7,7 +7,7 @@ export class Crash extends Component<{ children: ReactNode }, { failed: boolean 
   render() {
     if (!this.state.failed) return this.props.children;
     return <main className="menu-screen voyage"><header className="menu-title" role="alert">
-      <h1 className="wordmark">Catan World</h1><p>Something broke on this screen. Your game is safe on the server: load the page again, then choose “Reconnect to my saved seat”.</p>
+      <h1 className="wordmark">OrCatan</h1><p>Something broke on this screen. Your game is safe on the server: load the page again, then choose “Reconnect to my saved seat”.</p>
       <button className="btn-primary" onClick={() => location.reload()}>Load the page again</button>
     </header></main>;
   }

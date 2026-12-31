@@ -41,7 +41,7 @@ function App() {
   if (!room || !snapshot) return <Menu name={name} setName={setName} roomCode={roomCode} setRoomCode={setRoomCode}
     panel={panel} setPanel={setPanel} error={error} clearError={() => setError('')} connect={mode => void join(mode)}/>;
   if (!game && snapshot.spectator) return <main className="menu-screen voyage"><header className="menu-title">
-    <h1 className="wordmark">Catan World</h1><p>Watching room {snapshot.roomId}. The table appears here when the host starts the game.</p>
+    <h1 className="wordmark">OrCatan</h1><p>Watching room {snapshot.roomId}. The table appears here when the host starts the game.</p>
     <button className="btn-secondary" onClick={goHome}>Stop watching</button>
   </header>{lost}</main>;
   if (!game) return <><Lobby snapshot={snapshot} isHost={snapshot.hostId === snapshot.viewerId} error={error} send={send} leave={goHome}/>{lost}</>;
