@@ -1,4 +1,4 @@
-import { BoxGeometry, BufferAttribute, CircleGeometry, Color, CylinderGeometry, ExtrudeGeometry, Group, IcosahedronGeometry, LatheGeometry, Mesh, MeshStandardMaterial, RingGeometry, Shape, SphereGeometry, TorusGeometry, Vector2, type BufferGeometry } from 'three';
+import { BoxGeometry, BufferAttribute, CircleGeometry, Color, CylinderGeometry, ExtrudeGeometry, Group, IcosahedronGeometry, LatheGeometry, Mesh, MeshStandardMaterial, RingGeometry, Shape, SphereGeometry, Vector2, type BufferGeometry } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Board, Resource } from '@hex/rules';
@@ -57,10 +57,21 @@ const GOODS: Record<Resource, (small: boolean) => BufferGeometry> = {
     return join([[-1, 0], [0, 0], [1, 0], [-.5, 1], [.5, 1], [0, 2]].flatMap(([x, row]) => log().map(part => part.translate(x! * radius * 2, radius + row! * radius * 1.74, 0))));
   },
   wool: () => {
-    const ball = (radius: number) => [painted(new SphereGeometry(radius, 14, 10), '#fbfaf4'),
-      ...[[.3, .5], [.5, .4], [.7, .3], [-.8, .2], [-.6, .3]].map(([turn, lean]) => painted(new TorusGeometry(radius, .011, 3, 18).rotateY(turn! * 1.6).rotateX(lean!), '#a3a9b3'))];
-    const needle = (side: number) => [rod(.017, .5, '#e39a45').translate(0, .06, 0), painted(new SphereGeometry(.042, 8, 5), '#ef5d50').translate(0, .32, 0)].map(part => part.rotateZ(-side * .75).translate(0, .22, -.08));
-    return join(ball(.2).map(part => part.translate(0, .195, 0)), needle(1), needle(-1));
+    const white = '#fbfaf4', slate = '#75899a', dark = '#35414d';
+    const fleece = ([
+      [-.07, .207, .104, .112, .126], [.035, .19, .105, .11, .145], [.137, .212, .096, .11, .122],
+      [-.064, .31, .103, .106, .128], [.038, .325, .099, .11, .14], [.132, .3, .095, .104, .118]
+    ] as const).map(([x, y, w, h, d]) => painted(new SphereGeometry(1, 8, 6).scale(w, h, d).translate(x, y, 0), (_, up) => up < .155 ? '#cfd9e0' : white));
+    const legs = [-.074, .13].flatMap(x => [-.069, .069].map(z => rod(.032, .18, dark, 6).translate(x - z * .18, .09, z)));
+    const head = join(painted(new SphereGeometry(1, 8, 6).scale(.087, .096, .078), slate),
+      painted(new SphereGeometry(1, 8, 4).scale(.063, .046, .054), '#536777').translate(0, -.042, .065),
+      painted(new SphereGeometry(1, 6, 4).scale(.027, .016, .014), dark).translate(0, -.031, .113),
+      [-1, 1].flatMap(side => [
+        painted(new SphereGeometry(.019, 6, 4), '#21303e').translate(side * .047, .012, .064),
+        painted(new SphereGeometry(1, 6, 4).scale(.061, .029, .032).rotateZ(-side * .38), '#536777').translate(side * .106, .032, -.014)
+      ]), [-1, 0, 1].map(i => painted(new SphereGeometry(1, 6, 4).scale(.046, .039, .052), white).translate(i * .051, i ? .07 : .086, .025)));
+    return join(legs, fleece, head.rotateY(-.9).translate(-.16, .337, .03),
+      painted(new SphereGeometry(1, 6, 4).scale(.052, .039, .042).rotateZ(.6), white).translate(.226, .31, 0));
   },
   grain: () => {
     const sack = painted(new LatheGeometry([[0, 0], [.17, 0], [.215, .05], [.22, .15], [.185, .25], [.165, .28], [.185, .31], [.16, .315], [.14, .29], [0, .31]].map(([x, y]) => new Vector2(x, y)), 14), (x, y, z) => y > .285 && Math.hypot(x, z) < .15 ? '#f2b430' : y > .262 ? '#c99a55' : '#f5e6c0');
