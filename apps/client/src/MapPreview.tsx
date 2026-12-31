@@ -17,7 +17,7 @@ const corners = (x: number, y: number) => Array.from({ length: 6 }, (_, i) => {
   return `${(x + Math.cos(a)).toFixed(3)},${(y + Math.sin(a)).toFixed(3)}`;
 }).join(' ');
 
-/** The outline of a map: land, sea and unexplored hexes, with a dot on each harbor corner, and the picture of the robber where it starts. */
+/** The outline of a map: land, sea and unexplored hexes, with a dot on each harbor corner, and the picture of the robber on the hex the map gives it; some scenarios move it as the game starts. */
 export function MapPreview({ mapId, players, robber }: { mapId: string; players: number; robber?: string }) {
   const board = boardFor(mapId, players), start = board.hexes[board.robber];
   const cells = [...board.frame.map(c => ({ id: c.id, x: c.x, y: c.y, kind: 'sea' })),
