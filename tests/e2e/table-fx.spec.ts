@@ -110,14 +110,24 @@ const started = (page: Page) => page.evaluate(async () => {
   return [...new Set((window as unknown as { started: string[] }).started.splice(0))].sort();
 });
 
+/** The same, once nothing new has started for 12 frames: a busy computer draws part of a change, such as the log's flags, some frames later. */
+const settled = async (page: Page) => {
+  await page.evaluate(async () => {
+    const { started } = window as unknown as { started: string[] };
+    for (let quiet = 0, count = started.length; quiet < 12; quiet = started.length === count ? quiet + 1 : 0) {
+      count = started.length; await new Promise(done => requestAnimationFrame(done));
+    }
+  });
+  return started(page);
+};
 /** Ends what moves, and forgets it. */
-const rest = async (page: Page) => { await skipAnimations(page); await started(page); };
+const rest = async (page: Page) => { await settled(page); await skipAnimations(page); await started(page); };
 
 test('what happens on the table is seen: a roll, a new piece, points, an award, the robber; nothing else moves', async ({ browser }) => {
   const page = await browser.newPage({ reducedMotion: 'no-preference' });
   await page.addInitScript(() => {
     const names: string[] = (window as unknown as { started: string[] }).started = [];
-    document.addEventListener('animationstart', event => names.push(event.animationName));
+    document.addEventListener('animationstart', event => names.push(event.animationName.replace(/-[01]$/, ''))); // `usePop` has two of each, in turn
   });
   const ids = await sandboxSeats(page), seats = ['Ada', 'Bea', 'Cam'].map((name, i) => ({ id: ids[i]!, name }));
   let s = createGame(seats, 'classic', 7);
@@ -126,7 +136,7 @@ test('what happens on the table is seen: a roll, a new piece, points, an award, 
   await rest(page);
   const numbers = Object.values(s.board.hexes).map(hex => hex.number), eights = numbers.filter(number => number === 8).length;
   await loadState(page, structuredClone(s), 'nothing changed');
-  expect((await started(page)).filter(name => name !== 'dice-pulse')).toEqual([]); // the dice wait to be rolled
+  expect((await settled(page)).filter(name => name !== 'dice-pulse')).toEqual([]); // the dice wait to be rolled
 
   s = applyAction(s, ids[0]!, { type: 'roll', dice: [3, 5] });
   await loadState(page, s, 'a roll');
@@ -144,8 +154,8 @@ test('what happens on the table is seen: a roll, a new piece, points, an award, 
   await loadState(page, next, 'a road and an award');
   await expect(page.locator('.piece-ring')).toHaveCount(1);
   await expect(page.locator(`[data-gain="${ids[0]}"] .islet-gain`)).toHaveText('+2');
-  const names = await started(page);
-  expect(names).toEqual(expect.arrayContaining(['islet-gain', 'medal-hung', 'road-laid', 'robber-hop-0']));
+  const names = await settled(page);
+  expect(names).toEqual(expect.arrayContaining(['islet-gain', 'medal-hung', 'road-laid', 'robber-hop']));
   expect(names).not.toContain('dice-tumble');
   expect(names).not.toContain('piece-drop');
   // Whatever moves comes to rest; only the dice may go on, while they wait to be rolled.
