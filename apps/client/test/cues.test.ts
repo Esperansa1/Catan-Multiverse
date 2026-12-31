@@ -37,6 +37,9 @@ describe('what the table sounds like', () => {
     const roll = (dice: number[]) => (g: GameState) => { g.dice = dice; const total = dice[0]! + dice[1]!; g.diceCounts = { ...g.diceCounts, [total]: (g.diceCounts[total] ?? 0) + 1 }; };
     expect(heard(roll([2, 3]))).toEqual(['dice']);
     expect(heard(roll([3, 4]))).toEqual(['dice', 'seven']);
+    // The event die of Cities & Knights does not count.
+    expect(heard(roll([3, 4, 1]))).toEqual(['dice', 'seven']);
+    expect(heard(roll([1, 2, 4]))).toEqual(['dice']);
   });
   it('tells the robbed player apart from the others', () => {
     const cards = (g: GameState) => { g.players[1]!.hand.ore = 1; };

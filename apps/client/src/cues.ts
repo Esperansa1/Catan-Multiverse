@@ -1,3 +1,4 @@
+import { GAME_RULES, rollTotal } from '@hex/rules';
 import { clientModulesFor } from './modules';
 import type { SoundCue } from './sound';
 import type { SelfPlayer, Snapshot, VisibleGame } from './types';
@@ -24,7 +25,7 @@ export function cuesBetween(before: Snapshot | undefined, after: Snapshot): Soun
     const rolled = rolls(now) > rolls(was);
     if (now.winner && !was.winner) return [now.winner === viewer ? 'win' : 'gameOver'];
     hear('dice', rolled);
-    hear('seven', rolled && now.dice?.reduce((a, b) => a + b, 0) === 7);
+    hear('seven', rolled && rollTotal(now.dice ?? []) === GAME_RULES.robberRoll);
     const hand = (game: VisibleGame) => (game.players.find(player => player.id === viewer) as SelfPlayer | undefined)?.hand;
     const cards = (game: VisibleGame) => Object.values(hand(game) ?? {}).reduce((sum, n) => sum + n, 0);
     if (now.board.robber !== was.board.robber) cues.push(!myTurn(was) && cards(now) < cards(was) ? 'robbed' : 'robber');
