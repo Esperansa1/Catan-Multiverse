@@ -1,4 +1,4 @@
-# Catan World
+# OrCatan
 
 Private, self-hosted browser version of a CATAN-style game for 3–6 players: private rooms, reconnect and seat replacement, spectators, turn timers, rematch, replay and a solo Sandbox. The base game and all four expansions (Seafarers, Cities & Knights, Traders & Barbarians, Explorers & Pirates) are playable.
 

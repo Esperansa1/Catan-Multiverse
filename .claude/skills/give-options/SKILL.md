@@ -42,7 +42,7 @@ The project's files stay as they were until the user answers. Then:
 - **A mix** ("2 with the sail of 4"): build the mix.
 - **None of them:** ask what missed if they did not say, then draft a new round of new types.
 
-## Game art in Catan World
+## Game art in OrCatan
 
 Formats and file names are in `docs/ART.md`; siblings are in `assets/` and `assets/exp/`. Draw one player colour per option, and the other colours only after the choice.
 

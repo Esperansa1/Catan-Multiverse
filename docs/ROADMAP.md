@@ -1,4 +1,4 @@
-# Catan World: what it must do, and what is left
+# OrCatan: what it must do, and what is left
 
 The base game and all four expansions are playable. How it was built phase by phase is in git: `git show 88acb0a:docs/ROADMAP.md`.
 

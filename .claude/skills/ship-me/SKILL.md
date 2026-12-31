@@ -6,19 +6,21 @@ disable-model-invocation: true
 
 # Ship me
 
-Typing `/ship-me` is the user's go-ahead to commit this session's work, push it to `main`, and archive this session once everything passes. Do not ask for those again. Nothing reaches `main` until the merged result has passed every check.
+Typing `/ship-me` is the user's go-ahead to commit this session's work, push it to `main`, and archive this session once everything passes. Do not ask for those again. Work is usually pushed as soon as it is finished, so it is often on `main` already: then `/ship-me` just means close. Unfinished ideas, open questions and drafts go in the final report; they do not keep the session open.
+
+Nothing reaches `main` until the merged result has passed every check.
 
 Use the Bash tool for the commands. Never force-push, `git stash`, skip or weaken a test, or `git add -A`.
 
-## 1. Check there is something to ship
+## 1. Commit, and see what is left to ship
 
 ```bash
 git status -sb && git fetch origin && git log --oneline origin/main..HEAD
 ```
 
-- On `main` or a detached HEAD: stop and say so.
+- `main` and a detached HEAD are fine: the push in step 5 works from both.
 - Commit uncommitted work that belongs to this branch, adding files by name. Leave out logs, screenshots and personal files, and list what you left out. Ask only when you cannot tell whether a file belongs.
-- No commits ahead of `origin/main` after that: say there is nothing to ship and stop, without closing the session.
+- No commits ahead of `origin/main` after that: the work has already shipped. Skip to step 6 and close the session.
 
 ## 2. Merge main into this branch
 
@@ -81,12 +83,12 @@ Then bring the local `main` up to date:
   ```bash
   git -C "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")" merge --ff-only origin/main
   ```
-- On a plain branch in the main folder: `git switch main && git merge --ff-only origin/main`
+- In the main folder: `git switch main && git merge --ff-only origin/main`
 
 If this is refused, report why and leave it alone: the push has already landed.
 
 ## 6. Close
 
-Write the final report first, because closing ends the conversation: what shipped, the commit now on `main`, conflicts and how they were resolved, and anything left out.
+Write the final report first, because closing ends the conversation: what shipped (now or earlier), the commit now on `main`, conflicts and how they were resolved, and anything left out.
 
 Then load `mcp__ccd_session_mgmt__archive_session` with ToolSearch and call it with `session_id: "self"` and reason `Shipped to main`. The app also cleans up the worktree. If the tool is missing or refuses, say that the work is on `main` and the session can be closed by hand.
