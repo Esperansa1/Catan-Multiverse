@@ -15,20 +15,22 @@ export function freeRoom({ width, height }: { width: number; height: number }): 
 }
 const rad = (degrees: number) => degrees * Math.PI / 180;
 
-export type Corners = readonly { x: number; y: number }[];
+/** What has to be in view, with how high above the tiles it is. */
+export type Corners = readonly { x: number; y: number; up?: number }[];
 /** The spot to look at and how far from it to be, so that from this side the island just fits its room and lies in the middle of it. */
 function seat(corners: Corners, { turn, tilt }: CameraView, room: Box, stageHeight: number) {
   const tan = Math.tan(rad(FIELD_OF_VIEW / 2)) * FILL, tanX = tan * room.width / stageHeight, tanY = tan * room.height / stageHeight;
   const cos = Math.cos(tilt), sin = Math.sin(tilt), cosTurn = Math.cos(turn), sinTurn = Math.sin(turn);
   // Seen from this side: x to the right, y towards the player.
-  corners = corners.map(({ x, y }) => ({ x: x * cosTurn - y * sinTurn, y: x * sinTurn + y * cosTurn }));
+  corners = corners.map(({ x, y, up }) => ({ x: x * cosTurn - y * sinTurn, y: x * sinTurn + y * cosTurn, up }));
   const xs = corners.map(c => c.x), ys = corners.map(c => c.y);
   const x = (Math.min(...xs) + Math.max(...xs)) / 2; let y = (Math.min(...ys) + Math.max(...ys)) / 2, distance = 0;
   // Looking nearer or farther changes the distance, and the distance moves the middle: a few rounds settle both.
   for (let round = 0; round < 24; round++) {
-    const near = corners.map(c => ({ side: Math.abs(c.x - x) + SHORE, nearer: c.y - y + Math.sign(c.y - y) * SHORE }));
-    distance = Math.max(...near.map(({ side, nearer }) => Math.max(side / tanX, Math.abs(nearer) * cos / tanY) + nearer * sin));
-    const heights = near.map(({ nearer }) => nearer * cos / (distance - nearer * sin));
+    // `down` the picture and `toward` the player, from the spot looked at.
+    const near = corners.map(({ x: at, y: far, up = 0 }) => { const nearer = far - y + Math.sign(far - y) * SHORE; return { side: Math.abs(at - x) + SHORE, down: nearer * cos - up * sin, toward: nearer * sin + up * cos }; });
+    distance = Math.max(...near.map(({ side, down, toward }) => Math.max(side / tanX, Math.abs(down) / tanY) + toward));
+    const heights = near.map(({ down, toward }) => down / (distance - toward));
     y += (Math.min(...heights) + Math.max(...heights)) / 2 * distance / cos / 2;
   }
   return { x: x * cosTurn + y * sinTurn, y: y * cosTurn - x * sinTurn, distance };

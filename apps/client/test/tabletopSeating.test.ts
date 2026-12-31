@@ -3,7 +3,8 @@ import { MAPS, createGame, type Expansion } from '@hex/rules';
 import type { Place } from '../src/tabletopSeating';
 
 vi.stubGlobal('location', new URL('http://localhost'));
-const { AREA, seatingOf, spotIn } = await import('../src/tabletopSeating');
+const { AREA, CROWN, seatingOf, spotIn } = await import('../src/tabletopSeating');
+const { HEAD } = await import('../src/tabletopPeople'), { WOOD_TOP } = await import('../src/tabletopRoom');
 
 /** The box around an area; areas are only ever turned by quarters. */
 const boxOf = (place: Place, { width, depth }: { width: number; depth: number }) => {
@@ -12,6 +13,14 @@ const boxOf = (place: Place, { width, depth }: { width: number; depth: number })
 };
 
 describe('the seats around the 3D table', () => {
+  it('has the head of whoever sits opposite in the first view', () => {
+    expect(CROWN.back).toBe(HEAD.z);
+    expect(CROWN.up).toBeCloseTo(WOOD_TOP + HEAD.y + HEAD.radius);
+    const map = MAPS.find(map => !map.expansions.length && map.supportedPlayers.includes(4))!;
+    const heads = (count: number) => seatingOf(createGame(Array.from({ length: count }, (_, i) => ({ id: String(i), name: `P${i}` })), map.id, 1).board, count).view.filter(point => point.up);
+    expect([heads(3).length, heads(4).length]).toEqual([0, 1]);
+  });
+
   for (const map of MAPS) for (const count of map.supportedPlayers) for (const upright of [false, true]) it(`keeps everything on the table and apart: ${map.id}, ${count} players${upright ? ', upright' : ''}`, () => {
     const players = Array.from({ length: count }, (_, i) => ({ id: String(i), name: `P${i}` }));
     const { mat, table, seats, bank, dice, hand } = seatingOf(createGame(players, map.id, 1, [...map.expansions] as Expansion[], map.scenario).board, count, upright);

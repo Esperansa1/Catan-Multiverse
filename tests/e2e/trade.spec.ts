@@ -1,5 +1,5 @@
 import { test, expect, type Locator, type Page } from '@playwright/test';
-import { ck, type GameState, type TradeOffer } from '@hex/rules';
+import { MAPS, ck, createGame, type GameState, type TradeOffer } from '@hex/rules';
 import { SCENES } from './asset-scenes';
 import { loadState, sharedSandbox } from './lobby';
 
@@ -208,6 +208,39 @@ test('the maker of several offers picks a partner for each, and a trade withdraw
   await page.locator(`[data-hex-id="${free.id}"] [data-legal-placement="robber"]`).click();
   await page.getByRole('button', { name: 'Confirm robber' }).click();
   await expect(rows).toHaveCount(3);
+});
+
+test('an open offer hides no cards and no names of the others, and three leave most of the island free', async ({ browser }) => {
+  const { page, ids } = await sharedSandbox(browser);
+  const { players, ...rest } = createGame(ids.slice(0, 6).map((id, i) => ({ id, name: `P${i}` })), MAPS.find(map => !map.expansions.length && map.supportedPlayers.includes(6))!.id, 5);
+  const state = { ...rest, players, phase: 'action', turn: 0 } as GameState; players[0]!.hand.wool = 1;
+  await loadState(page, offerFrom(state, 0, { receive: { ore: 1 } }), 'one offer');
+  for (const [width, height] of [[1280, 720], [390, 844], [844, 390]] as const) {
+    await page.setViewportSize({ width, height });
+    await expect(page.locator('.offer-reply.waiting')).toHaveCount(5);
+    await expect(async () => {
+      const signs = await Promise.all((await page.locator('.trade-offers > *').all()).map(box));
+      for (const id of ids.slice(1, 6)) for (const part of await islet(page, id).locator('.islet-name, .islet-count').all())
+        for (const sign of signs) expect(overlap(sign, await box(part)), `${width} wide`).toBe(false);
+    }).toPass({ timeout: 10_000 });
+  }
+  const yes = Object.fromEntries(ids.slice(1, 6).map(id => [id, { status: 'accepted' as const }]));
+  await loadState(page, threeFrom(state, 0, [yes, yes, yes]), 'three offers');
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await expect(async () => {
+    const at = await box(page.locator('.offer-bubble')), tiles = await Promise.all((await page.locator('[data-hex-id]').all()).map(box));
+    expect(tiles.filter(tile => overlap(at, tile)).length).toBeLessThan(tiles.length / 2);
+  }).toPass({ timeout: 10_000 });
+});
+
+test('on a phone on its side every button of the table menu can be reached', async ({ browser }) => {
+  const { page } = await sharedSandbox(browser, { width: 844, height: 390 });
+  await page.getByRole('button', { name: 'Table menu' }).click();
+  for (const button of await page.locator('.table-menu button').all()) await button.click({ trial: true, timeout: 2_000 });
+  const menu = await box(page.locator('.table-menu'));
+  expect(menu.y + menu.height).toBeLessThanOrEqual(390);
+  for (const button of await page.locator('.hud-menu').all()) expect(overlap(menu, await box(button))).toBe(false);
+  await page.keyboard.press('Escape');
 });
 
 test('on small screens the hint about whom to rob covers no islet and no button', async ({ browser }) => {

@@ -151,6 +151,15 @@ test('every scenario can be picked, stepper and house-rule clicks made before th
     expect(await page.evaluate(() => document.documentElement.scrollWidth), stop).toBeLessThanOrEqual(390);
     await expect(page.getByRole('button', { name: 'Ready to sail' })).toBeInViewport({ ratio: 1 });
   }
+  // On its side it is only as high as a few buttons, and still shows what there is to choose.
+  await page.setViewportSize({ width: 844, height: 390 });
+  for (const stop of ['Game', 'Map', 'Rules', 'Looks', 'Crew'] as const) {
+    await openStop(page, stop);
+    await page.evaluate(() => scrollTo(0, 0));
+    const seen = await page.evaluate(() => document.querySelector('.lobby-bar')!.getBoundingClientRect().top - document.querySelector('.stop')!.getBoundingClientRect().top);
+    expect(seen, stop).toBeGreaterThan(110); // over 170 in the real font
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
   const top = async (name: string) => (await page.getByRole('region', { name }).boundingBox())!.y;
   expect(await top('Players')).toBeLessThan(await top('Chat'));
 });

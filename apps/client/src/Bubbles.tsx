@@ -12,8 +12,8 @@ const SHOWN_MS = 8000;
 const CROWDED = 1.5;
 /** Speech at scale 1: its size and letters in board units, and the least pixels its letters get on the screen. */
 const BUBBLE = { width: 3.6, height: 3.5, letter: .24, minPixels: 13, left: -1.75, below: .98, above: -1.48, tail: -1.15 } as const;
-/** Speech is written at this many pixels a board unit, then scaled to the board. */
-const DRAWN = 100;
+/** Speech is written at this many pixels a board unit, then scaled to the board. A bubble's padding and edge take `FRAME` of them. */
+const DRAWN = 100, FRAME = 32;
 
 type Spot = SeaLayout['players'][number];
 /** Where a bubble goes: letters never too small to read, the whole of it on the table, and its tail at the house. */
@@ -21,7 +21,8 @@ function bubbleBox({ frame, scale, pixels }: SeaLayout, spot: Spot) {
   const size = scale * Math.max(1, BUBBLE.minPixels / (BUBBLE.letter * scale * pixels));
   const width = BUBBLE.width * size, height = BUBBLE.height * size;
   const x = Math.max(frame.x, Math.min(spot.x + BUBBLE.left * scale, frame.x + frame.width - width));
-  return { x, y: spot.y + (spot.bubbleBelow ? BUBBLE.below * scale : BUBBLE.above * scale - height), size, tail: (spot.x + BUBBLE.tail * scale - x) / size * DRAWN };
+  return { x, y: spot.y + (spot.bubbleBelow ? BUBBLE.below * scale : BUBBLE.above * scale - height), size,
+    chatRoom: (spot.bubbleBelow ? frame.y + frame.height - spot.y - BUBBLE.below * scale : spot.y + BUBBLE.above * scale - frame.y) / size * DRAWN - FRAME, tail: (spot.x + BUBBLE.tail * scale - x) / size * DRAWN };
 }
 
 /** The newest message of each player, each for its own few seconds. Messages from before the table opened stay quiet. */
@@ -67,10 +68,10 @@ export function IsletBubbles({ ctx, layout, send, writing, close }: { ctx: Modul
   return <div className="islet-bubbles">{speakers.sort((a, b) => Number(a.id === viewerId) - Number(b.id === viewerId)).map(({ id, spot }) => {
     const writes = writing && id === viewerId, text = says.get(id);
     if (!text && !writes) return null;
-    const { x, y, size, tail } = bubbleBox(layout, spot);
+    const { x, y, size, tail, chatRoom } = bubbleBox(layout, spot);
     const from = (at: number, start: number, length: number) => `calc(50% + ${(at - start - length / 2) * pixels}px)`; // the board is centred on the table
     return <div key={id} className={`bubble-room ${spot.bubbleBelow ? 'bubble-below' : ''}`} style={{ left: from(x, frame.x, frame.width), top: from(y, frame.y, frame.height),
-      width: BUBBLE.width * DRAWN, height: BUBBLE.height * DRAWN, scale: size * pixels / DRAWN, '--tail': `${tail}px` } as object}>
+      width: BUBBLE.width * DRAWN, height: BUBBLE.height * DRAWN, scale: size * pixels / DRAWN, '--tail': `${tail}px`, '--chat-room': `${chatRoom}px` } as object}>
       <div className="bubble" role={writes ? undefined : 'status'}>{writes ? <ChatBox ctx={ctx} send={send} close={close}/> : text}</div></div>;
   })}</div>;
 }

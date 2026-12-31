@@ -34,6 +34,13 @@ describe('the 3D table', () => {
     });
   }
 
+  it('makes room for what stands up behind the island', () => {
+    const corners = ISLANDS.round.map(([x, y]) => ({ x, y })), head = { x: 0, y: -6, up: 3 }, camera = new PerspectiveCamera();
+    const top = (view: Parameters<typeof aim>[2]) => { aim(camera, HOME, view, ROOM, STAGE); return (1 - new Vector3(head.x, head.up, head.y).project(camera).y) / 2 * STAGE.height; };
+    expect(top(corners)).toBeLessThan(ROOM.y);
+    expect(top([...corners, head])).toBeGreaterThan(ROOM.y);
+  });
+
   it('keeps the spot the player slid to in the middle while they walk around it', () => {
     const corners = ISLANDS.wide.map(([x, y]) => ({ x, y })), camera = new PerspectiveCamera();
     const middle = (turn: number) => {

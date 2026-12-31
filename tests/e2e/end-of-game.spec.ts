@@ -76,6 +76,13 @@ test('a finished game shows results, replays to its end, rematches, and replays 
     await host.setViewportSize({ width: 1366, height: 768 });
     await expect(host.getByRole('button', { name: 'Rematch' })).toBeInViewport({ ratio: 1 });
 
+    await host.setViewportSize({ width: 390, height: 844 });
+    expect(await host.locator('.end-screen').evaluate(results => {
+      results.querySelectorAll('.end-scores tbody th').forEach(name => name.lastChild!.textContent = 'Maximiliana-Wolfeschlegel');
+      return results.scrollWidth - results.clientWidth;
+    }), 'every column fits, whatever the names').toBe(0);
+    await host.setViewportSize({ width: 1366, height: 768 });
+
     // The replay ends where the live game ended, and can go back to the deal.
     await tap(host.getByRole('button', { name: 'Watch the replay' }));
     await host.setViewportSize({ width: 390, height: 844 });

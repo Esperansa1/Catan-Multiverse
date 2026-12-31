@@ -29,6 +29,14 @@ describe('sea layout', () => {
     expect(bank.y).toBeGreaterThan(frame.y + frame.height / 2);
   });
 
+  it('keeps the bank, with its lower sign, above the dice and the sign over them, however small the board is drawn', () => {
+    for (const stage of [STAGES.wide, STAGES.desktop, { width: 1212, height: 616 }]) for (const [width, height] of Object.values(ISLANDS)) for (const players of [3, 4, 5, 6]) {
+      const { frame, scale, pixels, bank } = seaLayout([{ x: 0, y: 0 }, { x: width, y: height }], players, true, stage);
+      const end = stage.height / 2 + (bank.y + (ISLET.below + ISLET.info) * scale - frame.y - frame.height / 2) * pixels;
+      expect(stage.height - end, `${width} x ${height}, ${players} players`).toBeGreaterThan(105); // the top of the sign is 102 pixels up
+    }
+  });
+
   it('puts the viewer below the island on an upright screen, and gives the island the room that is there', () => {
     for (const [width, height] of Object.values(ISLANDS)) for (const players of [3, 4, 5, 6]) {
       const { players: [viewer] } = seaLayout([{ x: 0, y: 0 }, { x: width, y: height }], players, true, STAGES.phone);

@@ -171,6 +171,10 @@ test('three browsers share a private room: lobby, setup, chat, a roll, dice stat
     const speechClear = (page: Page) => page.evaluate(() => { const offer = document.querySelector('.offer-bubble')!.getBoundingClientRect(), all = [...document.querySelectorAll('.islet-bubbles .bubble')].map(said => said.getBoundingClientRect());
       return all.length > 0 && all.every(said => said.right <= offer.left || offer.right <= said.left || said.bottom <= offer.top || offer.bottom <= said.top); });
     await expect.poll(() => speechClear(ada)).toBe(true);
+    const size = ada.viewportSize()!;
+    await ada.setViewportSize({ width: 844, height: 390 });
+    await expect.poll(() => ada.locator('.bubble:has(.chat-box)').evaluate(box => box.getBoundingClientRect().top), 'a low page shows all of the chat').toBeGreaterThanOrEqual(0);
+    await ada.setViewportSize(size);
     await ada.getByLabel('Chat message').press('Enter');
     await expect(bea.locator('.bubble', { hasText: 'Brick for that?' })).toBeVisible();
     await expect.poll(() => speechClear(bea)).toBe(true);

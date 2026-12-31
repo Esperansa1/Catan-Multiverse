@@ -380,14 +380,21 @@ svg.lucide { flex: none; width: 16px; height: 16px; stroke-width: 1.5; }
 .offer-reply { display: flex; align-items: center; gap: 4px; max-width: 200px; min-height: 28px; padding: 2px 8px; border-radius: 14px; font-size: 13px; font-weight: 700; }
 .offer-reply svg.lucide { stroke-width: 3; }
 .offer-reply.rejected { color: #a02a12; }
+.offer-reply.waiting svg.lucide { width: 18px; height: 18px; }
 .offer-reply.accepted { min-height: 36px; padding: 2px 12px; border-radius: 18px; background: #1c7a3a; color: #fff; }
 .offer-reply.accepted:hover { background: #166130; }
 .offer-reply img { width: 20px; height: 28px; object-fit: contain; }
 .offer-said { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .offer-said > .offer-reply { border: 2px solid #4a2c0b; }
 .offer-said .offer-name { display: block; }
-/* On an upright phone the maker of several offers keeps the island in view above them. It lies in the middle of the board: at half the height they would cover its middle row of tiles. */
-@media (max-width: 620px) { .offer-bubble:has(.offer-said) { max-height: calc(var(--board-room) * .42); } }
+/* The maker of several offers still builds on the island: their bubble is small, and lower than half the board, which would cover the middle row of tiles on an upright phone. */
+.offer-bubble:has(.offer-said) { max-width: min(300px, 100% - 16px); max-height: min(var(--board-room), max(190px, var(--board-room) * .42)); }
+.offer-row:has(.offer-said) .offer-card { width: 26px; height: 37px; }
+.offer-row:has(.offer-said) + .offer-row small { display: none; }
+.offer-row:has(.offer-said) .offer-swap > svg.lucide { margin-bottom: 8px; }
+.offer-row:has(.offer-said) .offer-swap > .btn-secondary { min-height: 28px; margin-bottom: 4px; }
+.offer-said > .offer-reply { min-height: 28px; padding: 1px 8px; }
+.offer-said .offer-name { max-width: 76px; }
 .development-picker {
   position: absolute; z-index: 9; grid-area: 1 / 1 / 2 / 2; left: var(--islet-room); right: var(--dice-room); bottom: 10px; width: fit-content; margin-inline: auto;
   display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 16px; padding: 6px 12px;
@@ -467,6 +474,8 @@ svg.lucide { flex: none; width: 16px; height: 16px; stroke-width: 1.5; }
   .phase-popover { padding: 2px 10px; }
   .phase-popover :is(.btn-primary, .btn-secondary) { min-height: 28px; }
   .hud-top { grid-auto-flow: column; grid-template-rows: repeat(3, auto); }
+  /* Beside both columns of buttons, and never longer than the page */
+  .table-menu:not(.end-screen) { left: 104px; max-height: calc(100% - 16px); overflow-y: auto; }
   .board-zoom { grid-auto-flow: column; }
   .board-camera { inset: 0 8px 0 136px; }
   .dice-display { left: 8px; right: auto; bottom: 48px; padding: 0; gap: 4px; }
@@ -476,6 +485,8 @@ svg.lucide { flex: none; width: 16px; height: 16px; stroke-width: 1.5; }
 @media (max-width: 1100px), (max-height: 640px) {
   .trade-offers > :is(.accepted, .rejected) { flex-wrap: wrap; justify-content: center; max-width: 92px; gap: 0 4px; padding: 3px 8px; border-radius: 12px; }
   .trade-offers > .accepted > svg.lucide { display: none; }
+  .trade-offers > .waiting { min-height: 20px; padding: 1px 5px; border-width: 2px; }
+  .trade-offers > .waiting > svg.lucide { width: 13px; height: 13px; }
   .trade-offers > :is(.accepted, .rejected) > .offer-name { display: block; flex: 0 0 100%; font-size: 11px; line-height: 13px; text-align: center; }
 }
 /* Whom to rob is answered on the islets, and a small screen has them right above the dock. The hex is chosen by then, so the hint lies on the island. */
@@ -694,4 +705,8 @@ svg.lucide { flex: none; width: 16px; height: 16px; stroke-width: 1.5; }
 @media (max-width: 620px) {
   .table-menu:not(.end-screen) { top: 60px; left: 8px; }
   .guide-panel { max-height: calc(100% - 68px); }
+  /* Every column of the results fits: a long name takes several lines */
+  .end-scores th, .end-scores td { padding: 6px 4px; }
+  .end-scores tbody th { position: relative; min-width: 104px; padding-left: 18px; white-space: normal; overflow-wrap: anywhere; }
+  .end-scores .player-dot { position: absolute; left: 2px; top: 11px; }
 }

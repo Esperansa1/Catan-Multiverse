@@ -208,6 +208,15 @@ label.setting-row { grid-template-columns: 1fr 1fr; }
   .crew { align-items: start; }
   .lobby-bar { position: sticky; bottom: 8px; z-index: 2; min-height: 0; }
 }
+/* A phone on its side: the route is only its signs and the bar one row, so the choices of a stop are in sight */
+@media (max-height: 480px) {
+  .lobby-screen { gap: 8px; }
+  .lobby-brand, .route::before, .route-ship, .route-stop .voyage-islet, .bar-crew { display: none; }
+  .route-stop .voyage-sign { margin-top: 0; }
+  .lobby-bar { padding: 6px 12px 8px; }
+  .lobby-actions { display: flex; flex: 1; align-items: center; justify-content: space-between; }
+  .lobby-buttons { order: 1; margin-left: auto; }
+}
 @media (max-width: 960px) {
   .voyage .ports { grid-template-columns: 1fr 1fr; gap: 28px 8px; height: auto; margin: 32px auto; padding: 0 12px; }
   .ports .voyage-line { display: none; }

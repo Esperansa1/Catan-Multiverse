@@ -10,6 +10,8 @@ Base art is in `assets/`, expansion art in `assets/exp/`. The code names every f
 | Token or marker | 256 × 256 SVG, transparent background | `icon_robber.svg` |
 | Card face | 292 × 407 SVG | `card_brick.svg` |
 
+**Letters and numbers:** as paths, not as `<text>`: a picture on a page cannot load a font. The harbour ratios are drawn from Figtree, the app's own font.
+
 **Ships:** 160 × 160 SVG with the hull centred on the canvas, one view per edge direction. The hull lies along the edge, the mast always stands upright. *Falling* runs down to the right, *rising* up to the right.
 
 **Player colours:** one file per colour, named `<piece>_<colour>.svg`: red, green, orange, blue, purple and teal. Expansion pieces also have a `grey` one, for pieces nobody owns.

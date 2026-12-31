@@ -12,6 +12,12 @@ it('a ship lies along its edge, whichever corner the edge names first', () => {
     expect([heading(a, b), heading(b, a)]).toEqual([expected, expected]);
 });
 
+it('no picture has letters: a page shows it as an image, which cannot load their font', () => {
+  const at = fileURLToPath(new URL('../../../assets', import.meta.url));
+  const files = ['', 'exp'].flatMap(folder => readdirSync(join(at, folder)).filter(name => name.endsWith('.svg')).map(name => join(folder, name)));
+  expect(files.filter(file => readFileSync(join(at, file), 'utf8').includes('<text'))).toEqual([]);
+});
+
 it('every picture and sound the client names exists, and none is left over', () => {
   const at = (path: string) => fileURLToPath(new URL(path, import.meta.url)), src = at('../src');
   const code = [at('../index.html'), ...readdirSync(src).map(file => join(src, file))].map(file => readFileSync(file, 'utf8')).join('\n');
