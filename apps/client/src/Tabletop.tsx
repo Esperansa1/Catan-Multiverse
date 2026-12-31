@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
-import type { Board, Skins } from '@hex/rules';
+import type { Board, GameSkins } from '@hex/rules';
 import { StandContext, type StandingPiece } from './art';
 import { frameOf } from './Board';
 import type { Paid } from './motion';
@@ -15,7 +15,7 @@ interface Props {
   /** Who sits around the table, the viewer's place first and then in turn order. */
   sitters: readonly Sitter[];
   /** Their models are fetched before the table is laid, so other skins need another table. */
-  skins: Skins;
+  skins: GameSkins;
   board: Board; tileArt: Record<string, string>; camera: ReturnType<typeof useCamera>;
   dice: readonly number[]; roll: number; paid: Paid;
   /** There is no 3D here: no WebGL, or its code did not load. */

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  BASE_NUMBERS, BASE_TILES, DEFAULT_SETTINGS, EXTENDED_NUMBERS, EXTENDED_TILES, GameState, MAPS, SKINS, applyAction, createBoard, createGame,
-  hooksFor, legalActions, parseSettings, playerView, seededRandom, timersForTurn
+  BASE_NUMBERS, BASE_TILES, CLASSIC_SKINS, DEFAULT_SETTINGS, EXTENDED_NUMBERS, EXTENDED_TILES, GameState, GAME_SKINS, MAPS, PLAYER_SKINS, applyAction, createBoard, createGame,
+  hooksFor, legalActions, parsePlayerSkins, parseSettings, playerView, seededRandom, timersForTurn
 } from '../src/index.js';
 import { expectViewsHideSecrets, finishSetup, people } from './helpers.js';
 
@@ -39,13 +39,21 @@ describe('host settings', () => {
       { discardLimit: '9' }, { targetScore: null }, null]) expect(() => parseSettings(bad, DEFAULT_SETTINGS)).toThrow();
   });
   it('takes every skin on the list, refuses any other, and the whole table sees the chosen one', () => {
-    for (const robber of SKINS.robber) expect(parseSettings({ skins: { robber } }, DEFAULT_SETTINGS)).toEqual({ ...DEFAULT_SETTINGS, skins: { ...DEFAULT_SETTINGS.skins, robber } });
+    for (const robber of GAME_SKINS.robber) expect(parseSettings({ skins: { robber } }, DEFAULT_SETTINGS)).toEqual({ ...DEFAULT_SETTINGS, skins: { ...DEFAULT_SETTINGS.skins, robber } });
     for (const robber of ['nobody', '', '../secret', 0, null, undefined, ['ninja']]) expect(() => parseSettings({ skins: { robber } }, DEFAULT_SETTINGS)).toThrow('Invalid skin');
     for (const skins of [null, 'ninja', ['ninja'], { nobody: 'classic' }, { toString: 'classic' }, JSON.parse('{"__proto__":"classic"}')]) expect(() => parseSettings({ skins }, DEFAULT_SETTINGS)).toThrow('Invalid skin');
-    expect(parseSettings({ skins: {} }, { ...DEFAULT_SETTINGS, skins: { robber: 'gnome' } }).skins).toEqual({ robber: 'gnome' });
+    expect(parseSettings({ skins: {} }, { ...DEFAULT_SETTINGS, skins: { robber: 'gnome', pirate: 'shark' } }).skins).toEqual({ robber: 'gnome', pirate: 'shark' });
     expect(createGame(people(3), 'classic', 1).settings.skins.robber).toBe('classic');
-    const game = createGame(people(3), 'classic', 1, [], 'base', 1, undefined, { skins: { robber: 'ninja' } });
+    const game = createGame(people(3), 'classic', 1, [], 'base', 1, undefined, { skins: { ...DEFAULT_SETTINGS.skins, robber: 'ninja' } });
     for (const viewer of [game.players[1]!.id, 'nobody']) expect(playerView(game, viewer).settings.skins.robber).toBe('ninja');
+  });
+  it('takes the looks of a player\'s own pieces, refuses those of the game or of nobody, and shows each player\'s to the whole table', () => {
+    for (const [kind, ids] of Object.entries(PLAYER_SKINS)) for (const id of ids) expect(parsePlayerSkins({ [kind]: id }, CLASSIC_SKINS)).toEqual({ ...CLASSIC_SKINS, [kind]: id });
+    expect(parsePlayerSkins({ road: 'rails' }, { ...CLASSIC_SKINS, city: 'tall' })).toEqual({ ...CLASSIC_SKINS, city: 'tall', road: 'rails' });
+    for (const skins of [null, 'tent', ['tent'], { robber: 'ninja' }, { settlement: 'castle' }, { city: null }, JSON.parse('{"__proto__":"classic"}')]) expect(() => parsePlayerSkins(skins, CLASSIC_SKINS)).toThrow('Invalid skin');
+    expect(() => parseSettings({ skins: { settlement: 'tent' } }, DEFAULT_SETTINGS)).toThrow('Invalid skin');
+    const [a, b, c] = people(3), game = createGame([{ ...a!, skins: { ...CLASSIC_SKINS, city: 'tall' } }, { ...b!, skins: { ...CLASSIC_SKINS, city: 'castle' } }, c!], 'classic', 1);
+    for (const viewer of [a!.id, b!.id, 'nobody']) expect(playerView(game, viewer).players.map(player => player.skins.city)).toEqual(['tall', 'castle', 'classic']);
   });
   it('derives the decision timer from the turn timer step', () => {
     expect(timersForTurn(0)).toEqual({ turnMs: 0, decisionMs: 0 });

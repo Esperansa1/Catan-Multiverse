@@ -11,6 +11,7 @@
     "test:all": "concurrently -n types,unit,browser \"npm run typecheck\" \"vitest run\" \"playwright test\"",
     "test:pictures": "playwright test asset",
     "typecheck": "tsc -b && tsc -p tests",
+    "skin-pictures": "tsx scripts/skin-pictures.ts",
     "measure": "node scripts/measure.mjs",
     "smoke": "node scripts/smoke.mjs"
   },

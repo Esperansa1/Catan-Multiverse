@@ -1,5 +1,5 @@
 import type { CardId, Hand, Resource } from './cards.js';
-import type { Skins } from './constants.js';
+import type { GameSkins, PlayerSkins } from './constants.js';
 export { RESOURCES, emptyHand, sumHand, hasCards, amount } from './cards.js';
 export type { CardId, Hand, Resource } from './cards.js';
 
@@ -23,6 +23,8 @@ export interface Player {
   /** Pieces added by expansion modules, keyed by piece type (ships, knights, walls...). */
   pieces: Record<string, string[]>;
   victoryPoints: number; connected: boolean;
+  /** The looks of their pieces. */
+  skins: PlayerSkins;
 }
 export interface TradeResponse { status: 'accepted' | 'rejected'; resource?: CardId }
 export interface TradeOffer {
@@ -36,8 +38,8 @@ export interface PendingDecision {
 /** `to` limits who may see an entry; without it the whole table sees it. */
 export interface LogEntry { id: number; text: string; to?: string[] }
 export interface TimerSettings { turnMs: number; decisionMs: number }
-/** Host choices fixed at Start. The flags are optional house rules, all off by default; `skins` are only looks. */
-export interface GameSettings { discardLimit: number; friendlyRobber: boolean; balancedDice: boolean; hideBank: boolean; skins: Skins }
+/** Host choices fixed at Start. The flags are optional house rules, all off by default; `skins` are the looks of the game's own pieces. */
+export interface GameSettings { discardLimit: number; friendlyRobber: boolean; balancedDice: boolean; hideBank: boolean; skins: GameSkins }
 export interface GameState {
   board: Board; players: Player[]; phase: Phase; turn: number; setupStep: number; setupVertex?: string;
   dice?: number[]; /** How often each total was rolled this game. */ diceCounts: Record<number, number>; pending: PendingDecision[]; nextPendingId: number;

@@ -1,13 +1,13 @@
 import { useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { ArrowRight, Check, ChevronLeft, ChevronRight, Copy, LogOut, Pencil, Plus } from 'lucide-react';
-import { GAME_RULES, HOUSE_RULES as HOUSE_RULE_LIMITS, SETTING_LIMITS, SKINS, TURN_TIMER_SECONDS, type LobbySettings, type SkinKind } from '@hex/rules';
-import { BoardImage, art, paintOf, seatOf } from './art';
+import { GAME_RULES, HOUSE_RULES as HOUSE_RULE_LIMITS, SETTING_LIMITS, TURN_TIMER_SECONDS, type LobbySettings } from '@hex/rules';
+import { BoardImage, paintOf, seatOf } from './art';
 import { Chat } from './Chat';
 import { copyText } from './copyText';
-import { COPY, HOUSE_RULE_ASSETS, MODE_ASSETS, MODE_DETAILS, NAME_MAX, PLAYER_PIECE_ASSETS, TERRAIN_ASSETS } from './constants';
+import { COPY, HOUSE_RULE_ASSETS, MODE_ASSETS, MODE_DETAILS, NAME_MAX, TERRAIN_ASSETS } from './constants';
 import { MapPreview } from './MapPreview';
-import { SKIN_KINDS, skinArt, skinKinds } from './skins';
+import { SKIN_KINDS, gameKinds, isOwn, playerKinds, skinArt, skinIds, skinsOf, type SkinKind } from './skins';
 import { IsletPicture, Palm } from './voyage';
 import type { Seat, Snapshot } from './types';
 
@@ -37,7 +37,7 @@ const range = (players: number[]) => players.length > 1 ? `${Math.min(...players
 const timerLabel = (ms: number) => ms ? `${Math.round(ms / 1000)} s` : 'Off';
 const seatStatus = (seat: Seat) => !seat.connected ? 'Offline' : seat.ready ? 'Ready' : 'Waiting';
 /** More names than this do not fit on the sign. */
-const NAMES_MAX = 3;
+const NAMES_MAX = 3, LOOKS_MAX = 2;
 const listNames = new Intl.ListFormat('en');
 
 interface Props { snapshot: Snapshot; isHost: boolean; error: string; send: (command: object) => void; leave: () => void }
@@ -45,7 +45,7 @@ interface Props { snapshot: Snapshot; isHost: boolean; error: string; send: (com
 export function Lobby({ snapshot, isHost, error, send, leave }: Props) {
   // A guest has nothing to set up, so they start with the crew.
   const [stop, setStop] = useState<Stop>(isHost ? 'game' : 'crew');
-  const [openKind, setOpenKind] = useState<SkinKind>('robber');
+  const [openKind, setOpenKind] = useState<SkinKind>(isHost ? 'robber' : 'settlement');
   const [renaming, setRenaming] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -80,10 +80,13 @@ export function Lobby({ snapshot, isHost, error, send, leave }: Props) {
   const fewer = supported[supported.indexOf(snapshot.maxPlayers) - 1];
   const more = supported[supported.indexOf(snapshot.maxPlayers) + 1];
   const target = settings.targetScore ?? snapshot.defaultTarget;
-  const kinds = skinKinds.filter(id => SKIN_KINDS[id].used(snapshot.expansion, snapshot.scenario));
-  const kind = kinds.includes(openKind) ? openKind : kinds[0];
-  const skinName = (id: SkinKind) => SKIN_KINDS[id].skins[settings.skins[id]]!.name;
-  const credits = kind ? Object.values(SKIN_KINDS[kind].skins).filter(skin => skin.after) : [];
+  // The host dresses what belongs to the game, and everyone their own pieces.
+  const inGame = (id: SkinKind) => SKIN_KINDS[id].used(snapshot.expansion, snapshot.scenario);
+  const lookKinds = [{ title: 'For the whole table', kinds: gameKinds.filter(inGame) as SkinKind[] }, { title: 'Only yours', kinds: playerKinds.filter(inGame) as SkinKind[] }].filter(group => group.kinds.length);
+  const kinds = lookKinds.flatMap(group => group.kinds), kind = kinds.includes(openKind) ? openKind : kinds[0]!;
+  const chosen = { ...settings.skins, ...skinsOf(seats, viewerId) }, mySeat = seatOf(seats, viewerId), dress = (id: string) => isOwn(kind) ? send({ type: 'dress', skins: { [kind]: id } }) : setting({ skins: { [kind]: id } });
+  const skinName = (id: SkinKind) => SKIN_KINDS[id].skins[chosen[id]]!.name, changed = kinds.filter(id => chosen[id] !== 'classic');
+  const credits = Object.values(SKIN_KINDS[kind].skins).filter(skin => skin.after);
   const copy = async () => setCopied(await copyText(inviteUrl(snapshot.roomId)));
 
   const index = STOPS.findIndex(({ id }) => id === stop), next = STOPS[index + 1];
@@ -94,10 +97,10 @@ export function Lobby({ snapshot, isHost, error, send, leave }: Props) {
     map: { value: map?.name ?? '', picture: <><Palm x={-.8} y={.1} size={.8}/><BoardImage href={TERRAIN_ASSETS.lumber!} x={.4} y={-.3} size={1}/></> },
     rules: { value: `${!rulesOn.length ? 'No house rules' : rulesOn.length === 1 ? rulesOn[0]!.name : `${rulesOn.length} house rules`} · ${target} points`,
       picture: <><BoardImage href={HOUSE_RULE_ASSETS.friendlyRobber} x={-.75} y={-.35} size={.95}/><BoardImage href={HOUSE_RULE_ASSETS.balancedDice} x={.35} y={-.25} size={.75}/></> },
-    looks: { value: kinds.filter(id => settings.skins[id] !== 'classic').map(skinName).join(', ') || 'Classic',
-      picture: <>{kind && <BoardImage href={skinArt(kind, settings.skins[kind])} x={-.65} y={-.35} size={1}/>}<BoardImage href={PLAYER_PIECE_ASSETS[0]!.settlement} x={.45} y={-.2} size={.8}/></> },
+    looks: { value: changed.length > LOOKS_MAX ? `${changed.length} new looks` : changed.map(skinName).join(', ') || 'Classic',
+      picture: <><BoardImage href={skinArt(kinds[0]!, chosen[kinds[0]!], mySeat)} x={-.65} y={-.35} size={1}/><BoardImage href={skinArt('settlement', chosen.settlement, mySeat)} x={.45} y={-.2} size={.8}/></> },
     crew: { value: `${seats.length} of ${seatLimit} aboard, ${seats.length - waiting.length} ready`,
-      picture: seats.map((seat, i) => <BoardImage key={seat.id} href={PLAYER_PIECE_ASSETS[i]!.settlement} x={(i - (seats.length - 1) / 2) * houseGap} y={-.25} size={.85 * Math.max(.7, houseGap)}/>) }
+      picture: seats.map((seat, i) => <BoardImage key={seat.id} href={skinArt('settlement', seat.skins.settlement, seatOf(seats, seat.id))} x={(i - (seats.length - 1) / 2) * houseGap} y={-.25} size={.85 * Math.max(.7, houseGap)}/>) }
   };
   const requirement = <p className="lobby-requirement" role="status">{
     playersNeeded > 0 ? `Waiting for ${playersNeeded} more ${playersNeeded === 1 ? 'player' : 'players'}`
@@ -147,22 +150,22 @@ export function Lobby({ snapshot, isHost, error, send, leave }: Props) {
         <small>On a 7, anyone holding more than {settings.discardLimit} cards discards half.</small>
       </div>
     </>,
-    looks: kind ? <div className="looks">
-      <div className="look-kinds paper" role="group" aria-label="Kind of piece">{kinds.map(id =>
+    looks: <div className="looks">
+      <div className="look-kinds paper">{lookKinds.map(({ title, kinds }) => <div key={title} role="group" aria-label={title}><h2>{title}</h2>{kinds.map(id =>
         <button key={id} data-kind={id} aria-pressed={kind === id} onClick={() => setOpenKind(id)}>
-          <img src={skinArt(id, settings.skins[id])} alt=""/><span><strong>{SKIN_KINDS[id].name}</strong><small>{skinName(id)}</small></span>
-        </button>)}</div>
+          <img src={skinArt(id, chosen[id], mySeat)} alt=""/><span><strong>{SKIN_KINDS[id].name}</strong><small>{skinName(id)}</small></span>
+        </button>)}</div>)}</div>
       <div>
-        <div className="stop-cards skin-cards" role="group" aria-label={SKIN_KINDS[kind].name}>{SKINS[kind].map(id =>
-          <button key={id} data-skin={id} className="stop-card paper" aria-pressed={settings.skins[kind] === id} disabled={!isHost} onClick={() => setting({ skins: { [kind]: id } })}>
-            <img src={skinArt(kind, id)} alt=""/><strong>{SKIN_KINDS[kind].skins[id]!.name}</strong>
+        <div className="stop-cards skin-cards" data-kind={kind} role="group" aria-label={SKIN_KINDS[kind].name}>{skinIds(kind).map(id =>
+          <button key={id} data-skin={id} className="stop-card paper" aria-pressed={chosen[kind] === id} disabled={!isOwn(kind) && !isHost} onClick={() => dress(id)}>
+            <img src={skinArt(kind, id, mySeat)} alt=""/><strong>{SKIN_KINDS[kind].skins[id]!.name}</strong>
           </button>)}</div>
-        <p className="stop-note">Looks change no rule. Everyone at the table sees the same ones.</p>
+        <p className="stop-note">{isOwn(kind) ? 'Only your pieces look like this, in your colour, and everyone at the table sees it.' : `${isHost ? 'You choose' : 'The host chooses'} this for the whole table.`} Looks change no rule.</p>
         {credits.length > 0 && <details className="stop-note"><summary>Who made these models</summary>
           {credits.map(({ name, after }) => <p key={name}>{name}: changed from <a href={after!.url} target="_blank" rel="noreferrer">{after!.title}</a> by {after!.author}, <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noreferrer">CC BY 3.0</a></p>)}
         </details>}
       </div>
-    </div> : <p className="stop-note">No piece of this scenario has another look yet.</p>,
+    </div>,
     crew: <div className="crew">
       <section className="paper crew-players" aria-label="Players">
         <div className="lobby-heading"><h2>Players</h2><small>{seats.length}/{seatLimit}</small></div>
@@ -197,11 +200,11 @@ export function Lobby({ snapshot, isHost, error, send, leave }: Props) {
         <IsletPicture current={id === stop}>{signs[id].picture}</IsletPicture>
         <span className="voyage-sign"><strong>{i + 1}. {title}</strong><small>{signs[id].value}</small></span>
       </button>)}
-      <img className="route-ship" src={art(`ship_rising_${seatOf(seats, viewerId)}`)} alt=""/>
+      <img className="route-ship" src={skinArt('ship', chosen.ship, mySeat, 'rising')} alt=""/>
     </nav>
     <header className="stop-head">
       <h1 ref={heading} tabIndex={-1}>{STOPS[index]!.question}</h1>
-      {!isHost && stop !== 'crew' && <small>Only the host can change this.</small>}
+      {!isHost && stop !== 'crew' && stop !== 'looks' && <small>Only the host can change this.</small>}
       <div className="lobby-room"><span>Room</span><strong>{snapshot.roomId}</strong>
         <button className="btn-secondary" aria-label="Copy invite link" onClick={copy}>{copied ? 'Copied' : 'Copy link'}{copied ? <Check/> : <Copy/>}</button>
         <button className="btn-secondary" onClick={leave}>Leave<LogOut/></button></div>

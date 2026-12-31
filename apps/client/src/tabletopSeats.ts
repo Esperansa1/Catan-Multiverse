@@ -17,6 +17,8 @@ export interface PlaceFacts {
   seat: number; name: string; points: number; current: boolean; offline: boolean; robbable: boolean;
   /** The robber that comes to a place that can be robbed. */
   thief: string;
+  /** What the table calls their pieces, in the looks they chose. */
+  looks: Record<'road' | 'settlement' | 'city', string>;
   supply: { road: number; settlement: number; city: number }; resources: Pile; developments?: Pile;
   stats: Info[]; awards: Award[]; clock?: { text: string; urgent: boolean };
   /** Words on the button for the host, while the player is away. */
@@ -225,7 +227,7 @@ export function laySeats({ scene, picture, pictures, facing, discard, draw, move
     const scale = grown * (place.scale ?? 1);
     const { flat, upright } = groups(place), slots = placeSlots(place.side), color = seatOf(Array.from({ length: first.seat + 1 }, (_, i) => ({ id: String(i) })), String(first.seat));
     const glow = tray(flat, AREA.seat, paint(SEAT_PAINT[first.seat]!, .5));
-    const rows = { road: row(flat, 'road', color, slots.road, Math.PI / 2), settlement: row(flat, 'settlement', color, slots.settlement), city: row(flat, 'city', color, slots.city) };
+    const rows = { road: row(flat, first.looks.road, color, slots.road, Math.PI / 2), settlement: row(flat, first.looks.settlement, color, slots.settlement), city: row(flat, first.looks.city, color, slots.city) };
     const resources = pile(flat, upright, place, slots.resources, TRAY.top, first.resources.icon, scale), developments = first.developments && pile(flat, upright, place, slots.developments, TRAY.top, first.developments.icon, scale);
     const name = sign(upright, place, AREA.seat, signRows(first.stats.length), scale), talk = talkSign(upright, talkSpot(place, AREA.seat), scale);
     // Over the sign: the awards at its left, and at its right the time left or that the player is away.
@@ -294,7 +296,7 @@ export function laySeats({ scene, picture, pictures, facing, discard, draw, move
     };
     const { seats, bank } = seating, keys = new Set(['bank', ...facts.places.map((_, i) => String(i))]);
     for (const key of [...laid.keys()]) if (!keys.has(key)) clear(key);
-    facts.places.forEach((place, i) => { const seat = seats[i]; if (seat) tell(String(i), place, JSON.stringify([seat, scale, place.seat, !!place.developments, signRows(place.stats.length)]), () => layPlace(seat, place, scale)); });
+    facts.places.forEach((place, i) => { const seat = seats[i]; if (seat) tell(String(i), place, JSON.stringify([seat, scale, place.seat, place.looks, !!place.developments, signRows(place.stats.length)]), () => layPlace(seat, place, scale)); });
     tell('bank', facts.bank, JSON.stringify([bank, scale, facts.bank.piles.map(({ icon }) => icon), signRows(facts.bank.stats.length)]), () => layBank(bank, facts!.bank, scale));
   };
   return {

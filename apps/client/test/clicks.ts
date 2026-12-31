@@ -69,7 +69,7 @@ const DRAW_EVERY = 50, VIEWERS = [...Array.from({ length: PLAYERS }, (_, i) => `
 /** The table as HTML. A drawing that crashes fails here for every scenario; in the browser, one scenario per expansion plays a whole game. */
 function draw(state: GameState, viewerId: string): string {
   const spectator = !state.players.some(p => p.id === viewerId);
-  const snapshot: Snapshot = { roomId: 'ROOM', viewerId, hostId: state.players[0]!.id, seats: state.players.map(({ id, name, connected }) => ({ id, name, connected, ready: true })),
+  const snapshot: Snapshot = { roomId: 'ROOM', viewerId, hostId: state.players[0]!.id, seats: state.players.map(({ id, name, connected, skins }) => ({ id, name, connected, skins, ready: true })),
     sandbox: false, mapId: state.mapId, seed: state.seed, maps: MAPS, expansion: state.expansions[0], scenario: state.scenarioId, timers: NO_TIMERS, serverNow: 0, expansions: [...EXPANSIONS],
     maxPlayers: state.players.length, settings: DEFAULT_SETTINGS, defaultTarget: state.targetScore, chat: [], spectator, replays: [] };
   const none = () => undefined;

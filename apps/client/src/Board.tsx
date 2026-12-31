@@ -1,9 +1,9 @@
 import { memo, useContext, useState, type ReactNode } from 'react';
-import { Board as BoardModel, Player, type Skins } from '@hex/rules';
+import { Board as BoardModel, Player, type GameSkins } from '@hex/rules';
 import { BoardImage, HEX, HexArt, HexSpot, StandContext, Standing, hexPoints, paintOf, seatOf } from './art';
-import { PLAYER_PIECE_ASSETS, PORT_ASSETS, TERRAIN, TERRAIN_ASSETS } from './constants';
+import { PORT_ASSETS, TERRAIN, TERRAIN_ASSETS } from './constants';
 import { useFresh, usePop, type Paid } from './motion';
-import { skinArt, skinPiece } from './skins';
+import { skinArt, skinPiece, skinsOf } from './skins';
 
 type VisiblePlayer = Omit<Player, 'hand' | 'development' | 'newDevelopment'> & {
   hand?: Player['hand']; resourceCount?: number; developmentCount?: number;
@@ -14,8 +14,8 @@ interface Props {
   players: VisiblePlayer[];
   legal: { settlements: string[]; roads: string[]; cities: string[]; robberHexes: string[] };
   mode: string | null;
-  /** The looks the host chose; without them everything is classic. */
-  skins?: Skins;
+  /** The looks the host chose; without them the game's own pieces are classic. */
+  skins?: GameSkins;
   selected?: { kind: PlacementKind; id: string } | null;
   viewerId?: string;
   onVertex: (id: string) => void;
@@ -139,12 +139,11 @@ export function Board({ board, players, legal, mode, skins, selected, viewerId, 
     onPointerLeave: () => setHovered(current => current?.id === id ? null : current),
     onDoubleClick: () => onPlace?.(kind, id)
   });
-  const viewerIndex = players.findIndex(player => player.id === viewerId);
-  const viewerArt = PLAYER_PIECE_ASSETS[viewerIndex] ?? PLAYER_PIECE_ASSETS[0]!;
   const robberHex = board.robber ? board.hexes[board.robber] : undefined;
   const buildingAt = (id: string) => players.find(player => player.settlements.includes(id) || player.cities.includes(id));
   const roadAt = (id: string) => players.find(player => player.roads.includes(id));
-  const pieceArt = (owner: VisiblePlayer) => PLAYER_PIECE_ASSETS[players.indexOf(owner)] ?? PLAYER_PIECE_ASSETS[0]!;
+  /** A player's piece in the look they chose: its name on the 3D table, and its picture. Whoever only watches has none. */
+  const own = (kind: 'road' | 'settlement' | 'city', id = viewerId) => { const look = skinsOf(players, id)[kind], seat = seatOf(players, id); return { piece: { name: skinPiece(kind, look), seat }, href: skinArt(kind, look, seat) }; };
   const isFresh = useFresh(players.flatMap(player => [...player.roads, ...player.settlements, ...player.cities.map(city => `city:${city}`)]));
   const robberHop = usePop(board.robber);
   const ring = (piece: string, { x, y }: { x: number; y: number }, owner: string) => flat && isFresh(piece) &&
@@ -198,9 +197,9 @@ export function Board({ board, players, legal, mode, skins, selected, viewerId, 
       const midpoint = { x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 };
       const angle = Math.atan2(end.y - start.y, end.x - start.x) * 180 / Math.PI - 90;
       return <g key={edge.id} data-edge-id={edge.id} data-owner-id={owner?.id}>
-        {owner && <Standing name="road" {...midpoint} size={PIECE_SIZE.roadLength} seat={seatOf(players, owner.id)}><g className="board-road" data-road-piece={edge.id} pointerEvents="none"
+        {owner && <Standing {...own('road', owner.id).piece} {...midpoint} size={PIECE_SIZE.roadLength}><g className="board-road" data-road-piece={edge.id} pointerEvents="none"
           transform={`translate(${midpoint.x} ${midpoint.y}) rotate(${angle}) scale(${PIECE_SIZE.roadWidth} ${PIECE_SIZE.roadLength})`}>
-          <image href={pieceArt(owner).road}
+          <image href={own('road', owner.id).href}
             x="-.5" y="-.5" width="1" height="1"
             preserveAspectRatio="none"/>
         </g></Standing>}
@@ -210,9 +209,9 @@ export function Board({ board, players, legal, mode, skins, selected, viewerId, 
           onClick={() => onEdge(edge.id)} {...spotEvents('road', edge.id)}/></Standing>}
         {suggested && <circle className="suggest-spot" data-suggest-spot="edge" cx={midpoint.x} cy={midpoint.y} r=".23"
           onClick={() => onSuggest?.('edge', edge.id)}/>}
-        {(isLegal || suggested) && previewing('road', edge.id) && <Standing name="road" {...midpoint} size={PIECE_SIZE.roadLength} seat={seatOf(players, viewerId)} opacity={GHOST}><g className="placement-ghost" pointerEvents="none"
+        {(isLegal || suggested) && previewing('road', edge.id) && <Standing {...own('road').piece} {...midpoint} size={PIECE_SIZE.roadLength} opacity={GHOST}><g className="placement-ghost" pointerEvents="none"
           transform={`translate(${midpoint.x} ${midpoint.y}) rotate(${angle}) scale(${PIECE_SIZE.roadWidth} ${PIECE_SIZE.roadLength})`}>
-          <image href={viewerArt.road}
+          <image href={own('road').href}
             x="-.5" y="-.5" width="1" height="1"
             preserveAspectRatio="none"/>
         </g></Standing>}
@@ -226,7 +225,7 @@ export function Board({ board, players, legal, mode, skins, selected, viewerId, 
         : mode === 'city' && legal.cities.includes(vertex.id);
       // A city spot is the settlement itself, so it bobs instead of drawing a circle.
       const citySpot = isLegal && mode === 'city' && !!owner;
-      const kind: PlacementKind = mode === 'city' ? 'city' : 'settlement';
+      const kind = mode === 'city' ? 'city' : 'settlement';
       const ownedSettlement = owner?.id === viewerId && !isCity;
       const isSelected = selected?.id === vertex.id;
       const suggested = !mode && !!suggest?.vertices.has(vertex.id);
@@ -245,8 +244,8 @@ export function Board({ board, players, legal, mode, skins, selected, viewerId, 
           data-legal-placement={citySpot ? 'city' : undefined}
           onClick={citySpot ? event => { event.stopPropagation(); onVertex(vertex.id); } : undefined}
           {...(citySpot ? spotEvents('city', vertex.id) : {})}>
-          <Standing name={isCity ? 'city' : 'settlement'} x={vertex.x} y={vertex.y} size={size} seat={seatOf(players, owner.id)}><image key={isCity ? 'city' : 'settlement'} className="board-piece"
-            href={isCity ? pieceArt(owner).city : pieceArt(owner).settlement}
+          <Standing {...own(isCity ? 'city' : 'settlement', owner.id).piece} x={vertex.x} y={vertex.y} size={size}><image key={isCity ? 'city' : 'settlement'} className="board-piece"
+            href={own(isCity ? 'city' : 'settlement', owner.id).href}
             x={vertex.x - size / 2} y={vertex.y - size / 2}
             width={size} height={size}/></Standing>
         </g>}
@@ -256,8 +255,8 @@ export function Board({ board, players, legal, mode, skins, selected, viewerId, 
           onClick={event => { event.stopPropagation(); onVertex(vertex.id); }} {...spotEvents(kind, vertex.id)}/></Standing>}
         {suggested && !owner && <circle className="suggest-spot" data-suggest-spot="vertex" cx={vertex.x} cy={vertex.y} r=".26"
           onClick={event => { event.stopPropagation(); onSuggest?.('vertex', vertex.id); }}/>}
-        {(isLegal || (suggested && !owner)) && previewing(kind, vertex.id) && <Standing name={kind} x={vertex.x} y={vertex.y} size={ghostSize} seat={seatOf(players, viewerId)} opacity={GHOST}><image className="placement-ghost" pointerEvents="none"
-          href={kind === 'city' ? viewerArt.city : viewerArt.settlement}
+        {(isLegal || (suggested && !owner)) && previewing(kind, vertex.id) && <Standing {...own(kind).piece} x={vertex.x} y={vertex.y} size={ghostSize} opacity={GHOST}><image className="placement-ghost" pointerEvents="none"
+          href={own(kind).href}
           x={vertex.x - ghostSize / 2} y={vertex.y - ghostSize / 2} width={ghostSize} height={ghostSize}/></Standing>}
       </g>;
     })}

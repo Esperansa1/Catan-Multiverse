@@ -22,12 +22,21 @@ export const DECISION_TIMER = { turnShare: 1 / 3, minMs: 30_000 } as const;
 export const SETTING_LIMITS = { targetScore: { min: 3, max: 20 }, discardLimit: { min: 5, max: 20 } } as const;
 /** House rules (not from the rulebooks). The friendly robber spares players with this many visible points or fewer. */
 export const HOUSE_RULES = { friendlyRobberMaxPoints: 2, balancedDiceReshuffleAt: 5 } as const;
-/** The looks the host can choose from, for each kind of piece. They change no rule. Every kind has a `classic` one, the default. */
-export const SKINS = {
-  robber: ['classic', 'burglar', 'woolly', 'sack', 'gnome', 'convict', 'assassin', 'pirate', 'ninja']
+/** The looks of the pieces that belong to the game, which the host chooses. Looks change no rule. Every kind has a `classic` one, the default. */
+export const GAME_SKINS = {
+  robber: ['classic', 'king', 'burglar', 'woolly', 'sack', 'gnome', 'convict', 'assassin', 'pirate', 'ninja', 'ghost', 'raccoon', 'crow'],
+  pirate: ['classic', 'gilded', 'ghost', 'kraken', 'serpent', 'shark']
 } as const;
-export type SkinKind = keyof typeof SKINS;
-export type Skins = { [K in SkinKind]: typeof SKINS[K][number] };
+/** The looks of a player's own pieces, which each of them chooses for themselves. */
+export const PLAYER_SKINS = {
+  settlement: ['classic', 'snowy', 'lights', 'flowers', 'tent', 'windmill', 'mushroom', 'treehouse', 'teapot'],
+  city: ['classic', 'snowy', 'lights', 'flowers', 'tall', 'castle', 'lighthouse', 'pagoda'],
+  road: ['classic', 'snowy', 'lights', 'flowers', 'logs', 'cobbles', 'rails', 'carpet'],
+  ship: ['classic', 'snowy', 'lights', 'flowers', 'raft', 'swan', 'steamer', 'paper', 'longship']
+} as const;
+type Chosen<Table extends Record<string, readonly string[]>> = { -readonly [K in keyof Table]: Table[K][number] };
+export type GameSkins = Chosen<typeof GAME_SKINS>;
+export type PlayerSkins = Chosen<typeof PLAYER_SKINS>;
 
 export const BASE_TILES: Terrain[] = [
   'brick','brick','brick','lumber','lumber','lumber','lumber','wool','wool','wool','wool',

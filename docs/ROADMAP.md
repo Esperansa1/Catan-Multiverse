@@ -32,8 +32,9 @@ Every requirement names the person who asked for it. **Esperansa** owns the proj
 | Spectators | Esperansa, confirmed 27 Dec when asked | Keep. Claude's idea at first; this replaces decision 3 |
 | Results, rematch and replay, also of earlier games | Esperansa, confirmed 27 Dec when asked | Keep. Claude's idea at first. The recorder also proves that the rules repeat exactly |
 | House rules (Friendly Robber, balanced dice) | Esperansa, confirmed 27 Dec when asked | Keep. Part of the lobby design picked on 26 Dec |
-| The host chooses in the lobby which of nine robbers the game has, eight of them new and with a big nose | Esperansa, 31 Dec | Keep. Only its look changes |
-| Looks are chosen at a stop of their own in the lobby, built so that many kinds of piece can get skins | Esperansa, picked from three designs on 1 Jan | Keep. Only the robber has skins so far; the Sandbox has no lobby and stays classic |
+| The host chooses in the lobby which robber the game has; the first eight new ones have a big nose | Esperansa, 31 Dec | Keep. Only its look changes |
+| Looks are chosen at a stop of their own in the lobby, built so that many kinds of piece can get skins | Esperansa, picked from three designs on 1 Jan | Keep. The Sandbox has no lobby and stays classic |
+| Many more looks, some decorated and some quite different (a city that is a settlement twice as high). The host picks those of the game's pieces, each player those of their own | Esperansa, 31 Dec | Keep. Robber and pirate ship are the game's; settlement, city, road and ship are personal. Which looks is Claude's choice. Pieces only one expansion has (knights, walls, wagons, harbour settlements, the ships of Explorers & Pirates) have none, and a choice lasts as long as the room |
 | 5–6 players, also in the expansions | Esperansa, confirmed 27 Dec when asked | Keep. Base games follow an official rule. The expansion layouts are our own, because we have no 5–6 rulebooks |
 | GitHub tests every push, and `main` puts public images on Docker Hub once the tests pass | Esperansa, 28 Dec | Keep: `.github/workflows/ci.yml`. Decision 7 |
 | More sounds for everything, and more animations | Esperansa, 31 Dec | Keep. Which ones is Claude's choice: each follows something that happens in the game, runs once and rests, and reduced motion stops it |

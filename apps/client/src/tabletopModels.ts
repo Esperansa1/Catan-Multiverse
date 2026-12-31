@@ -5,26 +5,26 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
  * The painted wooden pieces of the 3D table, in board units (a hex side is 1). A model stands on height 0 with its front towards
  * its player (z), or, when it belongs to an edge, with its front along it (x). It is one shape, coloured by its corners.
  */
-const WOOD = { oak: '#b9772f', dark: '#6b4320', rope: '#e2b469' } as const;
-const STONE = '#8d9097', IRON = '#b9c0ca', STEEL = '#e8edf2', NIGHT = '#20222b', CREAM = '#f7efdc', GOLD = '#f2b92c', LIT = '#ffd76a', FISH = '#58c4ee';
+export const WOOD = { oak: '#b9772f', dark: '#6b4320', rope: '#e2b469' } as const;
+export const STONE = '#8d9097', IRON = '#b9c0ca', STEEL = '#e8edf2', NIGHT = '#20222b', CREAM = '#f7efdc', GOLD = '#f2b92c', LIT = '#ffd76a', FISH = '#58c4ee';
 /** The seat's own colour, and what is made from it: a darker roof, a darkest foot that sets the piece off from the board, and a lit edge. */
-type Tone = 'paint' | 'roof' | 'foot' | 'light' | `#${string}`;
+export type Tone = 'paint' | 'roof' | 'foot' | 'light' | `#${string}`;
 export type Part = readonly [BufferGeometry, Tone];
-type Point = readonly [number, number, number];
+export type Point = readonly [number, number, number];
 const TONES: Record<string, (paint: Color) => Color> = { paint: c => c, roof: c => c.multiplyScalar(.6), foot: c => c.multiplyScalar(.13), light: c => c.lerp(new Color('#fff'), .4) };
 
-const box = (width: number, height: number, depth: number, x = 0, y = 0, z = 0) => new BoxGeometry(width, height, depth).translate(x, y + height / 2, z);
-const disc = (radius: number, height: number, x = 0, y = 0, z = 0, sides = 20, top = radius * .94) => new CylinderGeometry(top, radius, height, sides).translate(x, y + height / 2, z);
-const ball = (radius: number, x: number, y: number, z = 0, wide = 1, high = 1, deep = 1) => new SphereGeometry(radius, 12, 8).scale(wide, high, deep).translate(x, y, z);
-const turned = (...profile: [number, number][]) => new LatheGeometry(profile.map(([x, y]) => new Vector2(x, y)), 20);
+export const box = (width: number, height: number, depth: number, x = 0, y = 0, z = 0) => new BoxGeometry(width, height, depth).translate(x, y + height / 2, z);
+export const disc = (radius: number, height: number, x = 0, y = 0, z = 0, sides = 20, top = radius * .94) => new CylinderGeometry(top, radius, height, sides).translate(x, y + height / 2, z);
+export const ball = (radius: number, x: number, y: number, z = 0, wide = 1, high = 1, deep = 1) => new SphereGeometry(radius, 12, 8).scale(wide, high, deep).translate(x, y, z);
+export const turned = (...profile: [number, number][]) => new LatheGeometry(profile.map(([x, y]) => new Vector2(x, y)), 20);
 export const flat = (shape: BufferGeometry) => { const faces = shape.index ? shape.toNonIndexed() : shape; faces.computeVertexNormals(); return faces; };
 /** A silhouette cut from a plank of this thickness, its edges broken so they catch the light. It stands with its side to the player. */
-function cut(points: readonly (readonly [number, number])[], thickness: number, z = 0, bevel = .01) {
+export function cut(points: readonly (readonly [number, number])[], thickness: number, z = 0, bevel = .01) {
   const shape = new Shape(points.map(([x, y]) => new Vector2(x, y)));
   return new ExtrudeGeometry(shape, { depth: thickness - 2 * bevel, bevelThickness: bevel, bevelSize: bevel, bevelOffset: -bevel, bevelSegments: 1 }).translate(0, 0, z - thickness / 2 + bevel);
 }
 /** The same, lying down: x and -z on the table, from `y` up. */
-const slab = (points: readonly (readonly [number, number])[], height: number, y = 0, bevel = .01) => cut(points, height, height / 2, bevel).rotateX(-Math.PI / 2).translate(0, y, 0);
+export const slab = (points: readonly (readonly [number, number])[], height: number, y = 0, bevel = .01) => cut(points, height, height / 2, bevel).rotateX(-Math.PI / 2).translate(0, y, 0);
 /** A smooth skin over rows of points; seen from outside, a row runs to the right and the rows follow upwards. */
 function skin(rows: Point[][], closed = false) {
   const across = rows[0]!.length, faces: number[] = [];
@@ -35,7 +35,7 @@ function skin(rows: Point[][], closed = false) {
   return shape;
 }
 /** A round bar through these points, as thick at each as its radius says: arms, horns, poles, plumes. */
-function limb(points: Point[], radii: number[], sides = 8) {
+export function limb(points: Point[], radii: number[], sides = 8) {
   const at = points.map(p => new Vector3(...p)), rows: Point[][] = [];
   at.forEach((p, i) => {
     const along = at[Math.min(i + 1, at.length - 1)]!.clone().sub(at[Math.max(i - 1, 0)]!).normalize();
@@ -45,7 +45,7 @@ function limb(points: Point[], radii: number[], sides = 8) {
   });
   return skin(rows, true);
 }
-const steps = (count: number) => Array.from({ length: count + 1 }, (_, i) => i / count);
+export const steps = (count: number) => Array.from({ length: count + 1 }, (_, i) => i / count);
 /** Cloth hanging in the x-y plane: its edges by height, and how far it bulges to the front. `from` and `to` pick a stripe of it. */
 function cloth({ left, right, low, high, bulge, from = 0, to = 1 }: { left: (v: number) => number; right: (v: number) => number; low: number; high: number; bulge: (u: number, v: number) => number; from?: number; to?: number }) {
   const side = steps(8);
@@ -53,40 +53,40 @@ function cloth({ left, right, low, high, bulge, from = 0, to = 1 }: { left: (v: 
     return [...side.map(u => at(u, 0)), ...[...side].reverse().map(u => at(u, .014))]; }), true);
 }
 /** A flag that waves from a pole at x = 0. */
-const flag = (x: number, y: number, width: number, height: number, z = 0) =>
+export const flag = (x: number, y: number, width: number, height: number, z = 0) =>
   cloth({ left: () => x, right: v => x + width * (1 - .12 * v), low: y, high: y + height, bulge: u => z + Math.sin(u * 5.5) * .025 * u + .007 });
-const moved = (parts: Part[], x: number, y: number, z: number): Part[] => parts.map(([shape, tone]) => [shape.translate(x, y, z), tone]);
-const turnedBy = (parts: Part[], axis: 'X' | 'Y' | 'Z', angle: number): Part[] => parts.map(([shape, tone]) => [shape[`rotate${axis}`](angle), tone]);
+export const moved = (parts: Part[], x: number, y: number, z: number): Part[] => parts.map(([shape, tone]) => [shape.translate(x, y, z), tone]);
+export const turnedBy = (parts: Part[], axis: 'X' | 'Y' | 'Z', angle: number): Part[] => parts.map(([shape, tone]) => [shape[`rotate${axis}`](angle), tone]);
 const scaled = (parts: Part[], by: number): Part[] => parts.map(([shape, tone]) => [shape.scale(by, by, by), tone]);
 
 /** Two slopes of roof over a gable that faces the player: `half` wide on each side, from the eaves up to the ridge. */
-function roof(half: number, eaves: number, ridge: number, depth: number, thick = .045) {
+export function roof(half: number, eaves: number, ridge: number, depth: number, thick = .045) {
   return cut([[-half, eaves], [0, ridge], [half, eaves], [half, eaves + thick], [0, ridge + thick * 1.35], [-half, eaves + thick]], depth);
 }
-const gable = (half: number, eaves: number, ridge: number, depth: number) => cut([[-half, 0], [half, 0], [half, eaves], [0, ridge], [-half, eaves]], depth);
+export const gable = (half: number, eaves: number, ridge: number, depth: number) => cut([[-half, 0], [half, 0], [half, eaves], [0, ridge], [-half, eaves]], depth);
 /** A door with an arch, just proud of the wall behind it. */
-const door = (width: number, height: number, z: number, x = 0) => cut([[-1, 0], [1, 0], [1, .62], [.7, .9], [0, 1], [-.7, .9], [-1, .62]].map(([dx, dy]) => [x + dx! * width / 2, dy! * height] as const), .03, z, .004);
-const pane = (x: number, y: number, z: number, side = false) => box(side ? .02 : .055, .06, side ? .055 : .02, x, y, z);
+export const door = (width: number, height: number, z: number, x = 0) => cut([[-1, 0], [1, 0], [1, .62], [.7, .9], [0, 1], [-.7, .9], [-1, .62]].map(([dx, dy]) => [x + dx! * width / 2, dy! * height] as const), .03, z, .004);
+export const pane = (x: number, y: number, z: number, side = false) => box(side ? .02 : .055, .06, side ? .055 : .02, x, y, z);
 
-const settlement = (): Part[] => [
+export const settlement = (): Part[] => [
   [box(.36, .025, .34), 'foot'], [gable(.15, .19, .33, .28), 'paint'], [roof(.2, .15, .345, .36), 'roof'], [box(.03, .03, .37, 0, .385), 'light'],
   [door(.09, .13, .14), NIGHT], [pane(0, .215, .142), LIT], [pane(-.151, .07, 0, true), LIT], [pane(.151, .07, 0, true), LIT]
 ];
 /** A tall house with a lower wing beside it, as on the flat board, and a chimney. */
-const city = (): Part[] => [
+export const city = (): Part[] => [
   [box(.64, .025, .36), 'foot'],
   ...moved([[gable(.135, .33, .47, .3), 'paint'], [roof(.18, .3, .485, .37), 'roof'], [box(.03, .03, .38, 0, .525), 'light'],
     [door(.09, .14, .15), NIGHT], [pane(0, .35, .152), LIT], [pane(-.06, .21, .152), LIT], [pane(.06, .21, .152), LIT], [pane(-.136, .2, 0, true), LIT]], -.15, 0, 0),
   [gable(.125, .17, .27, .31).rotateY(Math.PI / 2).translate(.145, 0, 0), 'paint'], [roof(.165, .145, .28, .32).rotateY(Math.PI / 2).translate(.165, 0, 0), 'roof'],
   [pane(.09, .075, .127), LIT], [pane(.2, .075, .127), LIT], [box(.07, .26, .07, .23, .17, -.06), 'paint'], [box(.09, .03, .09, .23, .43, -.06), 'foot']
 ];
-const PLANK = [[-.35, 0], [-.29, .075], [.29, .075], [.35, 0], [.29, -.075], [-.29, -.075]] as const;
+export const PLANK = [[-.35, 0], [-.29, .075], [.29, .075], [.35, 0], [.29, -.075], [-.29, -.075]] as const;
 /** A plank with pointed ends, on a dark line that sets it off from the tiles. */
-const road = (): Part[] => [
+export const road = (): Part[] => [
   [slab(PLANK, .03, 0, .002), 'foot'], [slab(PLANK.map(([x, z]) => [x * .955, z * .83] as const), .11, .01, .018), 'paint'],
   [slab(PLANK.map(([x, z]) => [x * .8, z * .3] as const), .012, .114, .004), 'light']
 ];
-const robber = (): Part[] => [
+export const robber = (): Part[] => [
   [disc(.2, .03), '#0c0c10'], [turned([.18, .02], [.185, .06], [.13, .1], [.115, .14], [.15, .24], [.145, .33], [.085, .4], [.075, .43], [.115, .48], [.125, .55], [.085, .625], [0, .655]), '#3a3a45'],
   // A mask over the eyes: a robber from every side but the back.
   [new CylinderGeometry(.124, .121, .05, 20, 1, true, -1.15, 2.3).translate(0, .545, .004), '#c23b2e'], [ball(.016, -.045, .547, .113), CREAM], [ball(.016, .045, .547, .113), CREAM]
@@ -95,7 +95,7 @@ const robber = (): Part[] => [
 /** How far a hull goes under height 0: the water lies a little lower than the land. */
 const DRAUGHT = .06;
 /** A boat along x with its bow at x > 0: planks, rail, and a floor set into it. */
-function boat(length: number, width: number, height: number, hull: Tone, rail: Tone, deck: Tone): Part[] {
+export function boat(length: number, width: number, height: number, hull: Tone, rail: Tone, deck: Tone): Part[] {
   const rows = steps(12).map(t => {
     const x = (t - .5) * 2 * length, w = Math.max(.004, width * (t < .4 ? .74 + .26 * Math.sin(t / .4 * Math.PI / 2) : Math.cos((t - .4) / .6 * Math.PI / 2) ** .75));
     return { x, w, top: height * (1 + 1.44 * (t - .42) ** 2), keel: -DRAUGHT + (t > .75 ? (t - .75) ** 2 * height * 6 : 0), inner: w * .76 };
@@ -108,7 +108,7 @@ function boat(length: number, width: number, height: number, hull: Tone, rail: T
 }
 /** Wind fills the sail, and it is set aslant, so it shows whichever way its edge runs. */
 const SAIL_TURN = Math.PI / 6;
-function rig(x: number, foot: number, height: number, wide: number, cloths: readonly { tone: Tone; from: number; to: number }[], pennant: Tone): Part[] {
+export function rig(x: number, foot: number, height: number, wide: number, cloths: readonly { tone: Tone; from: number; to: number }[], pennant: Tone): Part[] {
   const low = foot + height * .26, high = foot + height * .9, half = (v: number) => wide * (1 - .38 * v);
   return moved([
     [limb([[0, foot - .08, 0], [0, foot + height, 0]], [.02, .013]), WOOD.oak],
@@ -120,11 +120,11 @@ function rig(x: number, foot: number, height: number, wide: number, cloths: read
   ], x, 0, 0);
 }
 const STRIPED = [{ tone: CREAM, from: 0, to: .3 }, { tone: 'paint', from: .3, to: .68 }, { tone: CREAM, from: .68, to: 1 }] as const;
-const ship = (): Part[] => [...boat(.36, .125, .14, 'paint', 'light', 'roof'), ...rig(-.02, .12, .5, .17, STRIPED, 'paint')];
+export const ship = (): Part[] => [...boat(.36, .125, .14, 'paint', 'light', 'roof'), ...rig(-.02, .12, .5, .17, STRIPED, 'paint')];
 /** Its mast stands aft, clear of the two holds. */
 const tradeShip = (): Part[] => [...boat(.45, .15, .16, 'paint', 'light', 'roof'), ...rig(-.27, .13, .54, .16, STRIPED, 'paint'),
   ...[-.05, .14].map((x): Part => [box(.15, .015, .15, x, .115), NIGHT])];
-const pirateShip = (): Part[] => {
+export const pirateShip = (): Part[] => {
   const skull = turnedBy([[ball(.062, 0, 0, 0, 1, .95, .35), CREAM], [box(.06, .05, .03, 0, -.085), CREAM], [ball(.018, -.024, -.005, .018, 1, 1, .6), NIGHT], [ball(.018, .024, -.005, .018, 1, 1, .6), NIGHT]], 'X', -.05);
   return [...boat(.44, .165, .19, '#3c3a44', '#a5302c', '#6d4a2c'), ...rig(-.02, .17, .64, .23, [{ tone: '#26252d', from: 0, to: 1 }], '#c9302b'),
     ...moved(turnedBy(moved(skull, 0, .53, .15), 'Y', SAIL_TURN), -.02, 0, 0), ...[-.16, 0, .16].flatMap(x => [-1, 1].map((s): Part => [limb([[x, .13, s * .1], [x, .13, s * .19]], [.022, .022], 8), '#111116']))];
@@ -334,11 +334,12 @@ export const MODELS: Record<string, (eased: boolean) => Part[]> = {
   cargo_crew: crew, cargo_settler: settler, cargo_fish: crate, cargo_spice: spice, ...CHOICES, ...TRACK
 };
 
+export const toneOf = (tone: Tone, paint: string) => TONES[tone]?.(new Color(paint)) ?? new Color(tone);
 /** One shape of all the parts, painted with this seat colour. */
 export function assemble(parts: Part[], paint: string): BufferGeometry {
   return mergeGeometries(parts.map(([shape, tone]) => {
     const plain = shape.index ? shape.toNonIndexed() : shape; plain.deleteAttribute('uv');
-    const color = TONES[tone]?.(new Color(paint)) ?? new Color(tone), count = plain.getAttribute('position').count;
+    const color = toneOf(tone, paint), count = plain.getAttribute('position').count;
     return plain.setAttribute('color', new Float32BufferAttribute(Array.from({ length: count }, () => [color.r, color.g, color.b]).flat(), 3));
   }));
 }

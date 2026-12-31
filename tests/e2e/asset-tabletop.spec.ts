@@ -1,4 +1,5 @@
 import { test, expect, type Browser, type Page } from '@playwright/test';
+import { PLAYER_SKINS } from '@hex/rules';
 import { createSandboxGame } from '../../apps/server/src/sandbox';
 import { PICTURES, PIXELS, SCENES, coveredSpots, picture } from './asset-scenes';
 import { loadState, place, sandboxSeats, tap } from './lobby';
@@ -104,6 +105,28 @@ test('the robber the host chose stands on the table, and the classic one when it
     }
     await toFlat();
   } finally { page.off('console', listen); await page.unroute('**/skins/robber/gnome.glb'); }
+});
+
+test('every look stands on both boards, each in its owner\'s colour', async () => {
+  const failures: string[] = [], listen = (message: { type(): string; text(): string }) => { if (message.type() === 'error') failures.push(message.text()); }; page.on('console', listen);
+  const toFlat = async () => { if (await table().count()) await page.getByRole('button', { name: 'Show the flat board' }).click(); };
+  try {
+    // Three tables of four players show the nine looks of a settlement, and with them all the others.
+    for (const round of [0, 1, 2]) {
+      const state = SCENES.find(scene => scene.name === 'seafarers-fog-islands')!.build(ids), look = <Id,>(all: readonly Id[], seat: number) => all[(round * 3 + seat) % all.length]!;
+      state.players.forEach((player, seat) => {
+        player.skins = { settlement: look(PLAYER_SKINS.settlement, seat), city: look(PLAYER_SKINS.city, seat), road: look(PLAYER_SKINS.road, seat), ship: look(PLAYER_SKINS.ship, seat) };
+        player.cities.push(player.settlements.pop()!);
+      });
+      state.settings.skins = { robber: (['king', 'ghost', 'raccoon'] as const)[round]!, pirate: (['kraken', 'shark', 'serpent'] as const)[round]! };
+      await toFlat(); await loadState(page, state, `looks ${round}`);
+      const art = await page.locator('svg.board image').evaluateAll(all => all.map(node => node.getAttribute('href')!));
+      for (const { skins, settlements, cities, roads, pieces } of state.players) for (const [kind, all] of [['settlement', settlements], ['city', cities], ['road', roads], ['ship', pieces.ships ?? []]] as const) if (all.length && skins[kind] !== 'classic') expect(art.some(href => href.startsWith(`/skins/${kind}/${skins[kind]}_`)), `${kind}: ${skins[kind]}`).toBe(true);
+      await picture(page, `looks-${round + 1}`, 500);
+      await show3D(); await picture(page, `3d-looks-${round + 1}`, 1500);
+    }
+    expect(failures).toEqual([]); await toFlat();
+  } finally { page.off('console', listen); }
 });
 
 test('dice, cards, players and bank lie on the table, and only buttons on the screen', async () => {

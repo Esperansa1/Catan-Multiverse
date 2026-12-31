@@ -1,7 +1,7 @@
 import { cardIdsFor, isCardId, isResource } from './cards.js';
 import { hooksFor } from './base.js';
 import type { Action, Development, GameSettings, GameState, TimerSettings } from './model.js';
-import { DECISION_TIMER, GAME_RULES, SETTING_LIMITS, SKINS, type Skins } from './constants.js';
+import { DECISION_TIMER, GAME_RULES, GAME_SKINS, PLAYER_SKINS, SETTING_LIMITS, type GameSkins, type PlayerSkins } from './constants.js';
 
 const DEVELOPMENTS: readonly Development[] = ['knight', 'roadBuilding', 'yearPlenty', 'monopoly', 'victoryPoint'];
 const bad = (what: string): never => { throw new Error(`Invalid ${what}`); };
@@ -61,8 +61,19 @@ export function timersForTurn(seconds: number): TimerSettings {
   return { turnMs, decisionMs: turnMs && Math.min(turnMs, Math.max(DECISION_TIMER.minMs, Math.round(turnMs * DECISION_TIMER.turnShare))) };
 }
 
+const classic = (table: object) => Object.fromEntries(Object.keys(table).map(kind => [kind, 'classic']));
+export const CLASSIC_SKINS = classic(PLAYER_SKINS) as PlayerSkins;
+/** Only the kinds that were sent change, so quick clicks on two of them both count. */
+function mergeSkins<Skins extends object>(table: Record<keyof Skins, readonly string[]>, raw: unknown, current: Skins): Skins {
+  if (!raw || typeof raw !== 'object') return bad('skins');
+  for (const [kind, id] of Object.entries(raw)) if (!Object.hasOwn(table, kind) || !(table[kind as keyof Skins] as readonly unknown[]).includes(id)) bad('skin');
+  return { ...current, ...raw };
+}
+/** Check the looks a player chose for their own pieces and merge them into their current ones. */
+export const parsePlayerSkins = (raw: unknown, current: PlayerSkins): PlayerSkins => mergeSkins(PLAYER_SKINS, raw, current);
+
 export const DEFAULT_SETTINGS: GameSettings = { discardLimit: GAME_RULES.discardThreshold, friendlyRobber: false, balancedDice: false, hideBank: false,
-  skins: Object.fromEntries(Object.keys(SKINS).map(kind => [kind, 'classic'])) as Skins };
+  skins: classic(GAME_SKINS) as GameSkins };
 /** Host settings from the lobby. `targetScore` is undefined when the host keeps the mode's own target. */
 export type LobbySettings = GameSettings & { targetScore?: number };
 /** Check what the host set and merge them into the current settings. */
@@ -74,13 +85,6 @@ export function parseSettings(raw: unknown, current: LobbySettings): LobbySettin
     Number.isInteger(v) && (v as number) >= min && (v as number) <= max ? v as number : bad(what);
   if ('targetScore' in r) next.targetScore = inRange(r.targetScore, SETTING_LIMITS.targetScore, 'points to win');
   if ('discardLimit' in r) next.discardLimit = inRange(r.discardLimit, SETTING_LIMITS.discardLimit, 'discard limit');
-  if ('skins' in r) {
-    if (!r.skins || typeof r.skins !== 'object') bad('skins');
-    // Only the kinds that were sent change, so quick clicks on two of them both count.
-    for (const [kind, id] of Object.entries(r.skins as object)) {
-      if (!Object.hasOwn(SKINS, kind) || !(SKINS[kind as keyof Skins] as readonly unknown[]).includes(id)) bad('skin');
-      next.skins = { ...next.skins, [kind]: id };
-    }
-  }
+  if ('skins' in r) next.skins = mergeSkins(GAME_SKINS, r.skins, next.skins);
   return next;
 }

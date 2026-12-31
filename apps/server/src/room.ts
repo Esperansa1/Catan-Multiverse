@@ -1,16 +1,16 @@
 import { randomInt, randomUUID } from 'node:crypto';
 import { Client, CloseCode, Room } from '@colyseus/core';
 import {
-  Action, DEFAULT_SETTINGS, EXPANSIONS, Expansion, GAME_RULES, GameInput, GameRecord, GameRecorder, GameState, LobbySettings, MAPS, MapDefinition,
-  Random, NO_TIMERS, TURN_TIMER_SECONDS, TimerSettings, applyAction, applyInput, createGame, hooksFor, isPlayableExpansion, nextDeadline,
-  parseAction, parseSettings, playerView, stampDeadlines, timersForTurn
+  Action, CLASSIC_SKINS, DEFAULT_SETTINGS, EXPANSIONS, Expansion, GAME_RULES, GameInput, GameRecord, GameRecorder, GameState, LobbySettings, MAPS, MapDefinition,
+  PlayerSkins, Random, NO_TIMERS, TURN_TIMER_SECONDS, TimerSettings, applyAction, applyInput, createGame, hooksFor, isPlayableExpansion, nextDeadline,
+  parseAction, parsePlayerSkins, parseSettings, playerView, stampDeadlines, timersForTurn
 } from '@hex/rules';
 import { GENERATED_NAMES, SERVER } from './config.js';
 import { E2E_HOOKS, advanceRandomly } from './e2e.js';
 import { ResourceMotion, resourceMotions } from './motions.js';
 import { createSandboxGame, demoAcceptsTrade, prepareSandboxRobber, prepareSandboxRoll, refillSandbox, rerollWithoutRobber } from './sandbox.js';
 
-interface Seat { id: string; token: string; name: string; connected: boolean; ready: boolean }
+interface Seat { id: string; token: string; name: string; connected: boolean; ready: boolean; skins: PlayerSkins }
 type Incoming = { type: string; [key: string]: unknown };
 /** The large parts of a board, which rarely change. A game that changes one makes a new object of it (editHex, editVertex). */
 const BOARD_PARTS = ['hexes', 'vertices', 'edges', 'frame'] as const;
@@ -113,7 +113,7 @@ export class GameRoom extends Room {
 
   private newSeat(name?: string): Seat {
     if (this.seats.length >= this.seatLimit()) throw new Error('Lobby is full');
-    const seat: Seat = { id: randomUUID(), token: randomUUID(), name: this.cleanName(name), connected: true, ready: false };
+    const seat: Seat = { id: randomUUID(), token: randomUUID(), name: this.cleanName(name), connected: true, ready: false, skins: CLASSIC_SKINS };
     this.seats.push(seat);
     if (this.sandbox) this.game = createSandboxGame(seat, this.mapId, this.seed);
     return seat;
@@ -175,6 +175,8 @@ export class GameRoom extends Room {
       else if (message.type === 'chat') this.say(id, message.text);
       else if (message.type === 'ready' && !this.game) this.seatOf(id).ready = Boolean(message.value);
       else if (message.type === 'rename' && !this.game) this.rename(id, message.name);
+      // Their own pieces change nothing for the others, so everyone stays ready.
+      else if (message.type === 'dress' && !this.game) { const seat = this.seatOf(id); seat.skins = parsePlayerSkins(message.skins, seat.skins); }
       else if (message.type === 'configure' && !this.game && host) {
         this.configure(message);
         this.seats.forEach(s => s.ready = false);
@@ -295,7 +297,7 @@ export class GameRoom extends Room {
   private startGame() {
     // Every game gets fresh terrain and numbers on the chosen map's shape.
     this.seed = randomInt(1, SERVER.maxMapSeed);
-    const dealt = createGame(this.seats.map(({ id, name }) => ({ id, name })), this.mapId, this.seed,
+    const dealt = createGame(this.seats.map(({ id, name, skins }) => ({ id, name, skins })), this.mapId, this.seed,
       this.expansions(), this.scenario, randomInt(1, SERVER.maxMapSeed), this.timers, this.settings);
     this.game = stampDeadlines(dealt, undefined, Date.now());
     this.recorder = new GameRecorder(this.game, serverRandom);
@@ -420,7 +422,7 @@ export class GameRoom extends Room {
       if (known) known.lists = true;
       client.send('snapshot', {
         ...lists, roomId: this.roomId, viewerId, hostId: this.hostId, sandbox: this.sandbox, spectator, replays,
-        seats: this.seats.map(({ id, name, connected, ready }) => ({ id, name, connected, ready })),
+        seats: this.seats.map(({ id, name, connected, ready, skins }) => ({ id, name, connected, ready, skins })),
         mapId: this.mapId, seed: this.seed, replacementSeat: this.replacementSeat,
         maxPlayers: this.maxPlayers, settings: this.settings, defaultTarget: this.defaultTarget(),
         expansion: this.expansion, scenario: this.scenario, timers: this.timers, serverNow: Date.now(),

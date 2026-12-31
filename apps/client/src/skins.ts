@@ -1,37 +1,68 @@
-import { SKINS, type SkinKind, type Skins } from '@hex/rules';
-import { GAME_ART } from './constants';
+import { CLASSIC_SKINS, GAME_SKINS, PLAYER_SKINS, type GameSkins, type PlayerSkins } from '@hex/rules';
+import { art, type Heading } from './art';
+import { GAME_ART, PLAYER_PIECE_ASSETS } from './constants';
+import { SEAT_COLORS } from './seats';
 
 /** `after` is the model it was made from, when its licence (CC BY) asks for a credit; docs/ART.md has the details. */
 interface Skin { name: string; after?: { title: string; author: string; url: string } }
 interface Kind<Id extends string> {
   name: string;
-  /** The art and the 3D model of the classic skin. Every other one has `assets/skins/<kind>/<id>.svg` and `.glb`. */
-  art: string; piece: string;
+  /** What the 3D table calls the classic one, and its picture. */
+  piece: string; art: (seat: string, heading: Heading) => string;
   /** Whether a game has this piece at all. */
   used: (expansion: string | undefined, scenario: string) => boolean;
   skins: Record<Id, Skin>;
 }
+type AllSkins = GameSkins & PlayerSkins;
+export type SkinKind = keyof AllSkins;
 
-/** Scenarios nobody is robbed in by a piece on the board. */
-const NO_ROBBER: readonly string[] = ['pirateIslands', 'barbarianAttack', 'tradersBarbarians'];
-/** What the lobby offers for each kind of piece in `SKINS`. */
-const KINDS: { [K in SkinKind]: Kind<Skins[K]> } = {
+/** Scenarios nobody is robbed in by a piece on the board, and the one at sea without a pirate. */
+const NO_ROBBER: readonly string[] = ['pirateIslands', 'barbarianAttack', 'tradersBarbarians'], NO_PIRATE = 'wondersOfCatan';
+const always = () => true;
+const own = (piece: 'road' | 'settlement' | 'city') => (seat: string) => (PLAYER_PIECE_ASSETS[SEAT_COLORS.indexOf(seat as typeof SEAT_COLORS[number])] ?? PLAYER_PIECE_ASSETS[0])[piece];
+/** The same four decorate every piece of a player, so that a whole colour can match. */
+const DECORATED = { classic: { name: 'Classic' }, snowy: { name: 'Snowy' }, lights: { name: 'Fairy lights' }, flowers: { name: 'In bloom' } } as const;
+/** What the lobby offers for each kind of piece in `GAME_SKINS` and `PLAYER_SKINS`. */
+const KINDS: { [K in SkinKind]: Kind<AllSkins[K]> } = {
   robber: {
-    name: 'Robber', art: GAME_ART.robber, piece: 'robber',
+    name: 'Robber', piece: 'robber', art: () => GAME_ART.robber,
     used: (expansion, scenario) => expansion !== 'explorersPirates' && !NO_ROBBER.includes(scenario),
     skins: {
-      classic: { name: 'Classic' }, burglar: { name: 'Burglar' }, woolly: { name: 'Woolly hat' }, sack: { name: 'In the sack' },
+      classic: { name: 'Classic' }, king: { name: 'Robber king' }, burglar: { name: 'Burglar' }, woolly: { name: 'Woolly hat' }, sack: { name: 'In the sack' },
       gnome: { name: 'Gnome', after: { title: 'Merk, Gnome explorer', author: 'Thomas DR', url: 'https://poly.pizza/m/9TdQV2fc24t' } },
       convict: { name: 'Convict', after: { title: 'Prisoner', author: 'J-Toastie', url: 'https://poly.pizza/m/5X70x024kR' } },
       assassin: { name: 'Assassin', after: { title: 'Cloaked Assassin', author: 'Thomas DR', url: 'https://poly.pizza/m/6o_T1kAF_C5' } },
-      pirate: { name: 'Pirate captain' }, ninja: { name: 'Ninja' }
+      pirate: { name: 'Pirate captain' }, ninja: { name: 'Ninja' }, ghost: { name: 'Ghost' }, raccoon: { name: 'Raccoon' }, crow: { name: 'Thieving crow' }
     }
-  }
+  },
+  pirate: {
+    name: 'Pirate ship', piece: 'pirate_ship', art: () => art('pirate_ship'),
+    used: (expansion, scenario) => expansion === 'explorersPirates' || (expansion === 'seafarers' && scenario !== NO_PIRATE),
+    skins: { classic: { name: 'Classic' }, gilded: { name: 'Gilded' }, ghost: { name: 'Ghost ship' }, kraken: { name: 'Kraken' }, serpent: { name: 'Sea serpent' }, shark: { name: 'Shark' } }
+  },
+  settlement: { name: 'Settlement', piece: 'settlement', art: own('settlement'), used: always,
+    skins: { ...DECORATED, tent: { name: 'Striped tent' }, windmill: { name: 'Windmill' }, mushroom: { name: 'Mushroom' }, treehouse: { name: 'Treehouse' }, teapot: { name: 'Teapot' } } },
+  city: { name: 'City', piece: 'city', art: own('city'), used: always,
+    skins: { ...DECORATED, tall: { name: 'Twice as high' }, castle: { name: 'Castle' }, lighthouse: { name: 'Lighthouse' }, pagoda: { name: 'Pagoda' } } },
+  road: { name: 'Road', piece: 'road', art: own('road'), used: always,
+    skins: { ...DECORATED, logs: { name: 'Logs' }, cobbles: { name: 'Cobbles' }, rails: { name: 'Rails' }, carpet: { name: 'Carpet' } } },
+  ship: { name: 'Ship', piece: 'ship', art: (seat, heading) => art(`ship_${heading}_${seat}`), used: expansion => expansion === 'seafarers',
+    skins: { ...DECORATED, raft: { name: 'Raft' }, swan: { name: 'Swan' }, steamer: { name: 'Steamer' }, paper: { name: 'Paper boat' }, longship: { name: 'Longship' } } }
 };
 export const SKIN_KINDS: Record<SkinKind, Kind<string>> = KINDS;
-export const skinKinds = Object.keys(SKINS) as SkinKind[];
-export const skinFile = (kind: SkinKind, id: string, type: 'svg' | 'glb') => `/skins/${kind}/${id}.${type}`;
-export const skinArt = (kind: SkinKind, id: string): string => id === 'classic' ? SKIN_KINDS[kind].art : skinFile(kind, id, 'svg');
+/** The kinds the host chooses for the table, and those each player chooses for themselves. */
+export const gameKinds = Object.keys(GAME_SKINS) as (keyof GameSkins)[], playerKinds = Object.keys(PLAYER_SKINS) as (keyof PlayerSkins)[];
+export const skinIds = (kind: SkinKind): readonly string[] => ({ ...GAME_SKINS, ...PLAYER_SKINS })[kind];
+export const isOwn = (kind: SkinKind): kind is keyof PlayerSkins => kind in PLAYER_SKINS;
+/** The model of a skin from Blender; the others are in tabletopLooks.ts. */
+export const skinModel = (kind: SkinKind, id: string) => `/skins/${kind}/${id}.glb`;
+/** The flat picture. A player's piece needs their seat colour, and a ship also the way it lies. */
+export function skinArt(kind: SkinKind, id: string, seat = 'grey', heading: Heading = 'falling'): string {
+  if (id === 'classic') return SKIN_KINDS[kind].art(seat, heading);
+  return `/skins/${kind}/${[id, ...kind === 'ship' ? [heading] : [], ...isOwn(kind) ? [seat] : []].join('_')}.svg`;
+}
 /** What the 3D table calls a piece with this skin. */
 export const skinPiece = (kind: SkinKind, id: string): string => id === 'classic' ? SKIN_KINDS[kind].piece : `${SKIN_KINDS[kind].piece}_${id}`;
-export const robberArt = (game: { settings: { skins: Skins } }): string => skinArt('robber', game.settings.skins.robber);
+export const robberArt = (game: { settings: { skins: GameSkins } }): string => skinArt('robber', game.settings.skins.robber);
+/** The looks a player chose; whoever only watches has the classic ones. */
+export const skinsOf = (players: readonly { id: string; skins: PlayerSkins }[], id?: string): PlayerSkins => players.find(player => player.id === id)?.skins ?? CLASSIC_SKINS;
