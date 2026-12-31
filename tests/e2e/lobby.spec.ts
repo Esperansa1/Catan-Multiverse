@@ -37,21 +37,31 @@ test('the host changes every lobby setting, the others see it read-only, and the
     await expect(host.locator('[data-map="classic"] svg .preview-land')).toHaveCount(19);
     await expect(host.locator('[data-map="classic"] svg .preview-harbor')).toHaveCount(18);
 
-    // The chosen robber stands on the map; a scenario without a robber offers none.
-    const robbers = (page: Page) => page.getByRole('group', { name: 'Who is the robber?' }), standing = (page: Page) => page.locator('.map-cards [aria-pressed="true"] svg image');
-    await expect(robbers(host).getByRole('button', { name: 'Classic', pressed: true })).toBeVisible();
+    // The robber chosen among the looks stands on the map; a scenario without a robber offers none.
+    const robbers = (page: Page) => page.getByRole('group', { name: 'Robber' }), standing = (page: Page) => page.locator('.map-cards [aria-pressed="true"] svg image');
     await expect(standing(host)).toHaveAttribute('href', '/icon_robber.svg');
+    await openStop(host, 'Looks');
+    await expect(robbers(host).getByRole('button', { name: 'Classic', pressed: true })).toBeVisible();
     await chooseMode(host, 'tradersBarbarians', 'barbarianAttack');
-    await expect(robbers(host)).toHaveCount(0); await expect(standing(host)).toHaveCount(0);
+    await expect(standing(host)).toHaveCount(0);
+    await openStop(host, 'Looks');
+    await expect(robbers(host)).toHaveCount(0); await expect(host.getByText('No piece of this scenario has another look yet.')).toBeVisible();
     await chooseMode(host, 'base');
-    await openStop(host, 'Map');
+    await openStop(host, 'Looks');
     await tap(robbers(host).getByRole('button', { name: 'Burglar' }));
-    await expect(standing(host)).toHaveAttribute('href', '/icon_robber_burglar.svg');
+    await expect(host.getByRole('button', { name: '4. Looks' })).toHaveAccessibleDescription('Burglar');
+    await expect(host.getByRole('group', { name: 'Kind of piece' }).getByRole('button', { name: 'Robber Burglar', pressed: true })).toBeVisible();
+    // The licence of three models asks for a credit where players can see it.
+    await tap(host.getByText('Who made these models'));
+    await expect(host.getByRole('link', { name: 'CC BY 3.0' })).toHaveCount(3);
+    await openStop(host, 'Map');
+    await expect(standing(host)).toHaveAttribute('href', '/skins/robber/burglar.svg');
 
     await joinTable(guest, host.url(), 'Bea');
-    await openStop(guest, 'Map');
+    await openStop(guest, 'Looks');
     await expect(robbers(guest).getByRole('button', { name: 'Burglar', pressed: true })).toBeDisabled();
-    await expect(standing(guest)).toHaveAttribute('href', '/icon_robber_burglar.svg');
+    await openStop(guest, 'Map');
+    await expect(standing(guest)).toHaveAttribute('href', '/skins/robber/burglar.svg');
     const [third] = await joinBots(host, ['Cam']);
 
     // Host: house rules on, 60 s turns, 3 players, 3 points to win, discard above 5.
@@ -92,7 +102,7 @@ test('the host changes every lobby setting, the others see it read-only, and the
     // The settings reached the game: target, discard limit, timer and the hidden bank.
     await expect(host.locator('.islet.current [role="timer"]')).toBeVisible();
     for (const page of [host, guest]) {
-      await expect(page.locator('image.board-robber')).toHaveAttribute('href', '/icon_robber_burglar.svg');
+      await expect(page.locator('image.board-robber')).toHaveAttribute('href', '/skins/robber/burglar.svg');
       await expect(page.locator('.islet-bank [data-bank-resource] .islet-count').first()).toHaveText('?');
       await tap(page.getByRole('button', { name: 'Table menu' }).first());
       await expect(page.getByText('First to 3 points · Discard above 5 cards')).toBeVisible();
@@ -136,7 +146,7 @@ test('every scenario can be picked, stepper and house-rule clicks made before th
 
   // On a phone nothing sticks out sideways, and the buttons stay in sight.
   await page.setViewportSize({ width: 390, height: 844 });
-  for (const stop of ['Game', 'Map', 'Rules', 'Crew'] as const) {
+  for (const stop of ['Game', 'Map', 'Rules', 'Looks', 'Crew'] as const) {
     await openStop(page, stop);
     expect(await page.evaluate(() => document.documentElement.scrollWidth), stop).toBeLessThanOrEqual(390);
     await expect(page.getByRole('button', { name: 'Ready to sail' })).toBeInViewport({ ratio: 1 });

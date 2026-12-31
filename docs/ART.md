@@ -14,7 +14,11 @@ Base art is in `assets/`, expansion art in `assets/exp/`. The code names every f
 
 **Player colours:** one file per colour, named `<piece>_<colour>.svg`: red, green, orange, blue, purple and teal. Expansion pieces also have a `grey` one, for pieces nobody owns.
 
-**Robbers:** the host picks one of `ROBBERS` (`packages/rules/src/constants.ts`); `ROBBER_LOOKS` in the client's `constants.ts` gives its name and picture. Each needs `icon_robber_<id>.svg` for the flat board and `robbers/<id>.glb` for the 3D table: one mesh a colour and no textures, standing at height 0 and facing +z, about .65 tall and at most .4 from the middle to any side, under 7,000 triangles. Leave out the normals of faceted parts. The flat pictures were drawn from the models.
+**Skins:** the host picks one for each kind of piece at the lobby's Looks stop. Only the chosen ones are loaded for a game, so there may be many.
+
+- **A new skin:** put `<id>.svg` (flat board) and `<id>.glb` (3D table) in `assets/skins/<kind>/`, add the id to `SKINS` (`packages/rules/src/constants.ts`) and its name to `KINDS` (`apps/client/src/skins.ts`), with `after` if its licence asks for a credit. The lobby, the server's check and the credits follow from those.
+- **A new kind of piece:** add it to `SKINS`, with `classic` first for the art it has now, and to `KINDS`; then draw it through `skinArt` and `skinPiece` where it is drawn today. Pieces in player colours also need their skin painted in the seat's colour, which no kind does yet.
+- **Models:** one mesh a colour and no textures, standing at height 0 and facing +z. Leave out the normals of faceted parts. A robber is about .65 tall, at most .4 from the middle to any side, and under 7,000 triangles. The robbers' flat pictures were drawn from their models.
 
 | Robber | Made from | Licence | Changes |
 |---|---|---|---|
@@ -25,7 +29,7 @@ Base art is in `assets/`, expansion art in `assets/exp/`. The code names every f
 | Pirate captain | [Pirate Captain](https://poly.pizza/m/sN18LyyHAU) by Quaternius | CC0 | Big nose, mask |
 | Ninja | [Ninja](https://poly.pizza/m/xGYmeDpfTu) by Quaternius | CC0 | Big nose, other colours |
 
-CC BY asks for a credit where players can see it: the lobby has one under the choice of robber.
+CC BY asks for a credit where players can see it: the Looks stop has one under the skins.
 
 **Knights:** three levels, each with more muscle: `knight_level<level>_<colour>.svg`. At level 3 an active knight has no shirt on: `knight_level3_active_<colour>.svg`.
 

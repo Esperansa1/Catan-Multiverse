@@ -70,7 +70,7 @@ export function createGame(names: { id: string; name: string }[], mapId: string,
     mapId, seed, targetScore: GAME_RULES.targetScore, expansions, scenarioId, playedDevelopmentThisTurn: false, freeRoads: 0,
     afterRobberPhase: 'action', pairedTurns: paired, timers, moduleState: {},
     settings: { discardLimit: settings.discardLimit ?? DEFAULT_SETTINGS.discardLimit, friendlyRobber: settings.friendlyRobber ?? false,
-      balancedDice: settings.balancedDice ?? false, hideBank: settings.hideBank ?? false, robber: settings.robber ?? DEFAULT_SETTINGS.robber }
+      balancedDice: settings.balancedDice ?? false, hideBank: settings.hideBank ?? false, skins: { ...DEFAULT_SETTINGS.skins, ...settings.skins } }
   };
   log(state, 'Place your first settlement.');
   state.turn = hooks.setupOrder(state)[0] ?? 0;

@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, it } from 'vitest';
-import { ROBBERS, type Board } from '@hex/rules';
+import type { Board } from '@hex/rules';
 import { headingOf } from '../src/art';
 
 it('a ship lies along its edge, whichever corner the edge names first', () => {
@@ -18,7 +18,6 @@ it('every picture and sound the client names exists, and none is left over', () 
   const isMedia = (name: string) => /\.(svg|png|ogg)$/.test(name);
   const named = new Set([...code.matchAll(/\/([\w-]+\.\w+)\b/g)].map(match => match[1]!).filter(isMedia));
   for (let face = 1; face <= 6; face++) named.add(`dice_${face}.svg`);
-  expect(readdirSync(at('../../../assets/robbers')).sort(), 'models').toEqual(ROBBERS.filter(id => id !== 'classic').map(id => `${id}.glb`).sort());
   const files = ['', 'sounds', 'exp'].map(folder => readdirSync(at(`../../../assets/${folder}`)).filter(isMedia));
   expect([...named].filter(name => !files.flat().includes(name)), 'missing').toEqual([]);
   // The names in assets/exp are put together from pieces and colours: the pictures in tests/e2e/assets.spec.ts check those.

@@ -22,9 +22,12 @@ export const DECISION_TIMER = { turnShare: 1 / 3, minMs: 30_000 } as const;
 export const SETTING_LIMITS = { targetScore: { min: 3, max: 20 }, discardLimit: { min: 5, max: 20 } } as const;
 /** House rules (not from the rulebooks). The friendly robber spares players with this many visible points or fewer. */
 export const HOUSE_RULES = { friendlyRobberMaxPoints: 2, balancedDiceReshuffleAt: 5 } as const;
-/** What the robber can look like, the default first. It changes no rule. */
-export const ROBBERS = ['classic', 'burglar', 'woolly', 'sack', 'gnome', 'convict', 'assassin', 'pirate', 'ninja'] as const;
-export type RobberId = typeof ROBBERS[number];
+/** The looks the host can choose from, for each kind of piece. They change no rule. Every kind has a `classic` one, the default. */
+export const SKINS = {
+  robber: ['classic', 'burglar', 'woolly', 'sack', 'gnome', 'convict', 'assassin', 'pirate', 'ninja']
+} as const;
+export type SkinKind = keyof typeof SKINS;
+export type Skins = { [K in SkinKind]: typeof SKINS[K][number] };
 
 export const BASE_TILES: Terrain[] = [
   'brick','brick','brick','lumber','lumber','lumber','lumber','wool','wool','wool','wool',

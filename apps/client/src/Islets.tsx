@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { BoardImage } from './art';
-import { GAME_ART, PLAYER_PIECE_ASSETS, robberArt } from './constants';
+import { GAME_ART, PLAYER_PIECE_ASSETS } from './constants';
+import { robberArt } from './skins';
 import { Countdown } from './Countdown';
 import { Flag, IsletButton, Medal, onPress } from './IsletCard';
 import { bankFacts, playerFacts, spotOf } from './isletFacts';

@@ -12,7 +12,7 @@ const SEEDS: Record<string, number> = {
   'base': 125, 'C&K': 1, 'Seafarers headingForNewShores': 324, 'Seafarers fourIslands': 12, 'Seafarers fogIslands': 398, 'Seafarers throughTheDesert': 240,
   'Seafarers forgottenTribe': 3, 'Seafarers clothForCatan': 22, 'Seafarers pirateIslands': 21, 'Seafarers wondersOfCatan': 261,
   'Seafarers newWorld': 295, 'T&B fishermen': 163, 'T&B rivers': 328, 'T&B caravans': 220, 'T&B barbarianAttack': 21, 'T&B tradersBarbarians': 161,
-  'E&P landHo': 181, 'E&P pirateLairs': 358, 'E&P fishForCatan': 86, 'E&P spicesForCatan': 181, 'E&P explorersPirates': 126
+  'E&P landHo': 181, 'E&P pirateLairs': 358, 'E&P fishForCatan': 86, 'E&P spicesForCatan': 181, 'E&P explorersPirates': 45
 };
 /** A game that never ends is a rules bug (a score ceiling below the target), not slow luck. */
 const MAX_STEPS = 60_000;

@@ -1,7 +1,8 @@
 import { memo, useContext, useState, type ReactNode } from 'react';
-import { Board as BoardModel, Player, type RobberId } from '@hex/rules';
+import { Board as BoardModel, Player, type Skins } from '@hex/rules';
 import { BoardImage, HEX, HexArt, HexSpot, StandContext, Standing, hexPoints, seatOf } from './art';
-import { PLAYER_PIECE_ASSETS, PORT_ASSETS, ROBBER_LOOKS, TERRAIN, TERRAIN_ASSETS, robberPiece } from './constants';
+import { PLAYER_PIECE_ASSETS, PORT_ASSETS, TERRAIN, TERRAIN_ASSETS } from './constants';
+import { skinArt, skinPiece } from './skins';
 
 type VisiblePlayer = Omit<Player, 'hand' | 'development' | 'newDevelopment'> & {
   hand?: Player['hand']; resourceCount?: number; developmentCount?: number;
@@ -12,8 +13,8 @@ interface Props {
   players: VisiblePlayer[];
   legal: { settlements: string[]; roads: string[]; cities: string[]; robberHexes: string[] };
   mode: string | null;
-  /** Which robber the host chose. */
-  robber?: RobberId;
+  /** The looks the host chose; without them everything is classic. */
+  skins?: Skins;
   selected?: { kind: PlacementKind; id: string } | null;
   viewerId?: string;
   onVertex: (id: string) => void;
@@ -122,7 +123,8 @@ const Ground = memo(function Ground({ board, tileArt }: Required<Pick<Props, 'bo
 }, (before, after) => before.board.hexes === after.board.hexes && before.board.vertices === after.board.vertices
   && Object.keys(before.tileArt).length === Object.keys(after.tileArt).length && Object.entries(after.tileArt).every(([id, name]) => before.tileArt[id] === name));
 
-export function Board({ board, players, legal, mode, robber = 'classic', selected, viewerId, onVertex, onEdge, onHex, onOwnedSettlement, onPlace, suggest, onSuggest, layers, tileArt = {}, frame }: Props) {
+export function Board({ board, players, legal, mode, skins, selected, viewerId, onVertex, onEdge, onHex, onOwnedSettlement, onPlace, suggest, onSuggest, layers, tileArt = {}, frame }: Props) {
+  const robber = skins?.robber ?? 'classic';
   const [hovered, setHovered] = useState<{ kind: PlacementKind; id: string } | null>(null);
   // A spot shows its ghost piece while hovered or selected.
   const previewing = (kind: PlacementKind, id: string) =>
@@ -167,15 +169,15 @@ export function Board({ board, players, legal, mode, robber = 'classic', selecte
             cy={hex.y + NUMBER_TOKEN.dotsY} r={NUMBER_TOKEN.dotRadius}
             fill={hot ? '#c8192c' : '#173c26'}/>)}
         </g>}
-        {clickable && previewing('robber', hex.id) && <Standing {...robberAt(hex)} name={robberPiece(robber)} opacity={GHOST}><image className="placement-ghost" pointerEvents="none"
-          href={ROBBER_LOOKS[robber].asset} x={hex.x + ROBBER_OFFSET.x} y={hex.y + ROBBER_OFFSET.y}
+        {clickable && previewing('robber', hex.id) && <Standing {...robberAt(hex)} name={skinPiece('robber', robber)} opacity={GHOST}><image className="placement-ghost" pointerEvents="none"
+          href={skinArt('robber', robber)} x={hex.x + ROBBER_OFFSET.x} y={hex.y + ROBBER_OFFSET.y}
           width={PIECE_SIZE.robber} height={PIECE_SIZE.robber}/></Standing>}
       </g>;
     })}
     {/* Drawn once and moved by a CSS transform so it slides between hexes. */}
-    {robberHex && <Standing {...robberAt(robberHex)} name={robberPiece(robber)}><g className="board-robber-slide" pointerEvents="none"
+    {robberHex && <Standing {...robberAt(robberHex)} name={skinPiece('robber', robber)}><g className="board-robber-slide" pointerEvents="none"
       style={{ transform: `translate(${robberHex.x + ROBBER_OFFSET.x}px, ${robberHex.y + ROBBER_OFFSET.y}px)` }}>
-      <image className="board-robber" href={ROBBER_LOOKS[robber].asset} width={PIECE_SIZE.robber} height={PIECE_SIZE.robber}/>
+      <image className="board-robber" href={skinArt('robber', robber)} width={PIECE_SIZE.robber} height={PIECE_SIZE.robber}/>
     </g></Standing>}
     {Object.values(board.edges).map(edge => {
       const start = board.vertices[edge.a]!, end = board.vertices[edge.b]!;

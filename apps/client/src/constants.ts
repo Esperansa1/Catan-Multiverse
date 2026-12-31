@@ -1,4 +1,4 @@
-import { Development, Terrain, amount, type RobberId } from '@hex/rules';
+import { Development, Terrain, amount } from '@hex/rules';
 import { clientCardArt } from './modules';
 import type { VisibleGame } from './types';
 
@@ -109,26 +109,5 @@ export const MODE_DETAILS: Record<string, string> = {
   seafarers: 'Build ships and find new islands', citiesKnights: 'Knights guard growing cities',
   tradersBarbarians: 'Five short scenarios', explorersPirates: 'Sail out from a home harbour'
 };
-/**
- * The robbers the host can choose from. The flat board draws `asset`; the 3D table builds all but the classic one from `robbers/<id>.glb`.
- * `after` is the model one was made from, when its licence (CC BY) asks for a credit; docs/ART.md has the details.
- */
-export const ROBBER_LOOKS: Record<RobberId, { name: string; asset: string; after?: { title: string; author: string; url: string } }> = {
-  classic: { name: 'Classic', asset: GAME_ART.robber },
-  burglar: { name: 'Burglar', asset: `${ASSET_ROOT}/icon_robber_burglar.svg` },
-  woolly: { name: 'Woolly hat', asset: `${ASSET_ROOT}/icon_robber_woolly.svg` },
-  sack: { name: 'In the sack', asset: `${ASSET_ROOT}/icon_robber_sack.svg` },
-  gnome: { name: 'Gnome', asset: `${ASSET_ROOT}/icon_robber_gnome.svg`, after: { title: 'Merk, Gnome explorer', author: 'Thomas DR', url: 'https://poly.pizza/m/9TdQV2fc24t' } },
-  convict: { name: 'Convict', asset: `${ASSET_ROOT}/icon_robber_convict.svg`, after: { title: 'Prisoner', author: 'J-Toastie', url: 'https://poly.pizza/m/5X70x024kR' } },
-  assassin: { name: 'Assassin', asset: `${ASSET_ROOT}/icon_robber_assassin.svg`, after: { title: 'Cloaked Assassin', author: 'Thomas DR', url: 'https://poly.pizza/m/6o_T1kAF_C5' } },
-  pirate: { name: 'Pirate captain', asset: `${ASSET_ROOT}/icon_robber_pirate.svg` },
-  ninja: { name: 'Ninja', asset: `${ASSET_ROOT}/icon_robber_ninja.svg` }
-};
-export const robberArt = (game: { settings: { robber: RobberId } }): string => ROBBER_LOOKS[game.settings.robber].asset;
-/** What the 3D table calls this robber. */
-export const robberPiece = (id: RobberId): string => id === 'classic' ? 'robber' : `robber_${id}`;
-/** Scenarios nobody is robbed in by a piece on the board, so there is none to choose. */
-const NO_ROBBER: readonly string[] = ['pirateIslands', 'barbarianAttack', 'tradersBarbarians'];
-export const hasRobber = (expansion: string | undefined, scenario: string): boolean => expansion !== 'explorersPirates' && !NO_ROBBER.includes(scenario);
 /** Icons for the house-rule toggle tiles. */
 export const HOUSE_RULE_ASSETS = { friendlyRobber: `${ASSET_ROOT}/icon_robber.svg`, balancedDice: `${ASSET_ROOT}/dice_5.svg`, hideBank: `${ASSET_ROOT}/bank.svg` } as const;

@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef } from 'react';
 import { COST, amount } from '@hex/rules';
-import { BUILD_ASSETS, cardAsset, cardLabel, robberArt } from './constants';
+import { BUILD_ASSETS, cardAsset, cardLabel } from './constants';
+import { robberArt } from './skins';
 import type { PendingPlacement, VisibleGame, SelfPlayer } from './types';
 
 /** Keeps the choice menu on screen near the window edges. */

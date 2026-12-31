@@ -92,18 +92,18 @@ test('the robber the host chose stands on the table, and the classic one when it
   // Another robber lays the table anew, so each one starts from the flat board.
   const toFlat = () => page.getByRole('button', { name: 'Show the flat board' }).click();
   const failures: string[] = [], listen = (message: { type(): string; text(): string }) => { if (message.type() === 'error') failures.push(message.text()); };
-  page.on('console', listen); await page.route('**/robbers/gnome.glb', route => route.abort());
+  page.on('console', listen); await page.route('**/skins/robber/gnome.glb', route => route.abort());
   try {
     for (const [robber, fails] of [['ninja', false], ['gnome', true]] as const) {
-      const state = createSandboxGame({ id: ids[0]!, name: 'Ada' }, 'classic', 1); state.settings.robber = robber;
+      const state = createSandboxGame({ id: ids[0]!, name: 'Ada' }, 'classic', 1); state.settings.skins.robber = robber;
       if (await table().count()) await toFlat();
-      const model = page.waitForRequest(`**/robbers/${robber}.glb`);
+      const model = page.waitForRequest(`**/skins/robber/${robber}.glb`);
       await loadState(page, state, `the ${robber}`); await show3D(); await model;
       await picture(page, `3d-robber-${robber}`, 1500);
       expect(failures.length > 0, failures.join()).toBe(fails);
     }
     await toFlat();
-  } finally { page.off('console', listen); await page.unroute('**/robbers/gnome.glb'); }
+  } finally { page.off('console', listen); await page.unroute('**/skins/robber/gnome.glb'); }
 });
 
 test('dice, cards, players and bank lie on the table, and only buttons on the screen', async () => {

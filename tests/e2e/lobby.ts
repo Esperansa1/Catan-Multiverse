@@ -25,8 +25,8 @@ export async function tap(locator: Locator): Promise<void> {
   }), `${locator} can be clicked`).toBe('')).toPass({ timeout: 10_000 });
 }
 
-/** Sail to one of the lobby's four stops. */
-export async function openStop(page: Page, stop: 'Game' | 'Map' | 'Rules' | 'Crew'): Promise<void> {
+/** Sail to one of the lobby's five stops. */
+export async function openStop(page: Page, stop: 'Game' | 'Map' | 'Rules' | 'Looks' | 'Crew'): Promise<void> {
   const button = page.getByRole('navigation', { name: 'Game setup' }).getByRole('button', { name: stop });
   await tap(button);
   await expect(button).toHaveAttribute('aria-current', 'step');

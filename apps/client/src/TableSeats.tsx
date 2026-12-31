@@ -5,7 +5,7 @@ import { COUNTDOWN_WARNINGS, Countdown, clockText, useSecondsLeft } from './Coun
 import { AWARDS, IsletButton, onPress } from './IsletCard';
 import { useUnread, type SeatedProps } from './Islets';
 import { bankFacts, playerFacts, spotOf, supplyOf } from './isletFacts';
-import { robberPiece } from './constants';
+import { skinPiece } from './skins';
 import type { Info } from './modules';
 import { TableSpot, useTable3D } from './table3d';
 import { CARD, bankSlots, speechSpot, talkSpot } from './tabletopPlaces';
@@ -30,7 +30,7 @@ export function TableSeats({ ctx, board, isHost, send, deadline, clockOffset, al
     replace: !player.connected && isHost ? snapshot.replacementSeat === player.id ? 'Seat open' : 'Replace' : undefined }));
   const bank = bankFacts(ctx), slots = bankSlots(bank.piles.length), pileOf = ({ icon, value = '' }: Info) => ({ icon, count: value });
   const shown = places.map(({ player, seat, points, current, awards, resources, developments, knights, roads, extra, robbable, replace, isSelf }): PlaceFacts => ({
-    seat, name: player.name, points: points.value, current, offline: !player.connected, robbable, thief: robberPiece(game.settings.robber), supply: supplyOf(game, player as Parameters<typeof supplyOf>[1]),
+    seat, name: player.name, points: points.value, current, offline: !player.connected, robbable, thief: skinPiece('robber', game.settings.skins.robber), supply: supplyOf(game, player as Parameters<typeof supplyOf>[1]),
     resources: pileOf(resources), developments: developments[0] && pileOf(developments[0]), stats: [...knights, roads, ...extra].map(({ icon, value, tone, label }) => ({ icon, value, tone, label })), awards,
     clock: current && player.connected && seconds !== undefined ? { text: clockText(seconds), urgent: seconds <= COUNTDOWN_WARNINGS[0] } : undefined, replace, talk: isSelf ? talk : undefined, says: says.get(player.id) }));
   // In the order of the seats, which starts with the viewer.

@@ -2,7 +2,8 @@ import { FISH_RULES, RIVER_RULES, TRADERS_RULES, type Development } from '@hex/r
 import type { ReactElement } from 'react';
 import { ArrowUpCircle, Coins, Fish, Footprints, Swords, Warehouse } from 'lucide-react';
 import { DEVELOPMENT, TRADE, label, locate, type ActionSpec, type Slot } from './actions';
-import { BUILD_ASSETS, GAME_ART, cardAsset, robberArt } from './constants';
+import { BUILD_ASSETS, GAME_ART, cardAsset } from './constants';
+import { robberArt } from './skins';
 import { developmentText } from './help';
 import { registerClientModule, type HandCard, type Info, type ModuleContext } from './modules';
 import { Piece, SCALE, Standing, art, seatOf } from './art';

@@ -305,7 +305,7 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
   const shownBoard = movedRobber ? { ...game.board, robber: movedRobber } : game.board;
   const seated = { ctx, isHost, send, clockOffset, justDragged: camera.justDragged, writing, toggleWriting: () => setWriting(value => !value), rob,
     deadline: paused ? undefined : deadline, alert: isTurn || game.pending.some(decision => decision.player === snapshot.viewerId && decision.deadline !== undefined) };
-  const board = <Board board={shownBoard} players={game.players} legal={rob ? { ...game.legal, robberHexes: [] } : game.legal} mode={mode} robber={game.settings.robber}
+  const board = <Board board={shownBoard} players={game.players} legal={rob ? { ...game.legal, robberHexes: [] } : game.legal} mode={mode} skins={game.settings.skins}
     selected={pending?.choices ? null : pending} viewerId={snapshot.viewerId}
     onVertex={id => selectPlacement(mode === 'city' ? 'city' : 'settlement', id)}
     onEdge={id => selectPlacement('road', id)}
@@ -340,7 +340,7 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
       </div>
       <ActionPrompt ctx={ctx} show="cards"/>
       {(error || noTabletop) && <div className="game-error" role="alert">{error || 'This browser cannot show the 3D table, so the flat board is back.'}</div>}
-      {tabletop && <Tabletop key={game.settings.robber} robber={game.settings.robber} board={shownBoard} tileArt={tileArt} sitters={sitters} camera={camera} dice={dice} roll={rollCount}
+      {tabletop && <Tabletop key={Object.values(game.settings.skins).join()} skins={game.settings.skins} board={shownBoard} tileArt={tileArt} sitters={sitters} camera={camera} dice={dice} roll={rollCount}
         fail={() => { setTabletop(false); setNoTabletop(true); }} parts={<>
           <TableSeats {...seated} board={shownBoard} upright={camera.upright}/>
           <TableHand game={game} upright={camera.upright} held={held} flights={flights} turn={waitingFor(game, snapshot.viewerId, !!rob)} freeRoads={freeRoads} pairedTurn={pairedTurn}

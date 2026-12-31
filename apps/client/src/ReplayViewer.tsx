@@ -53,7 +53,7 @@ export function ReplayViewer({ record, snapshot, close }: Props) {
       <strong className="replay-status">{status}</strong>
       <button className="icon-button" aria-label="Close replay" onClick={close}><X/></button>
     </header>
-    <div className="replay-board">{view && ctx && <Board board={view.board} players={view.players} legal={NO_LEGAL} mode={null} robber={view.settings.robber}
+    <div className="replay-board">{view && ctx && <Board board={view.board} players={view.players} legal={NO_LEGAL} mode={null} skins={view.settings.skins}
       viewerId={snapshot.viewerId} onVertex={ignore} onEdge={ignore} onHex={ignore}
       tileArt={Object.assign({}, ...clientModulesFor(view.expansions).map(module => module.tileArt?.(ctx)))}
       layers={clientModulesFor(view.expansions).map(module => <g key={module.id}>{module.boardLayers?.(ctx)}</g>)}/>}</div>

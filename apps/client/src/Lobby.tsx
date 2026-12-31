@@ -1,12 +1,13 @@
 import { useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { ArrowRight, Check, ChevronLeft, ChevronRight, Copy, LogOut, Pencil, Plus } from 'lucide-react';
-import { GAME_RULES, HOUSE_RULES as HOUSE_RULE_LIMITS, ROBBERS, SETTING_LIMITS, TURN_TIMER_SECONDS, type LobbySettings } from '@hex/rules';
+import { GAME_RULES, HOUSE_RULES as HOUSE_RULE_LIMITS, SETTING_LIMITS, SKINS, TURN_TIMER_SECONDS, type LobbySettings, type SkinKind } from '@hex/rules';
 import { BoardImage, art, paintOf, seatOf } from './art';
 import { Chat } from './Chat';
 import { copyText } from './copyText';
-import { COPY, HOUSE_RULE_ASSETS, MODE_ASSETS, MODE_DETAILS, NAME_MAX, PLAYER_PIECE_ASSETS, ROBBER_LOOKS, TERRAIN_ASSETS, hasRobber } from './constants';
+import { COPY, HOUSE_RULE_ASSETS, MODE_ASSETS, MODE_DETAILS, NAME_MAX, PLAYER_PIECE_ASSETS, TERRAIN_ASSETS } from './constants';
 import { MapPreview } from './MapPreview';
+import { SKIN_KINDS, skinArt, skinKinds } from './skins';
 import { IsletPicture, Palm } from './voyage';
 import type { Seat, Snapshot } from './types';
 
@@ -26,6 +27,7 @@ const STOPS = [
   { id: 'game', title: 'Game', question: 'Which game are you playing?' },
   { id: 'map', title: 'Map', question: 'Where do you land?' },
   { id: 'rules', title: 'Rules', question: 'What are the rules?' },
+  { id: 'looks', title: 'Looks', question: 'How does the table look?' },
   { id: 'crew', title: 'Crew', question: 'Who is on board?' }
 ] as const;
 type Stop = typeof STOPS[number]['id'];
@@ -43,12 +45,13 @@ interface Props { snapshot: Snapshot; isHost: boolean; error: string; send: (com
 export function Lobby({ snapshot, isHost, error, send, leave }: Props) {
   // A guest has nothing to set up, so they start with the crew.
   const [stop, setStop] = useState<Stop>(isHost ? 'game' : 'crew');
+  const [openKind, setOpenKind] = useState<SkinKind>('robber');
   const [renaming, setRenaming] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const sailTo = (next: Stop) => { flushSync(() => setStop(next)); heading.current?.focus(); };
   const configure = (change: object) => send({ type: 'configure', ...change });
-  const setting = (change: Partial<LobbySettings>) => configure({ settings: change });
+  const setting = (change: { [K in keyof LobbySettings]?: Partial<LobbySettings[K]> }) => configure({ settings: change });
   const { seats, viewerId, settings } = snapshot;
   const currentSeat = seats.find(seat => seat.id === viewerId);
   const map = snapshot.maps.find(candidate => candidate.id === snapshot.mapId);
@@ -77,7 +80,10 @@ export function Lobby({ snapshot, isHost, error, send, leave }: Props) {
   const fewer = supported[supported.indexOf(snapshot.maxPlayers) - 1];
   const more = supported[supported.indexOf(snapshot.maxPlayers) + 1];
   const target = settings.targetScore ?? snapshot.defaultTarget;
-  const robbed = hasRobber(snapshot.expansion, snapshot.scenario);
+  const kinds = skinKinds.filter(id => SKIN_KINDS[id].used(snapshot.expansion, snapshot.scenario));
+  const kind = kinds.includes(openKind) ? openKind : kinds[0];
+  const skinName = (id: SkinKind) => SKIN_KINDS[id].skins[settings.skins[id]]!.name;
+  const credits = kind ? Object.values(SKIN_KINDS[kind].skins).filter(skin => skin.after) : [];
   const copy = async () => setCopied(await copyText(inviteUrl(snapshot.roomId)));
 
   const index = STOPS.findIndex(({ id }) => id === stop), next = STOPS[index + 1];
@@ -88,6 +94,8 @@ export function Lobby({ snapshot, isHost, error, send, leave }: Props) {
     map: { value: map?.name ?? '', picture: <><Palm x={-.8} y={.1} size={.8}/><BoardImage href={TERRAIN_ASSETS.lumber!} x={.4} y={-.3} size={1}/></> },
     rules: { value: `${!rulesOn.length ? 'No house rules' : rulesOn.length === 1 ? rulesOn[0]!.name : `${rulesOn.length} house rules`} · ${target} points`,
       picture: <><BoardImage href={HOUSE_RULE_ASSETS.friendlyRobber} x={-.75} y={-.35} size={.95}/><BoardImage href={HOUSE_RULE_ASSETS.balancedDice} x={.35} y={-.25} size={.75}/></> },
+    looks: { value: kinds.filter(id => settings.skins[id] !== 'classic').map(skinName).join(', ') || 'Classic',
+      picture: <>{kind && <BoardImage href={skinArt(kind, settings.skins[kind])} x={-.65} y={-.35} size={1}/>}<BoardImage href={PLAYER_PIECE_ASSETS[0]!.settlement} x={.45} y={-.2} size={.8}/></> },
     crew: { value: `${seats.length} of ${seatLimit} aboard, ${seats.length - waiting.length} ready`,
       picture: seats.map((seat, i) => <BoardImage key={seat.id} href={PLAYER_PIECE_ASSETS[i]!.settlement} x={(i - (seats.length - 1) / 2) * houseGap} y={-.25} size={.85 * Math.max(.7, houseGap)}/>) }
   };
@@ -106,19 +114,10 @@ export function Lobby({ snapshot, isHost, error, send, leave }: Props) {
     map: <>
       <div className="stop-cards map-cards" role="group" aria-label="Map">{mapTiles.map(({ map: m, active, choose }) =>
         <button key={m.id} data-map={m.id} data-scenario={m.scenario} className="stop-card paper" aria-pressed={active} disabled={!isHost} onClick={choose}>
-          <MapPreview mapId={m.id} players={active ? snapshot.maxPlayers : Math.max(...m.supportedPlayers)} robber={active && robbed ? ROBBER_LOOKS[settings.robber].asset : undefined}/>
+          <MapPreview mapId={m.id} players={active ? snapshot.maxPlayers : Math.max(...m.supportedPlayers)} robber={active && kinds.includes('robber') ? skinArt('robber', settings.skins.robber) : undefined}/>
           <strong>{m.name}</strong><span>{m.description}</span><small>{range(m.supportedPlayers)}</small>
         </button>)}</div>
       <p className="stop-note">{map?.fixedSeed === undefined ? 'Terrain and numbers are dealt fresh at the start of every game.' : 'This scenario uses the layout from its rulebook.'}</p>
-      {robbed && <>
-        <h2 className="stop-heading" id="robber-heading">Who is the robber?</h2>
-        <div className="stop-cards robber-cards" role="group" aria-labelledby="robber-heading">{ROBBERS.map(id =>
-          <button key={id} data-robber={id} className="stop-card paper" aria-pressed={settings.robber === id} disabled={!isHost} onClick={() => setting({ robber: id })}>
-            <img src={ROBBER_LOOKS[id].asset} alt=""/><strong>{ROBBER_LOOKS[id].name}</strong>
-          </button>)}</div>
-        <p className="stop-note">Every robber plays the same. {ROBBERS.flatMap(id => { const { name, after } = ROBBER_LOOKS[id]; return after ? [<span key={id}>{name}: changed from <a href={after.url} target="_blank" rel="noreferrer">{after.title}</a> by {after.author}. </span>] : []; })}
-          Licence of these models: <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noreferrer">CC BY 3.0</a>.</p>
-      </>}
     </>,
     rules: <>
       <div className="stop-cards rule-cards" role="group" aria-label="House rules">{HOUSE_RULES.map(rule =>
@@ -148,6 +147,22 @@ export function Lobby({ snapshot, isHost, error, send, leave }: Props) {
         <small>On a 7, anyone holding more than {settings.discardLimit} cards discards half.</small>
       </div>
     </>,
+    looks: kind ? <div className="looks">
+      <div className="look-kinds paper" role="group" aria-label="Kind of piece">{kinds.map(id =>
+        <button key={id} data-kind={id} aria-pressed={kind === id} onClick={() => setOpenKind(id)}>
+          <img src={skinArt(id, settings.skins[id])} alt=""/><span><strong>{SKIN_KINDS[id].name}</strong><small>{skinName(id)}</small></span>
+        </button>)}</div>
+      <div>
+        <div className="stop-cards skin-cards" role="group" aria-label={SKIN_KINDS[kind].name}>{SKINS[kind].map(id =>
+          <button key={id} data-skin={id} className="stop-card paper" aria-pressed={settings.skins[kind] === id} disabled={!isHost} onClick={() => setting({ skins: { [kind]: id } })}>
+            <img src={skinArt(kind, id)} alt=""/><strong>{SKIN_KINDS[kind].skins[id]!.name}</strong>
+          </button>)}</div>
+        <p className="stop-note">Looks change no rule. Everyone at the table sees the same ones.</p>
+        {credits.length > 0 && <details className="stop-note"><summary>Who made these models</summary>
+          {credits.map(({ name, after }) => <p key={name}>{name}: changed from <a href={after!.url} target="_blank" rel="noreferrer">{after!.title}</a> by {after!.author}, <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noreferrer">CC BY 3.0</a></p>)}
+        </details>}
+      </div>
+    </div> : <p className="stop-note">No piece of this scenario has another look yet.</p>,
     crew: <div className="crew">
       <section className="paper crew-players" aria-label="Players">
         <div className="lobby-heading"><h2>Players</h2><small>{seats.length}/{seatLimit}</small></div>
@@ -176,7 +191,7 @@ export function Lobby({ snapshot, isHost, error, send, leave }: Props) {
   return <main className="lobby-screen voyage">
     <div className="wordmark lobby-brand">Catan World</div>
     <nav className="route" aria-label="Game setup" style={{ '--at': index } as CSSProperties}>
-      <svg className="voyage-line" viewBox="0 0 100 400" preserveAspectRatio="none" aria-hidden="true"><path d="M50 50C120 90 120 110 50 150S-20 210 50 250S120 310 50 350"/></svg>
+      <svg className="voyage-line" viewBox="0 0 100 500" preserveAspectRatio="none" aria-hidden="true"><path d="M50 50C120 90 120 110 50 150S-20 210 50 250S120 310 50 350S-20 410 50 450"/></svg>
       {STOPS.map(({ id, title }, i) => <button key={id} className="route-stop" aria-label={`${i + 1}. ${title}`} aria-description={signs[id].value}
         aria-current={id === stop ? 'step' : undefined} onClick={() => sailTo(id)}>
         <IsletPicture current={id === stop}>{signs[id].picture}</IsletPicture>
