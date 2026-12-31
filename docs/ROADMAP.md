@@ -36,6 +36,7 @@ Every requirement names the person who asked for it. **Esperansa** owns the proj
 | Looks are chosen at a stop of their own in the lobby, built so that many kinds of piece can get skins | Esperansa, picked from three designs on 1 Jan | Keep. Only the robber has skins so far; the Sandbox has no lobby and stays classic |
 | 5–6 players, also in the expansions | Esperansa, confirmed 27 Dec when asked | Keep. Base games follow an official rule. The expansion layouts are our own, because we have no 5–6 rulebooks |
 | GitHub tests every push, and `main` puts public images on Docker Hub once the tests pass | Esperansa, 28 Dec | Keep: `.github/workflows/ci.yml`. Decision 7 |
+| More sounds for everything, and more animations | Esperansa, 31 Dec | Keep. Which ones is Claude's choice: each follows something that happens in the game, runs once and rests, and reduced motion stops it |
 | Several trade offers from one player open at the same time, to everyone | Esperansa, 31 Dec | Keep. Up to 3 (`maxOpenOffers`), our own number. They are alternatives: two may count on the same card, and a trade withdraws those its maker can no longer pay |
 
 ### Cut and put back

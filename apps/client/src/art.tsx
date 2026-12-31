@@ -72,8 +72,10 @@ export function Standing({ children, name, x, y, size, seat, opacity, text, pain
 
 /** A piece standing at (x, y). A seat colour picks the owner's copy of a player piece. */
 export function Piece(piece: StandingPiece) {
-  const { name, seat, ...at } = piece;
-  return <Standing {...piece}><BoardImage {...at} href={art(seat ? `${name}_${seat}` : name)}/></Standing>;
+  const { name, seat, x, y, size, opacity } = piece;
+  // Moved by CSS, so that a piece which keeps its key slides to its new place (motion.css).
+  return <Standing {...piece}><g className="board-mover" style={{ transform: `translate(${x}px, ${y}px)` }}><g className={opacity === undefined ? 'board-arrival' : undefined}>
+    <BoardImage x={0} y={0} size={size} opacity={opacity} href={art(seat ? `${name}_${seat}` : name)}/></g></g></Standing>;
 }
 
 export const hexPoints = (x: number, y: number, radius = 1) =>

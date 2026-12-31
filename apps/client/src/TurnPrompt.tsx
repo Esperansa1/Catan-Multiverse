@@ -1,4 +1,5 @@
 import { Countdown } from './Countdown';
+import { usePop } from './motion';
 import type { VisibleGame } from './types';
 
 const NAME_ROOM = 14;
@@ -32,9 +33,9 @@ export function waitingFor(game: VisibleGame, viewerId: string, robbing: boolean
 
 /** By the dice: what the table waits for, and the time left. */
 export function TurnPrompt({ game, viewerId, robbing, deadline, clockOffset }: { game: VisibleGame; viewerId: string; robbing: boolean; deadline?: number; clockOffset: number }) {
+  const { text, mine } = waitingFor(game, viewerId, robbing), pop = usePop(text);
   if (game.phase === 'finished') return null;
-  const { text, mine } = waitingFor(game, viewerId, robbing);
   // Only the words are spoken: the timer a screen reader finds is the one on the islet.
-  return <div className={`turn-prompt ${mine ? 'turn-prompt-mine' : ''}`}><span role="status">{text}</span>
+  return <div className={`turn-prompt ${mine ? 'turn-prompt-mine' : ''} ${pop ?? ''}`}><span role="status">{text}</span>
     {deadline !== undefined && <b aria-hidden><Countdown deadline={deadline} offset={clockOffset} label="Time left"/></b>}</div>;
 }

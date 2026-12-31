@@ -1,0 +1,94 @@
+/* Motion that follows the game. Each runs once, for something that has just happened (motion.ts), and rests: endless motion on the board
+   repaints all of it. Reduced motion (style.css) and the slanted board of the 3D table (tabletop.css) stop all of these. */
+
+/* A number or piece that changed */
+.pop-0, .pop-1 { transform-box: fill-box; transform-origin: center; }
+.pop-0 { animation: pop-0 460ms var(--ease); }
+.pop-1 { animation: pop-1 460ms var(--ease); }
+@keyframes pop-0 { 35% { scale: 1.45; } 70% { scale: .92; } }
+@keyframes pop-1 { 35% { scale: 1.45; } 70% { scale: .92; } }
+/* The cards are still in the air when their count changes */
+.resource :is(.pop-0, .pop-1) { animation-delay: 620ms; }
+
+/* The board: a piece is set down, and a ring in its owner's colour shows where */
+.board-piece, .board-arrival { transform-box: fill-box; transform-origin: 50% 100%; animation: piece-drop 420ms var(--ease) both; }
+.board-mover { transition: transform 700ms cubic-bezier(.45, .05, .3, 1); }
+@keyframes piece-drop { from { opacity: 0; translate: 0 -.55px; } 55% { opacity: 1; translate: 0; scale: 1.12 .84; } 78% { scale: .96 1.06; } }
+.board-road image { transform-box: fill-box; transform-origin: center; animation: road-laid 360ms var(--ease) both; }
+@keyframes road-laid { from { opacity: 0; scale: 1.5 .2; } 65% { opacity: 1; scale: 1 1.08; } }
+.piece-ring { fill: none; stroke-width: .07; opacity: 0; pointer-events: none; transform-box: fill-box; transform-origin: center; animation: piece-ring 700ms steps(14) 220ms 2; }
+@keyframes piece-ring { from { opacity: .95; scale: .5; } to { opacity: 0; scale: 1.5; } }
+/* The robber hops while it slides */
+.board-robber:is(.pop-0, .pop-1) { transform-origin: 50% 100%; animation-duration: 600ms; }
+.board-robber.pop-0 { animation-name: robber-hop-0; }
+.board-robber.pop-1 { animation-name: robber-hop-1; }
+@keyframes robber-hop-0 { 45% { translate: 0 -.4px; scale: 1.15; } 88% { translate: 0; scale: 1.12 .85; } }
+@keyframes robber-hop-1 { 45% { translate: 0 -.4px; scale: 1.15; } 88% { translate: 0; scale: 1.12 .85; } }
+/* The number that was rolled: its hexes light up and their tokens hop */
+.hex-paid { fill: #ffe066; stroke: #fff; stroke-width: .11; stroke-linejoin: round; opacity: 0; pointer-events: none; animation: hex-paid 1.3s steps(16) 200ms; }
+@keyframes hex-paid { 0%, 100% { opacity: 0; } 18%, 55% { opacity: .62; } 36% { opacity: .28; } }
+.number-token-paid { transform-box: fill-box; transform-origin: 50% 100%; animation: token-hop 640ms var(--ease) 200ms 2; }
+@keyframes token-hop { 40% { translate: 0 -.16px; scale: 1.16; } 80% { translate: 0; scale: 1.05 .92; } }
+
+/* The islets: points that rise from the flag, and a medal that is hung up */
+.islets text.islet-gain { fill: #ffe066; stroke: #1d1207; stroke-width: .07; paint-order: stroke; opacity: 0; pointer-events: none; animation: islet-gain 1.7s steps(20); }
+@keyframes islet-gain { from { opacity: 0; translate: 0 .35px; } 20%, 70% { opacity: 1; } to { opacity: 0; translate: 0 -.6px; } }
+.islet .medal { transform-box: fill-box; transform-origin: 50% 0; animation: medal-hung 900ms var(--ease) both; }
+@keyframes medal-hung { from { opacity: 0; scale: 1.9; } 35% { opacity: 1; scale: 1; rotate: 16deg; } 60% { rotate: -9deg; } 82% { rotate: 4deg; } }
+.islet-unread { transform-box: fill-box; transform-origin: center; animation: pop-in 320ms var(--ease) both; }
+
+/* Dice: each tumbles in on its own */
+.dice-display { animation: none; }
+.dice-display img { animation: dice-tumble 620ms var(--ease) both; }
+.dice-display img:nth-child(2) { animation-delay: 80ms; }
+.dice-display img:nth-child(3) { animation-delay: 160ms; }
+@keyframes dice-tumble { from { opacity: 0; translate: 90px -60px; rotate: 300deg; scale: 1.3; } 60% { opacity: 1; translate: 0; rotate: -14deg; } 80% { rotate: 6deg; scale: .96; } }
+
+/* Whose turn it is */
+.turn-prompt:is(.pop-0, .pop-1) { animation-duration: 360ms; }
+.turn-prompt.pop-0 { animation-name: sign-swing-0; }
+.turn-prompt.pop-1 { animation-name: sign-swing-1; }
+.turn-prompt.turn-prompt-mine:is(.pop-0, .pop-1) { animation-duration: 620ms; }
+@keyframes sign-swing-0 { 30% { scale: 1.09; rotate: -1.5deg; } 65% { rotate: 1deg; } }
+@keyframes sign-swing-1 { 30% { scale: 1.09; rotate: -1.5deg; } 65% { rotate: 1deg; } }
+
+/* The dock: what has just become possible hops, one after the other */
+.command-button:not(:disabled) > img { animation: button-ready 420ms var(--ease) var(--wait, 0ms) backwards; }
+@keyframes button-ready { 40% { translate: 0 -5px; scale: 1.14; } 75% { translate: 0; scale: .95; } }
+.dock-actions > :nth-child(2) { --wait: 40ms; } .dock-actions > :nth-child(3) { --wait: 80ms; } .dock-actions > :nth-child(4) { --wait: 120ms; }
+.dock-actions > :nth-child(5) { --wait: 160ms; } .dock-actions > :nth-child(n + 6) { --wait: 200ms; }
+.development-cards > div { animation: card-dealt 420ms var(--ease) both; }
+@keyframes card-dealt { from { opacity: 0; translate: 0 26px; rotate: 8deg; } }
+:is(.icon-button, .hud-menu, .board-zoom button, .tray-card > button, .resource):active:not(:disabled) { scale: .93; }
+.hud-dot { animation: pop-in 320ms var(--ease) both; }
+@keyframes pop-in { from { scale: 0; } 65% { scale: 1.35; } }
+
+/* Trades: the bubble grows out of its islet, a yes jumps and a no shakes its head */
+.offer-bubble { transform-origin: var(--tail) 0; animation: bubble-open 260ms var(--ease) both; }
+@keyframes bubble-open { from { opacity: 0; transform: scale(.6); } 70% { transform: scale(1.03); } }
+.offer-reply.accepted { animation: reply-yes 460ms var(--ease) both; }
+.offer-reply.rejected { animation: reply-no 420ms ease-in-out both; }
+@keyframes reply-yes { from { transform: scale(.7); } 45% { transform: scale(1.18); } 75% { transform: scale(.96); } }
+@keyframes reply-no { 20%, 60% { transform: translateX(-5px); } 40%, 80% { transform: translateX(5px); } }
+.game-error { animation: refused 420ms ease-in-out both; }
+@keyframes refused { from { opacity: 0; } 20%, 60% { opacity: 1; translate: -7px; } 40%, 80% { translate: 7px; } }
+
+/* The results */
+.dice-bar-fill { transform-origin: 50% 100%; animation: bar-grow 520ms var(--ease) both; }
+@keyframes bar-grow { from { transform: scaleY(0); } }
+.end-scores tbody tr { animation: rise-in 360ms calc(120ms + var(--place) * 110ms) var(--ease) both; }
+.points-chart polyline { stroke-dasharray: 1; animation: line-drawn 1.4s 300ms ease-out both; }
+@keyframes line-drawn { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+/* Paper in the winner's colour over the table. It falls once, and is gone. */
+.confetti { position: fixed; inset: 0; z-index: 14; overflow: hidden; pointer-events: none; }
+.confetti i { position: absolute; top: -24px; left: calc(var(--x) * 1%); width: 9px; height: 15px; border-radius: 2px; background: var(--paint); opacity: 0;
+  animation: confetti calc(2.4s + var(--slow) * 1.4s) calc(var(--late) * 1.1s) cubic-bezier(.3, .2, .6, 1); }
+@keyframes confetti { from { opacity: 1; transform: none; } 80% { opacity: 1; } to { opacity: 0; transform: translate(calc(var(--drift) * 90px), 104vh) rotate(calc(var(--drift) * 900deg)); } }
+
+/* The menu and the lobby */
+.port:nth-of-type(2) { animation-delay: 70ms; } .port:nth-of-type(3) { animation-delay: 140ms; } .port:nth-of-type(4) { animation-delay: 210ms; }
+.port .voyage-islet { transition: translate 260ms var(--ease); }
+.port:hover .voyage-islet, .port:focus-visible .voyage-islet { translate: 0 -8px; }
+.seat:not(.empty-seat) { animation: seat-taken 380ms var(--ease) both; }
+@keyframes seat-taken { from { opacity: 0; translate: -22px; } 70% { translate: 3px; } }
+.seat > strong.ready { animation: reply-yes 460ms var(--ease) both; }

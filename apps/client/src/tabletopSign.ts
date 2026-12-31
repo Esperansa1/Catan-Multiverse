@@ -15,6 +15,7 @@ export interface SignFacts {
 const INK = { width: 1024, height: 392, edge: 36, text: 88, alone: 220, note: 50, noteLines: 2, line: 1.12 } as const;
 const LOOK = { mine: { wood: '#e9b34f', ink: '#2a1a0c' }, other: { wood: '#7a4719', ink: '#fff7e0' }, frame: '#4a2c0b', glow: '#ffe066', paper: '#fffdf2', urgent: '#b02a12' } as const;
 const THICK = .07;
+const HOP = { duration: 640, lift: .3 } as const;
 
 /** Breaks a text at its spaces into lines no wider than `width`; what does not fit in `most` lines ends in dots. */
 export function wrap(text: string, width: number, most: number, measure: (line: string) => number): string[] {
@@ -25,7 +26,7 @@ export function wrap(text: string, width: number, most: number, measure: (line: 
     while (line && measure(`${line}…`) > width) line = line.slice(0, -1); return `${line.trimEnd()}…`; });
 }
 
-export function postSign({ scene, draw, slant }: Shop) {
+export function postSign({ scene, draw, move, slant }: Shop) {
   const sheet = document.createElement('canvas'); sheet.width = INK.width; sheet.height = INK.height;
   const ink = sheet.getContext('2d')!, writing = new CanvasTexture(sheet); writing.colorSpace = SRGBColorSpace; writing.anisotropy = slant;
   const board = new MeshStandardMaterial({ roughness: .6 }), post = new MeshStandardMaterial({ color: LOOK.frame, roughness: .7 }), group = new Group(), slope = new Group();
@@ -65,7 +66,10 @@ export function postSign({ scene, draw, slant }: Shop) {
   return {
     place: (dice: Place) => { const at = spotIn(dice, 0, SIGN.nearer); group.position.set(at.x, WOOD_TOP, at.y); group.rotation.y = dice.turn; },
     /** Writes these words; the same ones again cost nothing. */
-    set: (next: SignFacts) => { const look = JSON.stringify(next); if (look === written) return; written = look; facts = next; group.visible = true; paint(); },
+    set: (next: SignFacts) => { const look = JSON.stringify(next); if (look === written) return; written = look;
+      // It hops when it starts to wait for this viewer.
+      if (facts && next.mine && !facts.mine) move(group, HOP.duration, t => { group.position.y = WOOD_TOP + Math.abs(Math.sin(2 * Math.PI * t)) * (1 - t) * HOP.lift; });
+      facts = next; group.visible = true; paint(); },
     dispose: () => writing.dispose()
   };
 }

@@ -5,6 +5,7 @@ import { useCardPeek } from './CardPeek';
 import { developmentText } from './help';
 import { supplyOf } from './isletFacts';
 import { clientModulesFor, type ModuleContext } from './modules';
+import { usePop } from './motion';
 import type { BuildMode, Snapshot, VisibleGame, SelfPlayer } from './types';
 
 interface Props {
@@ -112,6 +113,8 @@ export function whyNot(game: VisibleGame, isTurn: boolean, self: SelfPlayer | un
 const CostTip = ({ cost }: { cost: Hand }) => <span className="cost-tip" aria-hidden>{Object.entries(cost).filter(([, n]) => n > 0)
   .flatMap(([card, n]) => Array.from({ length: n }, (_, i) => <img key={`${card}-${i}`} src={cardAsset(card)} alt=""/>))}</span>;
 
+const Count = ({ value }: { value?: number }) => <strong className={usePop(value)}>{value}</strong>;
+
 export function Dock({ snapshot, game, self, isTurn, mode, setMode, tradeOpen, toggleTrade, act, ctx, menus, cards, roll, discard }: Props) {
   const modules = clientModulesFor(game.expansions);
   const buyCard = menus.get(DEVELOPMENT)?.[0];
@@ -160,7 +163,7 @@ export function Dock({ snapshot, game, self, isTurn, mode, setMode, tradeOpen, t
       <div className="resource-grid">{cards.resources.map(card => <button className="resource" key={card.key}
         data-self-resource={card.resource} disabled={card.disabled} title={card.title} onClick={event => card.press(event.currentTarget)}>
         <img src={card.asset} alt={card.label}/>
-        <strong>{card.count}</strong></button>)}</div>
+        <Count value={card.count}/></button>)}</div>
       <div className="development-cards">{cards.developments.map(card => <div key={card.key} {...watch(card)}><button aria-description={card.text} disabled={card.disabled} onClick={event => card.press(event.currentTarget)}>
         <img src={card.asset} alt={card.label}/></button></div>)}</div>
       <div className="development-cards module-cards">{cards.extras.map(card => <div key={card.key} {...watch(card)}><button

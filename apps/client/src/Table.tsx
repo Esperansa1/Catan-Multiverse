@@ -26,6 +26,7 @@ import { DiceStatsPanel, GuidePanel, TableMenu } from './TableMenu';
 import { DiscardPrompt, KnightConfirm, RobberVictims } from './TablePrompts';
 import { TopBar } from './TopBar';
 import { TradeOffer } from './TradeOffer';
+import { usePaid } from './motion';
 import { TradePanel, type TradeDraft } from './TradePanel';
 import { useCamera } from './useCamera';
 import { center } from './useRoom';
@@ -70,7 +71,7 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
   const [developmentChoice, setDevelopmentChoice] = useState<DevelopmentChoice | null>(null);
   const [developmentPick, setDevelopmentPick] = useState<string[]>([]);
   const [audioOn, setAudioOn] = useState(soundEnabled());
-  const toggleAudio = () => setAudioOn(value => { setSoundEnabled(!value); return !value; });
+  const toggleAudio = () => { const on = !soundEnabled(); setSoundEnabled(on); setAudioOn(on); }; // at once, so that the click that turns it on is heard
   /** The panel under the top bar: one at a time. */
   const [panel, setPanel] = useState<Panel | null>(null);
   const togglePanel = (wanted: Panel) => setPanel(open => open === wanted ? null : wanted);
@@ -78,6 +79,8 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
   const [resultsId, setResultsId] = useState<number | null>(null);
   const [closedResults, setClosedResults] = useState<number | null>(null);
   const [replayId, setReplayId] = useState<number | null>(null);
+  /** The game whose winner has had their paper: coming back from its replay throws no more. */
+  const celebrated = useRef<number | null>(null);
   const latestReplay = snapshot.replays?.at(-1);
   const shownResults = resultsId ?? (game.phase === 'finished' && latestReplay && closedResults !== latestReplay.id ? latestReplay.id : null);
   const rollCount = Object.values(game.diceCounts).reduce((a, b) => a + b, 0);
@@ -131,13 +134,12 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
       setKnightConfirm(null);
     }
   }, [isTurn, game.phase, game.playedDevelopmentThisTurn]);
+  // Panels open and close from buttons, shortcuts and the game itself, so what is heard is that they do.
+  const openPanels = [panel, logOpen, tradeOpen, developmentChoice, knightConfirm].filter(Boolean).length, panelsHeard = useRef(openPanels);
   useEffect(() => {
-    const soundOnClick = (event: MouseEvent) => {
-      if ((event.target as HTMLElement).closest('button')) playSound('tap');
-    };
-    document.addEventListener('click', soundOnClick);
-    return () => document.removeEventListener('click', soundOnClick);
-  }, []);
+    if (openPanels !== panelsHeard.current) playSound(openPanels > panelsHeard.current ? 'open' : 'close');
+    panelsHeard.current = openPanels;
+  }, [openPanels]);
   // Layout effect: a key pressed right after the table changes must not meet the previous render's handler.
   useLayoutEffect(() => {
     const onShortcut = (event: KeyboardEvent) => {
@@ -245,7 +247,7 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
       case 'guide': togglePanel('guide'); return true;
     }
   };
-  const dice = game.dice ?? DICE_IDLE;
+  const dice = game.dice ?? DICE_IDLE, paid = usePaid(game.board, game.dice, rollCount);
   const mapName = snapshot.maps.find(map => map.id === game.mapId)?.name;
   const modules = clientModulesFor(game.expansions);
   // Outside a build mode, a click on an empty spot offers every piece that fits there.
@@ -313,7 +315,7 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
     onPlace={(kind, id) => place({ kind, id })}
     onOwnedSettlement={id => selectPlacement('city', id)}
     suggest={suggest} onSuggest={(_kind, id) => openMenu(id)}
-    frame={tabletop ? undefined : layout.frame} tileArt={tileArt}
+    frame={tabletop ? undefined : layout.frame} tileArt={tileArt} paid={paid}
     layers={<>{!tabletop && <Islets {...seated} layout={layout}/>}
       {modules.map(module => <g key={module.id}>{module.boardLayers?.(ctx)}</g>)}
       {!mode && <ActionAnchors ctx={ctx} menus={menus} onOpen={openMenu}/>}<ActionTargets ctx={ctx}/></>}/>;
@@ -340,7 +342,7 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
       </div>
       <ActionPrompt ctx={ctx} show="cards"/>
       {(error || noTabletop) && <div className="game-error" role="alert">{error || 'This browser cannot show the 3D table, so the flat board is back.'}</div>}
-      {tabletop && <Tabletop key={Object.values(game.settings.skins).join()} skins={game.settings.skins} board={shownBoard} tileArt={tileArt} sitters={sitters} camera={camera} dice={dice} roll={rollCount}
+      {tabletop && <Tabletop key={Object.values(game.settings.skins).join()} skins={game.settings.skins} board={shownBoard} tileArt={tileArt} sitters={sitters} camera={camera} dice={dice} roll={rollCount} paid={paid}
         fail={() => { setTabletop(false); setNoTabletop(true); }} parts={<>
           <TableSeats {...seated} board={shownBoard} upright={camera.upright}/>
           <TableHand game={game} upright={camera.upright} held={held} flights={flights} turn={waitingFor(game, snapshot.viewerId, !!rob)} freeRoads={freeRoads} pairedTurn={pairedTurn}
@@ -359,15 +361,15 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
       </div>
       {!tabletop && <><TurnPrompt game={game} viewerId={snapshot.viewerId} robbing={!!rob} deadline={paused ? undefined : deadline} clockOffset={clockOffset}/>
       <button className={`dice-display ${roll ? 'dice-rollable' : ''}`}
-        key={`${game.dice?.join('-') ?? 'idle'}-${game.lastEvent}`}
+        key={rollCount}
         aria-label={mayRoll ? 'Roll dice' : 'Dice result'}
         title={mayRoll ? withShortcut('Roll dice', 'roll') : undefined}
         disabled={!roll}
         onPointerDown={event => event.stopPropagation()}
         onClick={roll}>
-        <img src={DICE_ASSETS[dice[0]!]} alt=""/>
-        <img src={DICE_ASSETS[dice[1]!]} alt=""/>
-        {dice[2] !== undefined && <img className="event-die" src={eventDieArt(dice[2])} alt="Event die"/>}
+        <img className="die" src={DICE_ASSETS[dice[0]!]} alt=""/>
+        <img className="die" src={DICE_ASSETS[dice[1]!]} alt=""/>
+        {dice[2] !== undefined && <img className="die event-die" src={eventDieArt(dice[2])} alt="Event die"/>}
       </button></>}
     </section>
     <GameLog game={game} roomId={snapshot.roomId} open={logOpen} writing={writing} quiet={tabletop}/>
@@ -381,10 +383,10 @@ export function Table({ snapshot, game, error, flights, clockOffset, send, act, 
     {panel === 'menu' && <TableMenu snapshot={snapshot} game={game} mapName={mapName} audioOn={audioOn} toggleAudio={toggleAudio} close={() => setPanel(null)}
       send={send} leave={leave} startMode={next => { setPending(null); setMode(next); }}
       showResults={id => { setResultsId(id); setPanel(null); }}/>}
-    {shownResults !== null && replayId === null && <EndScreen replayId={shownResults} record={records[shownResults]} requestReplay={requestReplay}
+    {shownResults !== null && replayId === null && <EndScreen replayId={shownResults} record={records[shownResults]} requestReplay={requestReplay} celebrate={resultsId === null && celebrated.current !== shownResults}
       canRematch={isHost && !snapshot.sandbox && game.phase === 'finished' && shownResults === latestReplay?.id}
       rematch={() => { send({ type: 'rematch' }); setResultsId(null); }}
-      watch={() => setReplayId(shownResults)}
+      watch={() => { celebrated.current = shownResults; setReplayId(shownResults); }}
       close={() => { setResultsId(null); setClosedResults(shownResults); }}/>}
     {replayId !== null && records[replayId] && <ReplayViewer record={records[replayId]} snapshot={snapshot} close={() => setReplayId(null)}/>}
     {panel === 'guide' && <GuidePanel game={game} close={() => setPanel(null)}/>}

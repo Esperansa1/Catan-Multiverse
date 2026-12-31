@@ -1,7 +1,8 @@
 import { memo, useContext, useState, type ReactNode } from 'react';
 import { Board as BoardModel, Player, type Skins } from '@hex/rules';
-import { BoardImage, HEX, HexArt, HexSpot, StandContext, Standing, hexPoints, seatOf } from './art';
+import { BoardImage, HEX, HexArt, HexSpot, StandContext, Standing, hexPoints, paintOf, seatOf } from './art';
 import { PLAYER_PIECE_ASSETS, PORT_ASSETS, TERRAIN, TERRAIN_ASSETS } from './constants';
+import { useFresh, usePop, type Paid } from './motion';
 import { skinArt, skinPiece } from './skins';
 
 type VisiblePlayer = Omit<Player, 'hand' | 'development' | 'newDevelopment'> & {
@@ -32,6 +33,8 @@ interface Props {
   tileArt?: Record<string, string>;
   /** What the drawing shows when more than the island belongs to it; by default the island and its harbours. */
   frame?: { x: number; y: number; width: number; height: number };
+  /** The hexes that light up because their number was just rolled. */
+  paid?: Paid;
 }
 /** For a board that is only looked at. */
 export const NO_LEGAL: Props['legal'] = { settlements: [], roads: [], cities: [], robberHexes: [] };
@@ -47,6 +50,8 @@ const GHOST = .6;
 const HARBOR = { offshore: .58, pier: .62, wood: '#dd952f', edge: '#603913', width: .07, edgeWidth: .13 } as const;
 /** Ring drawn around a bobbing settlement that is the selected city spot. */
 const CITY_SPOT_RING = .36;
+/** The ring that spreads from a piece somebody has just placed. */
+const NEW_PIECE_RING = .52;
 /** The sea is one sheet of water reaching this far past the board, so panning and zooming out never show its edge. */
 const SEA_REACH = 40;
 /** The waves on it stop sooner, still out of sight: a browser draws far more than the screen shows, and patterns take it long. */
@@ -123,7 +128,7 @@ const Ground = memo(function Ground({ board, tileArt }: Required<Pick<Props, 'bo
 }, (before, after) => before.board.hexes === after.board.hexes && before.board.vertices === after.board.vertices
   && Object.keys(before.tileArt).length === Object.keys(after.tileArt).length && Object.entries(after.tileArt).every(([id, name]) => before.tileArt[id] === name));
 
-export function Board({ board, players, legal, mode, skins, selected, viewerId, onVertex, onEdge, onHex, onOwnedSettlement, onPlace, suggest, onSuggest, layers, tileArt = {}, frame }: Props) {
+export function Board({ board, players, legal, mode, skins, selected, viewerId, onVertex, onEdge, onHex, onOwnedSettlement, onPlace, suggest, onSuggest, layers, tileArt = {}, frame, paid }: Props) {
   const robber = skins?.robber ?? 'classic';
   const [hovered, setHovered] = useState<{ kind: PlacementKind; id: string } | null>(null);
   // A spot shows its ghost piece while hovered or selected.
@@ -140,6 +145,10 @@ export function Board({ board, players, legal, mode, skins, selected, viewerId, 
   const buildingAt = (id: string) => players.find(player => player.settlements.includes(id) || player.cities.includes(id));
   const roadAt = (id: string) => players.find(player => player.roads.includes(id));
   const pieceArt = (owner: VisiblePlayer) => PLAYER_PIECE_ASSETS[players.indexOf(owner)] ?? PLAYER_PIECE_ASSETS[0]!;
+  const isFresh = useFresh(players.flatMap(player => [...player.roads, ...player.settlements, ...player.cities.map(city => `city:${city}`)]));
+  const robberHop = usePop(board.robber);
+  const ring = (piece: string, { x, y }: { x: number; y: number }, owner: string) => flat && isFresh(piece) &&
+    <circle key={piece} className="piece-ring" cx={x} cy={y} r={NEW_PIECE_RING} stroke={paintOf(players, owner)}/>;
   const shown = frame ?? frameOf(board);
   // The 3D table prints the sea, tiles and harbors itself, and this board lies on it for its spots and signs.
   const flat = !useContext(StandContext);
@@ -151,12 +160,13 @@ export function Board({ board, players, legal, mode, skins, selected, viewerId, 
     {Object.values(board.hexes).map(hex => {
       const clickable = mode === 'robber' && legal.robberHexes.includes(hex.id);
       const hot = hex.number === 6 || hex.number === 8;
-      const dotCount = NUMBER_DOTS[hex.number ?? 0] ?? 0;
+      const dotCount = NUMBER_DOTS[hex.number ?? 0] ?? 0, pays = flat && !!paid?.hexes.includes(hex.id);
       return <g key={hex.id} data-hex-id={hex.id}>
         {clickable && <g className={`robber-spot ${selected?.kind === 'robber' && selected.id === hex.id ? 'robber-spot-selected' : ''}`}
           data-legal-placement="robber" onClick={() => onHex(hex.id)} {...spotEvents('robber', hex.id)}>
           <HexSpot x={hex.x} y={hex.y}/></g>}
-        {hex.number && <g className="number-token" pointerEvents="none" opacity={flat ? undefined : 0}
+        {pays && <polygon key={`paid:${paid!.roll}`} className="hex-paid" points={hexPoints(hex.x, hex.y, .96)}/>}
+        {hex.number && <g key={pays ? `token:${paid!.roll}` : 'token'} className={`number-token ${pays ? 'number-token-paid' : ''}`} pointerEvents="none" opacity={flat ? undefined : 0}
           shapeRendering="geometricPrecision" textRendering="optimizeLegibility">
           <rect x={hex.x - NUMBER_TOKEN.width / 2} y={hex.y + NUMBER_TOKEN.top}
             width={NUMBER_TOKEN.width} height={NUMBER_TOKEN.height} rx=".055"
@@ -177,7 +187,7 @@ export function Board({ board, players, legal, mode, skins, selected, viewerId, 
     {/* Drawn once and moved by a CSS transform so it slides between hexes. */}
     {robberHex && <Standing {...robberAt(robberHex)} name={skinPiece('robber', robber)}><g className="board-robber-slide" pointerEvents="none"
       style={{ transform: `translate(${robberHex.x + ROBBER_OFFSET.x}px, ${robberHex.y + ROBBER_OFFSET.y}px)` }}>
-      <image className="board-robber" href={skinArt('robber', robber)} width={PIECE_SIZE.robber} height={PIECE_SIZE.robber}/>
+      <image className={`board-robber ${robberHop ?? ''}`} href={skinArt('robber', robber)} width={PIECE_SIZE.robber} height={PIECE_SIZE.robber}/>
     </g></Standing>}
     {Object.values(board.edges).map(edge => {
       const start = board.vertices[edge.a]!, end = board.vertices[edge.b]!;
@@ -194,6 +204,7 @@ export function Board({ board, players, legal, mode, skins, selected, viewerId, 
             x="-.5" y="-.5" width="1" height="1"
             preserveAspectRatio="none"/>
         </g></Standing>}
+        {owner && ring(edge.id, midpoint, owner.id)}
         {isLegal && <Standing name={isSelected ? 'spot_chosen' : 'spot'} {...midpoint} size={.23}><circle className={`placement-marker ${isSelected ? 'placement-marker-selected' : ''}`}
           data-legal-placement="road" cx={midpoint.x} cy={midpoint.y} r=".23"
           onClick={() => onEdge(edge.id)} {...spotEvents('road', edge.id)}/></Standing>}
@@ -234,11 +245,12 @@ export function Board({ board, players, legal, mode, skins, selected, viewerId, 
           data-legal-placement={citySpot ? 'city' : undefined}
           onClick={citySpot ? event => { event.stopPropagation(); onVertex(vertex.id); } : undefined}
           {...(citySpot ? spotEvents('city', vertex.id) : {})}>
-          <Standing name={isCity ? 'city' : 'settlement'} x={vertex.x} y={vertex.y} size={size} seat={seatOf(players, owner.id)}><image className="board-piece"
+          <Standing name={isCity ? 'city' : 'settlement'} x={vertex.x} y={vertex.y} size={size} seat={seatOf(players, owner.id)}><image key={isCity ? 'city' : 'settlement'} className="board-piece"
             href={isCity ? pieceArt(owner).city : pieceArt(owner).settlement}
             x={vertex.x - size / 2} y={vertex.y - size / 2}
             width={size} height={size}/></Standing>
         </g>}
+        {owner && ring(isCity ? `city:${vertex.id}` : vertex.id, vertex, owner.id)}
         {isLegal && !citySpot && <Standing name={isSelected ? 'spot_chosen' : 'spot'} x={vertex.x} y={vertex.y} size={.26}><circle className={`placement-marker ${isSelected ? 'placement-marker-selected' : ''}`}
           data-legal-placement={mode ?? undefined} cx={vertex.x} cy={vertex.y} r=".26"
           onClick={event => { event.stopPropagation(); onVertex(vertex.id); }} {...spotEvents(kind, vertex.id)}/></Standing>}

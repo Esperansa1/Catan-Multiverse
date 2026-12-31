@@ -1,6 +1,9 @@
 export type SoundCue = 'tap' | 'turn' | 'dice' | 'build' | 'settlement' | 'city' | 'trade' | 'robber' | 'robbed' | 'card' | 'cardLand' | 'warning'
   | 'start' | 'win' | 'gameOver' | 'award' | 'seven' | 'attention' | 'offer' | 'refused' | 'chat' | 'join' | 'leave'
-  | 'sail' | 'discover' | 'steel' | 'drum' | 'drums' | 'learn' | 'coin' | 'splash' | 'wagon';
+  | 'sail' | 'discover' | 'steel' | 'drum' | 'drums' | 'learn' | 'coin' | 'splash' | 'wagon'
+  | 'open' | 'close' | 'toggle' | 'pick' | 'spot' | 'confirm' | 'ready' | 'allReady'
+  | 'deal' | 'discard' | 'bank' | 'accepted' | 'declined' | 'withdraw' | 'pass' | 'knight' | 'lost' | 'nearWin' | 'crumble'
+  | 'stone' | 'pirate' | 'launch' | 'camel' | 'boot' | 'load';
 
 const SOUND_SETTINGS = {
   volume: 0.11, stepSeconds: 0.075, fadeSeconds: 0.18, attackSeconds: 0.012, silenceGain: 0.001,
@@ -27,6 +30,10 @@ interface Note { hz: number; to?: number; at?: number; length?: number; level?: 
 /** Notes one after another, all alike. */
 const tune = (hz: readonly number[], step: number = SOUND_SETTINGS.stepSeconds, like: Partial<Note> = {}): Note[] => hz.map((pitch, index) => ({ ...like, hz: pitch, at: index * step }));
 const low = { wave: 'triangle' } as const;
+/** Something heavy set down: a thud with a knock in it. */
+const thud = (at: number, hz: number): Note[] => [{ hz: 1500, at, length: .06, level: 1.5, wave: 'noise' }, { hz, to: hz * .6, at, length: .13, level: 1.6, wave: 'triangle' }];
+/** A flick of a card. */
+const flick = (at: number, hz: number): Note => ({ hz, at, length: .055, level: 1.5, wave: 'noise' });
 const drum = (at: number): Note[] => [{ hz: 105, to: 48, at, length: .34, level: 2.4 }, { hz: 320, at, length: .07, level: 1.1, wave: 'noise' }];
 /**
  * The synthesized cues. Dice, settlement, city and cardLand only play like this when their files are unavailable.
@@ -51,7 +58,25 @@ export const NOTES: Record<SoundCue, readonly Note[]> = {
   drum: drum(0), drums: [0, .22, .44, .55, .66].flatMap(drum),
   learn: tune([392, 494, 587, 784], .07, { level: .8 }), coin: tune([1568, 2093], .07, { length: .28, level: .6 }),
   splash: [{ hz: 2600, to: 450, length: .38, level: 1.8, wave: 'noise' }],
-  wagon: [0, .13, .3, .43].flatMap((at): Note[] => [{ hz: 420, at, length: .06, level: 2, wave: 'noise' }, { hz: 150, to: 95, at, length: .1, level: 1.2, wave: 'triangle' }])
+  wagon: [0, .13, .3, .43].flatMap((at): Note[] => [{ hz: 420, at, length: .06, level: 2, wave: 'noise' }, { hz: 150, to: 95, at, length: .1, level: 1.2, wave: 'triangle' }]),
+  // The interface: short and quiet, because they are heard most.
+  open: [{ hz: 800, to: 2000, length: .13, level: 1.2, wave: 'noise' }], close: [{ hz: 2000, to: 800, length: .13, level: 1.2, wave: 'noise' }],
+  toggle: tune([660, 880], .045, { length: .07, level: .6 }), pick: [flick(0, 3400)], spot: tune([520], 0, { ...low, length: .08 }),
+  confirm: tune([523, 784], .06, { length: .14, level: .8 }), ready: tune([587, 880], .07, { length: .16, level: .8 }), allReady: tune([523, 659, 880], .09, { length: .3 }),
+  // Cards and trades
+  deal: [flick(0, 2400), flick(.07, 2700), flick(.14, 3000)], discard: [flick(0, 2600), flick(.08, 2100), flick(.16, 1600)],
+  bank: [flick(0, 2400), ...tune([1319, 1760], .08, { length: .2, level: .6 }).map(note => ({ ...note, at: note.at! + .08 }))],
+  accepted: tune([659, 880], .08, { length: .22 }), declined: tune([392, 311], .1, low), withdraw: tune([587, 440], .09, { level: .7 }),
+  // The course of the game
+  pass: [{ hz: 1500, to: 700, length: .16, level: 1.2, wave: 'noise' }, { hz: 392, at: .05, length: .16, level: .6 }],
+  knight: [0, .1, .26, .36].flatMap((at, i): Note[] => [{ hz: i % 2 ? 150 : 190, to: 105, at, length: .08, level: 1.6, wave: 'triangle' }, { hz: 900, at, length: .04, level: 1.4, wave: 'noise' }]),
+  lost: tune([659, 523, 415], .12, { length: .3 }), nearWin: tune([440, 440, 587], .15, { ...low, length: .32, level: 1.2 }),
+  crumble: [{ hz: 750, to: 160, length: .5, level: 2.2, wave: 'noise' }, { hz: 125, to: 50, length: .45, level: 1.2, wave: 'triangle' }],
+  // The expansions
+  stone: [...thud(0, 170), ...thud(.14, 140)], load: thud(0, 200), boot: [{ hz: 320, to: 150, length: .2, level: 1.4, wave: 'triangle' }, { hz: 600, to: 250, at: .05, length: .16, level: 1.6, wave: 'noise' }],
+  pirate: [{ hz: 98, to: 92, length: .75, level: 1.5, wave: 'triangle' }, { hz: 147, to: 138, length: .75, level: .9, wave: 'triangle' }],
+  launch: [{ hz: 240, to: 330, length: .16, level: 1, wave: 'triangle' }, { hz: 2200, to: 500, at: .14, length: .36, level: 1.8, wave: 'noise' }],
+  camel: tune([1397, 1661, 1397], .13, { length: .3, level: .55 })
 };
 let context: AudioContext | undefined;
 let sleep: ReturnType<typeof setTimeout> | undefined;
@@ -179,6 +204,20 @@ export function synthesize(audio: BaseAudioContext, cue: SoundCue, begin: number
 
 // Browser tests measure what each cue sounds like through this; production builds drop it.
 if (import.meta.env.MODE === 'e2e') Object.assign(window, { hexSound: { cues: Object.keys(NOTES), synthesize } });
+
+/** What a click on something of the page sounds like; nothing for what is not a control. */
+export function clickCue(target: Element): SoundCue | undefined {
+  if (target.closest('[data-legal-placement], [data-suggest-spot]')) return 'spot';
+  const control = target.closest('button, [role="button"], input[type="checkbox"], summary');
+  if (!control || control.matches(':disabled, [aria-disabled="true"]')) return undefined;
+  if (control.matches('.route-stop')) return 'sail';
+  if (control.matches('[aria-label^="Close"]')) return 'close';
+  if (control.matches('input, [aria-pressed]')) return 'toggle';
+  if (control.matches('.resource, .offer-card, .tray-card > button, .card-choice button, .development-cards button, .development-picker-resources button, .table-cards button')) return 'pick';
+  return control.matches('.btn-primary') ? 'confirm' : 'tap';
+}
+// Chosen before the page answers the click, which can take away what was clicked; played after it, so the switch that turns the sound on is heard.
+if (typeof document !== 'undefined') document.addEventListener('click', event => { const cue = event.target instanceof Element && clickCue(event.target); if (cue) setTimeout(() => playSound(cue)); }, true);
 
 /** Cues that happen at the same moment, in order of importance. */
 export const playSounds = (cues: readonly SoundCue[]): void => cues.forEach((cue, index) => playSound(cue, index * SOUND_SETTINGS.cueGapSeconds));

@@ -66,6 +66,7 @@ test('a finished game shows results, replays to its end, rematches, and replays 
       await expect(results.getByRole('heading', { name: winner })).toBeVisible({ timeout: 60_000 });
       await expect(page.locator('.hud-turn strong')).toHaveText(winner);
     }
+    for (const page of pages) await expect(page.locator('.confetti')).toHaveCount(1);
     expect(await resultPoints(host)).toEqual(live);
     await expect(host.locator('.end-breakdown').first()).toContainText(/Settlements|Cities/);
     await expect(host.getByRole('img', { name: /Points per player/ })).toBeVisible();
@@ -87,9 +88,23 @@ test('a finished game shows results, replays to its end, rematches, and replays 
     await tap(replay.getByRole('button', { name: 'First step' }));
     await expect(replay.locator('.replay-status')).toHaveText(/'s turn$/);
     await expect(replay.locator('.replay-step')).toHaveText(/^Step 0 of /);
+    // One step on sounds as it did: the first settlement is a recorded knock, which no button makes.
+    await host.evaluate(() => {
+      const { start } = AudioBufferSourceNode.prototype;
+      AudioBufferSourceNode.prototype.start = function (...when) { document.body.dataset.knocked = 'yes'; return start.apply(this, when); };
+    });
+    const silent = await host.locator('body[data-knocked]').count();
+    for (let step = 1; step <= 4 && !await host.locator('body[data-knocked]').count(); step++) { // a restarted clock is a step too
+      await tap(replay.getByRole('button', { name: 'Next step' }));
+      await expect(replay.locator('.replay-step')).toHaveText(new RegExp(`^Step ${step} of `));
+    }
+    expect(silent).toBe(0);
+    await expect(host.locator('body[data-knocked]')).toHaveCount(1);
     await tap(replay.getByRole('button', { name: 'Last step' }));
     await expect(replay.locator('.replay-status')).toHaveText(winner);
     await tap(replay.getByRole('button', { name: 'Close replay' }));
+    await expect(host.locator('.end-scores')).toBeVisible();
+    await expect(host.locator('.confetti'), 'it falls once').toHaveCount(0);
 
     // The host starts a rematch in the same room: a new game for the same seats.
     await tap(host.getByRole('dialog', { name: 'Game results' }).getByRole('button', { name: 'Rematch' }));
@@ -104,6 +119,7 @@ test('a finished game shows results, replays to its end, rematches, and replays 
     await tap(host.getByRole('button', { name: `${winner.replace(/ wins$/, '')} won · results` }));
     const earlier = host.getByRole('dialog', { name: 'Game results' });
     await expect(earlier.getByRole('heading', { name: winner })).toBeVisible();
+    await expect(host.locator('.confetti')).toHaveCount(0);
     expect(await resultPoints(host)).toEqual(live);
     await expect(earlier.getByRole('button', { name: 'Rematch' })).toHaveCount(0);
     await tap(earlier.getByRole('button', { name: 'Watch the replay' }));

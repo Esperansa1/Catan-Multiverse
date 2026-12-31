@@ -1,8 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, X } from 'lucide-react';
 import { playerView, replayInput, type GameRecord, type GameState } from '@hex/rules';
 import { Board, NO_LEGAL } from './Board';
 import { clientModulesFor, type ModuleContext } from './modules';
+import { cuesBetween } from './cues';
+import { playSounds } from './sound';
 import type { Snapshot, VisibleGame } from './types';
 
 /** Most saved states: a jump replays at most `inputs / MAX_CHECKPOINTS` inputs from the nearest one. */
@@ -46,6 +48,16 @@ export function ReplayViewer({ record, snapshot, close }: Props) {
     isTurn: false, act: ignore, mode: null, setMode: ignore, selection: null, setSelection: ignore };
   const status = view?.phase === 'finished' ? `${view.players.find(p => p.id === view.winner)?.name} wins`
     : view ? `${view.players[view.turn]?.name}'s turn` : failure ? `This replay could not be built: ${failure}` : 'Replaying the game…';
+  // One step on sounds as it did in the game; a jump is silent.
+  const heard = useRef<{ index: number; view: VisibleGame }>(undefined);
+  useEffect(() => {
+    if (!view) return;
+    const last = heard.current; heard.current = { index, view };
+    if (last?.index !== index - 1) return;
+    const seen = (game: VisibleGame): Snapshot => ({ ...snapshot, viewerId: '', game });
+    // Both are the same table, which `cuesBetween` tells by its board.
+    playSounds(cuesBetween(seen(last.view), seen({ ...view, board: { ...view.board, edges: last.view.board.edges } })));
+  }, [view, index]);
   const go = (next: number) => setIndex(Math.min(total, Math.max(0, next)));
   return <div className="replay-viewer" role="dialog" aria-label="Replay">
     <header className="replay-head">
