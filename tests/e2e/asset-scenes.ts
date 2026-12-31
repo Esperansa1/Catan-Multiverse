@@ -51,11 +51,11 @@ function citiesKnights(ids: string[], eventDie: number): GameState {
   const s = start(ids, 'citiesKnights', 'citiesKnights'); const state = ck(s);
   s.dice = [3, 4, eventDie]; state.ship = 3;
   for (const p of s.players) for (const id of Object.keys(p.hand)) p.hand[id] = 2;
-  // Knights stand at the open ends of their owner's roads, as in a real game.
+  // Knights stand at the open ends of their owner's roads, as in a real game. The second player's rest, so the top level shows with and without a shirt.
   const taken = buildings(s);
   s.players.forEach((p, seat) => p.roads.forEach((road, i) => {
     const end = [s.board.edges[road]!.a, s.board.edges[road]!.b].find(v => !taken.has(v) && !state.knights[v]);
-    if (end) state.knights[end] = { owner: p.id, level: ((seat + i) % 3 + 1) as 1 | 2 | 3, active: true };
+    if (end) state.knights[end] = { owner: p.id, level: ((seat + i) % 3 + 1) as 1 | 2 | 3, active: seat !== 1 };
   }));
   for (const p of s.players) p.pieces.knights = Object.entries(state.knights).filter(([, k]) => k.owner === p.id).map(([v]) => v);
   const cities = s.players.map(p => p.cities[0]!);

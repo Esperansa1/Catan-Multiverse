@@ -178,44 +178,55 @@ function bridge(): Part[] {
   return [[strip(0, .05, .25), 'paint'], [pier(1), 'roof'], [pier(-1), 'roof'], [strip(.05, .065, .15), WOOD.oak], ...[-.1, .1].map((z): Part => [strip(.05, .1, .035, z), 'light'])];
 }
 
-/** The heater shield of a knight, with a chevron for each level, facing the player. */
+/** One chevron for each level, on a shield or a tabard of this half width. */
+const chevrons = (half: number, count: number): Part[] => Array.from({ length: count }, (_, i): Part => { const y = half * (.62 - count * .13 - i * .4 + (count - 1) * .2), w = half * .58, t = half * .2;
+  return [cut([[-w, y - w * .6], [0, y], [w, y - w * .6], [w, y - w * .6 + t], [0, y + t], [-w, y - w * .6 + t]], .02, .025, .002), CREAM]; });
+/** The heater shield of a knight. */
 const HEATER = [[-1, .85], [0, 1], [1, .85], [.92, -.1], [.6, -.65], [0, -1.05], [-.6, -.65], [-.92, -.1]] as const;
-const shield = (half: number, chevrons: number): Part[] => [
-  [cut(HEATER.map(([x, y]) => [x * half, y * half * 1.2] as const), .03, 0, .006), CREAM], [cut(HEATER.map(([x, y]) => [x * half * .8, y * half * .96] as const), .03, .012, .006), 'paint'],
-  ...Array.from({ length: chevrons }, (_, i): Part => { const y = half * (.62 - chevrons * .13 - i * .4 + (chevrons - 1) * .2), w = half * .58, t = half * .2;
-    return [cut([[-w, y - w * .6], [0, y], [w, y - w * .6], [w, y - w * .6 + t], [0, y + t], [-w, y - w * .6 + t]], .02, .025, .002), CREAM]; })
+const shield = (half: number, count: number): Part[] => [
+  [cut(HEATER.map(([x, y]) => [x * half, y * half * 1.2] as const), .03, 0, .006), CREAM], [cut(HEATER.map(([x, y]) => [x * half * .8, y * half * .96] as const), .03, .012, .006), 'paint'], ...chevrons(half, count)
 ];
 const sword = (length: number): Part[] => [
   [cut([[-.018, 0], [.018, 0], [.018, length - .04], [0, length], [-.018, length - .04]], .016, 0, .003), STEEL], [box(.095, .02, .03, 0, -.01), GOLD], [limb([[0, -.07, 0], [0, 0, 0]], [.013, .013], 6), WOOD.dark]];
-/** What tells the three levels apart from afar: how tall, how broad a foot, a plume on the second, a banner, cape and gold on the third. */
-const RANK = [{ size: .92, foot: .15, chevrons: 1, shield: .085, blade: .2 }, { size: 1.06, foot: .165, chevrons: 2, shield: .1, blade: .26 }, { size: 1.2, foot: .185, chevrons: 3, shield: .1, blade: .26 }] as const;
-/** A knight: on their feet with the sword up when active; sitting with the sword laid down when at rest. */
+/**
+ * What tells the three levels apart from afar: how tall, how broad a foot, and the muscles: half widths of the shoulders and the waist,
+ * and how thick the upper arms, forearms and legs are. A plume comes with the second; a cape and gold with the third.
+ */
+const RANK = [
+  { size: .92, foot: .15, shield: .085, blade: .2, chest: .07, waist: .06, upper: .024, lower: .021, leg: .03 }, { size: 1.06, foot: .165, shield: .1, blade: .26, chest: .1, waist: .07, upper: .037, lower: .03, leg: .036 },
+  { size: 1.2, foot: .185, shield: .1, blade: .26, chest: .132, waist: .078, upper: .053, lower: .04, leg: .043 }] as const;
+const SKIN = '#e8a878', ABS = '#cf8a58';
+/** A knight: on their feet and flexing when active, at the top level without a shirt; sitting with sword and shield laid down when at rest. */
 function knight(level: 1 | 2 | 3, resting: boolean): Part[] {
-  const rank = RANK[level - 1]!, sink = resting ? .1 : 0, nod = resting ? .42 : 0;
+  const rank = RANK[level - 1]!, { chest, waist, upper, lower, leg } = rank, top: Tone = level > 2 && !resting ? SKIN : 'paint', sleeve: Tone = level > 2 ? SKIN : 'paint', bare: Tone = level > 1 ? SKIN : 'paint', sink = resting ? .1 : 0, nod = resting ? .42 : 0;
   const head: Part[] = [
     [ball(.078, 0, .075), IRON], [disc(.084, .075, 0, 0, 0, 14, .08), IRON], [box(.115, .024, .03, 0, .06, .066), NIGHT], [box(.02, .1, .03, 0, .01, .072), IRON],
     ...level > 1 ? [[limb([[0, .14, .05], [0, .205, .015], [0, .215, -.05], [0, .16, -.115], [0, .06, -.145]], [.02, .034, .042, .036, .012]), 'paint']] as Part[] : [],
     ...level > 2 ? [[disc(.092, .032, 0, .085, 0, 14, .092), GOLD], ...[-1, 0, 1].map((i): Part => [new ConeGeometry(.018, .05, 4).translate(Math.sin(i * .8) * .085, .14, Math.cos(i * .8) * .085), GOLD])] as Part[] : []
   ];
   const torso: Part[] = [
-    [turned([0, 0], [.105, 0], [.1, .04], [.072, .09], [.09, .17], [.075, .21], [0, .225]), 'paint'], [disc(.083, .025, 0, .075, 0, 14, .083), WOOD.dark],
-    [ball(.046, -.1, .18), IRON], [ball(.046, .1, .18), IRON], ...moved(turnedBy(head, 'X', nod), 0, .225, resting ? .025 : 0),
-    ...level > 2 ? [[skin(steps(3).map(v => steps(6).map((u): Point => [(.5 - u) * (.24 - .08 * v), -.09 + .28 * v, -.085 - .05 * (1 - v) - .025 * Math.sin(u * Math.PI)]))), 'roof']] as Part[] : []
+    [turned([0, 0], [waist, 0], [waist, .05], [chest * .92, .12], [chest, .17], [chest * .7, .21], [0, .225]).scale(1, 1, .72), top],
+    [disc(waist * 1.4, .06, 0, -.045, 0, 14, waist * 1.08), 'roof'], [disc(waist * 1.1, .024, 0, .012, 0, 14, waist * 1.1), WOOD.dark],
+    ...level > 1 ? [-1, 1].map((s): Part => [ball(chest * .52, s * chest * .45, .15, chest * .5, 1, .72, .36), top]) : [],
+    ...top === SKIN ? [.05, .085].flatMap(y => [-1, 1].map((s): Part => [ball(.021, s * .023, y, waist * .72 + (y - .05) * .35, 1, .75, .6), ABS])) : [],
+    ...moved(turnedBy(head, 'X', nod), 0, .225, resting ? .025 : 0),
+    ...level > 2 ? [[skin(steps(3).map(v => steps(6).map((u): Point => [(.5 - u) * (chest * 2.1 - .08 * v), -.09 + .28 * v, -.085 - .05 * (1 - v) - .025 * Math.sin(u * Math.PI)]))), 'roof']] as Part[] : []
   ];
-  const arms: Part[] = resting
-    ? [[limb([[-.1, .28, 0], [-.13, .2, .06], [-.06, .16, .13]], [.028, .026, .026]), 'paint'], [limb([[.1, .28, 0], [.13, .2, .06], [.06, .16, .13]], [.028, .026, .026]), 'paint']]
-    : [[limb([[-.1, .31, 0], [-.15, .25, .04], [-.165, .3, .09]], [.03, .028, .03]), 'paint'], [ball(.034, -.165, .31, .095), IRON], [limb([[.1, .31, 0], [.15, .25, .04], [.11, .23, .1]], [.03, .028, .026]), 'paint']];
+  const arms = [-1, 1].flatMap((s): Part[] => {
+    const shoulder: Point = [s * chest, .3, 0], elbow: Point = resting ? [s * (chest + .035), .2, .06] : [s * (chest + .115), .3, .01], hand: Point = resting ? [s * .06, .16, .13] : [s * (chest + .1), .43, .02];
+    const half = shoulder.map((from, i) => (from + elbow[i]!) / 2) as [number, number, number];
+    return [[limb([shoulder, elbow], [upper, lower]), bare], [limb([elbow, hand], [lower * 1.08, lower * .8]), bare], [ball(upper * 1.2, ...shoulder), sleeve], ...level === 2 ? [[limb([shoulder, half], [upper * 1.12, upper * 1.12]), 'paint'] as Part] : [],
+      ...resting ? [] : [[ball(upper, half[0], half[1] + upper * .3, half[2], 1.15), level === 2 ? 'paint' : bare] as Part], [ball(lower * 1.35, ...hand), IRON]];
+  });
   const legs: Part[] = resting
-    ? [-1, 1].map((s): Part => [limb([[s * .05, .09, .02], [s * .06, .13, .12], [s * .06, .055, .17]], [.036, .034, .034]), IRON])
-    : [-1, 1].flatMap((s): Part[] => [[limb([[s * .05, .03, 0], [s * .045, .16, 0]], [.036, .036]), IRON], [box(.06, .035, .1, s * .055, .025, .025), IRON]]);
+    ? [-1, 1].map((s): Part => [limb([[s * .05, .09, .02], [s * .06, .13, .12], [s * .06, .055, .17]], [leg, leg * .95, leg * .95]), IRON])
+    : [-1, 1].flatMap((s): Part[] => [[limb([[s * .055, .03, 0], [s * .045, .16, 0]], [leg, leg]), IRON], [box(.06, .035, .1, s * .055, .025, .025), IRON]]);
   const arm: Part[] = resting
-    ? [...moved(turnedBy(turnedBy(sword(rank.blade), 'X', Math.PI / 2), 'Y', -Math.PI / 2.4), .13, .05, .2), ...moved(turnedBy(turnedBy(shield(rank.shield, rank.chevrons), 'X', -.5), 'Y', .5), .16, .12, .05)]
-    : [...moved(turnedBy(sword(rank.blade), 'X', .12), -.165, .33, .1), ...moved(turnedBy(shield(rank.shield, rank.chevrons), 'X', -.12), .1, .22, .135)];
-  const banner: Part[] = level < 3 ? [] : resting ? [[limb([[-.13, .02, -.09], [-.13, .4, -.09]], [.012, .01], 6), WOOD.dark], [limb([[-.13, .2, -.09], [-.13, .3, -.09], [-.13, .4, -.09]], [.012, .03, .016]), 'roof']]
-    : [[limb([[.12, .02, -.09], [.12, .68, -.09]], [.013, .011], 6), WOOD.dark], [flag(.12, .49, .2, .16, -.09), 'paint'], [ball(.024, .12, .69, -.09), GOLD]];
+    ? [...moved(turnedBy(turnedBy(sword(rank.blade), 'X', Math.PI / 2), 'Y', -Math.PI / 2.4), .13, .05, .2), ...moved(turnedBy(turnedBy(shield(rank.shield, level), 'X', -.5), 'Y', .5), .16, .12, .05)]
+    : moved([[cut([[-.05, .05], [.05, .05], [.05, -.08], [0, -.115], [-.05, -.08]], .03, 0, .005), 'paint'], ...chevrons(.075, level)], 0, .12, waist * 1.1 + .015);
   return scaled([
     [disc(rank.foot + .02, .02), 'foot'], [disc(rank.foot, .045), resting ? 'roof' : 'light'], ...level > 2 ? [[disc(rank.foot * .94, .015, 0, .043), GOLD]] as Part[] : [],
-    ...resting ? [[box(.16, .07, .12, 0, .03, -.03), WOOD.dark]] as Part[] : [], ...legs, ...moved(torso, 0, .13 - sink * .5, -.01), ...moved(arms, 0, -sink * .5, 0), ...arm, ...banner
+    ...resting ? [[box(.16, .07, .12, 0, .03, -.03), WOOD.dark]] as Part[] : [], ...legs, ...moved(torso, 0, .13 - sink * .5, -.01), ...moved(arms, 0, -sink * .5, 0), ...arm
   ], rank.size);
 }
 /** A rider with a lance; the horse walks to the right, so its side shows. */
