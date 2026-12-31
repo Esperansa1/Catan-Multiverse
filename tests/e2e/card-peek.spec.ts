@@ -19,6 +19,9 @@ test('a development card in hand pops up large, with its name and what it does',
     const box = (await large.boundingBox())!, view = page.viewportSize()!;
     expect(box.x >= 0 && box.y >= 0 && box.x + box.width <= view.width && box.y + box.height <= view.height, `${name} lies inside the window`).toBe(true);
   }
+  // Clicking a card that cannot be played does nothing, so it stays up to be read.
+  await page.mouse.down(); await page.mouse.up();
+  await expect(large.locator('strong')).toHaveText('Victory Point');
   await page.mouse.move(640, 5);
   await expect(large).toHaveCount(0);
 

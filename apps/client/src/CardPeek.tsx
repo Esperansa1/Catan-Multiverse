@@ -10,7 +10,7 @@ export function useCardPeek(held?: HeldCards) {
   const card = held && [...held.developments, ...held.extras].find(({ key }) => key === over?.key);
   const point = (key: string) => ({ currentTarget }: SyntheticEvent) => setOver({ key, spot: currentTarget }), leave = () => setOver(undefined);
   /** For the element around a card's button: a disabled button gets no mouse events in some browsers. A pressed card goes back down, because what it asks opens there. */
-  const watch = ({ key }: HeldCard) => ({ onPointerEnter: point(key), onPointerLeave: leave, onFocus: point(key), onBlur: leave, onClick: () => setOver(was => was && { ...was, pressed: true }) });
+  const watch = ({ key, disabled }: HeldCard) => ({ onPointerEnter: point(key), onPointerLeave: leave, onFocus: point(key), onBlur: leave, onClick: () => setOver(was => was && { ...was, pressed: !disabled }) });
   return { over: over?.key, watch, peek: card?.text && !over!.pressed ? <CardPeek key={card.key} card={card} spot={over!.spot}/> : null };
 }
 
