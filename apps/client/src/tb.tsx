@@ -1,8 +1,9 @@
-import { FISH_RULES, RIVER_RULES, TRADERS_RULES } from '@hex/rules';
+import { FISH_RULES, RIVER_RULES, TRADERS_RULES, type Development } from '@hex/rules';
 import type { ReactElement } from 'react';
 import { ArrowUpCircle, Coins, Fish, Footprints, Swords, Warehouse } from 'lucide-react';
 import { DEVELOPMENT, TRADE, label, locate, type ActionSpec, type Slot } from './actions';
 import { BUILD_ASSETS, GAME_ART, cardAsset, robberArt } from './constants';
+import { developmentText } from './help';
 import { registerClientModule, type HandCard, type Info, type ModuleContext } from './modules';
 import { Piece, SCALE, Standing, art, seatOf } from './art';
 
@@ -121,12 +122,17 @@ const actions: ActionSpec = {
   }
 };
 const BOOT = 'card:oldBoot';
+/** What the scenario's own knight and wagon cards do; the others work as in the base game. */
+const CARD_TEXT: Record<string, string> = {
+  knight: 'Move a barbarian to another road, then take a random card from the owner of that road.',
+  swiftJourney: 'Your wagon gets all its steps back, and may move again this turn.'
+};
 /** Fish tokens and the boot are held like cards; a fish opens the lake's menu. */
 function hand(ctx: ModuleContext): HandCard[] {
   const s = state(ctx);
   if (ctx.game.scenarioId === 'fishermen') return [...(s.fish as number[]).map(n => ({ at: s.lake as string, label: `${n} fish`, asset: art(`fish_token_${Math.min(3, Math.max(1, n))}`) })),
     ...(s.boot === ctx.viewerId ? [{ at: BOOT, label: 'The old boot', asset: art('old_boot') }] : [])];
-  if (ctx.game.scenarioId === 'tradersBarbarians') return (s.cards as string[]).map(id => ({ at: `card:${id}`, label: label(id), asset: GAME_ART.developmentBack, named: true }));
+  if (ctx.game.scenarioId === 'tradersBarbarians') return (s.cards as string[]).map(id => ({ at: `card:${id}`, label: label(id), asset: GAME_ART.developmentBack, named: true, text: CARD_TEXT[id] ?? developmentText(id as Development) }));
   return [];
 }
 

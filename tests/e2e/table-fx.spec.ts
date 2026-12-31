@@ -89,7 +89,7 @@ test('table interactions: ghosts, selection pause, double-click, shortcuts, soun
   await expect(page.locator('.resource-flight')).toHaveCount(0);
   await page.keyboard.press('d');
   await expect.poll(() => flights(page)).toEqual([expect.stringMatching(/^\/card_/)]);
-  const knight = page.locator('.development-cards button[title="Knight"]:not([disabled])').first();
+  const knight = page.locator('.development-cards button:not([disabled])', { has: page.getByAltText('Knight') }).first();
   await knight.click();
   const confirm = page.getByRole('dialog', { name: /Knight/ });
   await expect(confirm).toBeVisible();

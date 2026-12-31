@@ -1,6 +1,8 @@
 import { COST, DEVELOPMENT_LABELS, GAME_RULES, amount, hasCards, type Development, type Hand } from '@hex/rules';
 import { BUILD_ASSETS, COPY, DEVELOPMENT_ASSETS, DICE_ASSETS, GAME_ART, cardAsset, cardLabel } from './constants';
 import { DEVELOPMENT, TRADE, begin, cancelPick, pickedCommand, type MenuItem } from './actions';
+import { useCardPeek } from './CardPeek';
+import { developmentText } from './help';
 import { supplyOf } from './isletFacts';
 import { clientModulesFor, type ModuleContext } from './modules';
 import type { BuildMode, Snapshot, VisibleGame, SelfPlayer } from './types';
@@ -20,11 +22,13 @@ interface Props {
 
 /** A card in the viewer's hand, or a pile of equal ones, and what a click on it does. The flat dock and the 3D table show the same ones. */
 export interface HeldCard {
-  key: string; asset: string; label: string; title: string; disabled: boolean; press: (card: HTMLElement) => void;
+  key: string; asset: string; label: string; title?: string; disabled: boolean; press: (card: HTMLElement) => void;
   /** Resource piles only. */
   resource?: string; count?: number;
   /** Cards that share one picture carry their name. */
   named?: boolean;
+  /** What the card does. It stands on the large card that pops up, which takes the place of a `title`. */
+  text?: string;
 }
 export interface HeldCards { resources: HeldCard[]; developments: HeldCard[]; extras: HeldCard[]; discarding: boolean }
 interface Holding {
@@ -44,7 +48,7 @@ export function heldCards({ game, self, isTurn, startTrade, chooseDevelopment, c
     discarding: !!discard,
     resources: game.cardTypes.map(({ id }) => ({ key: id, resource: id, asset: cardAsset(id), label: cardLabel(id), count: held(id), disabled: held(id) <= 0,
       title: discard ? `Discard ${cardLabel(id)}` : `Offer ${cardLabel(id)} in a trade`, press: () => discard ? discard.stage(id) : startTrade(id) })),
-    developments: (self?.development ?? []).map((card, index) => ({ key: `${card}-${index}`, asset: DEVELOPMENT_ASSETS[card]!, label: DEVELOPMENT_LABELS[card as Development] ?? card, title: DEVELOPMENT_LABELS[card as Development] ?? card,
+    developments: (self?.development ?? []).map((card, index) => ({ key: `${card}-${index}`, asset: DEVELOPMENT_ASSETS[card]!, label: DEVELOPMENT_LABELS[card as Development], text: developmentText(card as Development, game.scenarioId),
       disabled: !isTurn || !['roll', 'action'].includes(game.phase) || card === 'victoryPoint' ||
         self!.development!.filter(item => item === card).length <=
         self!.newDevelopment!.filter(item => item === card).length || game.playedDevelopmentThisTurn,
@@ -53,7 +57,7 @@ export function heldCards({ game, self, isTurn, startTrade, chooseDevelopment, c
         else if (card === 'knight') confirmKnight(element);
         else act({ type: 'playDevelopment', card });
       } })),
-    extras: clientModulesFor(game.expansions).flatMap(module => module.hand?.(ctx) ?? []).map((card, index) => ({ key: `${card.at}${index}`, asset: card.asset, label: card.label, title: card.label, named: card.named,
+    extras: clientModulesFor(game.expansions).flatMap(module => module.hand?.(ctx) ?? []).map((card, index) => ({ key: `${card.at}${index}`, asset: card.asset, label: card.label, title: card.text ? undefined : card.label, named: card.named, text: card.text,
       disabled: !menus.get(card.at)?.some(item => item.allowed), press: element => openMenu(card.at, element) }))
   };
 }
@@ -111,7 +115,7 @@ const CostTip = ({ cost }: { cost: Hand }) => <span className="cost-tip" aria-hi
 export function Dock({ snapshot, game, self, isTurn, mode, setMode, tradeOpen, toggleTrade, act, ctx, menus, cards, roll, discard }: Props) {
   const modules = clientModulesFor(game.expansions);
   const buyCard = menus.get(DEVELOPMENT)?.[0];
-  const supply = supplyOf(game, self);
+  const supply = supplyOf(game, self), { watch, peek } = useCardPeek(cards);
   /** A greyed-out button says why. */
   const dimmed = (open: boolean, title: string, cost?: Hand, left?: number, noneLeft?: string) => {
     const reason = open ? undefined : whyNot(game, isTurn, self, cost, left, noneLeft);
@@ -157,11 +161,12 @@ export function Dock({ snapshot, game, self, isTurn, mode, setMode, tradeOpen, t
         data-self-resource={card.resource} disabled={card.disabled} title={card.title} onClick={event => card.press(event.currentTarget)}>
         <img src={card.asset} alt={card.label}/>
         <strong>{card.count}</strong></button>)}</div>
-      <div className="development-cards">{cards.developments.map(card => <button key={card.key} title={card.title} disabled={card.disabled} onClick={event => card.press(event.currentTarget)}>
-        <img src={card.asset} alt={card.label}/></button>)}</div>
-      <div className="development-cards module-cards">{cards.extras.map(card => <button key={card.key}
-        aria-label={card.label} title={card.title} disabled={card.disabled} onClick={event => card.press(event.currentTarget)}>
-        <img src={card.asset} alt=""/>{card.named && <span>{card.label}</span>}</button>)}</div>
+      <div className="development-cards">{cards.developments.map(card => <div key={card.key} {...watch(card)}><button aria-description={card.text} disabled={card.disabled} onClick={event => card.press(event.currentTarget)}>
+        <img src={card.asset} alt={card.label}/></button></div>)}</div>
+      <div className="development-cards module-cards">{cards.extras.map(card => <div key={card.key} {...watch(card)}><button
+        aria-label={card.label} title={card.title} aria-description={card.text} disabled={card.disabled} onClick={event => card.press(event.currentTarget)}>
+        <img src={card.asset} alt=""/>{card.named && <span>{card.label}</span>}</button></div>)}</div>
+      {peek}
     </div>}
   </section>;
 }

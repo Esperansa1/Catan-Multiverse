@@ -3,7 +3,7 @@ import { EXPANSIONS, MAPS, applyAction, createGame, hooksFor, legalActions, play
 import type { SelfPlayer, VisibleGame } from '../src/types';
 
 vi.stubGlobal('location', new URL('http://localhost'));
-const [{ helpFor }, { whyNot }] = await Promise.all([import('../src/help'), import('../src/Dock')]);
+const [{ helpFor, developmentText }, { whyNot }] = await Promise.all([import('../src/help'), import('../src/Dock')]);
 
 describe('how to play', () => {
   it('explains every expansion and every scenario, with real numbers', () => {
@@ -32,6 +32,16 @@ it('the guide of a scenario agrees with the rules about the robber, the pirate, 
     expect(says, `${id} ${scenario}`).toEqual({ road: awards.longestRoad, army: awards.largestArmy, robber,
       pirate: id === 'seafarers' && scenario !== 'pirateIslands' && scenarioConfig(scenario).pirate, rate: playerView(game, 'nobody').bankRates.brick === 4 });
   }
+});
+
+it('the text on a knight card agrees with the scenario about the pirate and the warships', () => {
+  for (const { id, scenarios } of EXPANSIONS) for (const scenario of scenarios) {
+    const text = developmentText('knight', scenario), warships = scenario === 'pirateIslands';
+    expect({ robber: text.includes('robber'), pirate: text.includes('the pirate'), warships: text.includes('warship') }, scenario)
+      .toEqual({ robber: !warships, pirate: id === 'seafarers' && !warships && scenarioConfig(scenario).pirate, warships });
+    expect(developmentText('roadBuilding', scenario).includes('ships'), scenario).toBe(id === 'seafarers');
+  }
+  expect(developmentText('knight')).toContain('Move the robber, then');
 });
 
 it('a greyed-out button says why', () => {

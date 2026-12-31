@@ -1,4 +1,4 @@
-import { BARB_RULES, CARAVAN_RULES, CK_RULES, COST, EP_RULES, FISH_RULES, GAME_RULES, MAPS, RIVER_RULES, SEA_RULES, TRADERS_RULES, EXPANSIONS, amount, type Hand } from '@hex/rules';
+import { BARB_RULES, CARAVAN_RULES, CK_RULES, COST, EP_RULES, FISH_RULES, GAME_RULES, MAPS, RIVER_RULES, SEA_RULES, TRADERS_RULES, EXPANSIONS, amount, scenarioConfig, type Development, type Hand } from '@hex/rules';
 import { cardLabel } from './constants';
 
 /** How to play, in our own words: `docs/rules` says the same at length, and what a game does decides when they differ. */
@@ -111,6 +111,21 @@ export function helpFor(expansion?: string, scenario?: string, players = 0, disc
   const name = MAPS.find(map => map.scenario === scenario && map.expansions.includes(entry?.id ?? ''))?.name;
   if (own) topics.push({ title: !name || name === entry!.name ? 'This scenario' : name, points: own });
   return topics;
+}
+const CARD_TEXT: Record<Development, string> = {
+  knight: 'Move the robber, then take a random card from a player beside it. Counts toward the largest army.',
+  roadBuilding: `Build ${G.freeRoadsCard} roads for free.`,
+  yearPlenty: 'Take any 2 resource cards from the bank.',
+  monopoly: 'Name a resource. Every other player gives you all their cards of it.',
+  victoryPoint: 'Worth 1 victory point. It counts by itself, and the other players do not see it.'
+};
+/** What a development card does in this scenario, in the words that stand on the card. */
+export function developmentText(card: Development, scenario?: string): string {
+  const atSea = EXPANSIONS.some(({ id, scenarios }) => id === 'seafarers' && scenarios.includes(scenario ?? ''));
+  if (atSea && card === 'roadBuilding') return `Build ${G.freeRoadsCard} roads or ships for free, or one of each.`;
+  if (atSea && card === 'knight') return scenario === 'pirateIslands' ? 'Turn the first ordinary ship of your line into a warship.'
+    : scenarioConfig(scenario!).pirate ? CARD_TEXT.knight.replace('robber, then', 'robber or the pirate, then') : CARD_TEXT.knight;
+  return CARD_TEXT[card];
 }
 const Points = ({ points }: Pick<HelpTopic, 'points'>) => <ul>{points.map(point => <li key={point}>{point}</li>)}</ul>;
 /** Topics that open one by one. */

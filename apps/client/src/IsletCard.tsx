@@ -43,19 +43,21 @@ export function IsletButton({ facts, height, rob, justDragged }: { facts: IsletF
     {open && <IsletCard id={cardId} facts={facts} button={button} pinned={open === 'pinned'} close={() => setOpen(null)}/>}</>;
 }
 
+/** Puts a card that lies over the page above what it belongs to, or where there is room, and always inside the window. */
+export function placeBeside(card: HTMLElement, spot: Element): void {
+  const box = spot.getBoundingClientRect(), { offsetWidth: width, offsetHeight: height } = card;
+  const inside = (at: number, size: number, room: number) => Math.max(EDGE, Math.min(room - size - EDGE, at));
+  const x = (at: number) => inside(at, width, window.innerWidth), y = (at: number) => inside(at, height, window.innerHeight);
+  const top = [box.top - GAP - height, box.bottom + GAP].find(at => at === y(at));
+  const left = top === undefined ? [box.right + GAP, box.left - GAP - width].find(at => at === x(at)) : undefined;
+  card.style.top = `${top ?? y(box.top + box.height / 2 - height / 2)}px`;
+  card.style.left = `${left ?? x(box.left + box.width / 2 - width / 2)}px`;
+}
 /** Lies over the page, not on the board, so the zoom never makes it small. While hovered it lets every click through; a pinned one closes when clicked, and what lies under it is left alone. */
 function IsletCard({ id, facts, button, pinned, close }: { id: string; facts: IsletFacts; button: RefObject<Element | null>; pinned: boolean; close: () => void }) {
   const card = useRef<HTMLDivElement>(null);
   // After every render, because zooming and resizing move the islet.
-  useLayoutEffect(() => {
-    const box = button.current!.getBoundingClientRect(), { offsetWidth: width, offsetHeight: height } = card.current!;
-    const inside = (at: number, size: number, room: number) => Math.max(EDGE, Math.min(room - size - EDGE, at));
-    const x = (at: number) => inside(at, width, window.innerWidth), y = (at: number) => inside(at, height, window.innerHeight);
-    const top = [box.top - GAP - height, box.bottom + GAP].find(at => at === y(at));
-    const left = top === undefined ? [box.right + GAP, box.left - GAP - width].find(at => at === x(at)) : undefined;
-    card.current!.style.top = `${top ?? y(box.top + box.height / 2 - height / 2)}px`;
-    card.current!.style.left = `${left ?? x(box.left + box.width / 2 - width / 2)}px`;
-  });
+  useLayoutEffect(() => placeBeside(card.current!, button.current!));
   useEffect(() => {
     const onKey = (event: globalThis.KeyboardEvent) => { if (event.key === 'Escape') { if (pinned) event.stopPropagation(); close(); } };
     const onDown = (event: PointerEvent) => { if (event.target !== button.current && !card.current!.contains(event.target as Node)) close(); };
