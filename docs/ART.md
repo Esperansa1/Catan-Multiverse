@@ -27,4 +27,6 @@ Base art is in `assets/`, expansion art in `assets/exp/`. The code names every f
 
 CC BY asks for a credit where players can see it: the lobby has one under the choice of robber.
 
+**Knights:** three levels, each with more muscle: `knight_level<level>_<colour>.svg`. At level 3 an active knight has no shirt on: `knight_level3_active_<colour>.svg`.
+
 **Limits:** no official logos and no scans of the printed components. Art in the same style is fine ([decision 5](ROADMAP.md#decisions)).

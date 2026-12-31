@@ -11,6 +11,8 @@ import { Stones, TRACK_LABEL } from './stones';
 const CARD_ART = { paper: { label: 'Paper', asset: art('card_paper') }, cloth: { label: 'Cloth', asset: art('card_cloth') }, coin: { label: 'Coin', asset: art('card_coin') } };
 const trackOfCard = (id: string) => TRACKS.find(t => PROGRESS[t].some(c => c.id === id));
 const KNIGHT_TOP_LEVEL = 3;
+/** The picture of a knight: at the top level an active one has taken the shirt off. */
+const knightPicture = (level: number, active: boolean, seat: string) => art(`knight_level${level}${active && level === KNIGHT_TOP_LEVEL ? '_active' : ''}_${seat}`);
 /** Where pieces stand relative to their corner or hex centre. The merchant takes the free side of the tile, opposite the robber. */
 const OFFSET = { knight: -.14, wall: .22, metropolis: -.08, merchant: { x: -.44, y: -.24 } } as const;
 
@@ -105,8 +107,9 @@ function CkLayer({ ctx }: { ctx: ModuleContext }) {
       seat={seatOf(game.players, game.players.find(p => p.cities.includes(v))?.id)}/>; })}
     {TRACKS.map(t => { const m = view.metro[t]; const c = m && game.board.vertices[m.city];
       return c && <Piece key={`m${t}`} x={c.x} y={c.y + OFFSET.metropolis} name="metropolis" size={SCALE.metropolis} seat={seatOf(game.players, m.owner)}/>; })}
-    {Object.entries(view.knights).map(([v, k]) => { const c = game.board.vertices[v]; return c && <g key={`k${v}`} data-knight={v} data-owner-id={k.owner}>
-      <Piece x={c.x} y={c.y + OFFSET.knight} name={`knight_level${k.level}`} size={SCALE.knight} seat={seatOf(game.players, k.owner)} opacity={k.active ? 1 : .55}/></g>; })}
+    {Object.entries(view.knights).map(([v, k]) => { const c = game.board.vertices[v], seat = seatOf(game.players, k.owner); if (!c) return null;
+      const at = { x: c.x, y: c.y + OFFSET.knight, size: SCALE.knight, opacity: k.active ? 1 : .55 }; return <g key={`k${v}`} data-knight={v} data-owner-id={k.owner}>
+      <Standing {...at} name={`knight_level${k.level}`} seat={seat}><BoardImage {...at} href={knightPicture(k.level, k.active, seat)}/></Standing></g>; })}
     {view.merchant && game.board.hexes[view.merchant.hex] && <Piece x={game.board.hexes[view.merchant.hex]!.x + OFFSET.merchant.x} y={game.board.hexes[view.merchant.hex]!.y + OFFSET.merchant.y}
       name="merchant" size={SCALE.merchant} seat={seatOf(game.players, view.merchant.owner)}/>}
     <Stones game={game} view={view} viewerId={ctx.viewerId}/>
@@ -114,11 +117,11 @@ function CkLayer({ ctx }: { ctx: ModuleContext }) {
   </g>;
 }
 
-const knightArt = (ctx: ModuleContext, level: number) => art(`knight_level${level}_${seatOf(ctx.game.players, ctx.viewerId)}`);
+const knightArt = (ctx: ModuleContext, level: number, active = false) => knightPicture(level, active, seatOf(ctx.game.players, ctx.viewerId));
 /** What a knight at a corner, a city, and a card in hand offer. The same entries serve the legal and the greyed-out options. */
 const option = {
   activate: (at: string): Slot => ({ at, label: 'Activate', icon: <Zap/>, cost: CK_RULES.activateCost, chosen: { vertex: at } }),
-  promote: (ctx: ModuleContext, at: string): Slot => ({ at, label: 'Promote', icon: knightArt(ctx, Math.min(KNIGHT_TOP_LEVEL, (state(ctx).knights[at]?.level ?? 1) + 1)),
+  promote: (ctx: ModuleContext, at: string): Slot => ({ at, label: 'Promote', icon: knightArt(ctx, Math.min(KNIGHT_TOP_LEVEL, (state(ctx).knights[at]?.level ?? 1) + 1), state(ctx).knights[at]?.active),
     ...(state(ctx).turn.freePromotes > 0 ? { note: 'Free' } : { cost: CK_RULES.promoteCost }), chosen: { vertex: at } }),
   move: (at: string): Slot => ({ at, label: 'Move', icon: <Footprints/>, chosen: { from: at } }),
   displace: (at: string): Slot => ({ at, label: 'Displace a knight', icon: <Swords/>, chosen: { from: at } }),
