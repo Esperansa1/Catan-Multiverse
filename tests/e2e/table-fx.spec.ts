@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
-import { flights, hand, hostTable, joinBots, joinTable, menuPage, openSandbox, openStop, startGame } from './lobby';
+import { applyAction, createGame, legalActions } from '@hex/rules';
+import { flights, hand, hostTable, joinBots, joinTable, loadState, menuPage, openSandbox, openStop, sandboxSeats, skipAnimations, startGame } from './lobby';
 
 const animation = (page: Page, selector: string) =>
   page.$$eval(selector, elements => [...new Set(elements.map(element => getComputedStyle(element).animationName))]);
@@ -103,6 +104,91 @@ test('table interactions: ghosts, selection pause, double-click, shortcuts, soun
   expect(await animation(page, '.dice-rollable img')).toEqual(['dice-pulse']);
 });
 
+/** The names of the animations that started since the last look, each once. A start is reported with the next frame. */
+const started = (page: Page) => page.evaluate(async () => {
+  await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
+  return [...new Set((window as unknown as { started: string[] }).started.splice(0))].sort();
+});
+
+/** Ends what moves, and forgets it. */
+const rest = async (page: Page) => { await skipAnimations(page); await started(page); };
+
+test('what happens on the table is seen: a roll, a new piece, points, an award, the robber; nothing else moves', async ({ browser }) => {
+  const page = await browser.newPage({ reducedMotion: 'no-preference' });
+  await page.addInitScript(() => {
+    const names: string[] = (window as unknown as { started: string[] }).started = [];
+    document.addEventListener('animationstart', event => names.push(event.animationName));
+  });
+  const ids = await sandboxSeats(page), seats = ['Ada', 'Bea', 'Cam'].map((name, i) => ({ id: ids[i]!, name }));
+  let s = createGame(seats, 'classic', 7);
+  while (s.phase.startsWith('setup')) { const actor = s.players[s.turn]!.id; s = applyAction(s, actor, legalActions(s, actor)[0]!); }
+  await loadState(page, s, 'before the roll');
+  await rest(page);
+  const numbers = Object.values(s.board.hexes).map(hex => hex.number), eights = numbers.filter(number => number === 8).length;
+  await loadState(page, structuredClone(s), 'nothing changed');
+  expect((await started(page)).filter(name => name !== 'dice-pulse')).toEqual([]); // the dice wait to be rolled
+
+  s = applyAction(s, ids[0]!, { type: 'roll', dice: [3, 5] });
+  await loadState(page, s, 'a roll');
+  await expect(page.locator('.hex-paid')).toHaveCount(eights);
+  await expect(page.locator('.number-token-paid')).toHaveCount(eights);
+  const seen: string[] = []; // the hexes wait a moment for the dice
+  await expect.poll(async () => { seen.push(...await started(page)); return seen; }).toEqual(expect.arrayContaining(['dice-tumble', 'hex-paid', 'token-hop']));
+  await expect(page.locator('.piece-ring')).toHaveCount(0); // they were there before
+
+  await rest(page);
+  const next = structuredClone(s), [ada, bea] = next.players as [typeof next.players[0], typeof next.players[0]];
+  bea.roads.push(Object.keys(next.board.edges).find(id => !next.players.some(player => player.roads.includes(id)))!);
+  next.longestRoad = ada.id; ada.victoryPoints += 2;
+  next.board = { ...next.board, robber: Object.keys(next.board.hexes).find(id => id !== next.board.robber)! };
+  await loadState(page, next, 'a road and an award');
+  await expect(page.locator('.piece-ring')).toHaveCount(1);
+  await expect(page.locator(`[data-gain="${ids[0]}"] .islet-gain`)).toHaveText('+2');
+  const names = await started(page);
+  expect(names).toEqual(expect.arrayContaining(['islet-gain', 'medal-hung', 'road-laid', 'robber-hop-0']));
+  expect(names).not.toContain('dice-tumble');
+  expect(names).not.toContain('piece-drop');
+  // Whatever moves comes to rest; only the dice may go on, while they wait to be rolled.
+  expect(await page.evaluate(() => document.getAnimations().filter(animation => animation.effect!.getComputedTiming().endTime === Infinity).length)).toBe(0);
+  await page.close();
+});
+
+test('panels, spots, cards and switches each have a sound, and mute silences them', async ({ browser }) => {
+  const page = await browser.newPage();
+  await page.addInitScript(() => {
+    const heard: number[] = (window as unknown as { heard: number[] }).heard = [];
+    const set = AudioParam.prototype.setValueAtTime;
+    AudioParam.prototype.setValueAtTime = function (value, time) { if (value > 20) heard.push(value); return set.call(this, value, time); }; // pitches; loudness stays under 1
+  });
+  const heard = () => page.evaluate(() => (window as unknown as { heard: number[] }).heard.splice(0));
+  /** The first note of each cue (`NOTES`, sound.ts). */
+  const OPEN = 800, CLOSE = 2000, SPOT = 520, TOGGLE = 660, PICK = 3400, TAP = 440;
+  await page.goto('/');
+  await page.getByRole('button', { name: /Host/ }).first().click(); // the menu is not silent either
+  await expect.poll(heard).toContain(TAP);
+  await openSandbox(page); await heard();
+  await page.keyboard.press('h');
+  await expect.poll(heard).toContain(OPEN);
+  await page.keyboard.press('h');
+  await expect.poll(heard).toContain(CLOSE);
+  await page.keyboard.press('r');
+  await page.locator('[data-legal-placement="road"]').first().click({ force: true });
+  await expect.poll(heard).toContain(SPOT);
+  await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
+  await page.locator('[data-self-resource]:not(:disabled)').first().click();
+  await expect.poll(heard).toContain(PICK);
+  await page.getByRole('button', { name: 'Mute sound' }).click();
+  await page.keyboard.press('h'); await page.keyboard.press('h');
+  await heard();
+  await page.keyboard.press('h');
+  await expect(page.locator('.guide-panel')).toBeVisible();
+  expect(await heard()).toEqual([]);
+  await page.keyboard.press('h');
+  await page.getByRole('button', { name: 'Unmute sound' }).click();
+  await expect.poll(heard).toContain(TOGGLE);
+  await page.close();
+});
+
 test('low-time warning ticks at 10 and 5 seconds only for the player who must act', async ({ browser }) => {
   const contexts = await Promise.all([1, 2].map(() => browser.newContext()));
   const [host, guest] = await Promise.all(contexts.map(async context => {
@@ -159,7 +245,7 @@ test('every cue can be heard, none is distorted, and the sea is a choice', async
       return { cue, peak, seconds: end / 44_100 };
     }));
   });
-  expect(measured.length).toBeGreaterThan(25);
+  expect(measured.length).toBeGreaterThan(50);
   // At full volume a cue may take a third of the range at most, so three at once still fit.
   expect(measured.filter(({ peak, seconds }) => peak < .02 || peak > .34 || seconds < .03 || seconds > 2.2)).toEqual([]);
 

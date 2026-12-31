@@ -120,6 +120,15 @@ describe('Pirate lairs', () => {
     delete st(t).lairs[hex]!.crews.p0; expect(legalActions(t, 'p0')).not.toContainEqual(ext('loadCrew', { ship: a.id, hex }));
     expect(() => applyAction(t, 'p0', ext('loadCrew', { ship: a.id, hex }), seededRandom(1))).toThrow();
   });
+  it('wins at the end of the turn with the points a cleared lair brings', () => {
+    const { s, hex } = lairGame(); st(s).lairs[hex] = { crews: { p0: 3 }, captured: true, resolved: false }; st(s).supply.p0!.crews -= 3;
+    const open = applyAction({ ...s, targetScore: 99 }, 'p0', { type: 'endTurn' }, seededRandom(3)); expect([open.phase, open.turn]).toEqual(['roll', 1]);
+    const points = open.players[0]!.victoryPoints; expect(points).toBeGreaterThan(hooksFor(s).points(s, s.players[0]!));
+    const won = applyAction({ ...s, targetScore: points }, 'p0', { type: 'endTurn' }, seededRandom(3));
+    expect([won.phase, won.winner, won.turn]).toEqual(['finished', 'p0', 0]);
+    // Another player's turn ends: the points come, the win waits for the owner's own turn.
+    const other = applyAction({ ...s, turn: 1, targetScore: points }, 'p1', { type: 'endTurn' }, seededRandom(3)); expect([other.phase, other.winner, other.turn]).toEqual(['roll', undefined, 2]);
+  });
   it('keeps the lair closed to building until it is cleared, and its number secret', () => {
     const { s, hex } = lairGame(); const v = s.board.hexes[hex]!.vertices.find(x => s.board.vertices[x]!.hexes.every(h => s.board.hexes[h]!.terrain !== 'fog'));
     s.players[0]!.hand = { ...s.players[0]!.hand, brick: 5, lumber: 5, wool: 5, grain: 5 };

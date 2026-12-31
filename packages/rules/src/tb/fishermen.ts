@@ -6,7 +6,8 @@ import type { Random } from '../random.js';
 import { gain, moveCards, randomCard } from '../hands.js';
 import { str, type Payload } from '../payload.js';
 import { renumber } from '../renumber.js';
-import { active, fail, fromActive, log, player, shuffled, visiblePoints } from '../util.js';
+import { active, fail, fromActive, log, player, shuffled } from '../util.js';
+import { visiblePoints } from '../base.js';
 import { legalRoadEdges } from '../engine.js';
 import { TB, act, buildingWeight, cornersOf, int, payments, sameList, takeTokens, tbState } from './common.js';
 
@@ -27,11 +28,11 @@ export interface FishState {
 const fs = (s: GameState) => tbState<FishState>(s);
 const KINDS = Object.keys(FISH_RULES.costs);
 
-/** Draw one token for a player: a fish is kept secret, the boot is shown at once. A player holding the most tokens draws nothing. */
-function draw(s: GameState, p: Player): void {
+/** Draw one token for a player, from the shuffled spent ones once the stack is gone: a fish is kept secret, the boot is shown at once. A player holding the most tokens draws nothing. */
+function draw(s: GameState, p: Player, random?: Random): void {
   const f = fs(s);
   if (f.fish[p.id]!.length >= FISH_RULES.maxTokens) return;
-  if (!f.stack.length) { f.stack = f.discard; f.discard = []; }
+  if (!f.stack.length) { f.stack = shuffled(f.discard, random); f.discard = []; }
   const token = f.stack.shift(); if (token === undefined) return;
   if (token === FISH_RULES.boot) { f.boot = p.id; log(s, `${p.name} drew the old boot.`); } else f.fish[p.id]!.push(token);
 }
@@ -64,17 +65,17 @@ export class FishermenModule extends BaseRuleModule {
   }
   targetScore(): number { return FISH_RULES.target; }
   winCheck(s: GameState, p: Player): boolean { return p.victoryPoints >= s.targetScore + (fs(s).boot === p.id ? FISH_RULES.bootExtra : 0); }
-  afterRoll(s: GameState, dice: number[]): void {
+  afterRoll(s: GameState, dice: number[], random?: Random): void {
     const total = dice.reduce((a, b) => a + b, 0); const found = sources(s, total);
     if (!found.length) return;
     for (const p of fromActive(s)) for (const vertices of found) {
-      for (let i = buildingWeight(p, vertices); i > 0; i--) draw(s, p);
+      for (let i = buildingWeight(p, vertices); i > 0; i--) draw(s, p, random);
     }
   }
-  afterAction(s: GameState, actorId: string, action: Action): void {
+  afterAction(s: GameState, actorId: string, action: Action, random?: Random): void {
     // The second starting settlement earns one token when it touches the lake or a fishing ground.
     if (action.type !== 'placeSettlement' || s.phase !== 'setupRoad' || s.setupStep < s.players.length || !touches(s, action.vertex)) return;
-    draw(s, player(s, actorId));
+    draw(s, player(s, actorId), random);
   }
 
   validateCommand(command: string, payload: unknown): unknown {
@@ -93,7 +94,7 @@ export class FishermenModule extends BaseRuleModule {
     if (active(s).id !== actorId || !['roll', 'action'].includes(s.phase)) fail('Not your turn');
     if (command === 'giveBoot') {
       const to = player(s, str(data.to));
-      if (f.boot !== actorId || to.id === actorId || visiblePoints(to) < visiblePoints(p)) fail('Cannot give the boot');
+      if (f.boot !== actorId || to.id === actorId || visiblePoints(s, to) < visiblePoints(s, p)) fail('Cannot give the boot');
       f.boot = to.id; log(s, `${p.name} gave the old boot to ${to.name}.`); return;
     }
     if (command !== 'fish') fail('Unknown command');
@@ -132,7 +133,7 @@ export class FishermenModule extends BaseRuleModule {
         : kind === 'removeRobber' ? (s.board.robber ? [{}] : []) : kind === 'road' ? (freeRoadPossible(s, playerId) ? [{}] : []) : (s.deck.length ? [{}] : []);
       for (const tokens of options) for (const x of extras) out.push(act('fish', { kind, tokens, ...x }));
     }
-    if (f.boot === playerId) for (const o of s.players) if (o.id !== playerId && visiblePoints(o) >= visiblePoints(p)) out.push(act('giveBoot', { to: o.id }));
+    if (f.boot === playerId) for (const o of s.players) if (o.id !== playerId && visiblePoints(s, o) >= visiblePoints(s, p)) out.push(act('giveBoot', { to: o.id }));
     return out;
   }
 

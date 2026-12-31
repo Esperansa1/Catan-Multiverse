@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEv
 import type { Board, Skins } from '@hex/rules';
 import { StandContext, type StandingPiece } from './art';
 import { frameOf } from './Board';
+import type { Paid } from './motion';
 import { TableContext } from './table3d';
 import type { Sitter } from './tabletopPeople';
 import type { Table3D } from './tabletopScene';
@@ -16,7 +17,7 @@ interface Props {
   /** Their models are fetched before the table is laid, so other skins need another table. */
   skins: Skins;
   board: Board; tileArt: Record<string, string>; camera: ReturnType<typeof useCamera>;
-  dice: readonly number[]; roll: number;
+  dice: readonly number[]; roll: number; paid: Paid;
   /** There is no 3D here: no WebGL, or its code did not load. */
   fail: () => void;
   /** The board for `frameOf(board)`. It lies on the tiles, and shows only its spots, signs and menus. */
@@ -26,7 +27,7 @@ interface Props {
 }
 
 /** The game on a real table: three.js draws it, and the same board as in the flat view lies on it and takes the clicks. */
-export function Tabletop({ skins, board, tileArt, sitters, camera, dice, roll, fail, children, parts }: Props) {
+export function Tabletop({ skins, board, tileArt, sitters, camera, dice, roll, paid, fail, children, parts }: Props) {
   const stage = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null), plane = useRef<HTMLDivElement>(null);
   const [table, setTable] = useState<Table3D>(), [shown, setShown] = useState(false);
   useEffect(() => {
@@ -63,6 +64,7 @@ export function Tabletop({ skins, board, tileArt, sitters, camera, dice, roll, f
     table.throwDice(dice, roll);
   });
   useEffect(() => { if (table) latestDeal.current(); }, [table]);
+  useEffect(() => { if (table) table.pay(paid.hexes); }, [paid]);
 
   /** A piece stands up from the spot that takes its clicks, so a click on it that meets no spot goes to the foot of the piece. */
   const clickPiece = (event: MouseEvent) => {

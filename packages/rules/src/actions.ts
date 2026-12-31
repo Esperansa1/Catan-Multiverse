@@ -1,8 +1,8 @@
-import { bankRate, bankCards, finishSetupPiece, legalCityVertices, legalRoadEdges, legalSettlementVertices, producedCard, roadBuildingRoads, roadLength } from './engine.js';
+import { bankRate, bankCards, finishSetupPiece, grantFreeRoads, legalCityVertices, legalRoadEdges, legalSettlementVertices, producedCard, roadLength } from './engine.js';
 import { hooksFor, robberTargets, rollTotal, type Hooks } from './base.js';
 import { amount, cardTypesFor, hasCards, isCardId, isResource, sumHand, type CardId, type Hand } from './cards.js';
 import { DEVELOPMENT_LABELS, GAME_RULES } from './constants.js';
-import { gain, moveCards, pay, randomCard, stealCard, transfer } from './hands.js';
+import { gain, moveCards, pay, payOut, randomCard, stealCard, transfer } from './hands.js';
 import type { Action, ActionType, GameState, Player } from './model.js';
 import { addPending, settlePending } from './pending.js';
 import type { Random } from './random.js';
@@ -86,7 +86,7 @@ function rewardSecondSettlement(s: GameState, p: Player, vertexId: string): void
     if (card) gain(s, p, card, 1);
   }
 }
-/** Pays out a roll. When the bank cannot pay everyone a card, nobody gets it, unless only one player is owed. */
+/** Pays out a roll. */
 function production(s: GameState, total: number): void {
   const hooks = hooksFor(s);
   const hexes = Object.values(s.board.hexes).filter(h => h.number === total && h.id !== s.board.robber && hooks.hexProduces(s, h.id));
@@ -99,11 +99,7 @@ function production(s: GameState, total: number): void {
       if (p.cities.includes(v)) for (const c of hooks.cityYield(s, h.terrain) ?? [card, card]) add(c, p.id, 1);
     }
   }
-  for (const [card, byPlayer] of wants) {
-    const sum = [...byPlayer.values()].reduce((a, b) => a + b, 0);
-    if (sum > amount(s.bank, card) && byPlayer.size > 1) continue;
-    for (const [id, want] of byPlayer) gain(s, player(s, id), card, want);
-  }
+  for (const [card, byPlayer] of wants) payOut(s, card, byPlayer);
 }
 
 // ---- one handler per action -----------------------------------------------------------------------
@@ -264,7 +260,7 @@ function playDevelopment({ s, p, onTurn, hooks }: Turn, action: ActionOf<'playDe
       p.playedKnights++;
       if (!hooks.onKnight(s, p.id)) { s.afterRobberPhase = s.phase as 'roll' | 'action'; s.phase = 'robber'; }
       break;
-    case 'roadBuilding': s.freeRoads = roadBuildingRoads(p); break;
+    case 'roadBuilding': grantFreeRoads(s, p, GAME_RULES.freeRoadsCard); break;
     case 'yearPlenty': for (const r of action.resources!) if (gain(s, p, r, 1) < 1) fail('Bank lacks resource'); break;
     case 'monopoly': for (const other of s.players) if (other.id !== p.id) moveCards(other.hand, p.hand, action.resource!, amount(other.hand, action.resource!)); break;
   }
@@ -274,8 +270,11 @@ function playDevelopment({ s, p, onTurn, hooks }: Turn, action: ActionOf<'playDe
  * Ends the turn. In a game with paired turns (5–6 players) a second player, three seats on, then plays a shortened
  * turn without a roll or player trading; after it both move one seat on.
  */
-function endTurn({ s, onTurn, hooks }: Turn): void {
+function endTurn({ s, p, onTurn, hooks, random }: Turn): void {
   if (!onTurn || s.phase !== 'action' || !hooks.canEndTurn(s)) fail('Cannot end turn');
+  hooks.turnEnding(s, p, random);
+  updateAwards(s); updateScores(s);
+  if (s.winner) return; // what the end of the turn brought was enough
   const seats = s.players.length;
   if (s.pairedTurns && s.partnerOf === undefined) { s.partnerOf = s.turn; s.turn = (s.turn + GAME_RULES.partnerSeatOffset) % seats; }
   else { s.turn = ((s.partnerOf ?? s.turn) + 1) % seats; s.partnerOf = undefined; s.phase = 'roll'; s.dice = undefined; }

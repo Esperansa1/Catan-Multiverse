@@ -110,7 +110,7 @@ function CkLayer({ ctx }: { ctx: ModuleContext }) {
       return c && <Piece key={`m${t}`} x={c.x} y={c.y + OFFSET.metropolis} name="metropolis" size={SCALE.metropolis} seat={seatOf(game.players, m.owner)}/>; })}
     {Object.entries(view.knights).map(([v, k]) => { const c = game.board.vertices[v], seat = seatOf(game.players, k.owner); if (!c) return null;
       const at = { x: c.x, y: c.y + OFFSET.knight, size: SCALE.knight, opacity: k.active ? 1 : .55 }; return <g key={`k${v}`} data-knight={v} data-owner-id={k.owner}>
-      <Standing {...at} name={`knight_level${k.level}`} seat={seat}><BoardImage {...at} href={knightPicture(k.level, k.active, seat)}/></Standing></g>; })}
+      <Standing {...at} name={`knight_level${k.level}`} seat={seat}><g key={k.level} className="board-arrival"><BoardImage {...at} href={knightPicture(k.level, k.active, seat)}/></g></Standing></g>; })}
     {view.merchant && game.board.hexes[view.merchant.hex] && <Piece x={game.board.hexes[view.merchant.hex]!.x + OFFSET.merchant.x} y={game.board.hexes[view.merchant.hex]!.y + OFFSET.merchant.y}
       name="merchant" size={SCALE.merchant} seat={seatOf(game.players, view.merchant.owner)}/>}
     <Stones game={game} view={view} viewerId={ctx.viewerId}/>
@@ -181,7 +181,7 @@ const actions: ActionSpec = {
   face: (ctx, key, value) => {
     if (key === 'deck') return { label: TRACK_LABEL[value as Track], images: [art(`progress_back_${value as Track}`)], note: `${state(ctx).deckCounts[value as Track]} left` };
     if (key === 'card' && trackOfCard(value as string)) return { label: progressLabel(value as string), images: [art(`progress_${trackOfCard(value as string)}`)], named: true };
-    if (key === 'dice') return { label: (value as number[]).join(' + '), images: (value as number[]).map(n => DICE_ASSETS[n]!) };
+    if (key === 'red' || key === 'yellow') return { label: `${key === 'red' ? 'Red' : 'Yellow'} die ${value}`, images: [DICE_ASSETS[value as number]!] };
     if (key === 'level') return { label: `Level ${value}`, images: [knightArt(ctx, value as number)] };
     if (key === 'track') return { label: TRACK_LABEL[value as Track], images: [art(`track_icon_${value as Track}`)] };
     if (value === true) return { label: key === 'remove' ? 'Remove it' : key === 'skip' ? 'Do not place it' : 'Give the resource back' };
@@ -192,8 +192,8 @@ const actions: ActionSpec = {
 registerClientModule({
   id: 'citiesKnights', cardArt: CARD_ART, actions, noDevelopment: true,
   boardLayers: ctx => <CkLayer ctx={ctx}/>,
-  cues: [{ field: 'lastAttack', cue: 'drums' }, { field: 'metro', cue: 'award' }, { field: 'tracks', cue: 'learn' }, { field: 'ship', cue: 'drum' }, { field: 'walls', cue: 'build' },
-    { field: 'knights', cue: 'steel' }, { field: 'progressCounts', cue: 'card' }],
+  cues: [{ field: 'lastAttack', cue: 'drums' }, { field: 'metro', cue: 'award' }, { field: 'tracks', cue: 'learn' }, { field: 'ship', cue: 'drum' }, { field: 'walls', cue: 'stone' },
+    { field: 'knights', cue: 'steel' }, { field: 'merchant', cue: 'coin' }, { field: 'progressCounts', cue: 'card' }],
   playerInfo: (ctx, id) => [{ icon: art('progress_back_politics'), value: state(ctx).progressCounts[id] ?? 0, label: 'Progress cards' }],
   hand: ctx => state(ctx).progress.map(id => ({ at: `card:${id}`, label: progressLabel(id), asset: art(`progress_${trackOfCard(id)}`), named: true })),
   purchases: [{ command: 'recruitKnight', label: 'Knight', icon: ctx => knightArt(ctx, 1), cost: CK_RULES.knightCost }]

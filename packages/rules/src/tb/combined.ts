@@ -3,10 +3,10 @@ import { moveCards, pay, randomCard } from '../hands.js';
 import { str, type Payload } from '../payload.js';
 import { addPending, owedDecision, settlePending } from '../pending.js';
 import { renumber } from '../renumber.js';
-import { hooksFor } from '../base.js';
+import { hooksFor, productionDice, rollTotal } from '../base.js';
 import { baseBlueprint, registerMapDefinition, rng, shuffle, type MapBlueprint } from '../board.js';
-import { BASE_NUMBERS } from '../constants.js';
-import { roadBuildingRoads } from '../engine.js';
+import { BASE_NUMBERS, EXTENDED_NUMBERS, GAME_RULES } from '../constants.js';
+import { grantFreeRoads } from '../engine.js';
 import { BaseRuleModule } from '../extensions.js';
 import { seededRandom, type Random } from '../random.js';
 import type { Action, GameState, Player, Terrain } from '../model.js';
@@ -28,7 +28,10 @@ export const TRADERS_RULES = {
     { kind: 'castle', at: [-2, 0], wants: ['marble', 'glass'], gives: ['tools', 'sand'] }] as { kind: string; at: readonly [number, number]; wants: string[]; gives: string[] }[],
   tokensPerKind: 6, wheat: 'grain',
   cards: { knight: 16, roadBuilding: 3, swiftJourney: 3, victoryPoint: 3 } as Record<string, number>,
-  landTerrain: ['lumber', 'lumber', 'lumber', 'lumber', 'brick', 'brick', 'brick', 'wool', 'wool', 'wool', 'grain', 'grain', 'grain', 'ore', 'ore', 'ore'] as Terrain[]
+  landTerrain: ['lumber', 'lumber', 'lumber', 'lumber', 'brick', 'brick', 'brick', 'wool', 'wool', 'wool', 'grain', 'grain', 'grain', 'ore', 'ore', 'ore'] as Terrain[],
+  /** The larger 5–6 player board (our own layout, in the same proportions: the extension book is not among the supplied rulebooks). */
+  largeLandTerrain: [...Array<Terrain>(7).fill('lumber'), ...Array<Terrain>(5).fill('brick'), ...Array<Terrain>(5).fill('wool'), ...Array<Terrain>(5).fill('grain'), ...Array<Terrain>(5).fill('ore')] as Terrain[],
+  largeExtraNumbers: [4, 9, 10] as readonly number[]
 } as const;
 export const TRADERS_SCENARIO = 'tradersBarbarians';
 const hexId = (q: number, r: number) => `h:${q},${r}`;
@@ -81,14 +84,13 @@ export class TradersBarbariansModule extends BaseRuleModule {
   awards() { return { longestRoad: false, largestArmy: false }; }
   robberActive(): boolean { return false; }
   /** A 2 or a 12 is rolled again. */
-  rollDice(_s: GameState, random: Random): number[] {
-    let dice: number[]; do dice = [1 + random.int(6), 1 + random.int(6)]; while (TRADERS_RULES.rerollOn.includes(dice[0]! + dice[1]!)); return dice;
+  rollDice(s: GameState, random: Random): number[] {
+    let dice: number[]; do dice = productionDice(s, random); while (TRADERS_RULES.rerollOn.includes(rollTotal(dice))); return dice;
   }
   points(s: GameState, p: Player): number {
-    const w = ts(s).wagons[p.id]!; return w.delivered * TRADERS_RULES.deliveryPoints + (w.level >= TRADERS_RULES.levels.length - 1 ? TRADERS_RULES.fullBonus : 0);
+    const w = ts(s).wagons[p.id]!; return w.delivered * TRADERS_RULES.deliveryPoints + (w.level >= TRADERS_RULES.levels.length - 1 ? TRADERS_RULES.fullBonus : 0) + vpCards(s, p);
   }
-  /** Victory point cards stay hidden but count toward the win. */
-  winCheck(s: GameState, p: Player): boolean { return p.victoryPoints + vpCards(s, p) >= s.targetScore; }
+  hiddenPoints(s: GameState, p: Player): number { return vpCards(s, p); }
   afterRoll(s: GameState, dice: number[]): void { ts(s).moveDue = dice.reduce((a, b) => a + b, 0) === TRADERS_RULES.badRoll; }
 
   beforeAction(s: GameState, _actorId: string, action: Action): void {
@@ -132,7 +134,7 @@ export class TradersBarbariansModule extends BaseRuleModule {
         const card = str(data.card); const hold = st.cards[actorId]!; if (card === 'victoryPoint' || !hold.includes(card)) fail('Cannot play that card');
         hold.splice(hold.indexOf(card), 1); st.discard.push(card);
         if (card === 'knight') addPending(s, MOVE_BARBARIAN, actorId);
-        else if (card === 'roadBuilding') s.freeRoads = roadBuildingRoads(p);
+        else if (card === 'roadBuilding') grantFreeRoads(s, p, GAME_RULES.freeRoadsCard);
         else { st.turn.mp = level.mp; st.turn.ended = false; }
         log(s, `${p.name} played a card.`); return;
       }
@@ -206,12 +208,13 @@ export const tradersBarbariansModule = new TradersBarbariansModule();
 function tradersBlueprint(seed: number, players: number): MapBlueprint {
   const base = baseBlueprint(seed, players); const random = rng(seed ^ 0x7ba7);
   const keys = new Set(TRADERS_RULES.commodityHexes.map(c => hexId(c.at[0], c.at[1])));
-  const land = shuffle([...TRADERS_RULES.landTerrain], random); const numbers = shuffle<number>(BASE_NUMBERS.filter(n => n !== 2 && n !== 12), random);
+  const large = players >= GAME_RULES.pairedFromPlayers; const discs: number[] = large ? [...EXTENDED_NUMBERS, ...TRADERS_RULES.largeExtraNumbers] : [...BASE_NUMBERS];
+  const land = shuffle([...(large ? TRADERS_RULES.largeLandTerrain : TRADERS_RULES.landTerrain)], random); const numbers = shuffle(discs.filter(n => !TRADERS_RULES.rerollOn.includes(n)), random);
   let i = 0;
   const hexes = base.hexes.map(h => keys.has(hexId(h.q, h.r)) ? { q: h.q, r: h.r, terrain: 'desert' as Terrain, number: null }
     : { q: h.q, r: h.r, terrain: land[i]!, number: numbers[i++]! });
   renumber(hexes, seed ^ 0x2e13);
-  return { hexes, distributeBaseHarbors: true };
+  return { hexes, distributeBaseHarbors: true, harborTypes: base.harborTypes };
 }
 registerMapDefinition({ id: 'tb-traders', name: 'Traders & Barbarians', description: 'Three commodity hexes, wagons to upgrade and barbarians on the edges.', kind: 'random',
   supportedPlayers: [3, 4, 5, 6], expansions: ['tradersBarbarians'], scenario: TRADERS_SCENARIO }, tradersBlueprint);

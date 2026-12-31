@@ -183,7 +183,7 @@ export interface ScenarioRules {
   points?(s: GameState, p: Player): number;
   winCheck?(s: GameState, current: Player): boolean | undefined;
   afterAction?(s: GameState, actorId: string, action: Action, random?: Random): void;
-  beforeAction?(s: GameState, actorId: string, action: Action, random?: Random): void;
+  turnEnding?(s: GameState, p: Player, random?: Random): void;
   afterRoll?(s: GameState, dice: number[], random?: Random): void;
   onKnight?(s: GameState, playerId: string): boolean;
   developmentPlayable?(s: GameState, p: Player, card: Development): boolean;
@@ -285,10 +285,10 @@ class SeafarersModule extends BaseRuleModule {
     extrasFor(s).afterProduction?.(s, total);
   }
 
-  beforeAction(s: GameState, actorId: string, action: Action, random?: Random): void {
-    if (s.pending.some(d => d.kind === 'gold') && !(action.type === 'extension' && action.command === 'chooseGold')) fail('Choose gold resources first');
-    extrasFor(s).beforeAction?.(s, actorId, action, random);
+  beforeAction(s: GameState, _actorId: string, action: Action): void {
+    if (s.pending.some(d => d.kind === 'gold') && action.type !== 'discard' && !(action.type === 'extension' && action.command === 'chooseGold')) fail('Choose gold resources first');
   }
+  turnEnding(s: GameState, p: Player, random?: Random): void { extrasFor(s).turnEnding?.(s, p, random); }
   afterRoll(s: GameState, dice: number[], random?: Random): void { extrasFor(s).afterRoll?.(s, dice, random); }
   onKnight(s: GameState, playerId: string): boolean { return extrasFor(s).onKnight?.(s, playerId) === true; }
   developmentPlayable(s: GameState, p: Player, card: Development): boolean { return extrasFor(s).developmentPlayable?.(s, p, card) !== false; }

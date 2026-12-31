@@ -6,6 +6,7 @@ import { Countdown } from './Countdown';
 import { Flag, IsletButton, Medal, onPress } from './IsletCard';
 import { bankFacts, playerFacts, spotOf } from './isletFacts';
 import type { Info, ModuleContext } from './modules';
+import { useGain, usePop } from './motion';
 import type { SeaLayout } from './seaLayout';
 import type { ChatMessage } from './types';
 
@@ -35,9 +36,15 @@ const MEDAL = { x: -.655, y: -1.18, gap: .53 } as const;
 const Html = ({ x, y, width, height, children }: { x: number; y: number; width: number; height: number; children: ReactNode }) =>
   <g transform={`translate(${x} ${y}) scale(.01)`}><foreignObject width={width * 100} height={height * 100} className="islet-html">{children}</foreignObject></g>;
 function Badge({ value, x, y, size }: { value: string | number; x: number; y: number; size: number }) {
-  const width = size * (.75 + .55 * String(value).length);
-  return <g transform={`translate(${x} ${y})`}><rect className="islet-badge" x={-width / 2} y={-size * .62} width={width} height={size * 1.24} rx={size * .28}/>
-    <text className="islet-count" y={size * .35} fontSize={size} textAnchor="middle">{value}</text></g>;
+  const width = size * (.75 + .55 * String(value).length), pop = usePop(value);
+  return <g transform={`translate(${x} ${y})`}><g className={pop}><rect className="islet-badge" x={-width / 2} y={-size * .62} width={width} height={size * 1.24} rx={size * .28}/>
+    <text className="islet-count" y={size * .35} fontSize={size} textAnchor="middle">{value}</text></g></g>;
+}
+const Points = (points: { value: number; paint: string }) => <g className={usePop(points.value)}><Flag {...points}/></g>;
+/** New points rise from the flag. */
+function Gain({ value }: { value: number }) {
+  const { by, change } = useGain(value);
+  return by > 0 && <text key={change} className="islet-gain" x=".03" y="-1.5" fontSize=".5" textAnchor="middle" aria-hidden>+{by}</text>;
 }
 /** `middle` puts the count over the middle of the card, for cards that stand edge to edge. */
 function Card({ icon, value = '', label, x, y, width, badge = CARD.badge, middle, ...data }: Info & { x: number; y: number; width: number; badge?: number; middle?: boolean }) {
@@ -101,7 +108,7 @@ export function Islets({ ctx, layout, isHost, send, deadline, clockOffset, alert
         <Sand rx={1.75} ry={.68}/>
         {robbable && <ellipse className="islet-rob" cy=".08" rx="2.06" ry=".98"/>}
         <g className="islet-home"><path className="islet-pole" d="M-.36 .1V-1.42"/>
-          <Flag {...points}/>
+          <Points {...points}/>
           <BoardImage href={PLAYER_PIECE_ASSETS[seat]!.city} x={-1} y={-.3} size={1.05}/></g>
         {awards.map((award, i) => <g key={award} transform={`translate(${MEDAL.x} ${MEDAL.y + i * MEDAL.gap})`}><Medal award={award}/></g>)}
         {[resources, ...developments].map((card, i) => <Card key={card.label} {...card} x={.42 + i * .68} y={-.2} width={.5}/>)}
@@ -131,5 +138,7 @@ export function Islets({ ctx, layout, isHost, send, deadline, clockOffset, alert
       {!game.players.some(player => player.id === viewerId) && <g transform="translate(2.75 .2)">{talk}</g>}
     </g>
     {islets}
+    {/* Not on the islets: the log, offers and speech keep clear of an islet's box, and these would make it higher. */}
+    {game.players.map((player, seat) => <g key={player.id} data-gain={player.id} transform={at(spotOf(ctx, layout.players, seat))}><Gain value={playerFacts(ctx, seat).points.value}/></g>)}
   </g>;
 }

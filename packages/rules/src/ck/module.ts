@@ -32,8 +32,7 @@ export class CitiesKnightsModule extends BaseRuleModule {
 
   rollDice(s: GameState, random: Random): number[] {
     const state = ck(s); const alchemy = state.turn.alchemy; state.turn.alchemy = undefined;
-    const [red, yellow] = alchemy ?? productionDice(s, random);
-    return [red!, yellow!, 1 + random.int(GAME_RULES.diceSides)];
+    return [...alchemy ?? productionDice(s, random), 1 + random.int(GAME_RULES.diceSides)];
   }
   afterRoll(s: GameState, dice: number[]): void {
     const state = ck(s); state.turn.before = Object.fromEntries(s.players.map(p => [p.id, sumHand(p.hand)]));
@@ -67,7 +66,8 @@ export class CitiesKnightsModule extends BaseRuleModule {
 
   beforeAction(s: GameState, _actorId: string, action: Action): void {
     if (action.type === 'placeSettlement' && s.phase === 'setupSettlement' && s.setupStep >= s.players.length) ck(s).upgradeNext = true;
-    if (s.pending.some(isCkDecision) && !(action.type === 'extension' && settlesDecision(action.command))) fail('Resolve the pending decision first');
+    // A 7 can bring discards and progress cards at once; whoever is ready first need not wait.
+    if (s.pending.some(isCkDecision) && action.type !== 'discard' && !(action.type === 'extension' && settlesDecision(action.command))) fail('Resolve the pending decision first');
   }
   afterAction(s: GameState, _actorId: string, action: Action): void {
     const state = ck(s);
@@ -83,7 +83,7 @@ export class CitiesKnightsModule extends BaseRuleModule {
     const raw = (payload ?? {}) as Payload; const out: Payload = {};
     for (const key of ['track', 'city', 'vertex', 'from', 'to', 'hex', 'hex2', 'edge', 'card', 'give', 'resource', 'player', 'deck']) if (raw[key] !== undefined) out[key] = str(raw[key]);
     if (raw.level !== undefined) out.level = [1, 2, 3].includes(raw.level as number) ? raw.level : fail('Invalid command');
-    if (raw.dice !== undefined) out.dice = Array.isArray(raw.dice) && raw.dice.length === 2 && raw.dice.every(n => Number.isInteger(n) && n >= 1 && n <= 6) ? [...raw.dice as number[]].sort() : fail('Invalid command');
+    for (const key of ['yellow', 'red']) if (raw[key] !== undefined) out[key] = Number.isInteger(raw[key]) && (raw[key] as number) >= 1 && (raw[key] as number) <= GAME_RULES.diceSides ? raw[key] : fail('Invalid command');
     for (const key of ['remove', 'skip', 'decline']) if (raw[key] === true) out[key] = true;
     if (raw.cards !== undefined) {
       const cards = raw.cards as Record<string, unknown>; const chosen: Hand = {};

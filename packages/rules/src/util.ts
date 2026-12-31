@@ -21,8 +21,6 @@ export const isLandEdge = (s: GameState, edgeId: string): boolean => s.board.edg
 export const canTradeWithPlayers = (s: GameState): boolean => s.partnerOf === undefined;
 /** Order of play starting with the active player. */
 export const fromActive = (s: GameState): Player[] => s.players.map((_, i) => s.players[(s.turn + i) % s.players.length]!);
-/** Points a player shows on the table, without hidden victory point cards. */
-export const visiblePoints = (p: Player): number => p.victoryPoints - p.development.filter(d => d === 'victoryPoint').length;
 /** A shuffled copy; without a random source the order stays as it is. */
 export function shuffled<T>(values: readonly T[], random?: Random): T[] {
   const out = [...values];

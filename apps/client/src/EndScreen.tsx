@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import { X } from 'lucide-react';
 import { pointsBreakdown, sumHand, summarizeGame, type GameRecord, type GameSummary } from '@hex/rules';
 import { SEAT_PAINT, paintOf } from './art';
 import { DiceStats } from './Chat';
 
 const AWARD_NAMES = { longestRoad: 'the longest road', largestArmy: 'the largest army' } as const;
+const CONFETTI = { pieces: 60, gold: '#ffd447' } as const;
 /** Points-over-time chart size in SVG units. */
 const CHART = { width: 480, height: 120, pad: 6 } as const;
 
@@ -12,10 +13,12 @@ interface Props {
   replayId: number; record?: GameRecord; requestReplay: (id: number) => void;
   /** The host may start a rematch from the latest finished game. */
   canRematch: boolean; rematch: () => void; watch: () => void; close: () => void;
+  /** The game has just ended, so paper falls for its winner. */
+  celebrate: boolean;
 }
 
 /** The results of a finished game, read from its record: points, where they came from, and how the game went. */
-export function EndScreen({ replayId, record, requestReplay, canRematch, rematch, watch, close }: Props) {
+export function EndScreen({ replayId, record, requestReplay, canRematch, rematch, watch, close, celebrate }: Props) {
   const [summary, setSummary] = useState<GameSummary>();
   const [failure, setFailure] = useState('');
   useEffect(() => {
@@ -31,7 +34,7 @@ export function EndScreen({ replayId, record, requestReplay, canRematch, rematch
   const final = summary?.final;
   const name = (id?: string) => final?.players.find(p => p.id === id)?.name ?? 'Nobody';
   const ranked = final ? [...final.players].sort((a, b) => b.victoryPoints - a.victoryPoints) : [];
-  return <div className="table-menu end-screen" role="dialog" aria-label="Game results">
+  return <>{celebrate && final?.winner && <Confetti paint={paintOf(final.players, final.winner)}/>}<div className="table-menu end-screen" role="dialog" aria-label="Game results">
     <button className="icon-button close-dialog" aria-label="Close results" onClick={close}><X/></button>
     <span className="section-kicker">Game over</span>
     <h2>{final ? `${name(final.winner)} wins` : 'Results'}</h2>
@@ -41,7 +44,7 @@ export function EndScreen({ replayId, record, requestReplay, canRematch, rematch
         <table className="end-scores">
           <thead><tr><th scope="col">Player</th><th scope="col">Points</th><th scope="col">From</th>
             <th scope="col" title="Cards received from dice rolls">Rolled</th><th scope="col" title="Cards in hand at the end">Held</th></tr></thead>
-          <tbody>{ranked.map(p => <tr key={p.id} data-player={p.id}>
+          <tbody>{ranked.map((p, place) => <tr key={p.id} data-player={p.id} style={{ '--place': place } as CSSProperties}>
             <th scope="row"><span className="player-dot" style={{ background: paintOf(final.players, p.id) }}/>{p.name}</th>
             <td className="end-points">{p.victoryPoints}</td>
             <td className="end-breakdown">{pointsBreakdown(final, p).map(line => `${line.label} ${line.points}`).join(' · ')}</td>
@@ -69,8 +72,14 @@ export function EndScreen({ replayId, record, requestReplay, canRematch, rematch
       {canRematch && <button className="btn-primary" onClick={rematch}>Rematch</button>}
       <button className="btn-secondary" disabled={!summary} onClick={watch}>Watch the replay</button>
     </div>
-  </div>;
+  </div></>;
 }
+
+/** Scattered by a fixed rule, so that a new render moves nothing. */
+const scatter = (i: number, step: number) => i * step % 1;
+const Confetti = ({ paint }: { paint: string }) => <div className="confetti" aria-hidden>{Array.from({ length: CONFETTI.pieces }, (_, i) => <i key={i} style={{
+  '--x': scatter(i, .618) * 100, '--slow': scatter(i, .377), '--late': scatter(i, .271), '--drift': scatter(i, .733) * 2 - 1,
+  '--paint': i % 3 ? paint : CONFETTI.gold } as CSSProperties}/>)}</div>;
 
 function PointsChart({ summary }: { summary: GameSummary }) {
   const { width, height, pad } = CHART;
@@ -81,7 +90,7 @@ function PointsChart({ summary }: { summary: GameSummary }) {
   return <svg className="points-chart" viewBox={`0 0 ${width} ${height}`} role="img"
     aria-label={`Points per player over ${summary.turns} turns`}>
     <line className="points-target" x1={pad} x2={width - pad} y1={y(summary.final.targetScore)} y2={y(summary.final.targetScore)}/>
-    {summary.final.players.map((p, seat) => <polyline key={p.id} fill="none" stroke={SEAT_PAINT[seat]} strokeWidth={2}
+    {summary.final.players.map((p, seat) => <polyline key={p.id} pathLength={1} fill="none" stroke={SEAT_PAINT[seat]} strokeWidth={2}
       points={summary.points.map(sample => `${x(sample.turn)},${y(sample.points[p.id] ?? 0)}`).join(' ')}/>)}
   </svg>;
 }

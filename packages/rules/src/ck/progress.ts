@@ -1,5 +1,6 @@
 import { amount, hasCards, sumHand } from '../cards.js';
 import { GAME_RULES } from '../constants.js';
+import { grantFreeRoads } from '../engine.js';
 import { gain, moveCards, pay, randomCard } from '../hands.js';
 import type { Hex, GameState, Player } from '../model.js';
 import type { Payload } from '../payload.js';
@@ -51,8 +52,9 @@ const steal = (from: Player, to: Player, random?: Random): void => {
 export const CARDS: Record<string, Card> = {
   alchemy: {
     roll: true,
-    options: () => { const out: Payload[] = []; for (let a = 1; a <= GAME_RULES.diceSides; a++) for (let b = a; b <= GAME_RULES.diceSides; b++) out.push({ dice: [a, b] }); return out; },
-    apply(s, _p, payload) { const dice = payload.dice as number[]; if (!Array.isArray(dice) || dice.length !== 2) fail('Choose both dice'); ck(s).turn.alchemy = dice; }
+    // The red die also decides who draws progress cards, so it matters which die shows what.
+    options: () => { const out: Payload[] = []; for (let red = 1; red <= GAME_RULES.diceSides; red++) for (let yellow = 1; yellow <= GAME_RULES.diceSides; yellow++) out.push({ red, yellow }); return out; },
+    apply(s, _p, payload) { ck(s).turn.alchemy = [payload.yellow as number, payload.red as number]; }
   },
   crane: { options: s => ck(s).turn.crane ? [] : [{}], apply(s) { ck(s).turn.crane = true; } },
   engineering: {
@@ -81,8 +83,8 @@ export const CARDS: Record<string, Card> = {
       pay(s, p, CK_RULES.medicineCost); p.settlements.splice(p.settlements.indexOf(v), 1); p.cities.push(v);
     }
   },
-  roadBuilding: { options: (_s, p) => p.roads.length < GAME_RULES.maxRoads ? [{}] : [], apply(s, p) { s.freeRoads = Math.min(CK_RULES.freeRoads, GAME_RULES.maxRoads - p.roads.length); } },
-  smithing: { options: (s, p) => knightsOf(s, p.id).length ? [{}] : [], apply(s) { ck(s).turn.freePromotes = CK_RULES.freePromotes; } },
+  roadBuilding: { options: (_s, p) => p.roads.length < GAME_RULES.maxRoads ? [{}] : [], apply(s, p) { grantFreeRoads(s, p, CK_RULES.freeRoads); } },
+  smithing: { options: (s, p) => knightsOf(s, p.id).length ? [{}] : [], apply(s) { ck(s).turn.freePromotes += CK_RULES.freePromotes; } },
   commercialHarbor: {
     options: (s, p) => {
       const targets = others(s, p).filter(x => holdsCommodity(s, x));
@@ -119,7 +121,7 @@ export const CARDS: Record<string, Card> = {
     apply(s, p, payload) {
       const hit = openRoads(s).find(r => r.edge === payload.edge); if (!hit) fail('Choose an open road');
       hit!.owner.roads.splice(hit!.owner.roads.indexOf(hit!.edge), 1);
-      if (hit!.owner.id === p.id) s.freeRoads = Math.min(1, GAME_RULES.maxRoads - p.roads.length);
+      if (hit!.owner.id === p.id) grantFreeRoads(s, p, 1);
     }
   },
   espionage: {

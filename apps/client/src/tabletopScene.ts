@@ -14,12 +14,14 @@ import { laySeats } from './tabletopSeats';
 import { seatingOf, spotIn, type Place, type Seating } from './tabletopSeating';
 import { openShop } from './tabletopShop';
 import { postSign } from './tabletopSign';
-import { tileMaker } from './tabletopTiles';
+import { tileMaker, type Token } from './tabletopTiles';
 import { HOME, homeOf, type CameraView } from './useCamera';
 
 /** The 3D table itself: everything that needs three.js, so it is loaded only when the table is first shown. This file joins the parts; each has its own `tabletop*.ts`. */
 /** Milliseconds, and how high a piece is lifted on its way. */
 const MOVE = { duration: 420, lift: .55 } as const;
+/** A new piece is dropped, bounces once and rests; the tokens of a number that was rolled hop twice. */
+const DROP = { duration: 560, lift: .8, lands: .55, bounce: .14 } as const, HOP = { duration: 900, lift: .3, wait: 1250 } as const;
 /** How far a cardboard figure leans back from upright towards a player looking down on it. */
 const LEAN = .45;
 /**
@@ -45,6 +47,7 @@ function drawsItself() {
 const pace = newPace(navigator.hardwareConcurrency);
 
 const easeOut = (t: number) => 1 - (1 - t) ** 3;
+const dropped = (t: number) => t < DROP.lands ? DROP.lift * (1 - (t / DROP.lands) ** 2) : DROP.bounce * Math.sin(Math.PI * (t - DROP.lands) / (1 - DROP.lands));
 
 /** A box on the table, in board units: `width` along its place, `depth` towards its player, from `bottom` up. */
 export interface Block extends Place { width: number; depth: number; bottom?: number; height?: number }
@@ -61,6 +64,7 @@ export interface Table3D {
   /** Keeps an element of the page over a block, until the returned function is called. */
   follow: (element: HTMLElement, block: Block) => () => void;
   stand: (pieces: ReadonlyMap<string, StandingPiece>) => void;
+  pay: (hexes: readonly string[]) => void;
   throwDice: ReturnType<typeof diceCup>['throwDice']; inviteRoll: ReturnType<typeof diceCup>['invite']; setSign: ReturnType<typeof postSign>['set'];
   liftCard: ReturnType<typeof layHand>['lift']; flyCard: ReturnType<typeof layHand>['fly'];
   setSeats: ReturnType<typeof laySeats>['set']; setHand: ReturnType<typeof layHand>['set'];
@@ -91,6 +95,7 @@ export function createTable(canvas: HTMLCanvasElement, plane: HTMLElement, pixel
   /** Does a part of the board now, or, before the first picture is there, in one of the next frames, so that the page can answer meanwhile. */
   const soon = (job: () => void) => { if (open) job(); else jobs.push(job); };
   const build = (board: Board, tileArt: Record<string, string>, players: number, upright: boolean) => {
+    for (const lift of (ground.userData.tokens as Map<string, Token> | undefined)?.values() ?? []) stop(lift);
     discard(ground); ground = new Group(); scene.add(ground); jobs = [];
     layTiles(ground, board, tileArt, soon); soon(() => buildHarbors(shop, ground, board));
     spots = { corners: Object.values(board.vertices), edges: Object.values(board.edges).map(edge => { const a = board.vertices[edge.a]!, b = board.vertices[edge.b]!;
@@ -116,10 +121,16 @@ export function createTable(canvas: HTMLCanvasElement, plane: HTMLElement, pixel
       standing.set(id, { group, look, x: to.x, y: to.y, height: to.height });
       // The first deal, and a piece only being considered, are simply there; later ones are put down by hand.
       if (!dealt || (still && !known)) { group.position.set(to.x, to.height, to.y); continue; }
-      move(group, MOVE.duration, t => { const e = easeOut(t); if (!group.userData.faces) group.rotation.y = to.angle;
-        group.position.set(from.x + (to.x - from.x) * e, to.height + (known ? Math.sin(Math.PI * e) : 1 - e) * MOVE.lift, from.z + (to.y - from.z) * e); });
+      move(group, known ? MOVE.duration : DROP.duration, t => { const e = easeOut(t); if (!group.userData.faces) group.rotation.y = to.angle;
+        group.position.set(from.x + (to.x - from.x) * e, to.height + (known ? Math.sin(Math.PI * e) * MOVE.lift : dropped(t)), from.z + (to.y - from.z) * e); });
     }
     dealt = true; draw();
+  };
+
+  /** The tokens of these hexes hop, once the dice have landed. */
+  const pay = (hexes: readonly string[]) => {
+    const tokens = ground.userData.tokens as Map<string, Token> | undefined, whole = HOP.wait + HOP.duration;
+    for (const hex of hexes) { const lift = tokens?.get(hex); if (lift) move(lift, whole, t => { const hop = Math.max(0, (t * whole - HOP.wait) / HOP.duration); lift(Math.abs(Math.sin(2 * Math.PI * hop)) * (1 - hop / 2) * HOP.lift); }); }
   };
 
   const ready = () => view && seating && stage.width && stage.height ? { view, seating } : undefined;
@@ -233,7 +244,7 @@ export function createTable(canvas: HTMLCanvasElement, plane: HTMLElement, pixel
       const hit = caster.ray.intersectPlane(new Plane(new Vector3(0, 1, 0)), new Vector3()); return hit ? { x: hit.x, y: hit.z, turn: 0, width: 0, depth: 0 } : undefined;
     },
     follow: (element, block) => { followers.set(element, block); if (ready()) pin(element, block); return () => { followers.delete(element); }; },
-    stand, throwDice: dice.throwDice, inviteRoll: dice.invite, setSign: sign.set, liftCard: hand.lift, flyCard: hand.fly, setSeats: seats.set, setHand: hand.set,
+    stand, pay, throwDice: dice.throwDice, inviteRoll: dice.invite, setSign: sign.set, liftCard: hand.lift, flyCard: hand.fly, setSeats: seats.set, setHand: hand.set,
     pieceAt: (x, y) => {
       caster.setFromCamera(new Vector2(x / stage.width * 2 - 1, 1 - y / stage.height * 2), camera);
       let hit: Object3D | null = caster.intersectObjects([...standing.values()].map(({ group }) => group))[0]?.object ?? null;

@@ -84,14 +84,14 @@ export function legalSettlementVertices(s: GameState, playerId: string): string[
   if (!setup && (s.phase !== 'action' || active(s).id !== p.id || hooksFor(s).settlementPieces(s, p) >= GAME_RULES.maxSettlements || !hasCards(p.hand, hooksFor(s).cost(s, p, 'settlement')))) return [];
   if (setup && active(s).id !== p.id) return [];
   const hooks = hooksFor(s);
-  const reached = new Set([...p.roads, ...hooks.routeEdges(s, p)].flatMap(id => [s.board.edges[id]!.a, s.board.edges[id]!.b]));
+  const reached = new Set([...p.roads, ...hooks.routeEdges(s, p), ...hooks.roadLikeEdges(s, p)].flatMap(id => [s.board.edges[id]!.a, s.board.edges[id]!.b]));
   // The cheap test that rules out most corners comes first.
   return Object.values(s.board.vertices).filter(v => (setup || reached.has(v.id)) && v.hexes.some(id => isLand(s.board.hexes[id]!.terrain)) && !pieceOwnerAt(s, v.id)
     && v.edges.every(eid => !ownerAt(s, neighbor(s, eid, v.id)))
     && hooks.vertexAllowed(s, v.id, playerId)).map(v => v.id);
 }
-/** Free roads a Road Building card grants: the card's count, capped by the roads left in the supply. */
-export const roadBuildingRoads = (p: Player): number => Math.min(GAME_RULES.freeRoadsCard, GAME_RULES.maxRoads - p.roads.length);
+/** Free roads on top of any the player has not placed yet, as far as the roads in their supply go. */
+export function grantFreeRoads(s: GameState, p: Player, count: number): void { s.freeRoads = Math.min(s.freeRoads + count, GAME_RULES.maxRoads - p.roads.length); }
 export function legalRoadEdges(s: GameState, playerId: string): string[] {
   const p = player(s, playerId);
   const setup = s.phase === 'setupRoad';

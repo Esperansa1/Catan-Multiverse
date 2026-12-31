@@ -26,6 +26,8 @@ const GROUND: Record<string, { color: string; light: string; dark: string; lines
 /** This one is sea with fish in it, not land. */
 const SHOAL = 'tile_shoal';
 type Spot = { x: number; y: number };
+/** Lifts a number token off its tile. A board keeps them in `userData.tokens`, by hex. */
+export type Token = (height: number) => void;
 type Ink = CanvasRenderingContext2D;
 
 /** The ground of a tile, the same for every tile of a kind. Works in hex sides from the middle of the tile. */
@@ -141,10 +143,14 @@ export function tileMaker({ picture, facing }: Shop) {
     const barbarians = Object.values(tileArt).includes('tile_castle');
     layRelief(ground, hexes.map(hex => ({ ...hex, art: tileArt[hex.id], barbarians, height: isWater(hex) ? SEA_TOP : 0 })), soon);
 
-    if (numbered.length) spread(tokenShape, new MeshStandardMaterial({ color: TOKEN.side, roughness: .6 }), numbered.map(({ x, y }) => ({ x, y: y + TOKEN.y }))).castShadow = true;
-    soon(() => { for (const hex of numbered) {
+    if (!numbered.length) return;
+    const discs = spread(tokenShape, new MeshStandardMaterial({ color: TOKEN.side, roughness: .6 }), numbered.map(({ x, y }) => ({ x, y: y + TOKEN.y }))); discs.castShadow = true;
+    const tokens = new Map<string, Token>(); ground.userData.tokens = tokens;
+    soon(() => { for (const [i, hex] of numbered.entries()) {
       const face = new Mesh(tokenFace, new MeshStandardMaterial({ map: tokenPicture(hex.number!), roughness: .75 }));
       face.position.set(hex.x, 0, hex.y + TOKEN.y); face.receiveShadow = true; ground.add(face); facing.add(face);
+      // The discs are one mesh, so each is lifted by its number in it.
+      tokens.set(hex.id, height => { face.position.y = height; discs.setMatrixAt(i, new Matrix4().makeTranslation(hex.x, height, hex.y + TOKEN.y)); discs.instanceMatrix.needsUpdate = true; });
     } });
   };
 }

@@ -181,8 +181,9 @@ export class BarbarianAttackModule extends BaseRuleModule {
       st.stealDue = false; const me = active(s);
       if (s.players.some(o => o.id !== me.id && sumHand(o.hand) > 0)) addPending(s, 'tbSteal', me.id);
     }
-    if (action.type === 'endTurn') { st.moved = []; st.spent = 0; expel(s, random); }
+    if (action.type === 'endTurn') { st.moved = []; st.spent = 0; }
   }
+  turnEnding(s: GameState, _p: Player, random?: Random): void { expel(s, random); }
 
   validateCommand(command: string, payload: unknown): unknown {
     const raw = (payload ?? {}) as Payload; const out: Payload = {};

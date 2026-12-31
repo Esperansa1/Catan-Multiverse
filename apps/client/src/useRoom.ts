@@ -78,6 +78,7 @@ export function useRoom() {
       }
     }
     if (!created.length) return;
+    playSound('deal');
     // A card lands in the viewer's own hand with a soft card sound, timed to the end of its flight.
     for (const card of created) if (card.destination.startsWith('[data-self') || card.destination.startsWith(FLIGHT_TARGETS.selfDevelopmentArea))
       window.setTimeout(() => playSound('cardLand'), card.delay + FLIGHT.durationMs * FLIGHT.landingFraction);
@@ -213,9 +214,9 @@ export function useRoom() {
     // The snapshot before this says what changed on the table (`cues.ts`); this names the moves it does not show.
     joined.onMessage('gameCue', (data: { action: Action['type'] }) => {
       const cues: Partial<Record<Action['type'], SoundCue>> = {
-        respondTrade: 'trade', acceptTrade: 'trade', bankTrade: 'trade', buyDevelopment: 'card', playDevelopment: 'card', discard: 'card'
+        acceptTrade: 'trade', bankTrade: 'bank', cancelTrade: 'withdraw', buyDevelopment: 'card', playDevelopment: 'card', discard: 'discard'
       };
-      const cue = cues[data.action] ?? (silentMove ? 'tap' : undefined);
+      const cue = cues[data.action] ?? (!silentMove ? undefined : data.action === 'endTurn' ? 'pass' : 'tap');
       if (cue) playSound(cue);
     });
     joined.onLeave(code => {

@@ -44,7 +44,7 @@ export const isVpCard = (card: string): boolean => TRACKS.some(t => PROGRESS[t].
 
 export interface Knight { owner: string; level: 1 | 2 | 3; active: boolean }
 export interface Metropolis { owner: string; city: string; permanent: boolean }
-export interface TurnFlags { activated: string[]; promoted: string[]; freePromotes: number; crane: boolean; fleet?: string; alchemy?: number[]; before: Record<string, number> }
+export interface TurnFlags { activated: string[]; promoted: string[]; freePromotes: number; crane: boolean; fleet?: string; /** The yellow and the red die, in the order they are rolled. */ alchemy?: [number, number]; before: Record<string, number> }
 export interface CkState {
   ship: number; attacked: boolean; desert: string;
   tracks: Record<string, Record<Track, number>>;

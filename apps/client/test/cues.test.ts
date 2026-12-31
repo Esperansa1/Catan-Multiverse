@@ -24,6 +24,9 @@ const heard = (change: (game: GameState) => void, viewer = 'a', start: (game: Ga
   return cuesBetween(before, see(next, viewer, before));
 };
 
+/** Parts of an expansion's state that only a certain card or token brings into play; they have a test of their own. */
+const RARE = ['merchant', 'boot'];
+
 describe('what the table sounds like', () => {
   it('says nothing about a table that was already there, except whose turn it is', () => {
     expect(cuesBetween(undefined, see(base(), 'b'))).toEqual([]);
@@ -56,6 +59,37 @@ describe('what the table sounds like', () => {
     const win = (g: GameState) => { g.winner = 'a'; g.phase = 'finished'; };
     expect([heard(win, 'a'), heard(win, 'b')]).toEqual([['win'], ['gameOver']]);
   });
+  it('tells the maker of an offer how it is answered, and nobody else', () => {
+    const offer = (status?: string) => (g: GameState) => { g.offers = [{ id: 1, from: 'a', to: ['b', 'c'], give: {}, receive: {}, responses: status ? { b: { status } } : {} } as unknown as GameState['offers'][number]]; };
+    expect(heard(offer('accepted'), 'a', offer())).toEqual(['accepted']);
+    expect(heard(offer('rejected'), 'a', offer())).toEqual(['declined']);
+    expect(heard(offer('accepted'), 'c', offer())).toEqual([]);
+  });
+  it('hears a knight, a city that falls, an award that is taken away, and a player close to winning', () => {
+    expect(heard(g => { g.players[1]!.playedKnights++; })).toEqual(['knight']);
+    const city = (g: GameState) => { g.players[1]!.cities = [Object.keys(g.board.vertices)[0]!]; };
+    expect(heard(g => { g.players[1]!.settlements = g.players[1]!.cities; g.players[1]!.cities = []; }, 'a', city)).toEqual(['crumble']);
+    const taken = (g: GameState) => { g.longestRoad = 'b'; }, held = (g: GameState) => { g.longestRoad = 'a'; };
+    expect([heard(taken, 'a', held), heard(taken, 'b', held), heard(taken, 'c', held)]).toEqual([['lost'], ['award'], ['award']]);
+    const points = (n: number) => (g: GameState) => { g.players[1]!.victoryPoints = g.targetScore - n; };
+    expect([heard(points(1), 'a', points(2)), heard(points(1), 'a', points(1)), heard(points(2), 'a', points(3))]).toEqual([['nearWin'], [], []]);
+  });
+  it('hears players get ready in the lobby, and guests hear the host choose', () => {
+    const lobby = (ready: string[], more: Partial<Snapshot> = {}) => see(undefined, 'a', undefined, { hostId: 'a', mapId: 'classic', seats: seats.map(s => ({ ...s, ready: ready.includes(s.id) })), ...more });
+    expect(cuesBetween(lobby(['a']), lobby(['a', 'b']))).toEqual(['ready']);
+    expect(cuesBetween(lobby([]), lobby(['a']))).toEqual([]); // the viewer's own click is heard already
+    expect(cuesBetween(lobby(['a', 'b']), lobby(['a', 'b', 'c']))).toEqual(['allReady']);
+    const other = { mapId: 'grandIsland' };
+    expect(cuesBetween(lobby([]), lobby([], other))).toEqual([]);
+    expect(cuesBetween(lobby([], { hostId: 'b' }), lobby([], { hostId: 'b', ...other }))).toEqual(['toggle']);
+  });
+  it('hears the merchant and the old boot', () => {
+    for (const [mapId, id, scenario, change, cue] of [['classic', 'citiesKnights', 'citiesKnights', { merchant: { hex: 'h', owner: 'a' } }, 'coin'], ['tb-fishermen', 'tradersBarbarians', 'fishermen', { boot: 'a' }, 'boot']] as const) {
+      const game = createGame(seats, mapId, 7, [id], scenario, 9), next = structuredClone(game), before = see(game);
+      Object.assign(next.moduleState[id] as object, change);
+      expect(cuesBetween(before, see(next, 'a', before))).toEqual([cue]);
+    }
+  });
   it('hears chat and players coming and going, but not the viewer', () => {
     const before = see(undefined), away = seats.map(s => s.id === 'b' ? { ...s, connected: false } : s);
     expect(cuesBetween(before, see(undefined, 'a', before, { chat: [{ id: 1, from: 'b', text: 'hi' }] }))).toEqual(['chat']);
@@ -80,7 +114,7 @@ describe('what the table sounds like', () => {
           for (const field of Object.keys(seen.game!.moduleState[id] as object)) fields.add(field);
         }
       }
-      for (const field of wanted) if (!fields.has(field)) missed.push(`${id}.${field}`);
+      for (const field of wanted) if (!fields.has(field) && !RARE.includes(field)) missed.push(`${id}.${field}`);
       if (!cues.has(own)) missed.push(`${id} never plays ${own}`);
     }
     expect(missed).toEqual([]);

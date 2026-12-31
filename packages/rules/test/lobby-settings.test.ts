@@ -72,10 +72,11 @@ describe('host settings', () => {
     for (const [map, scenario] of [['tb-fishermen', 'fishermen'], ['tb-traders', 'tradersBarbarians']] as const) {
       const s = createGame(people(3), map, 1, ['tradersBarbarians'], scenario, 1, undefined, { targetScore: 4 });
       const p = s.players[0]!;
+      const wins = () => hooksFor(s).winCheck(s, p) ?? p.victoryPoints >= s.targetScore;
       p.victoryPoints = 3;
-      expect(hooksFor(s).winCheck(s, p), scenario).toBe(false);
+      expect(wins(), scenario).toBe(false);
       p.victoryPoints = 4;
-      expect(hooksFor(s).winCheck(s, p), scenario).toBe(true);
+      expect(wins(), scenario).toBe(true);
     }
   });
   it('applies the chosen discard limit on a 7', () => {

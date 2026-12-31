@@ -4,7 +4,7 @@ import { BaseRuleModule } from '../extensions.js';
 import { gain } from '../hands.js';
 import type { Action, GameState, Player } from '../model.js';
 import type { Random } from '../random.js';
-import { active, shuffled } from '../util.js';
+import { shuffled } from '../util.js';
 import { applyCommand, cleanPayload } from './commands.js';
 import { EP, EP_RULES, SCENARIO_FEATURES, cardsOf, ep, freshTurn, gold, missionPoints, type EpState, type HiddenTile, type Region } from './common.js';
 import { resolveLairs } from './events.js';
@@ -75,9 +75,7 @@ export class ExplorersPiratesModule extends BaseRuleModule {
       for (const p of s.players) gain(s, p, 'gold', EP_RULES.lairGoldYield * hex.vertices.filter(v => p.settlements.includes(v)).length);
     for (const p of s.players) if (cardsOf(p) + gold(p) <= (state.before[p.id] ?? 0)) gain(s, p, 'gold', 1);
   }
-  beforeAction(s: GameState, actorId: string, action: Action, random?: Random): void {
-    if (action.type === 'endTurn' && s.phase === 'action' && active(s).id === actorId) resolveLairs(s, random);
-  }
+  turnEnding(s: GameState, _p: Player, random?: Random): void { resolveLairs(s, random); }
   afterAction(s: GameState, actorId: string, action: Action): void {
     const state = ep(s);
     if (action.type === 'placeSettlement' && s.phase === 'setupRoad' && firstSetupRound(s)) {

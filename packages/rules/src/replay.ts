@@ -90,14 +90,14 @@ export function* replayStates(record: GameRecord): Generator<GameState> {
 export interface PointsLine { label: string; points: number }
 /** Where a player's points come from. The lines add up to `victoryPoints`. */
 export function pointsBreakdown(s: GameState, p: Player): PointsLine[] {
-  const { module } = hooksFor(s);
+  const { module, hiddenPoints } = hooksFor(s);
   const lines: PointsLine[] = [
     { label: 'Settlements', points: p.settlements.length },
     { label: 'Cities', points: p.cities.length * GAME_RULES.cityPoints },
-    { label: 'Victory point cards', points: p.development.filter(d => d === 'victoryPoint').length },
+    { label: 'Victory point cards', points: hiddenPoints(s, p) },
     { label: 'Longest road', points: s.longestRoad === p.id ? GAME_RULES.awardPoints : 0 },
     { label: 'Largest army', points: s.largestArmy === p.id ? GAME_RULES.awardPoints : 0 },
-    { label: EXPANSIONS.find(entry => entry.id === module?.id)?.name ?? '', points: module?.points?.(s, p) ?? 0 }
+    { label: EXPANSIONS.find(entry => entry.id === module?.id)?.name ?? '', points: (module?.points?.(s, p) ?? 0) - (module?.hiddenPoints?.(s, p) ?? 0) }
   ];
   return lines.filter(line => line.points !== 0);
 }

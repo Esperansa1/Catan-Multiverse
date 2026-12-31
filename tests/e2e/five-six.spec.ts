@@ -58,3 +58,13 @@ test('five players set up, roll, and play a paired turn', async ({ browser }) =>
   await playPairedTurn(page, 'Ada', 'Cam');
   await expect(page.locator('.hud-turn .paired-tag')).toHaveCount(0);
 });
+
+// The combined Traders & Barbarians map takes hexes away and needs as many others in their place, or the board cannot be drawn.
+test('five players get a whole Traders & Barbarians board', async ({ browser }) => {
+  const { page, ids } = await sharedSandbox(browser);
+  const seats = NAMES.slice(0, 5).map((name, i) => ({ id: ids[i]!, name }));
+  await loadState(page, createGame(seats, 'tb-traders', 1, ['tradersBarbarians'], 'tradersBarbarians'), 'five players, traders');
+  await expect(page.locator('.islet')).toHaveCount(seats.length);
+  await expect(page.locator('.board [data-hex-id]')).toHaveCount(30);
+  await expect(page.locator('.board .number-token')).toHaveCount(27);
+});

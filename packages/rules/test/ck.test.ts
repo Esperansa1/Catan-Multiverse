@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyAction, createGame, legalActions, pick, playerView, resolveExpiry, seededRandom, stampDeadlines, ck, PROGRESS, TRACKS, type Action, type GameState } from '../src/index.js';
+import { applyAction, createGame, legalActions, parseAction, pick, playerView, resolveExpiry, seededRandom, stampDeadlines, ck, PROGRESS, TRACKS, type Action, type GameState } from '../src/index.js';
 import { expectCardsConserved, people } from './helpers.js';
 
 const game = (players: number, seed = 1) => createGame(people(players), 'classic', seed, ['citiesKnights'], 'citiesKnights', seed);
@@ -71,7 +71,7 @@ describe('Cities & Knights rules', () => {
       expect(settled.pending.some(d => d.kind === 'ckRelocate')).toBe(false);
     } else expect(Object.values(ck(moved).knights).filter(k => k.owner === b!.id)).toHaveLength(0);
   });
-  it('lets Intrigue drive a knight off, and its owner move it along their roads or remove it', () => {
+  it('lets Intrigue drive a knight off, and its owner move it along their roads, or lose it when no corner is free', () => {
     const s = toAction(ready()); const [a, b] = s.players; s.turn = 0; ck(s).progress[a!.id] = ['intrigue'];
     const free = (v: string) => !s.players.some(p => p.settlements.includes(v) || p.cities.includes(v));
     const first = Object.values(s.board.edges).find(e => free(e.a) && free(e.b) && s.board.vertices[e.b]!.edges.length > 1)!;
@@ -83,6 +83,8 @@ describe('Cities & Knights rules', () => {
     expect(() => applyAction(hit, b!.id, ext('relocate', { to: first.a }))).toThrow();
     const moved = applyAction(hit, b!.id, ext('relocate', { to: first.b }));
     expect(ck(moved).knights).toEqual({ [first.b]: { owner: b!.id, level: 2, active: true } }); expect(moved.pending).toEqual([]);
+    expect(() => applyAction(hit, b!.id, ext('relocate', { remove: true }))).toThrow('still has a corner');
+    hit.players[1]!.roads = []; expect(legalActions(hit, b!.id)).toEqual([ext('relocate', { remove: true })]);
     const removed = applyAction(hit, b!.id, ext('relocate', { remove: true })); expect(ck(removed).knights).toEqual({}); expect(removed.pending).toEqual([]);
   });
   it('makes a player with too many progress cards discard, on their turn or when drawing on another\'s', () => {
@@ -134,8 +136,49 @@ describe('Cities & Knights rules', () => {
   });
   it('refuses Alchemy after the roll and a card that is not held', () => {
     const s = toAction(ready()); const p = s.players[s.turn]!; ck(s).progress[p.id] = ['alchemy'];
-    expect(() => applyAction(s, p.id, ext('playProgress', { card: 'alchemy', dice: [1, 2] }))).toThrow();
+    expect(() => applyAction(s, p.id, ext('playProgress', { card: 'alchemy', red: 1, yellow: 2 }))).toThrow();
     expect(() => applyAction(s, p.id, ext('playProgress', { card: 'crane' }))).toThrow();
+  });
+  it('lets Alchemy choose which die is red, and only faces a die has', () => {
+    const s = ready(); s.turn = 0; ck(s).progress.p0 = ['alchemy']; ck(s).tracks.p0!.science = 1;
+    const play = (red: unknown, yellow: unknown) => parseAction(ext('playProgress', { card: 'alchemy', red, yellow }), s);
+    for (const [red, yellow, drawn] of [[2, 5, 1], [5, 2, 0]] as const) {
+      const set = applyAction(s, 'p0', play(red, yellow));
+      const rolled = applyAction(set, 'p0', { type: 'roll' }, { int: () => 5 }); // the event die shows science
+      expect(rolled.dice).toEqual([yellow, red, 6]); expect(ck(rolled).progress.p0).toHaveLength(drawn);
+    }
+    for (const bad of [0, 7, 1.5, '3']) expect(() => play(bad, 1)).toThrow();
+    expect(() => applyAction(s, 'p0', play(3, undefined))).toThrow();
+  });
+  it('adds up free roads and free promotions of several cards, as far as the supply goes', () => {
+    const s = toAction(ready()); s.turn = 0; const p = s.players[0]!; const v = p.settlements[0]!;
+    ck(s).turn = { activated: [], promoted: [], freePromotes: 0, crane: false, before: {} };
+    ck(s).progress.p0 = ['roadBuilding', 'roadBuilding', 'diplomacy', 'smithing', 'smithing']; knightAt(s, 'p0', v, 1);
+    const play = (from: GameState, card: string, rest = {}) => applyAction(from, 'p0', ext('playProgress', { card, ...rest }));
+    const two = play(play(s, 'roadBuilding'), 'roadBuilding'); expect(two.freeRoads).toBe(4);
+    expect(play(two, 'diplomacy', { edge: p.roads[0] }).freeRoads).toBe(5);
+    expect(ck(play(play(s, 'smithing'), 'smithing')).turn.freePromotes).toBe(4);
+    p.roads.push(...Object.keys(s.board.edges).filter(e => !p.roads.includes(e)).slice(0, 12 - p.roads.length));
+    expect(play(play(s, 'roadBuilding'), 'roadBuilding').freeRoads).toBe(3);
+  });
+  it('settles a 7 that also brings progress cards, by hand in any order and by the timer', () => {
+    const s = ready(); s.timers = { turnMs: 60_000, decisionMs: 30_000 }; s.turn = 0; ck(s).ship = 6;
+    const free = Object.keys(s.board.vertices).filter(v => !s.players.some(p => p.settlements.includes(v) || p.cities.includes(v)));
+    ['p1', 'p1', 'p2', 'p2'].forEach((id, i) => knightAt(s, id, free[i]!, 3));
+    ck(s).progress.p1 = ['merchant', 'crane', 'wedding', 'mining']; // a full hand: one more card costs one
+    for (const r of ['brick', 'wool', 'ore']) { s.players[1]!.hand[r] = 4; }
+    const rolled = stampDeadlines(applyAction(s, 'p0', { type: 'roll', dice: [1, 6, 1] }), s, 0);
+    expect(rolled.pending.map(d => `${d.kind} ${d.player}`)).toEqual(expect.arrayContaining(['ckDraw p1', 'ckDraw p2', 'discard p1']));
+    for (let seed = 1; seed <= 20; seed++) {
+      let t = resolveExpiry(rolled, 30_001, seededRandom(seed));
+      if (t.pending.length) t = resolveExpiry(stampDeadlines(t, rolled, 30_001), 60_002, seededRandom(seed));
+      expect(t.pending).toEqual([]); expect(t.phase).toBe('robber');
+    }
+    const discard = legalActions(rolled, 'p1').find(a => a.type === 'discard')!; expect(discard).toBeDefined();
+    const paid = applyAction(rolled, 'p1', discard); expect(paid.pending.some(d => d.kind === 'discard')).toBe(false);
+    expect(legalActions(paid, 'p0')).toEqual([]); // the robber still waits for the drawn cards
+    const hex = Object.values(paid.board.hexes).find(h => h.id !== paid.board.robber)!.id;
+    expect(() => applyAction(paid, 'p0', { type: 'moveRobber', hex })).toThrow('Resolve the pending decision first');
   });
   it('trades commodities with the bank at the Trade-track rate and pays city yields', () => {
     const s = toAction(ready()); const p = s.players[s.turn]!; s.bank.cloth! -= 4 - (p.hand.cloth ?? 0); p.hand.cloth = 4;
