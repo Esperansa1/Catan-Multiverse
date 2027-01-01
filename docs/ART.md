@@ -19,11 +19,11 @@ Base art is in `assets/`, expansion art in `assets/exp/`. The code names every f
 **Skins:** chosen at the lobby's Looks stop. Only the chosen ones are loaded for a game, so there may be many. There are two sorts:
 
 - **Game skins** (`GAME_SKINS`: robber, pirate ship) belong to the table, and the host picks them.
-- **Personal skins** (`PLAYER_SKINS`: settlement, city, road, ship) belong to a player, who picks them for their own pieces. They keep the seat's colour, so the flat board has one picture a colour.
+- **Personal skins** (`PLAYER_SKINS`: settlement, city, road, ship, knight) belong to a player, who picks them for their own pieces. They keep the seat's colour, so the flat board has one picture a colour.
 
 Both lists are in `packages/rules/src/constants.ts`, with `classic` first for the usual art. The names players see are in `apps/client/src/skins.ts`. The lobby, the server's check and the credits follow from those two files.
 
-- **A new skin made in code:** add its id and name, model it in `apps/client/src/tabletopLooks.ts`, and run `npm run skin-pictures -- <kind> <id>`. That draws the flat board's pictures from the model into `assets/skins/<kind>/`: `<id>.svg` for a game skin, `<id>_<colour>.svg` for a personal one, and one view per edge direction for a ship. Never edit those pictures by hand. The parts named `paint`, `roof`, `foot` and `light` take the seat's colour: most of a personal piece must, or players cannot tell whose it is.
+- **A new skin made in code:** add its id and name, model it in `apps/client/src/tabletopLooks.ts`, and run `npm run skin-pictures -- <kind> <id>`. That draws the flat board's pictures from the model into `assets/skins/<kind>/`: `<id>.svg` for a game skin, `<id>_<colour>.svg` for a personal one, and one view per edge direction for a ship or per level for a knight (`<id>_level<level>_<colour>.svg`). Never edit those pictures by hand. The parts named `paint`, `roof`, `foot` and `light` take the seat's colour: most of a personal piece must, or players cannot tell whose it is.
 - **A new robber from a model file:** put `<id>.svg` and `<id>.glb` in `assets/skins/robber/`, and give its name an `after` if its licence asks for a credit.
 - **A new kind of piece:** add it to one of the two lists and to `skins.ts`, then draw it through `skinArt` and `skinPiece` where it is drawn today.
 - **Model files:** one mesh a colour and no textures, standing at height 0 and facing +z. Leave out the normals of faceted parts. A robber is about .65 tall, at most .4 from the middle to any side, and under 7,000 triangles.
@@ -42,6 +42,6 @@ CC BY asks for a credit where players can see it: the Looks stop has one under t
 
 **Figures:** `assets/figures/male-tall.glb` and its picture `male-tall.svg`, our own, made in 3D Builds. The game does not use them yet. Just under 7,000 triangles, .65 tall, standing at height 0 and facing +z. Unlike a skin it has joints: a node each for `shoulder`, `upper_arm`, `elbow`, `forearm`, `cuff`, `hand` and the parts of the shawl, ending in `_left` or `_right`, so the skin loader (`skinParts`) cannot read it. Its stances are animation clips of one frame that move the shawl along: `arms_out` (at rest), `standing`, `blessing`, `hands_together`, `hands_raised`, `reaching`. Play one with an `AnimationMixer`, or fade from one to another.
 
-**Knights:** three levels, each with more muscle: `knight_level<level>_<colour>.svg`. At level 3 an active knight has no shirt on: `knight_level3_active_<colour>.svg`.
+**Knights:** three levels, each with more muscle: `knight_level<level>_<colour>.svg`. At level 3 an active knight has no shirt on: `knight_level3_active_<colour>.svg`. A knight's skin is an `Outfit` in `tabletopLooks.ts`, which dresses all three levels, active and at rest. The Elder is the male-tall figure remade this way, because a game has too many knights for a figure of 7,000 triangles.
 
 **Limits:** no official logos and no scans of the printed components. Art in the same style is fine ([decision 5](ROADMAP.md#decisions)).

@@ -1,5 +1,5 @@
 import { test, expect, type Browser, type Page } from '@playwright/test';
-import { PLAYER_SKINS } from '@hex/rules';
+import { PLAYER_SKINS, type CkState } from '@hex/rules';
 import { createSandboxGame } from '../../apps/server/src/sandbox';
 import { PICTURES, PIXELS, SCENES, coveredSpots, picture } from './asset-scenes';
 import { loadState, place, sandboxSeats, tap } from './lobby';
@@ -115,7 +115,7 @@ test('every look stands on both boards, each in its owner\'s colour', async () =
     for (const round of [0, 1, 2]) {
       const state = SCENES.find(scene => scene.name === 'seafarers-fog-islands')!.build(ids), look = <Id,>(all: readonly Id[], seat: number) => all[(round * 3 + seat) % all.length]!;
       state.players.forEach((player, seat) => {
-        player.skins = { settlement: look(PLAYER_SKINS.settlement, seat), city: look(PLAYER_SKINS.city, seat), road: look(PLAYER_SKINS.road, seat), ship: look(PLAYER_SKINS.ship, seat) };
+        player.skins = { settlement: look(PLAYER_SKINS.settlement, seat), city: look(PLAYER_SKINS.city, seat), road: look(PLAYER_SKINS.road, seat), ship: look(PLAYER_SKINS.ship, seat), knight: 'classic' };
         player.cities.push(player.settlements.pop()!);
       });
       state.settings.skins = { robber: (['king', 'ghost', 'raccoon'] as const)[round]!, pirate: (['kraken', 'shark', 'serpent'] as const)[round]! };
@@ -126,6 +126,23 @@ test('every look stands on both boards, each in its owner\'s colour', async () =
       await show3D(); await picture(page, `3d-looks-${round + 1}`, 1500);
     }
     expect(failures).toEqual([]); await toFlat();
+  } finally { page.off('console', listen); }
+});
+
+test('knights wear the look of their owner on both boards, at every level, awake or at rest', async () => {
+  const failures: string[] = [], listen = (message: { type(): string; text(): string }) => { if (message.type() === 'error') failures.push(message.text()); }; page.on('console', listen);
+  try {
+    const state = SCENES.find(scene => scene.name === 'cities-knights-science')!.build(ids), { knights } = state.moduleState.citiesKnights as CkState;
+    // The second player's knights rest, and the third keeps the classic ones.
+    state.players.forEach((player, seat) => { player.skins.knight = seat === 2 ? 'classic' : 'elder'; });
+    if (await table().count()) await page.getByRole('button', { name: 'Show the flat board' }).click();
+    await loadState(page, state, 'knights in two looks');
+    for (const [corner, { owner, level }] of Object.entries(knights)) {
+      const classic = state.players.find(player => player.id === owner)!.skins.knight === 'classic';
+      await expect(page.locator(`[data-knight="${corner}"] image`)).toHaveAttribute('href', new RegExp(classic ? `/knight_level${level}_` : `^/skins/knight/elder_level${level}_`));
+    }
+    await picture(page, 'knights-elder', 500); await show3D(); await picture(page, '3d-knights-elder', 1500);
+    expect(failures).toEqual([]); await page.getByRole('button', { name: 'Show the flat board' }).click();
   } finally { page.off('console', listen); }
 });
 

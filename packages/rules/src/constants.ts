@@ -32,7 +32,8 @@ export const PLAYER_SKINS = {
   settlement: ['classic', 'snowy', 'lights', 'flowers', 'tent', 'windmill', 'mushroom', 'treehouse', 'teapot'],
   city: ['classic', 'snowy', 'lights', 'flowers', 'tall', 'castle', 'lighthouse', 'pagoda'],
   road: ['classic', 'snowy', 'lights', 'flowers', 'logs', 'cobbles', 'rails', 'carpet'],
-  ship: ['classic', 'snowy', 'lights', 'flowers', 'raft', 'swan', 'steamer', 'paper', 'longship']
+  ship: ['classic', 'snowy', 'lights', 'flowers', 'raft', 'swan', 'steamer', 'paper', 'longship'],
+  knight: ['classic', 'elder']
 } as const;
 type Chosen<Table extends Record<string, readonly string[]>> = { -readonly [K in keyof Table]: Table[K][number] };
 export type GameSkins = Chosen<typeof GAME_SKINS>;

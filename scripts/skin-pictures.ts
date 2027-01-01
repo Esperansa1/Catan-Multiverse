@@ -30,11 +30,13 @@ const deg = (angle: number) => angle * Math.PI / 180;
 /** An edge that runs at 30 degrees across the board, seen as slanted as the ships are. */
 const SHIP = { width: 160, height: 160, outline: 5, line: .9, tilt: deg(38), scale: 150, foot: [80, 94] as const }, ASLANT = Math.atan(Math.tan(deg(30)) / Math.sin(SHIP.tilt));
 const CORNER: View = { width: 128, height: 128, outline: 5, line: .9, turn: -.42, tilt: deg(24) };
-/** `heading` is added to the file name (art.tsx, `Heading`). */
-const VIEWS: Record<string, (View & { heading?: string })[]> = {
+/** `heading` is added to the file name (skins.ts, `View`). `piece` is the model's name without its skin, where it is not the kind's. */
+const VIEWS: Record<string, (View & { heading?: string; piece?: string })[]> = {
   settlement: [CORNER], city: [CORNER],
   road: [{ width: 40, height: 194, outline: 2.4, line: .55, turn: -Math.PI / 2, tilt: Math.PI / 2, stretch: true }],
   ship: [{ ...SHIP, heading: 'falling', turn: -ASLANT }, { ...SHIP, heading: 'rising', turn: ASLANT - Math.PI }, { ...SHIP, heading: 'vertical', turn: -Math.PI / 2 }],
+  // All at one scale, so that a higher level stands taller.
+  knight: [1, 2, 3].map(level => ({ ...CORNER, turn: -.3, tilt: deg(12), scale: 148, foot: [64, 119] as const, heading: `level${level}`, piece: `knight_level${level}` })),
   robber: [{ width: 256, height: 256, outline: 9, line: 2.6, turn: -.3, tilt: deg(12) }],
   pirate: [{ width: 256, height: 256, outline: 9, line: 2.6, turn: -.5, tilt: deg(22) }]
 };
@@ -112,9 +114,10 @@ ${areas.map(({ tone, area, shade }) => `<path d="${area}" fill="${hex(toneOf(ton
 
 const [onlyKind, onlySkin] = process.argv.slice(2);
 for (const [kind, ids] of Object.entries({ ...GAME_SKINS, ...PLAYER_SKINS } as Record<string, readonly string[]>)) for (const id of ids) {
-  const model = MODELS[`${kind === 'pirate' ? 'pirate_ship' : kind}_${id}`]; if (!model || (onlyKind && kind !== onlyKind) || (onlySkin && id !== onlySkin)) continue;
+  if ((onlyKind && kind !== onlyKind) || (onlySkin && id !== onlySkin)) continue;
   const folder = new URL(`../assets/skins/${kind}/`, import.meta.url), own = kind in PLAYER_SKINS; mkdirSync(folder, { recursive: true });
   for (const view of VIEWS[kind]!) {
+    const model = MODELS[`${view.piece ?? (kind === 'pirate' ? 'pirate_ship' : kind)}_${id}`]; if (!model) continue;
     const picture = draw(model(false), view, own ? INK.player : INK.game), name = [id, view.heading].filter(Boolean).join('_');
     if (own) SEAT_COLORS.forEach((seat, i) => writeFileSync(new URL(`${name}_${seat}.svg`, folder), picture(SEAT_PAINT[i]!))); else writeFileSync(new URL(`${name}.svg`, folder), picture(''));
   }

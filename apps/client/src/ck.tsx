@@ -3,7 +3,7 @@ import { CK_RULES, PROGRESS, TRACKS, progressLabel, type Board, type CkState, ty
 import { Footprints, Swords, Zap } from 'lucide-react';
 import type { ActionSpec, Slot } from './actions';
 import { DICE_ASSETS } from './constants';
-import { robberArt } from './skins';
+import { robberArt, skinArt, skinPiece, skinsOf } from './skins';
 import { registerClientModule, type ModuleContext } from './modules';
 import { BoardImage, Piece, SCALE, StandContext, Standing, art, seatOf } from './art';
 import { Stones, TRACK_LABEL } from './stones';
@@ -12,8 +12,9 @@ import { Stones, TRACK_LABEL } from './stones';
 const CARD_ART = { paper: { label: 'Paper', asset: art('card_paper') }, cloth: { label: 'Cloth', asset: art('card_cloth') }, coin: { label: 'Coin', asset: art('card_coin') } };
 const trackOfCard = (id: string) => TRACKS.find(t => PROGRESS[t].some(c => c.id === id));
 const KNIGHT_TOP_LEVEL = 3;
-/** The picture of a knight: at the top level an active one has taken the shirt off. */
-const knightPicture = (level: number, active: boolean, seat: string) => art(`knight_level${level}${active && level === KNIGHT_TOP_LEVEL ? '_active' : ''}_${seat}`);
+/** The picture of a player's knight: at the top level an active classic one has taken the shirt off. */
+const knightPicture = ({ players }: ModuleContext['game'], owner: string | undefined, level: number, active: boolean) => { const look = skinsOf(players, owner).knight;
+  return skinArt('knight', look, seatOf(players, owner), `level${level}${active && level === KNIGHT_TOP_LEVEL && look === 'classic' ? '_active' : ''}` as `level${number}`); };
 /** Where pieces stand relative to their corner or hex centre. The merchant takes the free side of the tile, opposite the robber. */
 const OFFSET = { knight: -.14, wall: .22, metropolis: -.08, merchant: { x: -.44, y: -.24 } } as const;
 
@@ -110,7 +111,7 @@ function CkLayer({ ctx }: { ctx: ModuleContext }) {
       return c && <Piece key={`m${t}`} x={c.x} y={c.y + OFFSET.metropolis} name="metropolis" size={SCALE.metropolis} seat={seatOf(game.players, m.owner)}/>; })}
     {Object.entries(view.knights).map(([v, k]) => { const c = game.board.vertices[v], seat = seatOf(game.players, k.owner); if (!c) return null;
       const at = { x: c.x, y: c.y + OFFSET.knight, size: SCALE.knight, opacity: k.active ? 1 : .55 }; return <g key={`k${v}`} data-knight={v} data-owner-id={k.owner}>
-      <Standing {...at} name={`knight_level${k.level}`} seat={seat}><g key={k.level} className="board-arrival"><BoardImage {...at} href={knightPicture(k.level, k.active, seat)}/></g></Standing></g>; })}
+      <Standing {...at} name={skinPiece('knight', skinsOf(game.players, k.owner).knight, `knight_level${k.level}`)} seat={seat}><g key={k.level} className="board-arrival"><BoardImage {...at} href={knightPicture(game, k.owner, k.level, k.active)}/></g></Standing></g>; })}
     {view.merchant && game.board.hexes[view.merchant.hex] && <Piece x={game.board.hexes[view.merchant.hex]!.x + OFFSET.merchant.x} y={game.board.hexes[view.merchant.hex]!.y + OFFSET.merchant.y}
       name="merchant" size={SCALE.merchant} seat={seatOf(game.players, view.merchant.owner)}/>}
     <Stones game={game} view={view} viewerId={ctx.viewerId}/>
@@ -118,7 +119,7 @@ function CkLayer({ ctx }: { ctx: ModuleContext }) {
   </g>;
 }
 
-const knightArt = (ctx: ModuleContext, level: number, active = false) => knightPicture(level, active, seatOf(ctx.game.players, ctx.viewerId));
+const knightArt = (ctx: ModuleContext, level: number, active = false) => knightPicture(ctx.game, ctx.viewerId, level, active);
 /** What a knight at a corner, a city, and a card in hand offer. The same entries serve the legal and the greyed-out options. */
 const option = {
   activate: (at: string): Slot => ({ at, label: 'Activate', icon: <Zap/>, cost: CK_RULES.activateCost, chosen: { vertex: at } }),

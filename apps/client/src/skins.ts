@@ -8,12 +8,14 @@ interface Skin { name: string; after?: { title: string; author: string; url: str
 interface Kind<Id extends string> {
   name: string;
   /** What the 3D table calls the classic one, and its picture. */
-  piece: string; art: (seat: string, heading: Heading) => string;
+  piece: string; art: (seat: string, view: View) => string;
   /** Whether a game has this piece at all. */
   used: (expansion: string | undefined, scenario: string) => boolean;
   skins: Record<Id, Skin>;
 }
 type AllSkins = GameSkins & PlayerSkins;
+/** Which picture of a piece that has several: a ship by the way it lies, a knight by its level. */
+export type View = Heading | `level${number}`;
 export type SkinKind = keyof AllSkins;
 
 /** Scenarios nobody is robbed in by a piece on the board, and the one at sea without a pirate. */
@@ -46,8 +48,10 @@ const KINDS: { [K in SkinKind]: Kind<AllSkins[K]> } = {
     skins: { ...DECORATED, tall: { name: 'Twice as high' }, castle: { name: 'Castle' }, lighthouse: { name: 'Lighthouse' }, pagoda: { name: 'Pagoda' } } },
   road: { name: 'Road', piece: 'road', art: own('road'), used: always,
     skins: { ...DECORATED, logs: { name: 'Logs' }, cobbles: { name: 'Cobbles' }, rails: { name: 'Rails' }, carpet: { name: 'Carpet' } } },
-  ship: { name: 'Ship', piece: 'ship', art: (seat, heading) => art(`ship_${heading}_${seat}`), used: expansion => expansion === 'seafarers',
-    skins: { ...DECORATED, raft: { name: 'Raft' }, swan: { name: 'Swan' }, steamer: { name: 'Steamer' }, paper: { name: 'Paper boat' }, longship: { name: 'Longship' } } }
+  ship: { name: 'Ship', piece: 'ship', art: (seat, view) => art(`ship_${view}_${seat}`), used: expansion => expansion === 'seafarers',
+    skins: { ...DECORATED, raft: { name: 'Raft' }, swan: { name: 'Swan' }, steamer: { name: 'Steamer' }, paper: { name: 'Paper boat' }, longship: { name: 'Longship' } } },
+  knight: { name: 'Knight', piece: 'knight_level1', art: (seat, view) => art(`knight_${view}_${seat}`), used: expansion => expansion === 'citiesKnights',
+    skins: { classic: { name: 'Classic' }, elder: { name: 'Elder' } } }
 };
 export const SKIN_KINDS: Record<SkinKind, Kind<string>> = KINDS;
 /** The kinds the host chooses for the table, and those each player chooses for themselves. */
@@ -56,13 +60,13 @@ export const skinIds = (kind: SkinKind): readonly string[] => ({ ...GAME_SKINS, 
 export const isOwn = (kind: SkinKind): kind is keyof PlayerSkins => kind in PLAYER_SKINS;
 /** The model of a skin from Blender; the others are in tabletopLooks.ts. */
 export const skinModel = (kind: SkinKind, id: string) => `/skins/${kind}/${id}.glb`;
-/** The flat picture. A player's piece needs their seat colour, and a ship also the way it lies. */
-export function skinArt(kind: SkinKind, id: string, seat = 'grey', heading: Heading = 'falling'): string {
-  if (id === 'classic') return SKIN_KINDS[kind].art(seat, heading);
-  return `/skins/${kind}/${[id, ...kind === 'ship' ? [heading] : [], ...isOwn(kind) ? [seat] : []].join('_')}.svg`;
+/** The flat picture. A player's piece needs their seat colour, a ship also the way it lies and a knight its level. */
+export function skinArt(kind: SkinKind, id: string, seat = 'grey', view: View = kind === 'knight' ? 'level1' : 'falling'): string {
+  if (id === 'classic') return SKIN_KINDS[kind].art(seat, view);
+  return `/skins/${kind}/${[id, ...kind === 'ship' || kind === 'knight' ? [view] : [], ...isOwn(kind) ? [seat] : []].join('_')}.svg`;
 }
-/** What the 3D table calls a piece with this skin. */
-export const skinPiece = (kind: SkinKind, id: string): string => id === 'classic' ? SKIN_KINDS[kind].piece : `${SKIN_KINDS[kind].piece}_${id}`;
+/** What the 3D table calls a piece with this skin. `piece` is its classic name, which for a knight depends on the level. */
+export const skinPiece = (kind: SkinKind, id: string, piece = SKIN_KINDS[kind].piece): string => id === 'classic' ? piece : `${piece}_${id}`;
 export const robberArt = (game: { settings: { skins: GameSkins } }): string => skinArt('robber', game.settings.skins.robber);
 /** The looks a player chose; whoever only watches has the classic ones. */
 export const skinsOf = (players: readonly { id: string; skins: PlayerSkins }[], id?: string): PlayerSkins => players.find(player => player.id === id)?.skins ?? CLASSIC_SKINS;

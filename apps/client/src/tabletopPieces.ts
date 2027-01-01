@@ -10,7 +10,7 @@ const UNOWNED = '#a9a398';
 const PAINT: Record<string, string> = Object.fromEntries(SEAT_PAINT.map((paint, seat) => [seatOf(Array.from({ length: seat + 1 }, (_, i) => ({ id: String(i) })), String(seat)), paint]));
 
 /** Which corner or edge of the board a piece keeps to, whatever its flat drawing is moved aside by. Others stand where they are drawn. */
-const AT_CORNER = /^(settlement|city)(_|$)|^(wall|metropolis|harbor_settlement|knight_level\d)$/, ON_EDGE = /^(road|ship)(_|$)|^(ep_ship|bridge)$/;
+const AT_CORNER = /^(settlement|city|knight_level\d)(_|$)|^(wall|metropolis|harbor_settlement)$/, ON_EDGE = /^(road|ship)(_|$)|^(ep_ship|bridge)$/;
 /** Pieces with a front, which they turn to the player who walks around the table. Buildings, ships and wagons stay as they stand. */
 const FACES = /^(pirate_ship_kraken|knight|defender|tb_knight|robber|merchant|barbarian$|lair|island_bonus|fish_token|commodity|cargo)/;
 /** Marks for a choice are simply there, not put down by hand. */

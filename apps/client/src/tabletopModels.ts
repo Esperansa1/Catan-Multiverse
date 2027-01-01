@@ -47,9 +47,9 @@ export function limb(points: Point[], radii: number[], sides = 8) {
 }
 export const steps = (count: number) => Array.from({ length: count + 1 }, (_, i) => i / count);
 /** Cloth hanging in the x-y plane: its edges by height, and how far it bulges to the front. `from` and `to` pick a stripe of it. */
-function cloth({ left, right, low, high, bulge, from = 0, to = 1 }: { left: (v: number) => number; right: (v: number) => number; low: number; high: number; bulge: (u: number, v: number) => number; from?: number; to?: number }) {
+export function cloth({ left, right, low, high, bulge, from = 0, to = 1, rows = 4 }: { left: (v: number) => number; right: (v: number) => number; low: number; high: number; bulge: (u: number, v: number) => number; from?: number; to?: number; rows?: number }) {
   const side = steps(8);
-  return skin(steps(4).map(step => { const v = from + (to - from) * step, at = (u: number, back: number): Point => [left(v) + (right(v) - left(v)) * u, low + (high - low) * v, bulge(u, v) - back];
+  return skin(steps(rows).map(step => { const v = from + (to - from) * step, at = (u: number, back: number): Point => [left(v) + (right(v) - left(v)) * u, low + (high - low) * v, bulge(u, v) - back];
     return [...side.map(u => at(u, 0)), ...[...side].reverse().map(u => at(u, .014))]; }), true);
 }
 /** A flag that waves from a pole at x = 0. */
@@ -195,11 +195,14 @@ const sword = (length: number): Part[] => [
 const RANK = [
   { size: .92, foot: .15, shield: .085, blade: .2, chest: .07, waist: .06, upper: .024, lower: .021, leg: .03 }, { size: 1.06, foot: .165, shield: .1, blade: .26, chest: .1, waist: .07, upper: .037, lower: .03, leg: .036 },
   { size: 1.2, foot: .185, shield: .1, blade: .26, chest: .132, waist: .078, upper: .053, lower: .04, leg: .043 }] as const;
-const SKIN = '#e8a878', ABS = '#cf8a58';
+export const SKIN = '#e8a878'; const ABS = '#cf8a58';
+export type Rank = typeof RANK[number];
+/** What a skin of the knight wears instead of helmet, shirt and cape. The pose, the level's size and marks, and the arms stay. `over` lies over the torso. */
+export interface Outfit { coat: Tone; sleeve: Tone; legs: Tone; hands: Tone; head: () => Part[]; over: (rank: Rank) => Part[] }
 /** A knight: on their feet and flexing when active, at the top level without a shirt; sitting with sword and shield laid down when at rest. */
-function knight(level: 1 | 2 | 3, resting: boolean): Part[] {
-  const rank = RANK[level - 1]!, { chest, waist, upper, lower, leg } = rank, top: Tone = level > 2 && !resting ? SKIN : 'paint', sleeve: Tone = level > 2 ? SKIN : 'paint', bare: Tone = level > 1 ? SKIN : 'paint', sink = resting ? .1 : 0, nod = resting ? .42 : 0;
-  const head: Part[] = [
+export function knight(level: 1 | 2 | 3, resting: boolean, outfit?: Outfit): Part[] {
+  const rank = RANK[level - 1]!, { chest, waist, upper, lower, leg } = rank, top: Tone = outfit?.coat ?? (level > 2 && !resting ? SKIN : 'paint'), sleeve: Tone = outfit?.sleeve ?? (level > 2 ? SKIN : 'paint'), bare: Tone = outfit?.sleeve ?? (level > 1 ? SKIN : 'paint'), legging = outfit?.legs ?? IRON, short = !!outfit || level === 2, sink = resting ? .1 : 0, nod = resting ? .42 : 0;
+  const head: Part[] = outfit?.head() ?? [
     [ball(.078, 0, .075), IRON], [disc(.084, .075, 0, 0, 0, 14, .08), IRON], [box(.115, .024, .03, 0, .06, .066), NIGHT], [box(.02, .1, .03, 0, .01, .072), IRON],
     ...level > 1 ? [[limb([[0, .14, .05], [0, .205, .015], [0, .215, -.05], [0, .16, -.115], [0, .06, -.145]], [.02, .034, .042, .036, .012]), 'paint']] as Part[] : [],
     ...level > 2 ? [[disc(.092, .032, 0, .085, 0, 14, .092), GOLD], ...[-1, 0, 1].map((i): Part => [new ConeGeometry(.018, .05, 4).translate(Math.sin(i * .8) * .085, .14, Math.cos(i * .8) * .085), GOLD])] as Part[] : []
@@ -207,20 +210,20 @@ function knight(level: 1 | 2 | 3, resting: boolean): Part[] {
   const torso: Part[] = [
     [turned([0, 0], [waist, 0], [waist, .05], [chest * .92, .12], [chest, .17], [chest * .7, .21], [0, .225]).scale(1, 1, .72), top],
     [disc(waist * 1.4, .06, 0, -.045, 0, 14, waist * 1.08), 'roof'], [disc(waist * 1.1, .024, 0, .012, 0, 14, waist * 1.1), WOOD.dark],
-    ...level > 1 ? [-1, 1].map((s): Part => [ball(chest * .52, s * chest * .45, .15, chest * .5, 1, .72, .36), top]) : [],
+    ...level > 1 && !outfit ? [-1, 1].map((s): Part => [ball(chest * .52, s * chest * .45, .15, chest * .5, 1, .72, .36), top]) : [],
     ...top === SKIN ? [.05, .085].flatMap(y => [-1, 1].map((s): Part => [ball(.021, s * .023, y, waist * .72 + (y - .05) * .35, 1, .75, .6), ABS])) : [],
     ...moved(turnedBy(head, 'X', nod), 0, .225, resting ? .025 : 0),
-    ...level > 2 ? [[skin(steps(3).map(v => steps(6).map((u): Point => [(.5 - u) * (chest * 2.1 - .08 * v), -.09 + .28 * v, -.085 - .05 * (1 - v) - .025 * Math.sin(u * Math.PI)]))), 'roof']] as Part[] : []
+    ...outfit ? outfit.over(rank) : level > 2 ? [[skin(steps(3).map(v => steps(6).map((u): Point => [(.5 - u) * (chest * 2.1 - .08 * v), -.09 + .28 * v, -.085 - .05 * (1 - v) - .025 * Math.sin(u * Math.PI)]))), 'roof']] as Part[] : []
   ];
   const arms = [-1, 1].flatMap((s): Part[] => {
     const shoulder: Point = [s * chest, .3, 0], elbow: Point = resting ? [s * (chest + .035), .2, .06] : [s * (chest + .115), .3, .01], hand: Point = resting ? [s * .06, .16, .13] : [s * (chest + .1), .43, .02];
     const half = shoulder.map((from, i) => (from + elbow[i]!) / 2) as [number, number, number];
-    return [[limb([shoulder, elbow], [upper, lower]), bare], [limb([elbow, hand], [lower * 1.08, lower * .8]), bare], [ball(upper * 1.2, ...shoulder), sleeve], ...level === 2 ? [[limb([shoulder, half], [upper * 1.12, upper * 1.12]), 'paint'] as Part] : [],
-      ...resting ? [] : [[ball(upper, half[0], half[1] + upper * .3, half[2], 1.15), level === 2 ? 'paint' : bare] as Part], [ball(lower * 1.35, ...hand), IRON]];
+    return [[limb([shoulder, elbow], [upper, lower]), bare], [limb([elbow, hand], [lower * 1.08, lower * .8]), bare], [ball(upper * 1.2, ...shoulder), sleeve], ...short ? [[limb([shoulder, half], [upper * 1.12, upper * 1.12]), 'paint'] as Part] : [],
+      ...resting ? [] : [[ball(upper, half[0], half[1] + upper * .3, half[2], 1.15), short ? 'paint' : bare] as Part], [ball(lower * 1.35, ...hand), outfit?.hands ?? IRON]];
   });
   const legs: Part[] = resting
-    ? [-1, 1].map((s): Part => [limb([[s * .05, .09, .02], [s * .06, .13, .12], [s * .06, .055, .17]], [leg, leg * .95, leg * .95]), IRON])
-    : [-1, 1].flatMap((s): Part[] => [[limb([[s * .055, .03, 0], [s * .045, .16, 0]], [leg, leg]), IRON], [box(.06, .035, .1, s * .055, .025, .025), IRON]]);
+    ? [-1, 1].map((s): Part => [limb([[s * .05, .09, .02], [s * .06, .13, .12], [s * .06, .055, .17]], [leg, leg * .95, leg * .95]), legging])
+    : [-1, 1].flatMap((s): Part[] => [[limb([[s * .055, .03, 0], [s * .045, .16, 0]], [leg, leg]), legging], [box(.06, .035, .1, s * .055, .025, .025), outfit ? NIGHT : IRON]]);
   const arm: Part[] = resting
     ? [...moved(turnedBy(turnedBy(sword(rank.blade), 'X', Math.PI / 2), 'Y', -Math.PI / 2.4), .13, .05, .2), ...moved(turnedBy(turnedBy(shield(rank.shield, level), 'X', -.5), 'Y', .5), .16, .12, .05)]
     : moved([[cut([[-.05, .05], [.05, .05], [.05, -.08], [0, -.115], [-.05, -.08]], .03, 0, .005), 'paint'], ...chevrons(.075, level)], 0, .12, waist * 1.1 + .015);

@@ -1,5 +1,5 @@
 import { ConeGeometry, CylinderGeometry, IcosahedronGeometry, LatheGeometry, TorusGeometry, Vector2 } from 'three';
-import { CREAM, GOLD, LIT, MODELS, NIGHT, PLANK, STEEL, STONE, WOOD, ball, boat, box, city, cut, disc, door, flag, flat, gable, limb, moved, pane, pirateShip, rig, road, robber, roof, settlement, ship, slab, steps, turned, turnedBy, type Part, type Point, type Tone } from './tabletopModels';
+import { CREAM, GOLD, LIT, MODELS, NIGHT, PLANK, SKIN, STEEL, STONE, WOOD, ball, boat, box, city, cloth, cut, disc, door, flag, flat, gable, knight, limb, moved, pane, pirateShip, rig, road, robber, roof, settlement, ship, slab, steps, turned, turnedBy, type Outfit, type Part, type Point, type Tone } from './tabletopModels';
 
 /**
  * The skins that are modelled here and not in Blender: every one a player can choose for their own pieces, because `paint` makes them their
@@ -115,6 +115,23 @@ const SHIPS: Record<string, () => Part[]> = {
     ...both(s => [bead(.012, .47, .4, s * .03, LIT), ...[-.24, -.11, .02, .15].map((x, i): Part => [new CylinderGeometry(.045, .045, .02, 10).rotateX(Math.PI / 2).translate(x, .115, s * (x > .1 ? .112 : .126)), i % 2 ? CREAM : 'light']), ...[-.24, -.11, .02, .15].map((x): Part => bead(.017, x, .115, s * (x > .1 ? .126 : .14), GOLD))])]
 };
 
+/* Knights, at each of their three levels. */
+const KNIGHTS: Record<string, Outfit> = {
+  /** A hat and a grey beard, and a striped shawl over a suit. */
+  elder: {
+    coat: 'roof', sleeve: CREAM, legs: 'roof', hands: SKIN,
+    head: () => [[ball(.078, 0, .075), SKIN], [ball(.07, 0, .015, .03, .95, 1, .75), '#b9b6b6'], ...both(s => [[box(.018, .022, .012, s * .03, .072, .07), NIGHT], [limb([[s * .074, .1, .02], [s * .08, .05, .025], [s * .074, 0, .03]], [.013, .015, .009], 5), WOOD.dark]]),
+      [disc(.125, .014, 0, .116, 0, 18, .125), NIGHT], [disc(.082, .08, 0, .128, 0, 16, .076), NIGHT], [disc(.085, .024, 0, .13, 0, 16, .084), 'paint']],
+    over: ({ chest }) => {
+      const front = (x: number) => .76 * chest * Math.sqrt(1 - (x / chest / 1.3) ** 2) + .014, stripes = [[.06, .2], [.32, .4], [.52, .6]] as const;
+      const panel = (left: number, right: number, low: number, side: 1 | -1): Part[] => [[0, 1] as const, ...stripes].map(([from, to], i): Part => [cloth({ left: () => left, right: () => right, low, high: .215, from, to, rows: i ? 1 : 3,
+        // A stripe lies just over the cloth, which it covers on both sides.
+        bulge: (u, v) => side * (front(left + (right - left) * u) - Math.max(0, v - .75) * chest * .8) + .007 + (i ? side * .004 : 0) }), i ? 'paint' : CREAM]);
+      return [...both(s => [...panel(Math.min(s * .3, s * 1.1) * chest, Math.max(s * .3, s * 1.1) * chest, -.06, 1), [limb([[s * chest, -.05, front(chest)], [s * chest, -.078, front(chest)]], [.008, .005], 5), CREAM]]), ...panel(-chest, chest, -.06, -1)];
+    }
+  }
+};
+
 /* Robbers, in the colours they keep: who has this hex is nobody's. */
 const eyes = (x: number, y: number, z: number, size: number): Part[] => both(s => [[ball(size, s * x, y, z), CREAM], bead(size * .55, s * x * .95, y, z + size * .7, NIGHT)]);
 const ROBBERS: Record<string, () => Part[]> = {
@@ -154,3 +171,4 @@ const PIRATES: Record<string, () => Part[]> = {
 
 for (const [piece, looks] of Object.entries({ settlement: SETTLEMENTS, city: CITIES, road: ROADS, ship: SHIPS, robber: ROBBERS, pirate_ship: PIRATES }))
   for (const [id, look] of Object.entries(looks)) MODELS[`${piece}_${id}`] = look;
+for (const [id, outfit] of Object.entries(KNIGHTS)) for (const level of [1, 2, 3] as const) MODELS[`knight_level${level}_${id}`] = resting => knight(level, resting, outfit);
