@@ -10,15 +10,17 @@ const UNOWNED = '#a9a398';
 const PAINT: Record<string, string> = Object.fromEntries(SEAT_PAINT.map((paint, seat) => [seatOf(Array.from({ length: seat + 1 }, (_, i) => ({ id: String(i) })), String(seat)), paint]));
 
 /** Which corner or edge of the board a piece keeps to, whatever its flat drawing is moved aside by. Others stand where they are drawn. */
-const AT_CORNER = /^(settlement|city|wall|metropolis|harbor_settlement|knight_level\d)$/, ON_EDGE = /^(road|ship|ep_ship|bridge)$/;
+const AT_CORNER = /^(settlement|city)(_|$)|^(wall|metropolis|harbor_settlement|knight_level\d)$/, ON_EDGE = /^(road|ship)(_|$)|^(ep_ship|bridge)$/;
 /** Pieces with a front, which they turn to the player who walks around the table. Buildings, ships and wagons stay as they stand. */
-const FACES = /^(knight|defender|tb_knight|robber|merchant|barbarian$|lair|island_bonus|fish_token|commodity|cargo)/;
+const FACES = /^(pirate_ship_kraken|knight|defender|tb_knight|robber|merchant|barbarian$|lair|island_bonus|fish_token|commodity|cargo)/;
 /** Marks for a choice are simply there, not put down by hand. */
 const STILL = /^(spot|rope|cue)/;
 /** Goods stand on whatever carries them when it is this near: in line with a ship on its deck, or in the open bed of a wagon. */
 const CARGO = /^(cargo|commodity)/, REACH = .32, DECK = .125, BED = { x: .155, height: .13 } as const;
 /** A piece this near the middle of an edge, or a corner, is on it. Figures stand on the road there, wagons straddle it. */
 const ON = .12, ROAD_TOP = .125, ON_ROAD = /^(tb_knight|barbarian)$/;
+/** Whatever its skin. */
+const HOUSE = /^(settlement|city)(_|$)/;
 /** How far a wagon keeps to the front of a house on its corner. */
 const BESIDE = .22;
 
@@ -42,10 +44,14 @@ export function placeOf(piece: StandingPiece, spots: Spots, all: readonly Standi
   const edge = nearest(edges, piece), on = ON_EDGE.test(kind) || (kind === 'wagon' && apart(edge) < ON);
   // An edge has no direction of its own: a bow always points down the board, as in the flat drawings, which place the cargo by it.
   const angle = on ? edge.angle > 0 ? edge.angle - Math.PI : edge.angle : 0;
-  const height = ON_ROAD.test(kind) && all.some(other => other.name === 'road' && apart(other) < ON) ? ROAD_TOP : 0;
+  const height = ON_ROAD.test(kind) && all.some(other => /^road/.test(other.name) && apart(other) < ON) ? ROAD_TOP : 0;
   const { x, y } = AT_CORNER.test(kind) ? nearest(corners, piece) : piece;
-  return { x, y: kind === 'wagon' && all.some(other => /^(settlement|city)$/.test(other.name) && apart(other) < ON) ? y + BESIDE : y, height, angle };
+  return { x, y: kind === 'wagon' && all.some(other => HOUSE.test(other.name) && apart(other) < ON) ? y + BESIDE : y, height, angle };
 }
+
+/** A palace fits around the classic city that earned it. It takes the place of any other. */
+export const replaced = (piece: StandingPiece, { corners }: Spots, all: readonly StandingPiece[]) =>
+  piece.name.startsWith('city_') && all.some(other => other.name === 'metropolis' && nearest(corners, other) === nearest(corners, piece));
 
 export interface Pictures {
   /** The art as a texture, and how far its lowest painted pixel is from its lower edge, as a part of its height. */

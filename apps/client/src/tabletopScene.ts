@@ -8,7 +8,7 @@ import { layHand } from './tabletopHand';
 import { buildHarbors } from './tabletopHarbors';
 import type { Sitter } from './tabletopPeople';
 import { STEPS, newPace } from './tabletopPace';
-import { buildPiece, placeOf, type Spots } from './tabletopPieces';
+import { buildPiece, placeOf, replaced, type Spots } from './tabletopPieces';
 import { ROOM_COLOR, furnish } from './tabletopRoom';
 import { laySeats } from './tabletopSeats';
 import { seatingOf, spotIn, type Place, type Seating } from './tabletopSeating';
@@ -115,6 +115,7 @@ export function createTable(canvas: HTMLCanvasElement, plane: HTMLElement, pixel
       const look = `${piece.name}:${piece.seat}:${piece.opacity}:${piece.size}:${piece.text}:${piece.paint}:${piece.depth}`, to = placeOf(piece, spots, all); let known = standing.get(id);
       if (known && known.look !== look) { discard(known.group); stop(known.group); standing.delete(id); known = undefined; }
       const group = known?.group ?? buildPiece(piece, shop.pictures, to.height > 0);
+      group.visible = !replaced(piece, spots, all);
       if (!known) { scene.add(group); if (group.userData.faces) facing.add(group); else group.rotation.y = to.angle; }
       else if (known.x === to.x && known.y === to.y && known.height === to.height) continue;
       const from = known ? group.position.clone() : new Vector3(to.x, to.height, to.y), still = group.userData.still || (piece.opacity !== undefined && piece.opacity < 1);

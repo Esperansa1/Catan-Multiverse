@@ -4,6 +4,7 @@ import { Anchor, Coins, Dices, Footprints, House, PackageMinus, PackagePlus, Swo
 import { TRADE, locate, type ActionSpec, type Point, type Slot } from './actions';
 import { registerClientModule, type Info, type ModuleContext } from './modules';
 import { Piece, SCALE, Standing, art, headingOf, paintOf, seatOf, type Heading } from './art';
+import { skinArt, skinPiece } from './skins';
 
 /** Client side of Explorers & Pirates: one module for all five scenarios. */
 const CARD_ART = { gold: { label: 'Gold', asset: art('gold_card') } };
@@ -45,7 +46,7 @@ function EpLayer({ ctx }: { ctx: ModuleContext }) {
         seat={c === 'settler' || c === 'crew' ? seatOf(game.players, ship.owner) : undefined}/>)}</g>);
   }
   const pirate = s.pirate && game.board.hexes[s.pirate.hex]; if (pirate && s.pirate) layers.push(<g key="pirate"><title>{`Pirate ship of ${game.players.find(p => p.id === s.pirate!.owner)?.name}`}</title>
-    <Piece x={pirate.x} y={pirate.y} name="pirate_ship" size={SCALE.pirateShip}/></g>);
+    <Piece x={pirate.x} y={pirate.y} name={skinPiece('pirate', game.settings.skins.pirate)} href={skinArt('pirate', game.settings.skins.pirate)} size={SCALE.pirateShip}/></g>);
   return <g className="ep-layer">{layers}</g>;
 }
 
@@ -125,7 +126,7 @@ function playerInfo(ctx: ModuleContext, id: string): Info[] {
   return [...(Object.keys(MISSION_LABEL) as (keyof typeof MISSION_LABEL)[]).filter(m => s.features[m]).map((m): Info => ({ icon: art(MISSION_ICON[m]), value: s.tracks[m][id] ?? 0,
     label: `${MISSION_LABEL[m]}${s.bonus[m] === id ? ' · holds the bonus' : ''}`, ...(s.bonus[m] === id ? { tone: 'good' } : {}) })),
   { icon: art(`ep_ship_falling_${own}`), value: s.ships.filter(x => x.owner === id).length, label: `Ships built, of ${EP_RULES.supply.ships}` },
-  ...(s.pirate?.owner === id ? [{ icon: art('pirate_ship'), label: 'Commands the pirate ship' }] : [])];
+  ...(s.pirate?.owner === id ? [{ icon: skinArt('pirate', ctx.game.settings.skins.pirate), label: 'Commands the pirate ship' }] : [])];
 }
 const bankInfo = (ctx: ModuleContext): Info[] => [{ icon: art('tile_fog'), value: state(ctx).unexplored, label: 'Unexplored hexes' }];
 

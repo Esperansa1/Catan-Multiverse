@@ -4,6 +4,7 @@ import { Footprints, Landmark } from 'lucide-react';
 import { label, type ActionSpec } from './actions';
 import { registerClientModule, type Info, type ModuleContext } from './modules';
 import { Piece, SCALE, Standing, art, headingOf, seatOf } from './art';
+import { skinArt, skinPiece, skinsOf } from './skins';
 
 /** Client side of Seafarers: ships, pirate, gold choice and scenario commands. */
 const TOKEN_RADIUS = .18;
@@ -23,17 +24,17 @@ function SeaLayer({ ctx }: { ctx: ModuleContext }) {
       <circle cx={m.x} cy={m.y} r={TOKEN_RADIUS} fill="#f6e7b0" stroke="#7b5928" strokeWidth=".03"/>
       <text x={m.x} y={m.y + .05} textAnchor="middle" fontSize=".16" fontWeight="800" fill="#4a3412">{t.kind === 'port' ? '⚓' : '?'}</text></g></Standing>; })}
     {game.players.flatMap(p => (p.pieces.ships ?? []).map(edge => {
-      const m = mid(game.board, edge);
+      const m = mid(game.board, edge), look = p.skins.ship, seat = seatOf(game.players, p.id);
       return <g key={`${p.id}:${edge}`} data-ship-edge={edge} data-owner-id={p.id}>
-        <Piece x={m.x} y={m.y} name={`ship_${headingOf(game.board, edge)}`} size={SCALE.ship} seat={seatOf(game.players, p.id)}/>
+        <Piece x={m.x} y={m.y} name={skinPiece('ship', look)} href={skinArt('ship', look, seat, headingOf(game.board, edge))} size={SCALE.ship} seat={seat}/>
       </g>;
     }))}
     {view.pirate && game.board.hexes[view.pirate] && <g pointerEvents="none" data-pirate={view.pirate}>
-      <Piece x={game.board.hexes[view.pirate]!.x} y={game.board.hexes[view.pirate]!.y} name="pirate_ship" size={SCALE.pirateShip}/></g>}
+      <Piece x={game.board.hexes[view.pirate]!.x} y={game.board.hexes[view.pirate]!.y} name={skinPiece('pirate', game.settings.skins.pirate)} href={skinArt('pirate', game.settings.skins.pirate)} size={SCALE.pirateShip}/></g>}
   </g>;
 }
 
-const shipArt = (ctx: ModuleContext) => art(`ship_falling_${seatOf(ctx.game.players, ctx.viewerId)}`);
+const shipArt = (ctx: ModuleContext) => skinArt('ship', skinsOf(ctx.game.players, ctx.viewerId).ship, seatOf(ctx.game.players, ctx.viewerId));
 const shipMove = (at: string) => ({ at, label: 'Move ship', icon: <Footprints/>, chosen: { from: at } });
 const actions: ActionSpec = {
   titles: { buildShip: 'Build a ship', moveShip: 'Move the ship', movePirate: 'Or move the pirate instead', stealAny: 'Steal a card', chooseGold: 'Gold: choose your cards', claimWonder: 'Claim a wonder', buildWonder: 'Build your wonder' },

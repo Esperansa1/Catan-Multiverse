@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
-import { BoardImage } from './art';
-import { GAME_ART, PLAYER_PIECE_ASSETS } from './constants';
-import { robberArt } from './skins';
+import { BoardImage, seatOf } from './art';
+import { GAME_ART } from './constants';
+import { robberArt, skinArt } from './skins';
 import { Countdown } from './Countdown';
 import { Flag, IsletButton, Medal, onPress } from './IsletCard';
 import { bankFacts, playerFacts, spotOf } from './isletFacts';
@@ -109,7 +109,7 @@ export function Islets({ ctx, layout, isHost, send, deadline, clockOffset, alert
         {robbable && <ellipse className="islet-rob" cy=".08" rx="2.06" ry=".98"/>}
         <g className="islet-home"><path className="islet-pole" d="M-.36 .1V-1.42"/>
           <Points {...points}/>
-          <BoardImage href={PLAYER_PIECE_ASSETS[seat]!.city} x={-1} y={-.3} size={1.05}/></g>
+          <BoardImage href={skinArt('city', player.skins.city, seatOf(game.players, player.id))} x={-1} y={-.3} size={1.05}/></g>
         {awards.map((award, i) => <g key={award} transform={`translate(${MEDAL.x} ${MEDAL.y + i * MEDAL.gap})`}><Medal award={award}/></g>)}
         {[resources, ...developments].map((card, i) => <Card key={card.label} {...card} x={.42 + i * .68} y={-.2} width={.5}/>)}
         <Sign x={SIGN.x} y={SIGN.y} width={SIGN.width} height={SIGN.height}/>

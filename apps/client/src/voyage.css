@@ -92,6 +92,8 @@
 .rule-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .looks { display: grid; grid-template-columns: 236px minmax(0, 1fr); gap: 22px; align-items: start; }
 .look-kinds { overflow: hidden; }
+.look-kinds h2 { margin: 0; padding: 9px 14px 5px; border-bottom: 2px solid var(--line); color: var(--text-2); font-size: 15px; }
+.look-kinds > div + div { border-top: 2px solid var(--line); }
 .look-kinds button { display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px 14px; border: 0; background: transparent; color: var(--text); text-align: left; }
 .look-kinds button + button { border-top: 2px solid var(--line); }
 .look-kinds button:hover { background: #fff6d8; }
@@ -125,6 +127,9 @@
 .skin-cards .stop-card::after { top: 6px; right: 6px; width: 24px; height: 24px; background-size: 16px; }
 .skin-cards img { width: 96px; height: 96px; }
 .skin-cards .stop-card strong { font-size: 16px; }
+/* A road is long and narrow: as stretched as on the board, and aslant to fill its card */
+.skin-cards[data-kind=road] img { width: 32px; height: 110px; margin: -7px 0; object-fit: fill; transform: rotate(60deg); }
+.look-kinds [data-kind=road] img { width: 15px; height: 50px; margin: -3px 14.5px; object-fit: fill; transform: rotate(60deg); }
 .mode-cards img { width: clamp(56px, 13vh, 112px); height: clamp(56px, 13vh, 112px); }
 .stop-card strong { font-size: 19px; line-height: 1.2; }
 .stop-card span { color: var(--text-2); font-size: 15px; line-height: 1.35; }
@@ -235,10 +240,14 @@ label.setting-row { grid-template-columns: 1fr 1fr; }
   .map-cards:not(:has(> :nth-child(2))) { grid-template-columns: 1fr; }
   .looks { grid-template-columns: minmax(0, 1fr); gap: 14px; }
   .look-kinds { display: flex; overflow-x: auto; }
+  .look-kinds > div { display: grid; flex: none; grid-auto-flow: column; grid-template-rows: auto 1fr; }
+  .look-kinds h2 { grid-column: 1 / -1; }
+  .voyage .look-kinds > div + div { border-top: 0; border-left: 2px solid var(--line); }
   .look-kinds button { flex: none; width: auto; }
   .voyage .look-kinds button + button { border-top: 0; border-left: 2px solid var(--line); }
   .skin-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
   .skin-cards img { width: 72px; height: 72px; }
+  .skin-cards[data-kind=road] img { width: 24px; height: 82px; margin: -5px 0; }
   .rule-cards, .crew, .voyage .settings-grid { grid-template-columns: minmax(0, 1fr); }
   .voyage .stop-card { padding: 12px 8px; }
   .stop-card strong { font-size: 16px; }

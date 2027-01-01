@@ -46,7 +46,7 @@ export function playerView(s: GameState, viewerId: string) {
     log: s.log.filter(entry => !entry.to || entry.to.includes(viewerId)),
     players: s.players.map(p => p.id === viewerId ? { ...p } : {
       id: p.id, name: p.name, playedKnights: p.playedKnights, roads: p.roads, settlements: p.settlements, cities: p.cities,
-      pieces: p.pieces, connected: p.connected,
+      pieces: p.pieces, connected: p.connected, skins: p.skins,
       victoryPoints: s.phase === 'finished' ? p.victoryPoints : visiblePoints(s, p),
       resourceCount: sumHand(p.hand), developmentCount: p.development.length
     }),

@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Client } from '@colyseus/core';
-import { TURN_TIMER_SECONDS, legalActions, pick, playerView, seededRandom, type GameState } from '@hex/rules';
+import { TURN_TIMER_SECONDS, legalActions, pick, playerView, seededRandom, type GameState, type LobbySettings, type PlayerSkins } from '@hex/rules';
 import { completeSnapshot, type SentSnapshot } from '../../client/src/snapshot.js';
 import { SERVER } from '../src/config.js';
 import { GameRoom } from '../src/room.js';
 
 /** What a browser gets from the room; the fields these tests read. */
-interface Snapshot { hostId: string; viewerId: string; replacementSeat?: string; seats: { id: string; name: string; connected: boolean }[]; game?: GameState }
+interface Snapshot { hostId: string; viewerId: string; replacementSeat?: string; seats: { id: string; name: string; connected: boolean; ready: boolean; skins: PlayerSkins }[]; settings: LobbySettings; game?: GameState }
 type Join = Parameters<GameRoom['onJoin']>[1];
 
 /** A room with fake connections: no network, the same room code. */
@@ -44,6 +44,22 @@ const idOf = (seat: { view: Snapshot }) => seat.view.viewerId;
 
 beforeEach(() => { vi.useFakeTimers(); });
 afterEach(() => { vi.useRealTimers(); });
+
+describe('looks', () => {
+  it('everyone dresses their own pieces and nobody else\'s, stays ready, and wears them in the game', () => {
+    const { join, start, seats, ada, bea, cam } = table(), city = (seat = ada) => seat.view.seats.map(one => one.skins.city);
+    const watcher = join({ spectate: true });
+    for (const seat of seats) seat.send({ type: 'ready', value: true });
+    bea.send({ type: 'dress', skins: { city: 'tall' } }); cam.send({ type: 'dress', skins: { city: 'castle' } }); cam.send({ type: 'dress', skins: { road: 'rails' }, playerId: idOf(ada) });
+    for (const seat of [...seats, watcher]) expect(city(seat)).toEqual(['classic', 'tall', 'castle']);
+    expect(ada.view.seats.map(seat => seat.skins.road)).toEqual(['classic', 'classic', 'rails']); expect(ada.view.seats.every(seat => seat.ready)).toBe(true);
+    bea.send({ type: 'dress', skins: { city: 'nonsense' } }); expect(bea.errors).toEqual(['Invalid skin']);
+    bea.send({ type: 'dress', skins: { robber: 'ninja' } }); bea.send({ type: 'configure', settings: { skins: { robber: 'ninja' } } }); expect(bea.errors).toHaveLength(3); expect(ada.view.settings.skins.robber).toBe('classic');
+    watcher.send({ type: 'dress', skins: { city: 'tall' } }); expect(watcher.errors).toEqual(['Spectators cannot play']);
+    start(seats); for (const seat of [...seats, watcher]) expect(seat.view.game!.players.map(player => player.skins.city)).toEqual(['classic', 'tall', 'castle']);
+    ada.send({ type: 'dress', skins: { city: 'tall' } }); expect(ada.errors).toEqual(['Command unavailable']); expect(city()).toEqual(['classic', 'tall', 'castle']);
+  });
+});
 
 describe('replacing a player', () => {
   it('needs the host, and gives the seat and a new token to the newcomer only', () => {

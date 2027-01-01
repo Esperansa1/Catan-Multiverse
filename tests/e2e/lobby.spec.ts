@@ -45,12 +45,12 @@ test('the host changes every lobby setting, the others see it read-only, and the
     await chooseMode(host, 'tradersBarbarians', 'barbarianAttack');
     await expect(standing(host)).toHaveCount(0);
     await openStop(host, 'Looks');
-    await expect(robbers(host)).toHaveCount(0); await expect(host.getByText('No piece of this scenario has another look yet.')).toBeVisible();
+    await expect(host.getByRole('group', { name: 'For the whole table' })).toHaveCount(0); await expect(host.getByRole('group', { name: 'Settlement' })).toBeVisible();
     await chooseMode(host, 'base');
     await openStop(host, 'Looks');
     await tap(robbers(host).getByRole('button', { name: 'Burglar' }));
     await expect(host.getByRole('button', { name: '4. Looks' })).toHaveAccessibleDescription('Burglar');
-    await expect(host.getByRole('group', { name: 'Kind of piece' }).getByRole('button', { name: 'Robber Burglar', pressed: true })).toBeVisible();
+    await expect(host.getByRole('group', { name: 'For the whole table' }).getByRole('button', { name: 'Robber Burglar', pressed: true })).toBeVisible();
     // The licence of three models asks for a credit where players can see it.
     await tap(host.getByText('Who made these models'));
     await expect(host.getByRole('link', { name: 'CC BY 3.0' })).toHaveCount(3);
@@ -59,6 +59,15 @@ test('the host changes every lobby setting, the others see it read-only, and the
 
     await joinTable(guest, host.url(), 'Bea');
     await openStop(guest, 'Looks');
+    // A guest dresses their own pieces, in their colour, and the host sees them; the robber is the host's.
+    await tap(guest.getByRole('group', { name: 'Only yours' }).getByRole('button', { name: /^City/ }));
+    await tap(guest.getByRole('group', { name: 'City', exact: true }).getByRole('button', { name: 'Twice as high' }));
+    await expect(guest.getByRole('button', { name: '4. Looks' })).toHaveAccessibleDescription('Burglar, Twice as high');
+    await tap(guest.getByRole('group', { name: 'Only yours' }).getByRole('button', { name: /^Settlement/ }));
+    await tap(guest.getByRole('group', { name: 'Settlement' }).getByRole('button', { name: 'Windmill' }));
+    await expect(host.locator('.route image[href="/skins/settlement/windmill_green.svg"]')).toHaveCount(1);
+    await expect(host.getByRole('button', { name: '4. Looks' })).toHaveAccessibleDescription('Burglar');
+    await tap(guest.getByRole('group', { name: 'For the whole table' }).getByRole('button', { name: /^Robber/ }));
     await expect(robbers(guest).getByRole('button', { name: 'Burglar', pressed: true })).toBeDisabled();
     await openStop(guest, 'Map');
     await expect(standing(guest)).toHaveAttribute('href', '/skins/robber/burglar.svg');
@@ -103,6 +112,7 @@ test('the host changes every lobby setting, the others see it read-only, and the
     await expect(host.locator('.islet.current [role="timer"]')).toBeVisible();
     for (const page of [host, guest]) {
       await expect(page.locator('image.board-robber')).toHaveAttribute('href', '/skins/robber/burglar.svg');
+      await expect(page.locator('.islet [src="/skins/city/tall_green.svg"], .islet [href="/skins/city/tall_green.svg"]')).toHaveCount(1); // the city on the guest's islet
       await expect(page.locator('.islet-bank [data-bank-resource] .islet-count').first()).toHaveText('?');
       await tap(page.getByRole('button', { name: 'Table menu' }).first());
       await expect(page.getByText('First to 3 points · Discard above 5 cards')).toBeVisible();

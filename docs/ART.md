@@ -16,15 +16,22 @@ Base art is in `assets/`, expansion art in `assets/exp/`. The code names every f
 
 **Player colours:** one file per colour, named `<piece>_<colour>.svg`: red, green, orange, blue, purple and teal. Expansion pieces also have a `grey` one, for pieces nobody owns.
 
-**Skins:** the host picks one for each kind of piece at the lobby's Looks stop. Only the chosen ones are loaded for a game, so there may be many.
+**Skins:** chosen at the lobby's Looks stop. Only the chosen ones are loaded for a game, so there may be many. There are two sorts:
 
-- **A new skin:** put `<id>.svg` (flat board) and `<id>.glb` (3D table) in `assets/skins/<kind>/`, add the id to `SKINS` (`packages/rules/src/constants.ts`) and its name to `KINDS` (`apps/client/src/skins.ts`), with `after` if its licence asks for a credit. The lobby, the server's check and the credits follow from those.
-- **A new kind of piece:** add it to `SKINS`, with `classic` first for the art it has now, and to `KINDS`; then draw it through `skinArt` and `skinPiece` where it is drawn today. Pieces in player colours also need their skin painted in the seat's colour, which no kind does yet.
-- **Models:** one mesh a colour and no textures, standing at height 0 and facing +z. Leave out the normals of faceted parts. A robber is about .65 tall, at most .4 from the middle to any side, and under 7,000 triangles. The robbers' flat pictures were drawn from their models.
+- **Game skins** (`GAME_SKINS`: robber, pirate ship) belong to the table, and the host picks them.
+- **Personal skins** (`PLAYER_SKINS`: settlement, city, road, ship) belong to a player, who picks them for their own pieces. They keep the seat's colour, so the flat board has one picture a colour.
+
+Both lists are in `packages/rules/src/constants.ts`, with `classic` first for the usual art. The names players see are in `apps/client/src/skins.ts`. The lobby, the server's check and the credits follow from those two files.
+
+- **A new skin made in code:** add its id and name, model it in `apps/client/src/tabletopLooks.ts`, and run `npm run skin-pictures -- <kind> <id>`. That draws the flat board's pictures from the model into `assets/skins/<kind>/`: `<id>.svg` for a game skin, `<id>_<colour>.svg` for a personal one, and one view per edge direction for a ship. Never edit those pictures by hand. The parts named `paint`, `roof`, `foot` and `light` take the seat's colour: most of a personal piece must, or players cannot tell whose it is.
+- **A new robber from a model file:** put `<id>.svg` and `<id>.glb` in `assets/skins/robber/`, and give its name an `after` if its licence asks for a credit.
+- **A new kind of piece:** add it to one of the two lists and to `skins.ts`, then draw it through `skinArt` and `skinPiece` where it is drawn today.
+- **Model files:** one mesh a colour and no textures, standing at height 0 and facing +z. Leave out the normals of faceted parts. A robber is about .65 tall, at most .4 from the middle to any side, and under 7,000 triangles.
 
 | Robber | Made from | Licence | Changes |
 |---|---|---|---|
 | Burglar, Woolly hat, In the sack | Our own, made in Blender | | |
+| Robber king, Ghost, Raccoon, Thieving crow | Our own, made in code, like every skin of the other pieces | | |
 | Gnome | [Merk, Gnome explorer](https://poly.pizza/m/9TdQV2fc24t) by Thomas DR | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | Bigger nose, mask, fewer colours, no magnifying glass |
 | Convict | [Prisoner](https://poly.pizza/m/5X70x024kR) by J-Toastie | CC BY 3.0 | Big nose, mask |
 | Assassin | [Cloaked Assassin](https://poly.pizza/m/6o_T1kAF_C5) by Thomas DR | CC BY 3.0 | Big nose, other colours |

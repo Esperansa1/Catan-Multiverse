@@ -2,9 +2,9 @@ import { createBoard, MAPS } from './board.js';
 import { rng, seededRandom, shuffle } from './random.js';
 import type { GameState, Player, TimerSettings } from './model.js';
 import { cardTypesFor, emptyHand, hasCards, startingBank, type CardId } from './cards.js';
-import { DEVELOPMENT_COUNTS, EXTENDED_DEVELOPMENT_COUNTS, GAME_RULES, NO_TIMERS } from './constants.js';
+import { DEVELOPMENT_COUNTS, EXTENDED_DEVELOPMENT_COUNTS, GAME_RULES, NO_TIMERS, type PlayerSkins } from './constants.js';
 import { hooksFor } from './base.js';
-import { DEFAULT_SETTINGS, type LobbySettings } from './validate.js';
+import { CLASSIC_SKINS, DEFAULT_SETTINGS, type LobbySettings } from './validate.js';
 import { active, fail, isLand, isLandEdge, log, neighbor, ownerAt, pieceOwnerAt, player } from './util.js';
 
 const deckFor = (counts: typeof DEVELOPMENT_COUNTS) => Object.entries(counts).flatMap(([card, count]) => Array(count).fill(card)) as GameState['deck'];
@@ -52,7 +52,7 @@ export function roadLength(s: GameState, p: Player): number {
 }
 /** The card a hex of this terrain pays, if any. */
 export const producedCard = (s: GameState, terrain: string): CardId | undefined => cardTypesFor(s.expansions).find(t => t.terrain === terrain)?.id;
-export function createGame(names: { id: string; name: string }[], mapId: string, seed: number,
+export function createGame(names: { id: string; name: string; skins?: PlayerSkins }[], mapId: string, seed: number,
   expansions: GameState['expansions'] = [], scenarioId = 'base', deckSeed = seed, timers: TimerSettings = NO_TIMERS,
   settings: Partial<LobbySettings> = {}): GameState {
   const hooks = hooksFor({ expansions, scenarioId });
@@ -63,7 +63,7 @@ export function createGame(names: { id: string; name: string }[], mapId: string,
     || (map.scenario && map.scenario !== scenarioId)) fail('Map unavailable for this game');
   const board = createBoard(mapId, seed, names.length);
   const state: GameState = {
-    board, players: names.map(n => ({ ...n, hand: emptyHand(expansions), development: [], newDevelopment: [], playedKnights: 0,
+    board, players: names.map(n => ({ ...n, skins: { ...CLASSIC_SKINS, ...n.skins }, hand: emptyHand(expansions), development: [], newDevelopment: [], playedKnights: 0,
       roads: [], settlements: [], cities: [], pieces: {}, victoryPoints: 0, connected: true })),
     phase: 'setupSettlement', turn: 0, setupStep: 0, diceCounts: {}, pending: [], nextPendingId: 1, bank: startingBank(expansions, paired),
     deck: shuffle(deckFor(paired ? EXTENDED_DEVELOPMENT_COUNTS : DEVELOPMENT_COUNTS), rng(deckSeed)), offers: [], nextOfferId: 1, lastEvent: '', log: [], nextLogId: 1,

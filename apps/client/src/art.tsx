@@ -1,14 +1,13 @@
 import { createContext, useContext, useEffect, useId, type ReactNode } from 'react';
 import type { Board } from '@hex/rules';
+import { SEAT_COLORS, SEAT_PAINT } from './seats';
+
+export { SEAT_PAINT };
 
 /** Expansion art (SVGs in assets/exp): one lookup, plus how a tile or a standing piece is drawn on the board. */
 const ROOT = '/exp';
 export const art = (name: string) => `${ROOT}/${name}.svg`;
 
-/** Player pieces come in one file per seat colour, in the seat order of PLAYER_PIECE_ASSETS; unowned ones are grey. */
-const SEAT_COLORS = ['red', 'green', 'orange', 'blue', 'purple', 'teal'] as const;
-/** Seat colours as the pieces are painted. Too strong for text on dark wood: mark a name with a dot instead. */
-export const SEAT_PAINT = ['#f21c1c', '#19d936', '#ff8a24', '#1c94ff', '#8a2cff', '#17cfe6'] as const;
 export const seatOf = (players: readonly { id: string }[], id?: string): string =>
   SEAT_COLORS[players.findIndex(p => p.id === id)] ?? 'grey';
 /** By seat, as the pieces are. */
@@ -71,11 +70,11 @@ export function Standing({ children, name, x, y, size, seat, opacity, text, pain
 }
 
 /** A piece standing at (x, y). A seat colour picks the owner's copy of a player piece. */
-export function Piece(piece: StandingPiece) {
+export function Piece({ href, ...piece }: StandingPiece & { /** For a picture that is not in assets/exp. */ href?: string }) {
   const { name, seat, x, y, size, opacity } = piece;
   // Moved by CSS, so that a piece which keeps its key slides to its new place (motion.css).
   return <Standing {...piece}><g className="board-mover" style={{ transform: `translate(${x}px, ${y}px)` }}><g className={opacity === undefined ? 'board-arrival' : undefined}>
-    <BoardImage x={0} y={0} size={size} opacity={opacity} href={art(seat ? `${name}_${seat}` : name)}/></g></g></Standing>;
+    <BoardImage x={0} y={0} size={size} opacity={opacity} href={href ?? art(seat ? `${name}_${seat}` : name)}/></g></g></Standing>;
 }
 
 export const hexPoints = (x: number, y: number, radius = 1) =>
