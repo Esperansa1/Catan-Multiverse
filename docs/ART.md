@@ -40,6 +40,8 @@ Both lists are in `packages/rules/src/constants.ts`, with `classic` first for th
 
 CC BY asks for a credit where players can see it: the Looks stop has one under the skins.
 
+**Figures:** `assets/figures/male-tall.glb` and its picture `male-tall.svg`, our own, made in 3D Builds. The game does not use them yet. About 14,000 triangles, .65 tall, standing at height 0 and facing +z. Unlike a skin it has joints: a node each for `shoulder`, `upper_arm`, `elbow`, `forearm`, `cuff`, `hand` and the parts of the shawl, ending in `_left` or `_right`, so the skin loader (`skinParts`) cannot read it. Its stances are animation clips of one frame that move the shawl along: `arms_out` (at rest), `standing`, `blessing`, `hands_together`, `hands_raised`, `reaching`. Play one with an `AnimationMixer`, or fade from one to another.
+
 **Knights:** three levels, each with more muscle: `knight_level<level>_<colour>.svg`. At level 3 an active knight has no shirt on: `knight_level3_active_<colour>.svg`.
 
 **Limits:** no official logos and no scans of the printed components. Art in the same style is fine ([decision 5](ROADMAP.md#decisions)).
